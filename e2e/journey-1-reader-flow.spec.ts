@@ -4,6 +4,7 @@ test.describe('Journey 1: The Reader Flow (Target Acquisition & Travel Planning)
   test('executes target acquisition, travel planning, scale transition, and planetary telemetry inspection', async ({
     page,
   }) => {
+    test.fixme(true, 'Directions button globally disabled until routing initiative lands');
     test.setTimeout(60_000);
 
     // 1. User starts on `/`
