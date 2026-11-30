@@ -28,9 +28,9 @@ export interface EphemeralUIState {
   primaryPanelPriority: PrimaryPanelPriority;
   dualPanelPolicy: DualPanelPolicy;
   activeDrawer: ActiveDrawer;
-  isLayerCardOpen: boolean;
   isDiscoverOpen: boolean;
   lastMapHref: string;
+  lastDiscoverHref: string;
   viewportSafeRect: ViewportSafeRect | null;
 }
 
@@ -49,10 +49,10 @@ export interface EphemeralUIActions {
   setDualPanelPolicy: (policy: DualPanelPolicy) => void;
   setActiveDrawer: (drawer: ActiveDrawer) => void;
   toggleDrawer: (drawer: Exclude<ActiveDrawer, null>) => void;
-  setLayerCardOpen: (isOpen: boolean) => void;
   setDiscoverOpen: (isOpen: boolean) => void;
   toggleDiscover: () => void;
   setLastMapHref: (href: string) => void;
+  setLastDiscoverHref: (href: string) => void;
   setViewportSafeRect: (rect: ViewportSafeRect | null) => void;
   resetUI: () => void;
 }
@@ -72,9 +72,9 @@ export const INITIAL_UI_STATE: EphemeralUIState = {
   primaryPanelPriority: 'directions',
   dualPanelPolicy: 'auto',
   activeDrawer: null,
-  isLayerCardOpen: true,
   isDiscoverOpen: false,
   lastMapHref: '/galaxy',
+  lastDiscoverHref: '/discover',
   viewportSafeRect: null,
 };
 
@@ -95,11 +95,12 @@ export const useUIStore = create<UIStore>()((set) => ({
   setActiveDrawer: (activeDrawer: ActiveDrawer) => set({ activeDrawer }),
   toggleDrawer: (drawer: Exclude<ActiveDrawer, null>) =>
     set((state) => ({ activeDrawer: state.activeDrawer === drawer ? null : drawer })),
-  setLayerCardOpen: (isLayerCardOpen: boolean) => set({ isLayerCardOpen }),
   setDiscoverOpen: (isDiscoverOpen: boolean) => set({ isDiscoverOpen }),
   toggleDiscover: () => set((state) => ({ isDiscoverOpen: !state.isDiscoverOpen })),
   setLastMapHref: (lastMapHref: string) =>
     set((state) => (state.lastMapHref === lastMapHref ? state : { lastMapHref })),
+  setLastDiscoverHref: (lastDiscoverHref: string) =>
+    set((state) => (state.lastDiscoverHref === lastDiscoverHref ? state : { lastDiscoverHref })),
   setViewportSafeRect: (viewportSafeRect: ViewportSafeRect | null) =>
     set((state) =>
       areViewportSafeRectsEqual(state.viewportSafeRect, viewportSafeRect)

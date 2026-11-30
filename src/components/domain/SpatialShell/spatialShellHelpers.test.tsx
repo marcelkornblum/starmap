@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { resolvePrimaryPanels } from './spatialShellHelpers';
+import {
+  isSpatialMapPath,
+  resolveConsoleDockConfig,
+  resolvePrimaryPanels,
+} from './spatialShellHelpers';
 
 describe('spatialShellHelpers - resolvePrimaryPanels', () => {
   it('returns detailsPanel when only detailsPanel is provided and open', () => {
@@ -104,5 +108,173 @@ describe('spatialShellHelpers - resolvePrimaryPanels', () => {
     });
 
     expect(result).toBeNull();
+  });
+});
+
+describe('spatialShellHelpers - isSpatialMapPath', () => {
+  it('returns true only for root and map scale routes', () => {
+    expect(isSpatialMapPath('/')).toBe(true);
+    expect(isSpatialMapPath('/galaxy')).toBe(true);
+    expect(isSpatialMapPath('/system/sol')).toBe(true);
+    expect(isSpatialMapPath('/planet/earth')).toBe(true);
+  });
+
+  it('returns false for discover, guide, and search routes', () => {
+    expect(isSpatialMapPath('/discover')).toBe(false);
+    expect(isSpatialMapPath('/discover/system/tau-ceti')).toBe(false);
+    expect(isSpatialMapPath('/discover/planet/earth')).toBe(false);
+    expect(isSpatialMapPath('/guide/star-types')).toBe(false);
+    expect(isSpatialMapPath('/search')).toBe(false);
+  });
+});
+
+describe('spatialShellHelpers - resolveConsoleDockConfig', () => {
+  it('resolves map paths with default and custom lastDiscoverHref', () => {
+    expect(
+      resolveConsoleDockConfig({
+        mode: 'spatial',
+        lastMapHref: '/galaxy',
+        pathname: '/galaxy',
+      }),
+    ).toEqual({
+      activeItem: 'map',
+      mapHref: '/galaxy',
+      discoverHref: '/discover',
+      guideHref: '/guide/star-types',
+    });
+
+    expect(
+      resolveConsoleDockConfig({
+        mode: 'spatial',
+        lastMapHref: '/system/sol?focus=earth',
+        lastDiscoverHref: '/discover/system/tau-ceti?focus=tau-ceti-e',
+        pathname: '/system/sol',
+      }),
+    ).toEqual({
+      activeItem: 'map',
+      mapHref: '/galaxy',
+      discoverHref: '/discover/system/tau-ceti?focus=tau-ceti-e',
+      guideHref: '/guide/star-types',
+    });
+
+    expect(
+      resolveConsoleDockConfig({
+        mode: 'spatial',
+        lastMapHref: '/planet/earth',
+        lastDiscoverHref: '/discover/planet/mars',
+        pathname: '/planet/earth',
+      }),
+    ).toEqual({
+      activeItem: 'map',
+      mapHref: '/galaxy',
+      discoverHref: '/discover/planet/mars',
+      guideHref: '/guide/star-types',
+    });
+  });
+
+  it('resolves discover routes with activeItem discover, root discoverHref, and preserved mapHref', () => {
+    expect(
+      resolveConsoleDockConfig({
+        mode: 'spatial',
+        lastMapHref: '/system/sol?focus=earth',
+        lastDiscoverHref: '/discover/system/tau-ceti?focus=tau-ceti-e',
+        pathname: '/discover',
+      }),
+    ).toEqual({
+      activeItem: 'discover',
+      mapHref: '/system/sol?focus=earth',
+      discoverHref: '/discover',
+      guideHref: '/guide/star-types',
+    });
+
+    expect(
+      resolveConsoleDockConfig({
+        mode: 'spatial',
+        lastMapHref: '/planet/earth',
+        lastDiscoverHref: '/discover/system/tau-ceti?focus=tau-ceti-e',
+        pathname: '/discover/system/tau-ceti?focus=tau-ceti-e',
+      }),
+    ).toEqual({
+      activeItem: 'discover',
+      mapHref: '/planet/earth',
+      discoverHref: '/discover',
+      guideHref: '/guide/star-types',
+    });
+
+    expect(
+      resolveConsoleDockConfig({
+        mode: 'spatial',
+        lastMapHref: '/galaxy',
+        lastDiscoverHref: '/discover/planet/earth',
+        pathname: '/discover/planet/earth',
+      }),
+    ).toEqual({
+      activeItem: 'discover',
+      mapHref: '/galaxy',
+      discoverHref: '/discover',
+      guideHref: '/guide/star-types',
+    });
+  });
+
+  it('resolves guide paths preferring non-default lastMapHref over companionMapHref', () => {
+    expect(
+      resolveConsoleDockConfig({
+        mode: 'document',
+        companionMapHref: '/galaxy?focus=sol',
+        lastMapHref: '/galaxy',
+        pathname: '/guide/star-types',
+      }),
+    ).toEqual({
+      activeItem: 'guide',
+      mapHref: '/galaxy?focus=sol',
+      discoverHref: '/discover',
+      guideHref: '/guide/star-types',
+    });
+
+    expect(
+      resolveConsoleDockConfig({
+        mode: 'document',
+        companionMapHref: '/galaxy?focus=sol',
+        lastMapHref: '/system/alpha?focus=alpha-b',
+        lastDiscoverHref: '/discover/planet/earth',
+        pathname: '/guide/star-types',
+      }),
+    ).toEqual({
+      activeItem: 'guide',
+      mapHref: '/system/alpha?focus=alpha-b',
+      discoverHref: '/discover/planet/earth',
+      guideHref: '/guide/star-types',
+    });
+  });
+
+  it('resolves /search document mode with activeWorkspace map', () => {
+    expect(
+      resolveConsoleDockConfig({
+        mode: 'document',
+        activeWorkspace: 'map',
+        lastMapHref: '/system/sol?focus=mars',
+        lastDiscoverHref: '/discover/system/vega',
+        pathname: '/search',
+      }),
+    ).toEqual({
+      activeItem: 'map',
+      mapHref: '/system/sol?focus=mars',
+      discoverHref: '/discover/system/vega',
+      guideHref: '/guide/star-types',
+    });
+
+    expect(
+      resolveConsoleDockConfig({
+        mode: 'document',
+        activeWorkspace: 'map',
+        lastMapHref: '/galaxy',
+        pathname: '/search',
+      }),
+    ).toEqual({
+      activeItem: 'map',
+      mapHref: '/galaxy',
+      discoverHref: '/discover',
+      guideHref: '/guide/star-types',
+    });
   });
 });

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useKeyboardShortcuts } from '../../../hooks/useKeyboardShortcuts';
 import { useUIStore } from '../../../stores/useUIStore';
+import { isDiscoverPathname } from '../../../utils/spatialRoute';
 
 export function useSpatialKeyboardShortcuts(enabled: boolean): void {
   const options = useMemo(() => ({ enabled }), [enabled]);
@@ -113,9 +114,10 @@ export interface ResolveConsoleDockConfigOptions {
   readonly activeWorkspace?: 'map' | 'discover' | 'guide';
   readonly companionMapHref?: string;
   readonly lastMapHref: string;
+  readonly lastDiscoverHref?: string;
   readonly pathname: string;
   readonly locationSearch?: string;
-  readonly isDiscoverOpen: boolean;
+  readonly isDiscoverOpen?: boolean;
 }
 
 export function resolveConsoleDockConfig({
@@ -123,30 +125,46 @@ export function resolveConsoleDockConfig({
   activeWorkspace,
   companionMapHref,
   lastMapHref,
+  lastDiscoverHref,
   pathname,
   locationSearch,
-  isDiscoverOpen,
+  isDiscoverOpen = false,
 }: ResolveConsoleDockConfigOptions): {
   readonly activeItem: 'map' | 'discover' | 'guide';
   readonly mapHref: string;
+  readonly discoverHref: string;
   readonly guideHref: string;
 } {
-  const activeItem = isDiscoverOpen
-    ? 'discover'
-    : activeWorkspace ?? (mode === 'document' && pathname.startsWith('/guide') ? 'guide' : 'map');
+  const isDiscoverActive =
+    isDiscoverPathname(pathname) || activeWorkspace === 'discover' || Boolean(isDiscoverOpen);
 
-  const mapHref =
-    mode === 'document'
-      ? lastMapHref && lastMapHref !== '/galaxy'
+  const activeItem: 'map' | 'discover' | 'guide' = isDiscoverActive
+    ? 'discover'
+    : (activeWorkspace ?? (mode === 'document' && pathname.startsWith('/guide') ? 'guide' : 'map'));
+
+  let mapHref: string;
+  if (activeItem === 'guide') {
+    mapHref =
+      lastMapHref && lastMapHref !== '/galaxy'
         ? lastMapHref
-        : (companionMapHref ?? lastMapHref ?? '/galaxy')
-      : isDiscoverOpen && isSpatialMapPath(pathname)
+        : (companionMapHref ?? lastMapHref ?? '/galaxy');
+  } else if (activeItem === 'discover') {
+    mapHref =
+      isDiscoverOpen && isSpatialMapPath(pathname)
         ? `${pathname}${locationSearch ?? ''}`
-        : '/galaxy';
+        : lastMapHref || '/galaxy';
+  } else {
+    mapHref = mode === 'document' ? lastMapHref || '/galaxy' : '/galaxy';
+  }
+
+  // Tapping Discover while inside /discover* navigates back to the root browser.
+  const discoverHref =
+    activeItem === 'discover' ? '/discover' : lastDiscoverHref || '/discover';
 
   return {
     activeItem,
     mapHref,
+    discoverHref,
     guideHref: '/guide/star-types',
   };
 }
