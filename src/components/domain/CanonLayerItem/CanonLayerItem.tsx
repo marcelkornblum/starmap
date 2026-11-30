@@ -1,6 +1,6 @@
 import { memo, type ReactNode } from 'react';
 import type { FocusedCanonAnnotation } from '../../../services/details/detailsCanonTypes';
-import { buildLayerGalaxyHref } from '../../../services/search/searchUrls';
+import { buildLayerDiscoverHref } from '../../../services/search/searchUrls';
 import { Badge, Block, Cluster, Stack } from '../../interface';
 import styles from './CanonLayerItem.module.css';
 
@@ -27,7 +27,7 @@ export const CanonLayerItem = memo(function CanonLayerItem({
     annotation.targetId;
 
   const badgeHref =
-    annotation.layerHref || buildLayerGalaxyHref(annotation.layerId);
+    annotation.layerHref || buildLayerDiscoverHref(annotation.layerId);
 
   const titleNode = (
     <strong

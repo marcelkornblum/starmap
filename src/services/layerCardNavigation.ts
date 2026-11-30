@@ -118,42 +118,39 @@ export function resolveLayerItemTargetHref(
 
   const sysSlug = toUrlSlug(systemName || entry.systemId || cleanId);
 
-  let targetView: OrbitTargetView = 'galaxy';
-  let targetPathname = '/galaxy';
-  const params = new URLSearchParams();
-
   const isMoonTarget =
     entry.targetType === 'moon' ||
     (Boolean(entry.parentBodyId) && entry.parentBodyId !== entry.systemId);
+  const isInPlaceSystemPath = Boolean(
+    currentPathname?.startsWith('/discover/system/') ||
+      currentPathname?.startsWith('/system/'),
+  );
   const isStarOrPlanetTarget =
     SYSTEM_SCOPED_TARGET_TYPES.has(entry.targetType) ||
-    (Boolean(currentPathname?.startsWith('/system/')) && Boolean(entry.systemId));
+    (isInPlaceSystemPath && Boolean(entry.systemId));
+
+  let targetView: OrbitTargetView = 'galaxy';
+  let targetPathname = '/discover';
+  let centerSlug = sysSlug;
 
   if (isMoonTarget) {
     const parentPlanetSlug = toUrlSlug(
       entry.parentBodyId ?? DEFAULT_ORIGIN_TARGETS.intraSystemOriginId,
     );
     targetView = 'planet';
-    targetPathname = `/planet/${encodeURIComponent(parentPlanetSlug)}`;
-    params.set('center', itemSlug);
-    params.set('focus', itemSlug);
-    params.set('select', `layer:${layerSlug}`);
-    params.set('layer', `${layerSlug}:${itemSlug}`);
+    targetPathname = `/discover/planet/${encodeURIComponent(parentPlanetSlug)}`;
+    centerSlug = itemSlug;
   } else if (isStarOrPlanetTarget) {
     targetView = 'system';
-    targetPathname = `/system/${encodeURIComponent(sysSlug)}`;
-    params.set('center', itemSlug);
-    params.set('focus', itemSlug);
-    params.set('select', `layer:${layerSlug}`);
-    params.set('layer', `${layerSlug}:${itemSlug}`);
-  } else {
-    targetView = 'galaxy';
-    targetPathname = '/galaxy';
-    params.set('center', sysSlug);
-    params.set('focus', itemSlug);
-    params.set('select', `layer:${layerSlug}`);
-    params.set('layer', `${layerSlug}:${itemSlug}`);
+    targetPathname = `/discover/system/${encodeURIComponent(sysSlug)}`;
+    centerSlug = itemSlug;
   }
+
+  const params = new URLSearchParams();
+  params.set('center', centerSlug);
+  params.set('focus', itemSlug);
+  params.set('select', `layer:${layerSlug}`);
+  params.set('layer', `${layerSlug}:${itemSlug}`);
 
   const qs = params.toString().replace(/%3A/gi, ':').replace(/%2C/gi, ',');
   const href = `${targetPathname}?${qs}`;
@@ -166,16 +163,8 @@ export function resolveLayerItemTargetHref(
 }
 
 /**
- * Pure helper building the close/dismiss href that strips only the active `layer`
- * query parameter while preserving `select`, pathname, and all other parameters (DEC-R014f).
+ * Pure helper building the close/dismiss href returning cleanly to `/discover`.
  */
-export function buildLayerCloseHref(
-  currentPathname: string,
-  currentSearch: string,
-): string {
-  const params = new URLSearchParams(currentSearch);
-  params.delete('layer');
-
-  const qs = params.toString().replace(/%3A/gi, ':').replace(/%2C/gi, ',');
-  return `${currentPathname}${qs.length > 0 ? `?${qs}` : ''}`;
+export function buildLayerCloseHref(): string {
+  return '/discover';
 }

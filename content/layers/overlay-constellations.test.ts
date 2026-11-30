@@ -84,7 +84,7 @@ describe('Scientific Overlay Constellation Layers', () => {
   it('resolves active layer card overview and items for constellation layers', () => {
     const orionCard = resolveActiveLayerCard({
       layerParam: 'overlay-constellation-orion',
-      currentPathname: '/galaxy',
+      currentPathname: '/discover',
       currentSearch: '?layer=overlay-constellation-orion',
       layers: LAYER_MANIFESTS,
     });
@@ -95,11 +95,12 @@ describe('Scientific Overlay Constellation Layers', () => {
       expect(orionCard.title).toBe('Orion (The Hunter)');
       expect(orionCard.kind).toBe('scientific-overlay');
       expect(orionCard.itemCount).toBe(9);
+      expect(orionCard.closeHref).toBe('/discover');
     }
 
     const betelgeuseCard = resolveActiveLayerCard({
       layerParam: 'overlay-constellation-orion:hip-27989',
-      currentPathname: '/galaxy',
+      currentPathname: '/discover',
       currentSearch: '?layer=overlay-constellation-orion:hip-27989',
       layers: LAYER_MANIFESTS,
     });
@@ -109,6 +110,7 @@ describe('Scientific Overlay Constellation Layers', () => {
       expect(betelgeuseCard.layerId).toBe('overlay-constellation-orion');
       expect(betelgeuseCard.itemSlug).toBe('hip-27989');
       expect(betelgeuseCard.subtitle).toContain('Alpha Orionis');
+      expect(betelgeuseCard.closeHref).toBe('/discover');
     }
   });
 });

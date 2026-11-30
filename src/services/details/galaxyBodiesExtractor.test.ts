@@ -161,14 +161,14 @@ describe('galaxyBodiesExtractor', () => {
     expect(summary.systems[0]?.id).toBe('sol');
   });
 
-  it('preserves query parameters like select, center, dist on system navigation href', () => {
+  it('strips layer:* select tokens while preserving non-layer query parameters like center and dist on system navigation href', () => {
     const summary = extractGalaxyBodies({
       corpus: SAMPLE_GALAXY_CORPUS,
       currentSearch: '?select=layer:halo&center=sol&dist=20',
     });
 
     const alpha = summary.systems.find((s) => s.id === 'alpha-centauri');
-    expect(alpha?.href).toBe('/galaxy?focus=alpha-centauri&select=layer:halo&center=sol&dist=20');
+    expect(alpha?.href).toBe('/galaxy?focus=alpha-centauri&center=sol&dist=20');
   });
 
   it('extractGalaxyBodies reuses precomputed aperture directly', () => {

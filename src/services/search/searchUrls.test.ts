@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  buildLayerGalaxyHref,
+  buildLayerDiscoverHref,
   buildSearchViewHref,
   buildTagGalaxyHref,
   buildUpdatedSearchUrl,
@@ -8,22 +8,22 @@ import {
 } from './searchUrls';
 
 describe('searchUrls', () => {
-  it('builds canonical galaxy view URLs with select shortcuts', () => {
+  it('builds canonical galaxy and discover view URLs with select shortcuts', () => {
     expect(buildTagGalaxyHref('HabitableCandidate')).toBe('/galaxy?select=tag:habitable-candidate');
     expect(buildTagGalaxyHref('')).toBe('/galaxy');
 
-    expect(buildLayerGalaxyHref('canon-project-hail-mary')).toBe(
-      '/galaxy?select=layer:project-hail-mary&layer=project-hail-mary',
+    expect(buildLayerDiscoverHref('canon-project-hail-mary')).toBe(
+      '/discover?select=layer:project-hail-mary&layer=project-hail-mary',
     );
-    expect(buildLayerGalaxyHref('overlay-recent-discoveries')).toBe(
-      '/galaxy?select=layer:recent-discoveries&layer=recent-discoveries',
+    expect(buildLayerDiscoverHref('overlay-recent-discoveries')).toBe(
+      '/discover?select=layer:recent-discoveries&layer=recent-discoveries',
     );
-    expect(buildLayerGalaxyHref('layer:project-hail-mary')).toBe(
-      '/galaxy?select=layer:project-hail-mary&layer=project-hail-mary',
+    expect(buildLayerDiscoverHref('layer:project-hail-mary')).toBe(
+      '/discover?select=layer:project-hail-mary&layer=project-hail-mary',
     );
-    expect(buildLayerGalaxyHref('   ')).toBe('/galaxy');
-    expect(buildLayerGalaxyHref('---')).toBe('/galaxy');
-    expect(buildLayerGalaxyHref('')).toBe('/galaxy');
+    expect(buildLayerDiscoverHref('   ')).toBe('/discover');
+    expect(buildLayerDiscoverHref('---')).toBe('/discover');
+    expect(buildLayerDiscoverHref('')).toBe('/discover');
   });
 
   it('builds and parses search view href and parameters', () => {

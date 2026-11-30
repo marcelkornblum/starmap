@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildCenterEntityHref,
   extractUrlSceneCameraState,
+  filterNonLayerSelectValue,
 } from './detailsCamera';
 
 describe('detailsCamera', () => {
@@ -68,7 +69,7 @@ describe('detailsCamera', () => {
       );
     });
 
-    it('preserves orthogonal query params (layer, select, route, q) when currentSearch is passed', () => {
+    it('filters layer and layer:* tokens out of select while preserving route, q, and non-layer select tokens', () => {
       expect(
         buildCenterEntityHref(
           'galaxy',
@@ -77,8 +78,30 @@ describe('detailsCamera', () => {
           '?focus=vega&x=1&y=2&z=3&layer=project-hail-mary&select=layer:project-hail-mary&route=sol,tau-ceti&q=alpha',
         ),
       ).toBe(
-        '/galaxy?center=alpha-centauri&focus=alpha-centauri&layer=project-hail-mary&select=layer:project-hail-mary&route=sol,tau-ceti&q=alpha',
+        '/galaxy?center=alpha-centauri&focus=alpha-centauri&route=sol,tau-ceti&q=alpha',
       );
+
+      expect(
+        buildCenterEntityHref(
+          'galaxy',
+          'sol',
+          'alpha-centauri',
+          '?select=layer:project-hail-mary,tag:habitable-candidate&layer=project-hail-mary',
+        ),
+      ).toBe(
+        '/galaxy?center=alpha-centauri&focus=alpha-centauri&select=tag:habitable-candidate',
+      );
+    });
+  });
+
+  describe('filterNonLayerSelectValue', () => {
+    it('discards layer:* tokens and joins remaining tokens or returns null', () => {
+      expect(filterNonLayerSelectValue('layer:project-hail-mary')).toBeNull();
+      expect(filterNonLayerSelectValue('   ')).toBeNull();
+      expect(filterNonLayerSelectValue('layer:project-hail-mary,tag:habitable-candidate')).toBe(
+        'tag:habitable-candidate',
+      );
+      expect(filterNonLayerSelectValue('sol, layer:halo, tag:jwst')).toBe('sol,tag:jwst');
     });
   });
 });

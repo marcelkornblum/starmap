@@ -17,7 +17,7 @@ describe('layerCardNavigation', () => {
   };
 
   describe('resolveLayerItemTargetHref', () => {
-    it('resolves system/structure targets to GalaxyView with layer and item query params when not on that system view', () => {
+    it('resolves system/structure targets to Discover root with layer and item query params when not on that system view', () => {
       const entry: DatasetLayerEntry = {
         targetId: 'gaia-2452378776434477184',
         targetType: 'system',
@@ -28,11 +28,11 @@ describe('layerCardNavigation', () => {
       const res = resolveLayerItemTargetHref(mockLayer, entry, SAMPLE_CORPUS);
       expect(res.targetView).toBe('galaxy');
       expect(res.href).toBe(
-        '/galaxy?center=tau-ceti&focus=gaia-2452378776434477184&select=layer:recent-discoveries&layer=recent-discoveries:gaia-2452378776434477184',
+        '/discover?center=tau-ceti&focus=gaia-2452378776434477184&select=layer:recent-discoveries&layer=recent-discoveries:gaia-2452378776434477184',
       );
     });
 
-    it('resolves system targets in-place to SystemView when currentPathname matches the target system slug', () => {
+    it('resolves system targets in-place to /discover/system/<sysSlug> when currentPathname starts with /system/ or /discover/system/', () => {
       const entry: DatasetLayerEntry = {
         targetId: 'gaia-2452378776434477184',
         targetType: 'system',
@@ -40,19 +40,30 @@ describe('layerCardNavigation', () => {
         inUniverseName: 'Tau Ceti',
         text: 'Host star system',
       };
-      const res = resolveLayerItemTargetHref(
+      const resSystem = resolveLayerItemTargetHref(
         mockLayer,
         entry,
         SAMPLE_CORPUS,
         '/system/tau-ceti',
       );
-      expect(res.targetView).toBe('system');
-      expect(res.href).toBe(
-        '/system/tau-ceti?center=gaia-2452378776434477184&focus=gaia-2452378776434477184&select=layer:recent-discoveries&layer=recent-discoveries:gaia-2452378776434477184',
+      expect(resSystem.targetView).toBe('system');
+      expect(resSystem.href).toBe(
+        '/discover/system/tau-ceti?center=gaia-2452378776434477184&focus=gaia-2452378776434477184&select=layer:recent-discoveries&layer=recent-discoveries:gaia-2452378776434477184',
+      );
+
+      const resDiscoverSystem = resolveLayerItemTargetHref(
+        mockLayer,
+        entry,
+        SAMPLE_CORPUS,
+        '/discover/system/tau-ceti',
+      );
+      expect(resDiscoverSystem.targetView).toBe('system');
+      expect(resDiscoverSystem.href).toBe(
+        '/discover/system/tau-ceti?center=gaia-2452378776434477184&focus=gaia-2452378776434477184&select=layer:recent-discoveries&layer=recent-discoveries:gaia-2452378776434477184',
       );
     });
 
-    it('routes moon targets to /planet/<parentPlanetSlug> regardless of current view scale', () => {
+    it('routes moon targets to /discover/planet/<parentPlanetSlug> regardless of current view scale', () => {
       const entry: DatasetLayerEntry = {
         targetId: 'europa',
         targetType: 'moon',
@@ -61,25 +72,25 @@ describe('layerCardNavigation', () => {
         inUniverseName: 'Europa',
         text: 'Subsurface ocean world',
       };
-      const resGalaxy = resolveLayerItemTargetHref(mockLayer, entry, SAMPLE_CORPUS, '/galaxy');
+      const resGalaxy = resolveLayerItemTargetHref(mockLayer, entry, SAMPLE_CORPUS, '/discover');
       expect(resGalaxy.targetView).toBe('planet');
       expect(resGalaxy.href).toBe(
-        '/planet/jupiter?center=europa&focus=europa&select=layer:recent-discoveries&layer=recent-discoveries:europa',
+        '/discover/planet/jupiter?center=europa&focus=europa&select=layer:recent-discoveries&layer=recent-discoveries:europa',
       );
 
       const resPlanet = resolveLayerItemTargetHref(
         mockLayer,
         entry,
         SAMPLE_CORPUS,
-        '/planet/jupiter',
+        '/discover/planet/jupiter',
       );
       expect(resPlanet.targetView).toBe('planet');
       expect(resPlanet.href).toBe(
-        '/planet/jupiter?center=europa&focus=europa&select=layer:recent-discoveries&layer=recent-discoveries:europa',
+        '/discover/planet/jupiter?center=europa&focus=europa&select=layer:recent-discoveries&layer=recent-discoveries:europa',
       );
     });
 
-    it('routes planet targets to /system/<sysSlug> even when stepping from /galaxy or /planet/earth', () => {
+    it('routes planet targets to /discover/system/<sysSlug> even when stepping from /discover or /discover/planet/earth', () => {
       const entry: DatasetLayerEntry = {
         targetId: 'lhs-1140-b',
         targetType: 'planet',
@@ -87,31 +98,31 @@ describe('layerCardNavigation', () => {
         inUniverseName: 'LHS 1140 b',
         text: 'Temperate rocky super-Earth',
       };
-      const resGalaxy = resolveLayerItemTargetHref(mockLayer, entry, SAMPLE_CORPUS, '/galaxy');
+      const resGalaxy = resolveLayerItemTargetHref(mockLayer, entry, SAMPLE_CORPUS, '/discover');
       expect(resGalaxy.targetView).toBe('system');
       expect(resGalaxy.href).toBe(
-        '/system/lhs-1140?center=lhs-1140-b&focus=lhs-1140-b&select=layer:recent-discoveries&layer=recent-discoveries:lhs-1140-b',
+        '/discover/system/lhs-1140?center=lhs-1140-b&focus=lhs-1140-b&select=layer:recent-discoveries&layer=recent-discoveries:lhs-1140-b',
       );
 
-      const resPlanet = resolveLayerItemTargetHref(mockLayer, entry, SAMPLE_CORPUS, '/planet/earth');
+      const resPlanet = resolveLayerItemTargetHref(mockLayer, entry, SAMPLE_CORPUS, '/discover/planet/earth');
       expect(resPlanet.targetView).toBe('system');
       expect(resPlanet.href).toBe(
-        '/system/lhs-1140?center=lhs-1140-b&focus=lhs-1140-b&select=layer:recent-discoveries&layer=recent-discoveries:lhs-1140-b',
+        '/discover/system/lhs-1140?center=lhs-1140-b&focus=lhs-1140-b&select=layer:recent-discoveries&layer=recent-discoveries:lhs-1140-b',
       );
 
       const resSystem = resolveLayerItemTargetHref(
         mockLayer,
         entry,
         SAMPLE_CORPUS,
-        '/system/lhs-1140',
+        '/discover/system/lhs-1140',
       );
       expect(resSystem.targetView).toBe('system');
       expect(resSystem.href).toBe(
-        '/system/lhs-1140?center=lhs-1140-b&focus=lhs-1140-b&select=layer:recent-discoveries&layer=recent-discoveries:lhs-1140-b',
+        '/discover/system/lhs-1140?center=lhs-1140-b&focus=lhs-1140-b&select=layer:recent-discoveries&layer=recent-discoveries:lhs-1140-b',
       );
     });
 
-    it('routes star system targets to /galaxy when stepping from /planet/earth instead of pinning to /planet/earth', () => {
+    it('routes star system targets to /discover when stepping from /discover/planet/earth instead of pinning to /discover/planet/earth', () => {
       const entry: DatasetLayerEntry = {
         targetId: 'gaia-2452378776434477184',
         targetType: 'system',
@@ -119,14 +130,14 @@ describe('layerCardNavigation', () => {
         inUniverseName: 'Tau Ceti',
         text: 'Host star system',
       };
-      const res = resolveLayerItemTargetHref(mockLayer, entry, SAMPLE_CORPUS, '/planet/earth');
+      const res = resolveLayerItemTargetHref(mockLayer, entry, SAMPLE_CORPUS, '/discover/planet/earth');
       expect(res.targetView).toBe('galaxy');
       expect(res.href).toBe(
-        '/galaxy?center=tau-ceti&focus=gaia-2452378776434477184&select=layer:recent-discoveries&layer=recent-discoveries:gaia-2452378776434477184',
+        '/discover?center=tau-ceti&focus=gaia-2452378776434477184&select=layer:recent-discoveries&layer=recent-discoveries:gaia-2452378776434477184',
       );
     });
 
-    it('routes entries with parentBodyId distinct from systemId to /planet/<parentPlanetSlug>', () => {
+    it('routes entries with parentBodyId distinct from systemId to /discover/planet/<parentPlanetSlug>', () => {
       const entry: DatasetLayerEntry = {
         targetId: 'gateway-station',
         targetType: 'structure',
@@ -135,33 +146,17 @@ describe('layerCardNavigation', () => {
         inUniverseName: 'Gateway Station',
         text: 'Orbital station',
       };
-      const res = resolveLayerItemTargetHref(mockLayer, entry, SAMPLE_CORPUS, '/galaxy');
+      const res = resolveLayerItemTargetHref(mockLayer, entry, SAMPLE_CORPUS, '/discover');
       expect(res.targetView).toBe('planet');
       expect(res.href).toBe(
-        '/planet/earth?center=gateway-station&focus=gateway-station&select=layer:recent-discoveries&layer=recent-discoveries:gateway-station',
+        '/discover/planet/earth?center=gateway-station&focus=gateway-station&select=layer:recent-discoveries&layer=recent-discoveries:gateway-station',
       );
     });
   });
 
   describe('buildLayerCloseHref', () => {
-    it('removes only layer query param while preserving select, pathname, and other params (DEC-R014f)', () => {
-      const currentPath = '/system/lhs-1140';
-      const currentSearch =
-        '?focus=lhs-1140-b&select=tag:habitable-candidate,layer:recent-discoveries&layer=recent-discoveries:lhs-1140-b&center=sol';
-      const closeHref = buildLayerCloseHref(currentPath, currentSearch);
-      expect(closeHref).not.toContain('layer=');
-      expect(closeHref).toContain('layer:recent-discoveries');
-      expect(closeHref).toContain('focus=lhs-1140-b');
-      expect(closeHref).toContain('select=tag:habitable-candidate');
-      expect(closeHref).toContain('center=sol');
-      expect(closeHref.startsWith('/system/lhs-1140')).toBe(true);
-    });
-
-    it('preserves select when closing layer card (DEC-R014f)', () => {
-      const currentPath = '/galaxy';
-      const currentSearch = '?select=layer:recent-discoveries&layer=recent-discoveries';
-      const closeHref = buildLayerCloseHref(currentPath, currentSearch);
-      expect(closeHref).toBe('/galaxy?select=layer:recent-discoveries');
+    it('returns /discover cleanly with zero parameters', () => {
+      expect(buildLayerCloseHref()).toBe('/discover');
     });
   });
 });

@@ -6,7 +6,7 @@ import {
   toUrlSlug,
 } from '../../utils/datasetLayerSlugs';
 import type { DecodedEntityAnnotation } from '../../utils/datasetLayerTypes';
-import { buildLayerGalaxyHref } from '../search/searchUrls';
+import { buildLayerDiscoverHref } from '../search/searchUrls';
 import type {
   CanonAnnotationOrderOptions,
   FocusedCanonAnnotation,
@@ -63,6 +63,20 @@ export const sortCanonAnnotations = (
     .map((entry) => entry.annotation);
 };
 
+/**
+ * Maps an active route pathname to its canonical `/discover*` equivalent.
+ */
+export function toDiscoverPathname(currentPathname?: string): string {
+  const basePath = (currentPathname ?? '').split('?')[0]?.split('#')[0] ?? '';
+  if (basePath.startsWith('/discover')) {
+    return basePath;
+  }
+  if (basePath.startsWith('/system/') || basePath.startsWith('/planet/')) {
+    return `/discover${basePath}`;
+  }
+  return '/discover';
+}
+
 export function buildInPlaceLayerItemHref(
   layerId: string,
   targetId: string,
@@ -82,10 +96,12 @@ export function buildInPlaceLayerItemHref(
       ? currentPathname.split('?')[1]?.split('#')[0]
       : '');
   const searchParams = new URLSearchParams(searchSource);
+  searchParams.delete('q');
+  searchParams.delete('searchCategory');
   searchParams.set('select', `layer:${layerSlug}`);
   searchParams.set('layer', `${layerSlug}:${itemSlug}`);
   const qs = searchParams.toString().replace(/%3A/gi, ':').replace(/%2C/gi, ',');
-  const basePath = (currentPathname || '/galaxy').split('?')[0]?.split('#')[0] ?? '';
+  const basePath = toDiscoverPathname(currentPathname);
   return `${basePath}?${qs}`;
 }
 
@@ -109,7 +125,7 @@ const toFocusedCanonAnnotation = (
   return {
     layerId: record.layerId,
     layerTitle: record.layerTitle,
-    layerHref: buildLayerGalaxyHref(record.layerId),
+    layerHref: buildLayerDiscoverHref(record.layerId),
     href,
     kind: record.kind,
     targetId: record.targetId,
@@ -148,11 +164,13 @@ export const resolveFocusedCanonAnnotations = (
       ? currentPathname.split('?')[1]?.split('#')[0]
       : '');
   const searchParams = new URLSearchParams(searchSource);
+  searchParams.delete('q');
+  searchParams.delete('searchCategory');
   searchParams.delete('select');
   searchParams.delete('layer');
   const preservedQs = searchParams.toString().replace(/%3A/gi, ':').replace(/%2C/gi, ',');
   const preservedPrefix = preservedQs ? `${preservedQs}&` : '';
-  const basePath = (currentPathname || '/galaxy').split('?')[0]?.split('#')[0] ?? '';
+  const basePath = toDiscoverPathname(currentPathname);
 
   const hrefBuilder = (layerId: string, recordTargetId: string, name?: string): string => {
     const cleanId = recordTargetId.includes(':')

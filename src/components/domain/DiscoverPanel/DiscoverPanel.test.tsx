@@ -142,10 +142,10 @@ describe('<DiscoverPanel />', () => {
 
     const links = screen.getAllByTestId('discover-layer-link');
     expect(links[0].getAttribute('href')).toBe(
-      '/galaxy?select=layer:recent-discoveries&layer=recent-discoveries',
+      '/discover?select=layer:recent-discoveries&layer=recent-discoveries',
     );
     expect(links[2].getAttribute('href')).toBe(
-      '/galaxy?select=layer:project-hail-mary&layer=project-hail-mary',
+      '/discover?select=layer:project-hail-mary&layer=project-hail-mary',
     );
   });
 
@@ -188,7 +188,7 @@ describe('<DiscoverPanel />', () => {
     expect(onSelectLayer).toHaveBeenCalledTimes(1);
     expect(onSelectLayer).toHaveBeenCalledWith(
       'project-hail-mary',
-      '/galaxy?select=layer:project-hail-mary&layer=project-hail-mary',
+      '/discover?select=layer:project-hail-mary&layer=project-hail-mary',
     );
 
     const closeBtn = screen.getByTestId('discover-close-button');
@@ -276,7 +276,7 @@ describe('<DiscoverPanel />', () => {
     expect(onSelectLayer).toHaveBeenCalledTimes(1);
     expect(onSelectLayer).toHaveBeenCalledWith(
       'project-hail-mary',
-      '/galaxy?select=layer:project-hail-mary&layer=project-hail-mary',
+      '/discover?select=layer:project-hail-mary&layer=project-hail-mary',
     );
 
     expect(navigate).toHaveBeenCalledTimes(1);
@@ -285,8 +285,8 @@ describe('<DiscoverPanel />', () => {
       search: (prev: Record<string, unknown>) => Record<string, unknown>;
     };
     expect(navCall.to).toBe('/galaxy');
-    expect(navCall.search({ q: 'test', layer: 'recent-discoveries' })).toEqual({
-      q: 'test',
+    expect(navCall.search({ q: 'test', searchCategory: 'stars', layer: 'recent-discoveries', center: 'sol' })).toEqual({
+      center: 'sol',
       select: 'layer:project-hail-mary',
       layer: 'project-hail-mary',
     });
@@ -296,7 +296,7 @@ describe('<DiscoverPanel />', () => {
     const navigate = vi.fn();
     vi.mocked(useRouter).mockReturnValue({
       navigate,
-      state: { location: { pathname: '/galaxy', search: { layer: 'project-hail-mary' } } },
+      state: { location: { pathname: '/discover', search: { layer: 'project-hail-mary' } } },
     } as never);
     const onSelectLayer = vi.fn();
     vi.spyOn(Math, 'random').mockReturnValue(0);
@@ -317,13 +317,14 @@ describe('<DiscoverPanel />', () => {
 
     expect(onSelectLayer).toHaveBeenCalledWith(
       'recent-discoveries',
-      '/galaxy?select=layer:recent-discoveries&layer=recent-discoveries',
+      '/discover?select=layer:recent-discoveries&layer=recent-discoveries',
     );
     expect(navigate).toHaveBeenCalledTimes(1);
     const navCall = navigate.mock.calls[0]?.[0] as {
       to: string;
       search: (prev: Record<string, unknown>) => Record<string, unknown>;
     };
+    expect(navCall.to).toBe('/galaxy');
     expect(navCall.search({ layer: 'project-hail-mary' })).toEqual({
       select: 'layer:recent-discoveries',
       layer: 'recent-discoveries',

@@ -13,14 +13,14 @@ export const buildTagGalaxyHref = (tag: string): string => {
 };
 
 /**
- * Pure unit function building the URL to the Galaxy View with a layer shortcut in `?select=` and `?layer=`
- * (`/galaxy?select=layer:<shortSlug>&layer=<shortSlug>`, e.g. `/galaxy?select=layer:project-hail-mary&layer=project-hail-mary`).
+ * Pure unit function building the URL to the Discover View with a layer shortcut in `?select=` and `?layer=`
+ * (`/discover?select=layer:<shortSlug>&layer=<shortSlug>`, e.g. `/discover?select=layer:project-hail-mary&layer=project-hail-mary`).
  */
-export const buildLayerGalaxyHref = (layerId: string): string => {
+export const buildLayerDiscoverHref = (layerId: string): string => {
   const shortSlug = toCanonicalLayerSlug(layerId);
   return shortSlug
-    ? `/galaxy?select=layer:${encodeURIComponent(shortSlug)}&layer=${encodeURIComponent(shortSlug)}`
-    : '/galaxy';
+    ? `/discover?select=layer:${encodeURIComponent(shortSlug)}&layer=${encodeURIComponent(shortSlug)}`
+    : '/discover';
 };
 
 /**
