@@ -66,7 +66,8 @@ export const RootLayout: React.FC = () => {
 
   const hasRegisteredRouter = router?.state !== undefined;
   const isPersistentGalaxyRoute =
-    hasRegisteredRouter && (pathname === '/' || pathname === '/galaxy');
+    hasRegisteredRouter &&
+    (pathname === '/' || pathname === '/galaxy' || pathname === '/discover');
 
   return (
     <SpatialEntityProvider>

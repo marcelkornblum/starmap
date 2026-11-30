@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import type { ActiveLayerCardModel } from '../layerCardNavigation';
 import {
   buildSystemViewBreadcrumbs,
   buildPlanetViewBreadcrumbs,
+  buildDiscoverBreadcrumbs,
 } from './detailsBreadcrumbs';
 
 describe('detailsBreadcrumbs', () => {
@@ -19,5 +21,62 @@ describe('detailsBreadcrumbs', () => {
     expect(breadcrumbs[0]?.label).toBe('Galaxy');
     expect(breadcrumbs[1]?.label).toBe('System');
     expect(breadcrumbs[2]?.label).toBe('Earth');
+  });
+
+  describe('buildDiscoverBreadcrumbs', () => {
+    it('returns root Discover crumb when activeLayerCard is null', () => {
+      expect(buildDiscoverBreadcrumbs(null)).toEqual([{ label: 'Discover' }]);
+    });
+
+    it('returns Discover link and layer title when activeLayerCard is in overview mode', () => {
+      const overviewCard: ActiveLayerCardModel = {
+        mode: 'overview',
+        layerId: 'canon-project-hail-mary',
+        layerSlug: 'project-hail-mary',
+        title: 'Hail Mary',
+        kind: 'fictional-canon',
+        kindLabel: 'Fictional Canon',
+        description: 'Project Hail Mary canon layer.',
+        itemCount: 3,
+        startHref: '/discover/system/tau-ceti?layer=project-hail-mary:tau-ceti',
+        closeHref: '/discover',
+      };
+
+      expect(buildDiscoverBreadcrumbs(overviewCard)).toEqual([
+        { label: 'Discover', href: '/discover' },
+        { label: 'Hail Mary' },
+      ]);
+    });
+
+    it('returns Discover link, overview link, and item title when activeLayerCard is in item mode', () => {
+      const itemCard: ActiveLayerCardModel = {
+        mode: 'item',
+        layerId: 'canon-project-hail-mary',
+        layerSlug: 'project-hail-mary',
+        layerTitle: 'Hail Mary',
+        kind: 'fictional-canon',
+        kindLabel: 'Fictional Canon',
+        overviewHref: '/discover?select=layer:project-hail-mary&layer=project-hail-mary',
+        stepIndex: 1,
+        totalItems: 3,
+        itemSlug: 'tau-ceti',
+        itemTitle: 'Tau Ceti',
+        text: 'Destination star system.',
+        prevHref: '/discover?select=layer:project-hail-mary&layer=project-hail-mary',
+        prevLabel: 'Overview',
+        nextHref: '/discover/system/keid?layer=project-hail-mary:keid',
+        nextLabel: 'Next',
+        closeHref: '/discover',
+      };
+
+      expect(buildDiscoverBreadcrumbs(itemCard)).toEqual([
+        { label: 'Discover', href: '/discover' },
+        {
+          label: 'Hail Mary',
+          href: '/discover?select=layer:project-hail-mary&layer=project-hail-mary',
+        },
+        { label: 'Tau Ceti' },
+      ]);
+    });
   });
 });

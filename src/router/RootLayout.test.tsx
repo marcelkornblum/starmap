@@ -103,7 +103,7 @@ describe('<RootLayout />', () => {
     expect(handleSpaNavSpy).not.toHaveBeenCalled();
   });
 
-  it('keeps GalaxyView mounted without remounting when router transitions between / and /galaxy', async () => {
+  it('keeps GalaxyView mounted without remounting when router transitions between /, /galaxy, and /discover', async () => {
     let resolvedCallback: (() => void) | undefined;
     let routerState = {
       matches: [{ routeId: '/' }],
@@ -133,6 +133,19 @@ describe('<RootLayout />', () => {
       window.history.pushState({}, '', '/galaxy?focus=tau-ceti');
       routerState = {
         matches: [{ routeId: '/galaxy' }],
+      };
+      resolvedCallback?.();
+    });
+
+    expect(screen.getByTestId('mock-galaxy-view')).toBeInTheDocument();
+    expect(galaxyViewMountSpy).toHaveBeenCalledTimes(1);
+    expect(galaxyViewUnmountSpy).not.toHaveBeenCalled();
+
+    // Transition to /discover
+    act(() => {
+      window.history.pushState({}, '', '/discover?layer=project-hail-mary');
+      routerState = {
+        matches: [{ routeId: '/discover' }],
       };
       resolvedCallback?.();
     });

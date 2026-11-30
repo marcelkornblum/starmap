@@ -19,6 +19,10 @@ import {
 import { useCameraStore } from '../stores/useCameraStore';
 import { useUIStore } from '../stores/useUIStore';
 import type { SystemManifest, SystemSummaryNode } from '../types/astro';
+import {
+  resetLayerRuntime,
+  seedLayerRuntime,
+} from '../../tests/fixtures/layerFixtures';
 
 const SOL_FIXTURE: SystemManifest = {
   id: 'sol',
@@ -277,6 +281,82 @@ describe('usePlanetViewModel', () => {
     } finally {
       vi.mocked(useParams).mockReturnValue({});
       vi.mocked(useSearch).mockReturnValue({});
+    }
+  });
+
+  it('resolves activeLayerCard exclusively on /discover/planet/* and exits to /planet/$planetId on entity selection while preserving /discover on empty-canvas tap', async () => {
+    await seedLayerRuntime({ manifestIds: ['canon-project-hail-mary'] });
+    const navigateSpy = vi.fn().mockResolvedValue(undefined);
+    vi.mocked(useRouter).mockReturnValue({ navigate: navigateSpy } as never);
+    const store = createSpatialEntityStore();
+    try {
+      let mapHook!: ReturnType<typeof renderHook<ReturnType<typeof usePlanetViewModel>, unknown>>;
+      await act(async () => {
+        mapHook = renderHook(
+          () =>
+            usePlanetViewModel({
+              planetId: 'earth',
+              locationPathname: '/planet/earth',
+              locationSearch: '?layer=project-hail-mary',
+            }),
+          { wrapper: createWrapper(store) },
+        );
+      });
+      expect(mapHook.result.current.activeLayerCard).toBeNull();
+
+      let discoverHook!: ReturnType<typeof renderHook<ReturnType<typeof usePlanetViewModel>, unknown>>;
+      await act(async () => {
+        discoverHook = renderHook(
+          () =>
+            usePlanetViewModel({
+              planetId: 'earth',
+              locationPathname: '/discover/planet/earth',
+              locationSearch: '?layer=project-hail-mary',
+            }),
+          { wrapper: createWrapper(store) },
+        );
+      });
+      expect(discoverHook.result.current.activeLayerCard).not.toBeNull();
+      expect(discoverHook.result.current.activeLayerCard?.layerId).toBe('canon-project-hail-mary');
+
+      act(() => {
+        discoverHook.result.current.handleSelectEntity('moon');
+      });
+      expect(navigateSpy).toHaveBeenCalledTimes(1);
+      const selectCall = navigateSpy.mock.calls[0][0];
+      expect(selectCall.to).toBe('/planet/$planetId');
+      expect(selectCall.params).toEqual({ planetId: 'earth' });
+      expect(selectCall.replace).toBe(true);
+      expect(
+        selectCall.search({
+          layer: 'project-hail-mary',
+          select: 'layer:project-hail-mary,moon',
+        }),
+      ).toEqual({ focus: 'moon', select: 'moon' });
+
+      navigateSpy.mockClear();
+
+      act(() => {
+        discoverHook.result.current.handleSelectEntity(null);
+      });
+      expect(navigateSpy).toHaveBeenCalledTimes(1);
+      const clearCall = navigateSpy.mock.calls[0][0];
+      expect(clearCall.to).toBe('/discover/planet/$planetId');
+      expect(clearCall.params).toEqual({ planetId: 'earth' });
+      expect(clearCall.replace).toBe(true);
+      expect(
+        clearCall.search({
+          focus: 'moon',
+          layer: 'project-hail-mary',
+          select: 'layer:project-hail-mary',
+        }),
+      ).toEqual({
+        layer: 'project-hail-mary',
+        select: 'layer:project-hail-mary',
+      });
+    } finally {
+      vi.mocked(useRouter).mockReturnValue(undefined as never);
+      resetLayerRuntime();
     }
   });
 });

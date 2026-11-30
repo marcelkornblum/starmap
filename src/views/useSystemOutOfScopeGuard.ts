@@ -3,6 +3,7 @@ import type { DecodedDetailRecord } from '../data/detailsRepository';
 import { useOptionalRouter, type StarmapSearchParams } from '../hooks/useSpaLocation';
 import { findFocusedEntryInCorpus } from '../services/search/searchCorpusHelpers';
 import { toUrlSlug } from '../utils/datasetLayerSlugs';
+import { isDiscoverPathname } from '../utils/spatialRoute';
 import { parseCenterCoordinatesString } from '../utils/url';
 import type { CompactSearchEntry } from '../utils/compactDataTypes';
 
@@ -78,14 +79,17 @@ export function useSystemOutOfScopeGuard({
       }
     }
 
+    const isDiscover = isDiscoverPathname(router?.state?.location?.pathname ?? '');
     if (stripFocus && import.meta.env?.DEV) {
-      console.warn(`[router] Out-of-scope focus '${urlFocusSlug}' stripped on /system/${urlSystemSlug}`);
+      console.warn(
+        `[router] Out-of-scope focus '${urlFocusSlug}' stripped on ${isDiscover ? '/discover' : ''}/system/${urlSystemSlug}`,
+      );
     }
 
     if ((stripFocus || stripCenter) && router && typeof router.navigate === 'function') {
       void Promise.resolve(
         router.navigate({
-          to: '/system/$systemId',
+          to: isDiscover ? '/discover/system/$systemId' : '/system/$systemId',
           params: { systemId: urlSystemSlug },
           search: (prev: StarmapSearchParams = {}) => {
             const next: StarmapSearchParams = { ...prev };

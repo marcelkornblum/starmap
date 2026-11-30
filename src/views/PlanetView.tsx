@@ -11,6 +11,8 @@ import { Search } from '../components/domain/Search';
 import { SearchResultItem } from '../components/domain/SearchResultItem';
 import { SpatialShell } from '../components/domain/SpatialShell';
 import type { CompactSearchEntry } from '../utils/compactDataTypes';
+import { isDiscoverPathname } from '../utils/spatialRoute';
+import { buildDiscoverBreadcrumbs } from '../services/details/detailsBreadcrumbs';
 import { handleSpatialTouchPointerMissed } from './spatialTouchMiss';
 import { stripCameraSearchParams } from './stripCameraSearchParams';
 import { usePanelsReadyAfterTransition } from './usePanelsReadyAfterTransition';
@@ -50,28 +52,34 @@ export const PlanetView: React.FC<PlanetViewProps> = (props) => {
   } = usePlanetViewModel(props);
 
   const nonCameraSearch = useMemo(() => stripCameraSearchParams(search), [search]);
+  const isDiscover = isDiscoverPathname(pathname);
 
   const breadcrumbsNode = useMemo(
-    () => <Breadcrumbs items={resolvedBreadcrumbs} />,
-    [resolvedBreadcrumbs],
+    () => (
+      <Breadcrumbs
+        items={isDiscover ? buildDiscoverBreadcrumbs(activeLayerCard) : resolvedBreadcrumbs}
+      />
+    ),
+    [isDiscover, activeLayerCard, resolvedBreadcrumbs],
   );
 
   const searchNode = useMemo(
-    () => (
-      <Search.Root
-        limitPerCategory={3}
-        initialCorpus={initialCorpus}
-        locationPathname={pathname}
-        locationSearch={nonCameraSearch}
-      >
-        <Search.Panel scope="planet" />
-        <Search.Results
-          searchViewPath="/search"
-          renderItem={renderPlanetSearchResultItem}
-        />
-      </Search.Root>
-    ),
-    [initialCorpus, pathname, nonCameraSearch],
+    () =>
+      isDiscover ? undefined : (
+        <Search.Root
+          limitPerCategory={3}
+          initialCorpus={initialCorpus}
+          locationPathname={pathname}
+          locationSearch={nonCameraSearch}
+        >
+          <Search.Panel scope="planet" />
+          <Search.Results
+            searchViewPath="/search"
+            renderItem={renderPlanetSearchResultItem}
+          />
+        </Search.Root>
+      ),
+    [isDiscover, initialCorpus, pathname, nonCameraSearch],
   );
 
   const activeJourneyMethod =
@@ -107,8 +115,8 @@ export const PlanetView: React.FC<PlanetViewProps> = (props) => {
   );
 
   const layerCardNode = useMemo(
-    () => <LayerCard card={activeLayerCard} />,
-    [activeLayerCard],
+    () => (isDiscover && activeLayerCard ? <LayerCard card={activeLayerCard} /> : undefined),
+    [isDiscover, activeLayerCard],
   );
 
   const detailsPanelNode = useMemo(
@@ -148,6 +156,7 @@ export const PlanetView: React.FC<PlanetViewProps> = (props) => {
   return (
     <SpatialShell
       testId="planet-view-root"
+      activeWorkspace={isDiscover ? 'discover' : 'map'}
       canvas={canvasNode}
       breadcrumbs={breadcrumbsNode}
       minimapOrientation={minimapOrientation}

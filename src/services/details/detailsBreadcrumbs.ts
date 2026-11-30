@@ -1,8 +1,31 @@
 import { formatSlugFallbackTitle } from '../../utils/starNaming';
+import type { ActiveLayerCardModel } from '../layerCardNavigation';
 import { buildSystemDetailsHref } from './detailsNavigation';
 import type { FocusedEntityDetails } from './detailsEntityTypes';
 import type { PlanetaryBodiesSummary } from './detailsHierarchyTypes';
 import type { BreadcrumbRouteLink } from './detailsNavigationTypes';
+
+/**
+ * Builds the workspace breadcrumbs for `/discover*` routes based on the active layer card.
+ */
+export const buildDiscoverBreadcrumbs = (
+  activeLayerCard: ActiveLayerCardModel | null,
+): readonly BreadcrumbRouteLink[] => {
+  if (activeLayerCard === null) {
+    return [{ label: 'Discover' }];
+  }
+  if (activeLayerCard.mode === 'overview') {
+    return [
+      { label: 'Discover', href: '/discover' },
+      { label: activeLayerCard.title },
+    ];
+  }
+  return [
+    { label: 'Discover', href: '/discover' },
+    { label: activeLayerCard.layerTitle, href: activeLayerCard.overviewHref },
+    { label: activeLayerCard.itemTitle },
+  ];
+};
 
 export const buildSystemViewBreadcrumbs = (
   details: FocusedEntityDetails | null,

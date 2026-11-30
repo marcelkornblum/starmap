@@ -15,6 +15,7 @@ import { buildPlanetViewBreadcrumbs } from '../services/details/detailsBreadcrum
 import { extractUrlSceneCameraState } from '../services/details/detailsCamera';
 import { useParams, useSearch } from '@tanstack/react-router';
 import { toUrlSlug } from '../utils/datasetLayerSlugs';
+import { isDiscoverPathname } from '../utils/spatialRoute';
 import { useLoadedLayerManifests } from '../hooks/useLayerData';
 import { getCachedDetailRecord } from '../data/detailsRepository';
 import {
@@ -24,6 +25,7 @@ import {
 } from '../hooks/useSpaLocation';
 import { useCameraStore } from '../stores/useCameraStore';
 import { useUIStore } from '../stores/useUIStore';
+import { buildDiscoverClearFocusSearch, buildMapExitSearch } from './discoverViewHelpers';
 import {
   useResolvedPlanetDetails,
   type UseResolvedPlanetDetailsProps,
@@ -208,13 +210,14 @@ export function usePlanetViewModel(props: UseResolvedPlanetDetailsProps) {
     return { routeStops: stops, activeJourney: journey };
   }, [route, search, activeCorpus, pathname]);
 
-  const layerParam = layer ?? searchParams.get('layer');
+  const isDiscover = isDiscoverPathname(pathname);
+  const layerParam = isDiscover ? (layer ?? searchParams.get('layer')) : null;
   const layerManifestQuery = layerParam ? `?layer=${encodeURIComponent(layerParam)}` : '';
   const loadedLayers = useLoadedLayerManifests(layerManifestQuery);
   const layerCardSearch = layerParam ? search : '';
   const activeLayerCard = useMemo(
     () =>
-      layerParam
+      isDiscover && layerParam
         ? resolveActiveLayerCard({
             layerParam,
             currentPathname: pathname,
@@ -223,7 +226,7 @@ export function usePlanetViewModel(props: UseResolvedPlanetDetailsProps) {
             layers: loadedLayers,
           })
         : null,
-    [layerParam, pathname, layerCardSearch, activeCorpus, loadedLayers],
+    [isDiscover, layerParam, pathname, layerCardSearch, activeCorpus, loadedLayers],
   );
 
   const handleSelectEntity = useCallback(
@@ -236,39 +239,33 @@ export function usePlanetViewModel(props: UseResolvedPlanetDetailsProps) {
         if (useUIStore.getState().detailsDetent === 'collapsed') {
           useUIStore.getState().setDetailsDetent('peek');
         }
-        if (router && typeof router.navigate === 'function') {
-          void Promise.resolve(
-            router.navigate({
-              to: '/planet/$planetId',
-              params: { planetId: targetId },
-              search: (prev: StarmapSearchParams = {}) => ({
-                ...prev,
-                focus: id,
-              }),
-              replace: true,
-            }),
-          ).catch(() => {});
-        }
       } else {
         cam.clearCanvasFocus();
         cam.setPendingCenterSlug(null);
-        if (router && typeof router.navigate === 'function') {
-          void Promise.resolve(
-            router.navigate({
-              to: '/planet/$planetId',
-              params: { planetId: targetId },
-              search: (prev: StarmapSearchParams = {}) => {
-                const next = { ...prev };
-                delete next.focus;
-                return next;
-              },
-              replace: true,
-            }),
-          ).catch(() => {});
-        }
       }
+      if (!router || typeof router.navigate !== 'function') {
+        return;
+      }
+      const currentPathname = router.state?.location?.pathname ?? pathname;
+      const isDiscoverPath = isDiscoverPathname(currentPathname);
+      void Promise.resolve(
+        router.navigate({
+          to:
+            id !== null
+              ? '/planet/$planetId'
+              : isDiscoverPath
+                ? '/discover/planet/$planetId'
+                : '/planet/$planetId',
+          params: { planetId: targetId },
+          search: (prev: StarmapSearchParams = {}) =>
+            id !== null
+              ? buildMapExitSearch(prev, id)
+              : buildDiscoverClearFocusSearch(prev),
+          replace: true,
+        }),
+      ).catch(() => {});
     },
-    [router, targetId],
+    [router, pathname, targetId],
   );
 
   return {

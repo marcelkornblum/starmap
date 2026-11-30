@@ -198,5 +198,30 @@ describe('usePlanetOutOfScopeGuard', () => {
       const searchUpdater = navCall.search as (prev: StarmapSearchParams) => StarmapSearchParams;
       expect(searchUpdater({ focus: 'mars', center: 'jupiter', select: 'earth' })).toEqual({ select: 'earth' });
     });
+
+    it('navigates to /discover/planet/$planetId when stripping out-of-scope focus on /discover/planet/earth', () => {
+      vi.mocked(useRouter).mockReturnValue({
+        navigate: navigateSpy,
+        state: { location: { pathname: '/discover/planet/earth' } },
+      } as never);
+
+      renderHook(() =>
+        usePlanetOutOfScopeGuard({
+          urlPlanetSlug: 'earth',
+          activeCorpus: dummyCorpus,
+          urlFocusSlug: 'mars',
+          isFocusInPlanetScope: false,
+          targetPlanetId: 'earth',
+          orbitingBodyIds: ['moon'],
+          systemDetail: dummySystemDetail,
+        }),
+      );
+
+      expect(navigateSpy).toHaveBeenCalledTimes(1);
+      const navCall = navigateSpy.mock.calls[0][0];
+      expect(navCall.to).toBe('/discover/planet/$planetId');
+      expect(navCall.params).toEqual({ planetId: 'earth' });
+      expect(navCall.replace).toBe(true);
+    });
   });
 });

@@ -14,6 +14,7 @@ import { useSearch } from '@tanstack/react-router';
 import { resolveFocusedEntityFromCorpus } from '../services/search/searchSelection';
 import { prefetchEntitySelection } from '../services/details/prefetchEntitySelection';
 import { toUrlSlug } from '../utils/datasetLayerSlugs';
+import { isDiscoverPathname } from '../utils/spatialRoute';
 import { parseCenterCoordinatesString } from '../utils/url';
 import type { CompactSearchEntry } from '../utils/compactDataTypes';
 import { BoundedLruCache } from '../utils/lruCache';
@@ -22,6 +23,7 @@ import { useOptionalRouter, useSpaLocation, type StarmapSearchParams } from '../
 import { useActiveStarsStore } from '../stores/useActiveStarsStore';
 import { useCameraStore } from '../stores/useCameraStore';
 import { useUIStore } from '../stores/useUIStore';
+import { buildDiscoverClearFocusSearch, buildMapExitSearch } from './discoverViewHelpers';
 import { resolveGalaxyCenterCoordinates } from './galaxyCenterResolution';
 import { useGalaxyAperture } from './useGalaxyAperture';
 import { useGalaxyFocusAndSelection } from './useGalaxyFocusAndSelection';
@@ -271,15 +273,13 @@ export function useGalaxyViewModel({
         cam.setInFlightFocusSlug(null);
       }
       if (router && typeof router.navigate === 'function') {
-        const currentPathname = router.state?.location?.pathname;
+        const currentPathname = router.state?.location?.pathname ?? pathname;
+        const mapRoute = currentPathname === '/' ? '/' : '/galaxy';
+        const targetTo = !id && isDiscoverPathname(currentPathname) ? '/discover' : mapRoute;
         const navPromise = router.navigate({
-          to: currentPathname === '/' ? '/' : '/galaxy',
-          search: (prev: StarmapSearchParams = {}) => {
-            const next = { ...prev };
-            if (id) next.focus = id;
-            else delete next.focus;
-            return next;
-          },
+          to: targetTo,
+          search: (prev: StarmapSearchParams = {}) =>
+            id ? buildMapExitSearch(prev, id) : buildDiscoverClearFocusSearch(prev),
           replace: true,
         });
         if (navPromise && typeof navPromise.then === 'function') {
@@ -295,7 +295,7 @@ export function useGalaxyViewModel({
         cam.setInFlightFocusSlug(undefined);
       }
     },
-    [router],
+    [router, pathname],
   );
 
   return {

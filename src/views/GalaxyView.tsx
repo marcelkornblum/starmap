@@ -11,7 +11,9 @@ import { Search } from '../components/domain/Search';
 import { SearchResultItem } from '../components/domain/SearchResultItem';
 import { SpatialShell } from '../components/domain/SpatialShell';
 import type { CompactSearchEntry } from '../utils/compactDataTypes';
+import { isDiscoverPathname } from '../utils/spatialRoute';
 import { SOL_REFERENCE_TARGET } from '../config/referenceTargets';
+import { buildDiscoverBreadcrumbs } from '../services/details/detailsBreadcrumbs';
 import { prefetchEntitySelection } from '../services/details/prefetchEntitySelection';
 import { handleSpatialTouchPointerMissed } from './spatialTouchMiss';
 import { useGalaxyViewModel } from './useGalaxyViewModel';
@@ -66,9 +68,12 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
     return () => clearTimeout(t);
   }, []);
 
+  const isDiscover = isDiscoverPathname(pathname);
+
   return (
     <SpatialShell
       testId="galaxy-view-root"
+      activeWorkspace={isDiscover ? 'discover' : 'map'}
       canvas={
         <CanvasLayer
           scope="galaxy"
@@ -89,23 +94,31 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
           onTouchPointerMissed={handleSpatialTouchPointerMissed}
         />
       }
-      breadcrumbs={GALAXY_BREADCRUMBS_NODE}
+      breadcrumbs={
+        isDiscover ? (
+          <Breadcrumbs items={buildDiscoverBreadcrumbs(activeLayerCard)} />
+        ) : (
+          GALAXY_BREADCRUMBS_NODE
+        )
+      }
       minimapOrientation={minimapOrientation}
       search={
-        <Search.Root
-          limitPerCategory={3}
-          initialCorpus={initialCorpus}
-          locationPathname={pathname}
-          locationSearch={search}
-        >
-          <Search.Panel scope="galaxy" />
-          <Search.Results
-            searchViewPath="/search"
-            renderItem={renderGalaxySearchResultItem}
-          />
-        </Search.Root>
+        isDiscover ? undefined : (
+          <Search.Root
+            limitPerCategory={3}
+            initialCorpus={initialCorpus}
+            locationPathname={pathname}
+            locationSearch={search}
+          >
+            <Search.Panel scope="galaxy" />
+            <Search.Results
+              searchViewPath="/search"
+              renderItem={renderGalaxySearchResultItem}
+            />
+          </Search.Root>
+        )
       }
-      layerCard={<LayerCard card={activeLayerCard} />}
+      layerCard={isDiscover && activeLayerCard ? <LayerCard card={activeLayerCard} /> : undefined}
       detailsPanel={
         focusedDetails ? (
           <DetailsPanel

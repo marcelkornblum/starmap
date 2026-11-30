@@ -244,4 +244,27 @@ describe('useSystemOutOfScopeGuard', () => {
     }
     expect(navigateSpy).not.toHaveBeenCalled();
   });
+
+  it('navigates to /discover/system/$systemId when stripping out-of-scope focus on /discover/system/sol', () => {
+    vi.mocked(useRouter).mockReturnValue({
+      navigate: navigateSpy,
+      state: { location: { pathname: '/discover/system/sol' } },
+    } as never);
+
+    renderHook(() =>
+      useSystemOutOfScopeGuard({
+        urlSystemSlug: 'sol',
+        activeCorpus: dummyCorpus,
+        urlFocusSlug: 'alpha-centauri',
+        isFocusInThisSystem: false,
+        targetSystemId: 'sol',
+      }),
+    );
+
+    expect(navigateSpy).toHaveBeenCalledTimes(1);
+    const navCall = navigateSpy.mock.calls[0][0];
+    expect(navCall.to).toBe('/discover/system/$systemId');
+    expect(navCall.params).toEqual({ systemId: 'sol' });
+    expect(navCall.replace).toBe(true);
+  });
 });

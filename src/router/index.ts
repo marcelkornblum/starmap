@@ -180,6 +180,24 @@ export const mainPlanetRoute = createRoute({
   component: PlanetView,
 });
 
+export const mainDiscoverRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/discover',
+  component: GalaxyView,
+});
+
+export const discoverSystemRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/discover/system/$systemId',
+  component: SystemView,
+});
+
+export const discoverPlanetRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/discover/planet/$planetId',
+  component: PlanetView,
+});
+
 export const starTypesListRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/guide/star-types',
@@ -240,6 +258,9 @@ export const routeTree = rootRoute.addChildren([
   mainGalaxyRoute,
   mainSystemRoute,
   mainPlanetRoute,
+  mainDiscoverRoute,
+  discoverSystemRoute,
+  discoverPlanetRoute,
   starTypesListRoute,
   starTypeDetailRoute,
   planetTypesListRoute,

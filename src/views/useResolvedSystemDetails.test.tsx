@@ -254,4 +254,24 @@ describe('useResolvedSystemDetails', () => {
     expect(hookResult.result.current.systemContextDetails).toBe(initialContextDetails);
     expect(hookResult.result.current.focusedDetails).toBe(initialFocusedDetails);
   });
+
+  it('resolves urlSystemSlug from /discover/system/<slug> pathname fallback when systemId prop is omitted', async () => {
+    const store = createSpatialEntityStore();
+    let hookResult!: ReturnType<typeof renderHook<ReturnType<typeof useResolvedSystemDetails>, unknown>>;
+    await act(async () => {
+      hookResult = renderHook(
+        () =>
+          useResolvedSystemDetails({
+            initialCorpus: corpus,
+            locationPathname: '/discover/system/tau-ceti',
+            locationSearch: '?focus=tau-ceti-e',
+          }),
+        { wrapper: createWrapper(store) },
+      );
+    });
+
+    expect(hookResult.result.current.urlSystemSlug).toBe('tau-ceti');
+    expect(hookResult.result.current.isFocusInThisSystem).toBe(true);
+    expect(hookResult.result.current.systemContextDetails).toBeTruthy();
+  });
 });

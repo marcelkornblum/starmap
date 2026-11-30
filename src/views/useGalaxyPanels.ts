@@ -21,6 +21,7 @@ import type {
 import type { DatasetLayerManifest } from '../types/datasetLayers';
 import type { CompactSearchEntry } from '../utils/compactDataTypes';
 import { toAnnotationLookupKey } from '../utils/datasetLayerSlugs';
+import { isDiscoverPathname } from '../utils/spatialRoute';
 import { getCachedDetailRecord } from '../data/detailsRepository';
 import { useEntityAnnotations } from '../hooks/useLayerData';
 
@@ -234,16 +235,19 @@ export function useGalaxyPanels({
     return { routeStops: stops, activeJourney: journey };
   }, [route, search, activeCorpus, pathname]);
 
+  const isDiscover = isDiscoverPathname(pathname);
   const activeLayerCard = useMemo(
     () =>
-      resolveActiveLayerCard({
-        layerParam,
-        currentPathname: pathname,
-        currentSearch: search,
-        corpus: activeCorpus,
-        layers: loadedLayers,
-      }),
-    [layerParam, pathname, search, activeCorpus, loadedLayers],
+      isDiscover
+        ? resolveActiveLayerCard({
+            layerParam,
+            currentPathname: pathname,
+            currentSearch: search,
+            corpus: activeCorpus,
+            layers: loadedLayers,
+          })
+        : null,
+    [isDiscover, layerParam, pathname, search, activeCorpus, loadedLayers],
   );
 
   return {

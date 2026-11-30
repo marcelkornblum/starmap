@@ -25,6 +25,7 @@ import { resolveFocusedEntityFromCorpus } from '../services/search/searchSelecti
 import { resolveSelectedSystemsFromUrlSelect } from '../services/search/searchUrlSelectionResolvers';
 import type { CompactSearchEntry } from '../utils/compactDataTypes';
 import { toAnnotationLookupKey, toUrlSlug } from '../utils/datasetLayerSlugs';
+import { parseSpatialRouteTarget } from '../utils/spatialRoute';
 import type { DecodedEntityAnnotation } from '../utils/datasetLayerTypes';
 import { useEntityAnnotations, useLayerIndex, useLoadedLayerManifests } from '../hooks/useLayerData';
 import { useSpaLocation, type StarmapSearchParams } from '../hooks/useSpaLocation';
@@ -78,9 +79,11 @@ export function useResolvedPlanetDetails(
   const rawPlanetId = isExplicitLocation
     ? propPlanetId
     : (routeParams?.planetId ?? propPlanetId);
-  const fallbackPlanetSlug = pathname.startsWith('/planet/')
-    ? toUrlSlug(pathname.slice('/planet/'.length).split('/')[0])
-    : null;
+  const routeTarget = parseSpatialRouteTarget(pathname);
+  const fallbackPlanetSlug =
+    routeTarget?.scope === 'planet' && routeTarget.targetId
+      ? toUrlSlug(routeTarget.targetId)
+      : null;
   const urlPlanetSlug = toUrlSlug(rawPlanetId ?? '') || fallbackPlanetSlug || null;
 
   const searchParams = useMemo(() => new URLSearchParams(search), [search]);
