@@ -11,7 +11,7 @@ import { Search } from '../components/domain/Search';
 import { SearchResultItem } from '../components/domain/SearchResultItem';
 import { SpatialShell } from '../components/domain/SpatialShell';
 import type { CompactSearchEntry } from '../utils/compactDataTypes';
-import { isDiscoverPathname } from '../utils/spatialRoute';
+import { isDiscoverPathname, normalizeRoutePathname } from '../utils/spatialRoute';
 import { SOL_REFERENCE_TARGET } from '../config/referenceTargets';
 import { buildDiscoverBreadcrumbs } from '../services/details/detailsBreadcrumbs';
 import { prefetchEntitySelection } from '../services/details/prefetchEntitySelection';
@@ -96,7 +96,12 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       }
       breadcrumbs={
         isDiscover ? (
-          <Breadcrumbs items={buildDiscoverBreadcrumbs(activeLayerCard, pathname !== '/discover')} />
+          <Breadcrumbs
+            items={buildDiscoverBreadcrumbs(
+              activeLayerCard,
+              normalizeRoutePathname(pathname) !== '/discover',
+            )}
+          />
         ) : (
           GALAXY_BREADCRUMBS_NODE
         )

@@ -20,6 +20,7 @@ import {
   resetLayerRuntime,
   seedLayerRuntime,
 } from '../../tests/fixtures/layerFixtures';
+import * as detailsBreadcrumbs from '../services/details/detailsBreadcrumbs';
 
 const TAU_CETI_FIXTURE: SystemManifest = {
   id: 'gaia-2452378776434477184',
@@ -221,6 +222,30 @@ describe('<GalaxyView />', () => {
       expect(screen.getByTestId('view-breadcrumbs').textContent).toContain('Hail Mary');
     } finally {
       resetLayerRuntime();
+    }
+  });
+
+  it('renders Discover breadcrumb without an href self-link on /discover/ without ?layer=', async () => {
+    const buildBreadcrumbsSpy = vi.spyOn(detailsBreadcrumbs, 'buildDiscoverBreadcrumbs');
+    try {
+      await act(async () => {
+        render(
+          <SpatialEntityProvider>
+            <GalaxyView
+              initialCorpus={corpus}
+              locationPathname="/discover/"
+              locationSearch=""
+            />
+          </SpatialEntityProvider>,
+        );
+      });
+
+      expect(buildBreadcrumbsSpy).toHaveBeenLastCalledWith(null, false);
+      const breadcrumbs = screen.getByTestId('view-breadcrumbs');
+      expect(breadcrumbs.textContent).toBe('Discover');
+      expect(breadcrumbs.querySelector('a')).toBeNull();
+    } finally {
+      buildBreadcrumbsSpy.mockRestore();
     }
   });
 });

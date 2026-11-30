@@ -1,13 +1,14 @@
 import { filterNonLayerSelectValue } from '../../../services/details/detailsCamera';
-import { isDiscoverPathname } from '../../../utils/spatialRoute';
+import { isDiscoverPathname, normalizeRoutePathname } from '../../../utils/spatialRoute';
 import { filterSelectParamValue, serializeStarmapSearchParams } from '../../../utils/url';
 
 export function isSpatialMapPath(pathname: string): boolean {
+  const normalizedPathname = normalizeRoutePathname(pathname);
   return (
-    pathname === '/' ||
-    pathname === '/galaxy' ||
-    pathname.startsWith('/system/') ||
-    pathname.startsWith('/planet/')
+    normalizedPathname === '/' ||
+    normalizedPathname === '/galaxy' ||
+    normalizedPathname.startsWith('/system/') ||
+    normalizedPathname.startsWith('/planet/')
   );
 }
 
@@ -52,7 +53,8 @@ const DISCOVER_STRIPPED_PARAMS = new Set(['q', 'searchCategory']);
  * before persisting `lastMapHref`, preserving literal `:` and `,` separators.
  */
 export function sanitizeLastMapHref(pathname: string, rawSearch: string): string {
-  const canonicalPath = pathname === '/' ? '/galaxy' : pathname;
+  const normalizedPathname = normalizeRoutePathname(pathname);
+  const canonicalPath = normalizedPathname === '/' ? '/galaxy' : normalizedPathname;
   return sanitizeHrefSearch(canonicalPath, rawSearch, MAP_STRIPPED_PARAMS, filterNonLayerSelectValue);
 }
 
@@ -61,8 +63,9 @@ export function sanitizeLastMapHref(pathname: string, rawSearch: string): string
  * in `select`) before persisting `lastDiscoverHref`, preserving literal `:` and `,`.
  */
 export function sanitizeLastDiscoverHref(pathname: string, rawSearch: string): string {
+  const normalizedPathname = normalizeRoutePathname(pathname);
   return sanitizeHrefSearch(
-    pathname,
+    normalizedPathname,
     rawSearch,
     DISCOVER_STRIPPED_PARAMS,
     filterNonSearchSelectValue,
@@ -79,8 +82,10 @@ export interface ResolveConsoleDockConfigOptions {
   readonly locationSearch?: string;
 }
 
-const extractHrefPathname = (href: string): string | undefined =>
-  href.split('?')[0]?.split('#')[0];
+const extractHrefPathname = (href: string): string | undefined => {
+  const rawPathname = href.split('?')[0]?.split('#')[0];
+  return rawPathname ? normalizeRoutePathname(rawPathname) : undefined;
+};
 
 export function resolveConsoleDockConfig({
   mode,
@@ -97,9 +102,11 @@ export function resolveConsoleDockConfig({
   readonly guideHref: string;
   readonly suppressActiveNavigation: boolean;
 } {
-  const isDiscoverRoute = isDiscoverPathname(pathname);
-  const isMapRoute = mode === 'spatial' && isSpatialMapPath(pathname);
-  const isGuideRoute = pathname.startsWith('/guide');
+  const normalizedPathname = normalizeRoutePathname(pathname);
+  const isDiscoverRoute = isDiscoverPathname(normalizedPathname);
+  const isMapRoute = mode === 'spatial' && isSpatialMapPath(normalizedPathname);
+  const isGuideRoute =
+    normalizedPathname === '/guide' || normalizedPathname.startsWith('/guide/');
 
   const activeItem: 'map' | 'discover' | 'guide' =
     isDiscoverRoute || activeWorkspace === 'discover'
@@ -115,7 +122,7 @@ export function resolveConsoleDockConfig({
 
   let mapHref: string;
   if (isMapRoute) {
-    const canonicalPath = pathname === '/' ? '/galaxy' : pathname;
+    const canonicalPath = normalizedPathname === '/' ? '/galaxy' : normalizedPathname;
     if (locationSearch !== undefined) {
       mapHref = sanitizeLastMapHref(canonicalPath, locationSearch);
     } else {
@@ -136,12 +143,12 @@ export function resolveConsoleDockConfig({
   let discoverHref: string;
   if (isDiscoverRoute) {
     if (locationSearch !== undefined) {
-      discoverHref = sanitizeLastDiscoverHref(pathname, locationSearch);
+      discoverHref = sanitizeLastDiscoverHref(normalizedPathname, locationSearch);
     } else {
       discoverHref =
-        lastDiscoverHref && extractHrefPathname(lastDiscoverHref) === pathname
+        lastDiscoverHref && extractHrefPathname(lastDiscoverHref) === normalizedPathname
           ? lastDiscoverHref
-          : pathname;
+          : normalizedPathname;
     }
   } else {
     discoverHref = lastDiscoverHref || '/discover';
@@ -151,8 +158,8 @@ export function resolveConsoleDockConfig({
   if (isGuideRoute) {
     const trimmedSearch = locationSearch?.trim() ?? '';
     guideHref = trimmedSearch
-      ? `${pathname}${trimmedSearch.startsWith('?') ? trimmedSearch : `?${trimmedSearch}`}`
-      : pathname;
+      ? `${normalizedPathname}${trimmedSearch.startsWith('?') ? trimmedSearch : `?${trimmedSearch}`}`
+      : normalizedPathname;
   }
 
   return {

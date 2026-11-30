@@ -3,10 +3,20 @@ import {
   getPendingSpatialRouteTarget,
   isDiscoverPathname,
   isSpatialRoutePathname,
+  normalizeRoutePathname,
   parseSpatialRouteTarget,
   setPendingSpatialNavigationHref,
   subscribePendingSpatialRoute,
 } from './spatialRoute';
+
+describe('normalizeRoutePathname', () => {
+  it('strips trailing slashes while preserving root slash', () => {
+    expect(normalizeRoutePathname('/')).toBe('/');
+    expect(normalizeRoutePathname('/galaxy/')).toBe('/galaxy');
+    expect(normalizeRoutePathname('/discover///')).toBe('/discover');
+    expect(normalizeRoutePathname('/system/sol/')).toBe('/system/sol');
+  });
+});
 
 describe('isDiscoverPathname', () => {
   it('returns true for discover routes, ignoring trailing slashes, queries, and hashes', () => {

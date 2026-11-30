@@ -11,7 +11,7 @@ import { Search } from '../components/domain/Search';
 import { SearchResultItem } from '../components/domain/SearchResultItem';
 import { SpatialShell } from '../components/domain/SpatialShell';
 import type { CompactSearchEntry } from '../utils/compactDataTypes';
-import { isDiscoverPathname } from '../utils/spatialRoute';
+import { isDiscoverPathname, normalizeRoutePathname } from '../utils/spatialRoute';
 import { buildDiscoverBreadcrumbs } from '../services/details/detailsBreadcrumbs';
 import { handleSpatialTouchPointerMissed } from './spatialTouchMiss';
 import { stripCameraSearchParams } from './stripCameraSearchParams';
@@ -59,7 +59,10 @@ export const PlanetView: React.FC<PlanetViewProps> = (props) => {
       <Breadcrumbs
         items={
           isDiscover
-            ? buildDiscoverBreadcrumbs(activeLayerCard, pathname !== '/discover')
+            ? buildDiscoverBreadcrumbs(
+                activeLayerCard,
+                normalizeRoutePathname(pathname) !== '/discover',
+              )
             : resolvedBreadcrumbs
         }
       />

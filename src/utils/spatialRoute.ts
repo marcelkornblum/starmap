@@ -39,6 +39,13 @@ function parseScopeAndSlug(
 }
 
 /**
+ * Normalises a route pathname by stripping trailing slashes while preserving `'/'`.
+ */
+export function normalizeRoutePathname(pathname: string): string {
+  return pathname.replace(/\/+$/, '') || '/';
+}
+
+/**
  * Returns `true` when `pathname` belongs to the `/discover` workspace route
  * (any pathname whose first non-empty segment after stripping query strings
  * and hash fragments is `'discover'`).

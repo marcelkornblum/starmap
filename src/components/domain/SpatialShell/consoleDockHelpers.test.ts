@@ -10,7 +10,9 @@ describe('consoleDockHelpers - isSpatialMapPath', () => {
   it('returns true only for root and map scale routes', () => {
     expect(isSpatialMapPath('/')).toBe(true);
     expect(isSpatialMapPath('/galaxy')).toBe(true);
+    expect(isSpatialMapPath('/galaxy/')).toBe(true);
     expect(isSpatialMapPath('/system/sol')).toBe(true);
+    expect(isSpatialMapPath('/system/sol/')).toBe(true);
     expect(isSpatialMapPath('/planet/earth')).toBe(true);
   });
 
@@ -30,6 +32,35 @@ describe('consoleDockHelpers - resolveConsoleDockConfig', () => {
         mode: 'spatial',
         lastMapHref: '/galaxy',
         pathname: '/galaxy',
+      }),
+    ).toEqual({
+      activeItem: 'map',
+      mapHref: '/galaxy',
+      discoverHref: '/discover',
+      guideHref: '/guide/star-types',
+      suppressActiveNavigation: true,
+    });
+
+    expect(
+      resolveConsoleDockConfig({
+        mode: 'spatial',
+        lastMapHref: '/galaxy',
+        pathname: '/galaxy/',
+        locationSearch: '?focus=sol&layer=foo',
+      }),
+    ).toEqual({
+      activeItem: 'map',
+      mapHref: '/galaxy?focus=sol',
+      discoverHref: '/discover',
+      guideHref: '/guide/star-types',
+      suppressActiveNavigation: true,
+    });
+
+    expect(
+      resolveConsoleDockConfig({
+        mode: 'spatial',
+        lastMapHref: '/galaxy',
+        pathname: '/galaxy/',
       }),
     ).toEqual({
       activeItem: 'map',
@@ -178,6 +209,37 @@ describe('consoleDockHelpers - resolveConsoleDockConfig', () => {
       guideHref: '/guide/star-types',
       suppressActiveNavigation: true,
     });
+
+    expect(
+      resolveConsoleDockConfig({
+        mode: 'spatial',
+        lastMapHref: '/galaxy',
+        lastDiscoverHref: '/discover',
+        pathname: '/discover/',
+        locationSearch: '?layer=project-hail-mary',
+      }),
+    ).toEqual({
+      activeItem: 'discover',
+      mapHref: '/galaxy',
+      discoverHref: '/discover?layer=project-hail-mary',
+      guideHref: '/guide/star-types',
+      suppressActiveNavigation: true,
+    });
+
+    expect(
+      resolveConsoleDockConfig({
+        mode: 'spatial',
+        lastMapHref: '/galaxy',
+        lastDiscoverHref: '/discover',
+        pathname: '/discover/',
+      }),
+    ).toEqual({
+      activeItem: 'discover',
+      mapHref: '/galaxy',
+      discoverHref: '/discover',
+      guideHref: '/guide/star-types',
+      suppressActiveNavigation: true,
+    });
   });
 
   it('resolves guide paths preserving guideHref with normalised locationSearch and suppressing active navigation', () => {
@@ -210,6 +272,21 @@ describe('consoleDockHelpers - resolveConsoleDockConfig', () => {
       mapHref: '/system/alpha?focus=alpha-b',
       discoverHref: '/discover/planet/earth',
       guideHref: '/guide/star-types?focus=sol',
+      suppressActiveNavigation: true,
+    });
+
+    expect(
+      resolveConsoleDockConfig({
+        mode: 'document',
+        companionMapHref: '/galaxy?focus=sol',
+        lastMapHref: '/galaxy',
+        pathname: '/guide/star-types/',
+      }),
+    ).toEqual({
+      activeItem: 'guide',
+      mapHref: '/galaxy?focus=sol',
+      discoverHref: '/discover',
+      guideHref: '/guide/star-types',
       suppressActiveNavigation: true,
     });
   });
@@ -265,6 +342,9 @@ describe('consoleDockHelpers - sanitizeLastMapHref & sanitizeLastDiscoverHref', 
     ).toBe('/galaxy');
 
     expect(sanitizeLastMapHref('/planet/mars', '')).toBe('/planet/mars');
+
+    expect(sanitizeLastMapHref('/galaxy/', '?focus=sol')).toBe('/galaxy?focus=sol');
+    expect(sanitizeLastMapHref('/system/sol/', '?focus=earth')).toBe('/system/sol?focus=earth');
   });
 
   it('sanitizeLastDiscoverHref strips q, searchCategory, and search select tokens while preserving layer and literal separators', () => {
@@ -280,5 +360,9 @@ describe('consoleDockHelpers - sanitizeLastMapHref & sanitizeLastDiscoverHref', 
     ).toBe('/discover');
 
     expect(sanitizeLastDiscoverHref('/discover', '')).toBe('/discover');
+
+    expect(
+      sanitizeLastDiscoverHref('/discover/', '?layer=project-hail-mary'),
+    ).toBe('/discover?layer=project-hail-mary');
   });
 });

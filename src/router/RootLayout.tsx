@@ -8,7 +8,7 @@ import { ThemeTokenBridge } from '../components/canvas/ThemeTokenBridge';
 import { SpatialEntityProvider } from '../components/canvas/entity/SpatialEntityProvider';
 import { handleSpaNavigation } from '../hooks/spaNavigation';
 import { useOptionalRouter, useSpaLocation } from '../hooks/useSpaLocation';
-import { parseSpatialRouteTarget } from '../utils/spatialRoute';
+import { normalizeRoutePathname, parseSpatialRouteTarget } from '../utils/spatialRoute';
 
 const LazyGalaxyView = lazy(() =>
   import('../views/GalaxyView').then((m) => ({ default: m.GalaxyView })),
@@ -65,7 +65,7 @@ export const RootLayout: React.FC = () => {
   );
 
   const hasRegisteredRouter = router?.state !== undefined;
-  const normalizedPathname = pathname === '/' ? '/' : pathname.replace(/\/+$/, '') || '/';
+  const normalizedPathname = normalizeRoutePathname(pathname);
   const isPersistentGalaxyRoute =
     hasRegisteredRouter &&
     (normalizedPathname === '/' ||
