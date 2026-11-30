@@ -8,6 +8,7 @@ vi.mock('@tanstack/react-router', () => ({
   useSearch: vi.fn(() => ({})),
   useRouter: vi.fn(() => undefined),
 }));
+import { useRouter } from '@tanstack/react-router';
 import * as THREE from 'three';
 import { SpatialEntityProvider } from '../src/components/canvas/entity/SpatialEntityProvider';
 import { createSpatialEntityStore } from '../src/components/canvas/entity/SpatialEntityStore';
@@ -315,6 +316,83 @@ describe('Journey 3: Explorer Flow - Multi-Entity Selection & Astrometry Tags', 
     ).toEqual(['Tau Ceti']);
     expect(screen.getByTestId('details-panel')).toBeInTheDocument();
     gal2!.unmount();
+  });
+
+  it('mounts DiscoverPanel on /discover, LayerCard with breadcrumbs on /discover?layer=, and omits LayerCard on /galaxy?layer=', async () => {
+    const store = createSpatialEntityStore();
+    const mockRouterAt = (pathname: string, searchStr: string): void => {
+      vi.mocked(useRouter).mockReturnValue({
+        state: { location: { pathname, searchStr } },
+        subscribe: vi.fn(() => () => {}),
+      } as never);
+    };
+
+    try {
+      // 1. /discover with empty search mounts discover-panel, renders Discover in breadcrumbs, and omits search-panel
+      mockRouterAt('/discover', '');
+      let d1: ReturnType<typeof render>;
+      await act(async () => {
+        d1 = render(
+          createElement(
+            SpatialEntityProvider,
+            { store },
+            createElement(GalaxyView, {
+              initialCorpus: SAMPLE_CORPUS,
+              locationPathname: '/discover',
+              locationSearch: '',
+            }),
+          ),
+        );
+      });
+      expect(screen.getByTestId('discover-panel')).toBeInTheDocument();
+      expect(screen.getByTestId('view-breadcrumbs').textContent).toContain('Discover');
+      expect(screen.queryByTestId('search-panel')).toBeNull();
+      d1!.unmount();
+
+      // 2. /discover with active layer renders layer-card, Discover + Hail Mary in breadcrumbs, and hides discover-panel
+      mockRouterAt('/discover', '?select=layer:project-hail-mary&layer=project-hail-mary');
+      let d2: ReturnType<typeof render>;
+      await act(async () => {
+        d2 = render(
+          createElement(
+            SpatialEntityProvider,
+            { store },
+            createElement(GalaxyView, {
+              initialCorpus: SAMPLE_CORPUS,
+              locationPathname: '/discover',
+              locationSearch: '?select=layer:project-hail-mary&layer=project-hail-mary',
+            }),
+          ),
+        );
+      });
+      expect(screen.getByTestId('layer-card')).toBeInTheDocument();
+      const breadcrumbsText = screen.getByTestId('view-breadcrumbs').textContent ?? '';
+      expect(breadcrumbsText).toContain('Discover');
+      expect(breadcrumbsText).toContain('Hail Mary');
+      expect(screen.queryByTestId('discover-panel')).toBeNull();
+      d2!.unmount();
+
+      // 3. /galaxy with ?layer= does not render layer-card
+      mockRouterAt('/galaxy', '?layer=project-hail-mary');
+      let g1: ReturnType<typeof render>;
+      await act(async () => {
+        g1 = render(
+          createElement(
+            SpatialEntityProvider,
+            { store },
+            createElement(GalaxyView, {
+              initialCorpus: SAMPLE_CORPUS,
+              locationPathname: '/galaxy',
+              locationSearch: '?layer=project-hail-mary',
+            }),
+          ),
+        );
+      });
+      expect(screen.queryByTestId('layer-card')).toBeNull();
+      g1!.unmount();
+    } finally {
+      vi.mocked(useRouter).mockReturnValue(undefined as never);
+    }
   });
 });
 

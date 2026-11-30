@@ -23,8 +23,13 @@ test.describe('URL Contract E2E Suite (AUD-009, DEC-R014a–DEC-R014l)', () => {
         /^(tau-ceti|gaia-2452378776434477184)$/,
       );
 
-      // 3. /galaxy?select=layer:project-hail-mary&layer=project-hail-mary opens LayerCard in overview mode
+      // 3. /galaxy?select=layer:project-hail-mary&layer=project-hail-mary omits LayerCard (LayerCard is exclusive to /discover*)
       await page.goto('/galaxy?select=layer:project-hail-mary&layer=project-hail-mary');
+      await expect(page.getByTestId('galaxy-view-root')).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByTestId('layer-card')).not.toBeVisible();
+
+      // 4. /discover?select=layer:project-hail-mary&layer=project-hail-mary opens LayerCard in overview mode
+      await page.goto('/discover?select=layer:project-hail-mary&layer=project-hail-mary');
       const layerCard = page.getByTestId('layer-card');
       await expect(layerCard).toBeVisible({ timeout: 15_000 });
       await expect(layerCard).toHaveAttribute('data-card-mode', 'overview');
@@ -205,10 +210,10 @@ test.describe('URL Contract E2E Suite (AUD-009, DEC-R014a–DEC-R014l)', () => {
     );
 
     test(
-      'AUD-091 (DEC-R014f): ?layer=<slug> without ?select=layer:<slug> opens LayerCard without implicitly selecting layer entities',
+      'AUD-091 (DEC-R014f): ?layer=<slug> without ?select=layer:<slug> on /discover opens LayerCard without implicitly selecting layer entities',
       async ({ page }) => {
         // ?layer= controls only the layer card; 3D selection comes only from select
-        await page.goto('/galaxy?layer=project-hail-mary');
+        await page.goto('/discover?layer=project-hail-mary');
         await expect(page.getByTestId('layer-card')).toBeVisible();
 
         // Implicit select=layer: is NOT injected into URL
@@ -220,19 +225,21 @@ test.describe('URL Contract E2E Suite (AUD-009, DEC-R014a–DEC-R014l)', () => {
         ).toHaveCount(0);
 
         // Explicit ?select=layer:project-hail-mary explicitly selects layer entities
-        await page.goto('/galaxy?select=layer:project-hail-mary&layer=project-hail-mary');
+        await page.goto('/discover?select=layer:project-hail-mary&layer=project-hail-mary');
         await expect(page.getByTestId('layer-card')).toBeVisible();
         await expect(page).toHaveURL(/[?&]select=layer:project-hail-mary/);
         await expect(
           page.locator('[data-testid="minimap-marker-role"]:has-text("selected")'),
         ).not.toHaveCount(0);
 
-        // Closing the layer card removes only ?layer=
+        // Closing the layer card returns to /discover with DiscoverPanel visible and layer/select params cleared
         const closeButton = page.getByTestId('layer-card-close');
         await closeButton.click();
+        await expect(page).toHaveURL(/\/discover$/);
         await expect(page.getByTestId('layer-card')).not.toBeVisible();
+        await expect(page.getByTestId('discover-panel')).toBeVisible();
         await expect(page).not.toHaveURL(/[?&]layer=/);
-        await expect(page).toHaveURL(/[?&]select=layer:project-hail-mary/);
+        await expect(page).not.toHaveURL(/[?&]select=layer:project-hail-mary/);
       },
     );
 
