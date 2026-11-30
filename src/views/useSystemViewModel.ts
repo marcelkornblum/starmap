@@ -150,7 +150,7 @@ export function useSystemViewModel(props: UseResolvedSystemDetailsProps) {
             id !== null
               ? buildMapExitSearch(prev, id)
               : buildDiscoverClearFocusSearch(prev),
-          replace: true,
+          replace: !(id !== null && isDiscoverPath),
         }),
       ).catch(() => {});
     },
@@ -203,6 +203,7 @@ export function useSystemViewModel(props: UseResolvedSystemDetailsProps) {
     center,
     targetSystemId,
     systemDetail,
+    pathname,
   });
 
   const [epochMs] = useState(() => Math.floor(Date.now() / 60_000) * 60_000);

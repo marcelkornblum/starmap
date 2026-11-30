@@ -326,7 +326,7 @@ describe('usePlanetViewModel', () => {
       const selectCall = navigateSpy.mock.calls[0][0];
       expect(selectCall.to).toBe('/planet/$planetId');
       expect(selectCall.params).toEqual({ planetId: 'earth' });
-      expect(selectCall.replace).toBe(true);
+      expect(selectCall.replace).toBe(false);
       expect(
         selectCall.search({
           layer: 'project-hail-mary',

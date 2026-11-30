@@ -65,9 +65,12 @@ export const RootLayout: React.FC = () => {
   );
 
   const hasRegisteredRouter = router?.state !== undefined;
+  const normalizedPathname = pathname === '/' ? '/' : pathname.replace(/\/+$/, '') || '/';
   const isPersistentGalaxyRoute =
     hasRegisteredRouter &&
-    (pathname === '/' || pathname === '/galaxy' || pathname === '/discover');
+    (normalizedPathname === '/' ||
+      normalizedPathname === '/galaxy' ||
+      normalizedPathname === '/discover');
 
   return (
     <SpatialEntityProvider>

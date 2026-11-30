@@ -96,7 +96,7 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       }
       breadcrumbs={
         isDiscover ? (
-          <Breadcrumbs items={buildDiscoverBreadcrumbs(activeLayerCard)} />
+          <Breadcrumbs items={buildDiscoverBreadcrumbs(activeLayerCard, pathname !== '/discover')} />
         ) : (
           GALAXY_BREADCRUMBS_NODE
         )

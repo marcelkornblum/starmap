@@ -7,6 +7,7 @@ export interface ConsoleDockProps {
   readonly mapHref?: string;
   readonly discoverHref?: string;
   readonly guideHref?: string;
+  readonly suppressActiveNavigation?: boolean;
   readonly onNavigateItem?: (item: 'map' | 'discover' | 'guide') => void;
 }
 
@@ -69,6 +70,7 @@ export const ConsoleDock = React.memo(function ConsoleDock({
   mapHref = '/galaxy',
   discoverHref = '/discover',
   guideHref = '/guide/star-types',
+  suppressActiveNavigation = true,
   onNavigateItem,
 }: ConsoleDockProps): ReactNode {
   const isMapActive = activeItem === 'map';
@@ -76,10 +78,13 @@ export const ConsoleDock = React.memo(function ConsoleDock({
   const isGuideActive = activeItem === 'guide';
 
   const handleNavClick = (item: 'map' | 'discover' | 'guide') =>
-    onNavigateItem
+    onNavigateItem || (suppressActiveNavigation && item === activeItem)
       ? (e: React.MouseEvent<HTMLElement>) => {
           if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
-            onNavigateItem(item);
+            onNavigateItem?.(item);
+            if (suppressActiveNavigation && item === activeItem) {
+              e.preventDefault();
+            }
           }
         }
       : undefined;

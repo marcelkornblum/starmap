@@ -285,8 +285,16 @@ describe('<DiscoverPanel />', () => {
       search: (prev: Record<string, unknown>) => Record<string, unknown>;
     };
     expect(navCall.to).toBe('/discover');
-    expect(navCall.search({ q: 'test', searchCategory: 'stars', layer: 'recent-discoveries', center: 'sol' })).toEqual({
-      center: 'sol',
+    expect(
+      navCall.search({
+        q: 'test',
+        searchCategory: 'stars',
+        layer: 'recent-discoveries',
+        center: 'sol',
+        focus: 'tau-ceti',
+        route: 'sol,tau-ceti',
+      }),
+    ).toEqual({
       select: 'layer:project-hail-mary',
       layer: 'project-hail-mary',
     });

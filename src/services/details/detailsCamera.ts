@@ -1,5 +1,9 @@
 import { toUrlSlug } from '../../utils/datasetLayerSlugs';
-import { parseCenterCoordinatesString } from '../../utils/url';
+import {
+  filterSelectParamValue,
+  parseCenterCoordinatesString,
+  serializeStarmapSearchParams,
+} from '../../utils/url';
 import type { SceneCameraUrlState } from './detailsNavigationTypes';
 
 const CENTER_HREF_PRESERVED_PARAMS = new Set(['select', 'route', 'q']);
@@ -9,13 +13,8 @@ const CONTEXT_PRESERVED_PARAMS = ['q', 'searchCategory', 'select', 'layer', 'rou
  * Filters out `layer:*` tokens from a comma-separated `?select=` parameter value,
  * returning the remaining tokens joined by commas or `null` when none remain.
  */
-export const filterNonLayerSelectValue = (rawSelect: string): string | null => {
-  const kept = rawSelect
-    .split(',')
-    .map((token) => token.trim())
-    .filter((token) => token.length > 0 && !token.startsWith('layer:'));
-  return kept.length > 0 ? kept.join(',') : null;
-};
+export const filterNonLayerSelectValue = (rawSelect: string): string | null =>
+  filterSelectParamValue(rawSelect, (token) => !token.startsWith('layer:'));
 
 export const buildPreservedContextSearch = (searchParams: URLSearchParams): string => {
   const out = new URLSearchParams();
@@ -26,7 +25,7 @@ export const buildPreservedContextSearch = (searchParams: URLSearchParams): stri
       }
     }
   }
-  const qs = out.toString();
+  const qs = serializeStarmapSearchParams(out);
   return qs ? `?${qs}` : '';
 };
 
@@ -75,7 +74,7 @@ export const buildCenterEntityHref = (
     }
   }
 
-  const qs = outParams.toString().replace(/%3A/gi, ':').replace(/%2C/gi, ',');
+  const qs = serializeStarmapSearchParams(outParams);
   return `${basePath}?${qs}`;
 };
 

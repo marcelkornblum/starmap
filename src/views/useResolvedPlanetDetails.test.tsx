@@ -285,5 +285,6 @@ describe('useResolvedPlanetDetails', () => {
 
     expect(hookResult.result.current.urlPlanetSlug).toBe('earth');
     expect(hookResult.result.current.focusedDetails).toBeTruthy();
+    expect(Array.isArray(hookResult.result.current.loadedLayers)).toBe(true);
   });
 });

@@ -36,6 +36,8 @@ describe('searchUrlSelection', () => {
     expect(extractUrlLayerId('?layer=recent-discoveries', LAYER_INDEX_ENTRIES)).toBe(
       'overlay-recent-discoveries',
     );
+    expect(extractUrlLayerId('?layer=nonexistent', LAYER_INDEX_ENTRIES)).toBe('nonexistent');
+    expect(extractUrlLayerId('?layer=project-hail-mary', [])).toBe('project-hail-mary');
     expect(extractUrlLayerId('?select=sol', LAYER_INDEX_ENTRIES)).toBeNull();
   });
 

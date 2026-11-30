@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, act, fireEvent } from '@testing-library/react';
+import { createEvent, render, screen, act, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { useRouter } from '@tanstack/react-router';
 import { SpatialShell } from './SpatialShell';
@@ -150,16 +150,22 @@ describe('SpatialShell Domain Component', () => {
       render(<SpatialShell />);
 
       expect(useUIStore.getState().lastMapHref).toBe('/system/alpha?focus=beta&select=beta');
-      expect(screen.getByTestId('console-dock-map')).toHaveAttribute('data-active', 'true');
-      expect(screen.getByTestId('console-dock-map')).toHaveAttribute('href', '/galaxy');
+      const mapLink = screen.getByTestId('console-dock-map');
+      expect(mapLink).toHaveAttribute('data-active', 'true');
+      expect(mapLink).toHaveAttribute('href', '/system/alpha?focus=beta&select=beta');
       expect(screen.getByTestId('console-dock-discover')).toHaveAttribute(
         'href',
         '/discover/system/tau-ceti?focus=tau-ceti-e',
       );
       expect(screen.getByTestId('console-dock-guide')).toHaveAttribute('href', '/guide/star-types');
+
+      const mapClick = createEvent.click(mapLink, { button: 0 });
+      fireEvent(mapLink, mapClick);
+      expect(mapClick.defaultPrevented).toBe(true);
+      expect(mockRouter.navigate).not.toHaveBeenCalled();
     });
 
-    it('renders DiscoverPanel top-anchored on /discover without ?layer=, omits close button, hides floatingLeft details/preview, and targets /discover on repeat tap', () => {
+    it('renders DiscoverPanel top-anchored on /discover without ?layer=, omits close button, hides floatingLeft details/preview, and suppresses active Discover navigation', () => {
       act(() => {
         useUIStore.getState().setLastMapHref('/system/alpha?focus=beta');
         useUIStore.getState().setActiveDrawer('bodies');
@@ -203,16 +209,22 @@ describe('SpatialShell Domain Component', () => {
       const discoverLink = screen.getByTestId('console-dock-discover');
       expect(discoverLink).toHaveAttribute('data-active', 'true');
       expect(discoverLink).toHaveAttribute('aria-current', 'page');
-      expect(discoverLink).toHaveAttribute('href', '/discover');
+      expect(discoverLink).toHaveAttribute(
+        'href',
+        '/discover/system/tau-ceti?select=tau-ceti-e&focus=tau-ceti-e',
+      );
 
       expect(screen.getByTestId('console-dock-map')).toHaveAttribute(
         'href',
         '/system/alpha?focus=beta',
       );
 
-      // Navigating via ConsoleDock closes open Bodies drawer
+      // Clicking active ConsoleDock tab closes open Bodies drawer without navigating
       expect(screen.getByTestId('spatial-shell-root')).toHaveAttribute('data-bodies-drawer-open', 'true');
-      fireEvent.click(discoverLink);
+      const discoverClick = createEvent.click(discoverLink, { button: 0 });
+      fireEvent(discoverLink, discoverClick);
+      expect(discoverClick.defaultPrevented).toBe(true);
+      expect(mockRouter.navigate).not.toHaveBeenCalled();
       expect(useUIStore.getState().activeDrawer).toBeNull();
       expect(screen.getByTestId('spatial-shell-root')).toHaveAttribute('data-bodies-drawer-open', 'false');
     });
@@ -220,6 +232,19 @@ describe('SpatialShell Domain Component', () => {
     it('hides DiscoverPanel and renders floatingLeft detailsPanel when ?layer= is active on /discover', () => {
       act(() => {
         useUIStore.getState().setDetailsOpen(true);
+        useLayerStore.setState({
+          index: [
+            ...useLayerStore.getState().index,
+            {
+              layerId: 'canon-project-hail-mary',
+              title: 'Hail Mary',
+              kind: 'fictional-canon',
+              description: 'Project Hail Mary canon layer.',
+              entryCount: 3,
+              path: '/data/overlays/layers/canon-project-hail-mary.json',
+            },
+          ],
+        });
       });
       const mockRouter = {
         state: {
@@ -243,7 +268,64 @@ describe('SpatialShell Domain Component', () => {
       expect(document.querySelector('[data-spatial-region="discover"]')).toBeNull();
       expect(screen.getByTestId('slot-details')).toBeInTheDocument();
       expect(screen.getByTestId('console-dock-discover')).toHaveAttribute('data-active', 'true');
-      expect(screen.getByTestId('console-dock-discover')).toHaveAttribute('href', '/discover');
+      expect(screen.getByTestId('console-dock-discover')).toHaveAttribute(
+        'href',
+        '/discover?layer=project-hail-mary&select=layer:project-hail-mary',
+      );
+    });
+
+    it('falls back to DiscoverPanel when ?layer= references an unknown layer after layerIndex has loaded', () => {
+      act(() => {
+        useUIStore.getState().setDetailsOpen(true);
+      });
+      const mockRouter = {
+        state: {
+          location: {
+            pathname: '/discover',
+            searchStr: '?layer=nonexistent',
+          },
+        },
+        navigate: vi.fn(),
+        subscribe: vi.fn(() => () => {}),
+      };
+      vi.mocked(useRouter).mockReturnValue(mockRouter as never);
+
+      render(
+        <SpatialShell
+          detailsPanel={<div data-testid="slot-details">Details Slot</div>}
+        />,
+      );
+
+      expect(screen.getByTestId('discover-panel')).toBeInTheDocument();
+      expect(document.querySelector('[data-spatial-region="discover"]')).not.toBeNull();
+      expect(screen.queryByTestId('slot-details')).toBeNull();
+    });
+
+    it('does not flash DiscoverPanel when ?layer= is present while layerIndex is still loading (empty)', () => {
+      act(() => {
+        useUIStore.getState().setDetailsOpen(true);
+        useLayerStore.setState({ index: [] });
+      });
+      const mockRouter = {
+        state: {
+          location: {
+            pathname: '/discover',
+            searchStr: '?layer=project-hail-mary',
+          },
+        },
+        navigate: vi.fn(),
+        subscribe: vi.fn(() => () => {}),
+      };
+      vi.mocked(useRouter).mockReturnValue(mockRouter as never);
+
+      render(
+        <SpatialShell
+          detailsPanel={<div data-testid="slot-details">Details Slot</div>}
+        />,
+      );
+
+      expect(screen.queryByTestId('discover-panel')).toBeNull();
+      expect(screen.getByTestId('slot-details')).toBeInTheDocument();
     });
 
     it('highlights active layer in DiscoverPanel on /discover?select=layer:<slug> when ?layer= is absent', () => {
@@ -344,6 +426,36 @@ describe('SpatialShell Domain Component', () => {
       expect(screen.getByTestId('console-dock-guide')).toHaveAttribute('data-active', 'true');
       expect(screen.getByTestId('console-dock-map')).toHaveAttribute('href', '/system/cygnus-a');
       expect(screen.getByTestId('console-dock-discover')).toHaveAttribute('href', '/discover');
+    });
+
+    it('allows clicking active console-dock-map on /search to exit via mockRouter.navigate to lastMapHref', () => {
+      act(() => {
+        useUIStore.getState().setLastMapHref('/system/alpha?focus=beta');
+      });
+      const mockRouter = {
+        state: {
+          location: {
+            pathname: '/search',
+            searchStr: '?q=alpha',
+          },
+        },
+        navigate: vi.fn(),
+        subscribe: vi.fn(() => () => {}),
+      };
+      vi.mocked(useRouter).mockReturnValue(mockRouter as never);
+
+      render(
+        <SpatialShell mode="document" activeWorkspace="map">
+          <div>Search Results</div>
+        </SpatialShell>,
+      );
+
+      const mapLink = screen.getByTestId('console-dock-map');
+      expect(mapLink).toHaveAttribute('data-active', 'true');
+      expect(mapLink).toHaveAttribute('href', '/system/alpha?focus=beta');
+
+      fireEvent.click(mapLink, { button: 0 });
+      expect(mockRouter.navigate).toHaveBeenCalledWith({ href: '/system/alpha?focus=beta' });
     });
   });
 

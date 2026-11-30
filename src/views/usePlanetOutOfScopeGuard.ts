@@ -14,6 +14,7 @@ export interface UsePlanetOutOfScopeGuardParams {
   readonly targetPlanetId: string;
   readonly orbitingBodyIds: readonly string[];
   readonly systemDetail?: DecodedDetailRecord;
+  readonly pathname?: string;
 }
 
 export function checkIsFocusInPlanetScope(
@@ -70,6 +71,7 @@ export function usePlanetOutOfScopeGuard({
   targetPlanetId,
   orbitingBodyIds,
   systemDetail,
+  pathname,
 }: UsePlanetOutOfScopeGuardParams): void {
   const router = useOptionalRouter();
 
@@ -92,7 +94,7 @@ export function usePlanetOutOfScopeGuard({
       }
     }
 
-    const isDiscover = isDiscoverPathname(router?.state?.location?.pathname ?? '');
+    const isDiscover = isDiscoverPathname(pathname ?? router?.state?.location?.pathname ?? '');
     if (stripFocus && import.meta.env?.DEV) {
       console.warn(
         `[router] Out-of-scope focus '${urlFocusSlug}' stripped on ${isDiscover ? '/discover' : ''}/planet/${urlPlanetSlug}`,
@@ -127,6 +129,7 @@ export function usePlanetOutOfScopeGuard({
     targetPlanetId,
     orbitingBodyIds,
     systemDetail,
+    pathname,
     router,
   ]);
 }

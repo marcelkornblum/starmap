@@ -10,9 +10,12 @@ import type { BreadcrumbRouteLink } from './detailsNavigationTypes';
  */
 export const buildDiscoverBreadcrumbs = (
   activeLayerCard: ActiveLayerCardModel | null,
+  linkRootWhenEmpty = false,
 ): readonly BreadcrumbRouteLink[] => {
   if (activeLayerCard === null) {
-    return [{ label: 'Discover' }];
+    return linkRootWhenEmpty
+      ? [{ label: 'Discover', href: '/discover' }]
+      : [{ label: 'Discover' }];
   }
   if (activeLayerCard.mode === 'overview') {
     return [

@@ -13,7 +13,7 @@ This document records the canonical inventory of screens, URL paths, information
 | :--- | :--- | :--- |
 | **Target Acquisition & Travel Planning** | Locate target star, inspect intrinsic system summary, benchmark travel times, enter system, inspect planet | `/galaxy`, `/system/$systemId`, `/planet/$planetId` |
 | **Candidate Hunting & Territory Mapping** | Set spatial anchor, filter by radius & habitability intent, sync 2D candidate list ↔ 3D starfield, plot multi-leg route | `/galaxy?select=...&route=...` |
-| **Serendipitous Discovery** | Trigger curated on-ramp prompt, view narrative hook & tags, step through tour waypoints, expand or enter system | `/galaxy?layer=...`, `/system/$systemId?layer=...` |
+| **Serendipitous Discovery** | Browse curated layers, view overview and stop narrative hooks, step through tour waypoints, and inspect or enter target worlds | `/discover`, `/discover/system/$systemId`, `/discover/planet/$planetId` (`?layer=...`) |
 | **Classification Deep-Dive** | Deep-link to classifications, inspect parameter ranges & Relative Parameter Comparator against anchors, browse Category Index | `/guide/star-types/*`, `/guide/planet-types/*`, `/guide/metrics/*`, `/guide/hazards/*` |
 | **Intra-System Logistics & Orbital Timing** | Select departure/arrival bodies in system, compare Hohmann vs Torchship transfers, inspect synodic windows | `/system/$systemId?route=...` |
 
@@ -24,31 +24,38 @@ This document records the canonical inventory of screens, URL paths, information
 ### 2.0 Global Navigation & URL Grammar (All Views)
 
 #### Top-of-View Breadcrumbs (`<Breadcrumbs />`, `src/components/domain/Breadcrumbs/`)
-- Rendered at the top of the viewport representing the **spatial View and Route Hierarchy**:
+- Rendered at the top of the viewport to represent the **spatial View and Route Hierarchy**:
   - Galaxy View (`/`, `/galaxy`): `Galaxy`
   - Search View (`/search`): `Galaxy > Search`
   - System View (`/system/$systemId`): `Galaxy > <System Name>`
   - Planet View (`/planet/$planetId`): `Galaxy > <System Name> > <Planet Name>`
+  - Discover Browser (`/discover` without `?layer=`): `Discover`
+  - Discover Layer Overview (`/discover*` with `?layer=<layerSlug>`): `Discover > <Layer Title>` (links back to `/discover`)
+  - Discover Layer Stop (`/discover*` with `?layer=<layerSlug>:<itemSlug>`): `Discover > <Layer Title> > <Stop Title>` (links back to `/discover` and layer overview)
   - Guide Views (`/guide/*`): `Guide > <Category>` (or `Guide > <Category> > <Item>`)
-- Includes a persistent companion link: links to `/guide/star-types` (`Guide`) from map views, and to `/galaxy` (`Map`) from guide views.
+
+#### Primary Workspace Navigation (`<ConsoleDock />`, `src/components/domain/ConsoleDock/`)
+- Persistent three-tab dock (`Map · Discover · Guide`; `console-dock-map`, `console-dock-discover`, `console-dock-guide`) rendered in `<SpatialShell />` across spatial and document views.
+- **Workspace Memory (`lastMapHref` / `lastDiscoverHref`):** `useUIStore` records sanitised return URLs per workspace (`lastMapHref` defaults to `/galaxy` with `?layer=` and `select=layer:*` stripped; `lastDiscoverHref` defaults to `/discover` with `?q=`, `?searchCategory=`, and `select=search` stripped). Activating `Map` from `Discover` or `Guide` restores `lastMapHref`; activating `Discover` from `Map` or `Guide` restores `lastDiscoverHref`; activating `Guide` opens `/guide/star-types`.
+- **Idempotent Active-Tab Behaviour:** Clicking an active tab inside its native route family (`Discover` on `/discover*`, spatial `Map` on `/`, `/galaxy`, `/system/*`, `/planet/*`, or `Guide` on `/guide/*`) preserves the current sanitised URL on the anchor `href` (for modified or context-menu tab opening) and suppresses SPA navigation on unmodified primary clicks (whilst closing an open mobile `Bodies` drawer). On `/search`, `Map` targets `lastMapHref` without suppression so clicking `Map` exits `/search`.
 
 #### Orthogonal URL Parameter Grammar (`src/router/index.ts`)
-- **`?focus=<entityId>`:** Single focused entity (populates `<DetailsPanel>` and `<PreviewPanel>`). Visiting `/system/$systemId` or `/planet/$planetId` without `?focus=` enters with `focusedId === null`, keeping secondary telemetry visible while hiding the singular details panel.
+- **`?focus=<entityId>`:** Single focused entity (populates `<DetailsPanel>` and `<PreviewPanel>`). Visiting `/system/$systemId` or `/planet/$planetId` without `?focus=` enters with `focusedId === null`, which keeps secondary telemetry visible whilst hiding the singular details panel.
 - **`?select=<token1>,<token2>,...`:** Comma-separated selection tokens preserved across navigation:
   - Plain entity/system slug: `sol`, `tau-ceti`, `keid`
   - Tag shortcut: `tag:<tagSlug>` (e.g. `?select=tag:habitable-candidate`, `?select=tag:exoplanet-host`)
   - Layer shortcut: `layer:<layerSlug>` (e.g. `?select=layer:project-hail-mary`, `?select=layer:trappist-1-consortium`)
-- **`?layer=<layerSlug>` or `?layer=<layerSlug>:<itemSlug>`:** Curated layer overview or active item waypoint walkthrough.
+- **`?layer=<layerSlug>` or `?layer=<layerSlug>:<itemSlug>`:** Curated layer overview or active item waypoint walkthrough inside `/discover*` routes (`/discover`, `/discover/system/$systemId`, `/discover/planet/$planetId`).
 - **`?route=<stop1>,<stop2>[:<mode>],...`:** Interstellar or intra-system route stops with optional embedded propulsion/transfer profile identifiers (e.g. `?route=sol:torchship-1g,tau-ceti` or `?route=earth:hohmann,mars`).
 - **`?center=<entityId>` (or `?x=&y=&z=`):** Spatial camera reference centre.
 - **`?az=&el=&dist=` (or `?zoom=`):** Spatial camera orientation and scale.
-- **Composability:** Cleanly composable, e.g. `/galaxy?select=layer:project-hail-mary&focus=tau-ceti&center=tau-ceti`.
+- **Composability:** Parameters combine orthogonally per workspace (for example, `/discover?select=layer:project-hail-mary&layer=project-hail-mary` or `/discover/system/tau-ceti?center=tau-ceti&focus=tau-ceti&select=layer:project-hail-mary&layer=project-hail-mary:tau-ceti`).
 
 ---
 
 ### 2.1 Galaxy View (`/`, `/galaxy`, `src/views/GalaxyView`)
 
-- **Component Boundary:** Composed inside `<SpatialShell testId="galaxy-view-root">` coordinating:
+- **Component Boundary:** Composed inside `<SpatialShell testId="galaxy-view-root">` (Map routes `/`, `/galaxy`, `/system/$systemId`, and `/planet/$planetId` never mount `<DiscoverPanel />` or `<LayerCard />`):
   - `<CanvasLayer scope="galaxy" />`: 3D starfield, coordinate grid, and route chords.
   - `<Breadcrumbs />`: Route hierarchy trail.
   - `<Search.Root limitPerCategory={3}>`:
@@ -57,11 +64,9 @@ This document records the canonical inventory of screens, URL paths, information
       - Search Input (`<Search.Input />` composing Tier 1 `<Input type="search" />`): Reactively updates search results and synchronises `?q=`.
       - Clear Button (`<Button data-testid="search-clear-button">`): Clears query and resets URL.
       - Submit Button (`<Button type="submit" data-testid="search-submit-button">`): Executes immediate search submission on the single-line input row.
-      - Category Filter (`<Search.CategoryFilterSelect />` composing Tier 1 `<Select>`): Filters by `all`, `stars`, `planets`, `structures`, `minor-bodies`, `layers`, synchronising `?searchCategory=`.
-  - `<DiscoverPanel />` (toggled via `ConsoleDock` `Discover`):
-    - Groups curated layers into *Scientific Highlights*, *Fictional Universes*, and *Saved Collections* with text filtering and a `Random Layer` action (`<Button data-testid="discover-random-layer-button">`) that navigates to `/galaxy?select=layer:<layerSlug>&layer=<layerSlug>`.
+      - Category Filter (`<Search.CategoryFilterSelect />` composing Tier 1 `<Select>`): Filters by `all`, `stars`, `planets`, `structures`, `minor-bodies`, `layers`, and synchronises `?searchCategory=`.
     - `<Search.Results searchViewPath="/search" />`:
-      - Truncated to 3 items per category with deep-link `<a href="/search?q=...">View all search results</a>` and category headers linking to `/search?q=...&searchCategory=<cat>`.
+      - Truncated to 3 items per category with deep-link `<a href="/search?q=...">View all search results</a>` and category headers that link to `/search?q=...&searchCategory=<cat>`.
       - Domain rows rendered via `<SearchResultItem />`.
   - `<Minimap orientation={minimapOrientation} />`: Galactic plane reference slot, coordinates `[x, y, z] pc`, heliocentric distance `d`, and active marker pips.
   - `<ControlBar scope="galaxy" />`:
@@ -71,8 +76,8 @@ This document records the canonical inventory of screens, URL paths, information
     - Layer toggles (`<Toggle>` Orbits, Grid, Labels).
     - Keyboard shortcut chips (`<Kbd>`).
   - `<DetailsPanel details={focusedDetails} />` (rendered when `?focus=` is active):
-    - Multi-detent container (`peek`, `partial`, `full`) rendering physical parameters, spectral classification, planet composition census, environmental hazards, and astrometry.
-    - CTAs: `<Button>` Details, `<Button>` Centre, `<Button>` Directions.
+    - Multi-detent container (`peek`, `partial`, `full`) that renders physical parameters, spectral classification, planet composition census, environmental hazards, and astrometry.
+    - CTAs: `<Button data-testid="details-button-system-details">` (`Zoom to`), `<Button data-testid="details-button-center">` (`Centre on map` or `Centred on map`), and globally disabled `<Button data-testid="details-button-directions" disabled>` (`Directions`).
   - `<DirectionsPanel journey={activeJourney} />` (rendered when `?route=` has $\ge 2$ stops):
     - Stage 1: Transfer options list with summary durations.
     - Stage 2: Detailed flight telemetry (`Proper Time`, `Coordinate Time`, `Lorentz Factor γ`, `Δv`, `Comms Delay`).
@@ -140,24 +145,35 @@ Dedicated educational and scientific reference views sharing persistent navigati
 
 - **Shared `<DetentSheet>` Primitive (`src/components/interface/surfaces/DetentSheet/`):**
   - Manages vertical sheet detents (`peek`, `partial`, `full`) shared across `<DetailsPanel>` and `<DirectionsPanel>`.
-- **Triggering Directions:**
-  - Clicking `Directions` (`<Button data-testid="details-button-directions">`) preserves the active path and appends `?route=sol,<target>` (galaxy scope) or `?route=earth,<target>` (system/planet scope).
+- **Directions Control State (`details-button-directions`):**
+  - `<DetailsPanel>` renders `Directions` (`<Button data-testid="details-button-directions" disabled>`) globally disabled across all views pending the future routing initiative; direct `?route=` URL contracts and `<DirectionsPanel>` remain active.
 - **Embedded Route Modes:**
   - Selected propulsion or transfer mode IDs are embedded on route stops (e.g. `?route=sol:torchship-1g,tau-ceti`).
-- **3D Trajectory Visualization (`<JourneyChord />`):**
-  - Rendered in `<CanvasLayer />` when route legs are active, showing 3D transit lines, elevation drop projections, and waypoint callouts.
+- **3D Trajectory Visualisation (`<JourneyChord />`):**
+  - Rendered in `<CanvasLayer />` when route legs are active to show 3D transit lines, elevation drop projections, and waypoint callouts.
 
 ---
 
-### 2.7 Curated Layer Exploration (`?layer=`, `<LayerCard />`)
+### 2.7 Discover Workspace & Curated Layer Exploration (`/discover`, `/discover/system/$systemId`, `/discover/planet/$planetId`)
 
-- **Non-Blocking Layer Card (`src/components/domain/LayerCard/`):**
-  - Floats above the 3D canvas on `GalaxyView`, `SystemView`, and `PlanetView` when `?layer=` is present:
-  - **Overview Mode (`?layer=<layerSlug>`):** Displays layer title, badge, description, item count, source citation, and Start CTA (`<Button data-testid="layer-card-start">` linking to waypoint 1).
-  - **Item Mode (`?layer=<layerSlug>:<itemSlug>`):** Displays waypoint counter (`1 of N`), item title, narrative hook, thematic tag chips, and Prev / Next navigation buttons.
-- **Orbit-Context View Targeting (`src/services/details/detailsNavigation.ts`):**
-  - Resolves layer waypoints and search results to their canonical orbit-context view:
-    - Systems / Structures $\rightarrow$ `/galaxy?focus=<slug>` (or `/system/<slug>` when already focused)
+- **Scale-Mirrored Routes & Persistent 3D Canvas (`src/router/RootLayout.tsx`, `src/utils/spatialRoute.ts`):**
+  - `/discover`, `/discover/system/$systemId`, and `/discover/planet/$planetId` share the persistent 3D WebGL `<Canvas>` with `Map` routes (`/`, `/galaxy`, `/system/$systemId`, `/planet/$planetId`).
+  - `/discover*` omits Map `<Search />` and renders workspace breadcrumbs (`Discover`, `Discover > <Layer Title>`, or `Discover > <Layer Title> > <Stop Title>`).
+- **Discover Layer Browser (`<DiscoverPanel />`, `src/components/domain/DiscoverPanel/`):**
+  - Mounted on `/discover` when `?layer=` is absent (without a modal `×` close button); suppresses `<DetailsPanel />` and `<PreviewPanel />` whilst keeping `<Minimap />` and `<BodiesPanel />` active.
+  - Groups curated layers into *Scientific Highlights* (`discover-scientific-group`), *Fictional Universes* (`discover-canon-group`), and *Saved Collections* (`discover-custom-group`) with a text filter (`discover-filter-input`) and a `Random Layer` action (`<Button data-testid="discover-random-layer-button">`) that navigates to `/discover?select=layer:<layerSlug>&layer=<layerSlug>`.
+- **Active Layer Card (`<LayerCard />`, `src/components/domain/LayerCard/`):**
+  - Mounted exclusively inside `/discover*` routes when `?layer=` is active (hides `<DiscoverPanel />` and renders alongside `<DetailsPanel />` when `?focus=` is set, `<BodiesPanel />`, and `<Minimap />`):
+  - **Overview Mode (`?layer=<layerSlug>`):** Displays kind badge, close control (`layer-card-close`), layer title, optional subtitle, description, entry count, optional external source link, and Start CTA (`<Button data-testid="layer-card-start">` linking to waypoint 1).
+  - **Item Mode (`?layer=<layerSlug>:<itemSlug>`):** Displays overview back-link (`layer-card-overview-link`), step counter (`1 of N`), close control (`layer-card-close`), item title, optional subtitle, narrative hook, optional observational confidence indicator, and Prev / Next navigation buttons (`layer-card-prev`, `layer-card-next`).
+  - Closing `<LayerCard />` (`data-testid="layer-card-close"`) navigates to `/discover` (`?layer=` and `layer:*` cleared) to reopen `<DiscoverPanel />`.
+- **Exit-to-Map Entity Interactions (`src/views/discoverViewHelpers.ts`):**
+  - Selecting a 3D celestial body (`id !== null`), clicking a `<BodiesPanel />` row, or activating `Zoom to` (`details-button-system-details`) or `Centre on map` (`details-button-center`) while on `/discover*` navigates to the matching `Map` route (`/galaxy`, `/system/$systemId`, or `/planet/$planetId`) with `?layer=` and `layer:*` tokens stripped from `select`.
+  - Empty-canvas taps (`id === null`) clear `?focus=` and remain on the active `/discover*` route with `?layer=` and `select=layer:*` preserved.
+- **Orbit-Context View Targeting (`src/services/details/detailsNavigation.ts`, `src/services/layerCardNavigation.ts`):**
+  - Search-triggered celestial bodies route to `Map` views:
+    - Systems / Structures $\rightarrow$ `/galaxy?focus=<slug>` (or `/system/<slug>` when already in that system)
     - Stars / Planets / Belts / Minor Bodies $\rightarrow$ `/system/<systemSlug>?focus=<slug>`
     - Moons $\rightarrow$ `/planet/<parentSlug>?focus=<moonSlug>`
-    - Parent Layer manifests $\rightarrow$ `/galaxy?select=layer:<layerSlug>&layer=<layerSlug>`
+  - Parent Layer manifests target `/discover?select=layer:<layerSlug>&layer=<layerSlug>`.
+  - Layer tour waypoints target `/discover`, `/discover/system/<systemSlug>`, or `/discover/planet/<parentSlug>` with `?center=`, `?focus=`, `?select=layer:<layerSlug>`, and `?layer=<layerSlug>:<itemSlug>`.

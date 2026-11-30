@@ -124,16 +124,10 @@ export const DiscoverPanel = React.memo(function DiscoverPanel({
     if (router?.state && typeof router.navigate === 'function') {
       void router.navigate({
         to: '/discover',
-        search: (prev) => {
-          const nextSearch: StarmapSearchParams = {
-            ...prev,
-            select: `layer:${parsedNext.layerSlug}`,
-            layer: parsedNext.layerSlug,
-          };
-          delete nextSearch.q;
-          delete nextSearch.searchCategory;
-          return nextSearch;
-        },
+        search: (): StarmapSearchParams => ({
+          select: `layer:${parsedNext.layerSlug}`,
+          layer: parsedNext.layerSlug,
+        }),
       });
     }
   };

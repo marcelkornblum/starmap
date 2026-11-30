@@ -1,18 +1,9 @@
 import { useCallback, useEffect, useMemo } from 'react';
-import {
-  useSpatialEntityStore,
-  useSpatialEntityStoreApi,
-} from '../components/canvas/entity/SpatialEntityContext';
+import { useSpatialEntityStore, useSpatialEntityStoreApi } from '../components/canvas/entity/SpatialEntityContext';
 import type { SpatialEntityDefinition } from '../types/spatial';
-import {
-  EARTH_REFERENCE_TARGET,
-  SOL_REFERENCE_TARGET,
-} from '../config/referenceTargets';
+import { EARTH_REFERENCE_TARGET, SOL_REFERENCE_TARGET } from '../config/referenceTargets';
 import type { DecodedDetailRecord } from '../data/detailsRepository';
-import {
-  escalateSearchBackgroundWarmup,
-  scheduleSearchBackgroundWarmup,
-} from '../data/searchBackgroundWarmup';
+import { escalateSearchBackgroundWarmup, scheduleSearchBackgroundWarmup } from '../data/searchBackgroundWarmup';
 import { useEntityDetails } from '../hooks/useEntityDetails';
 import { useSystemData } from '../hooks/useSystemData';
 import { useSearchCorpus } from '../hooks/useSearchCorpus';
@@ -26,6 +17,7 @@ import { resolveSelectedSystemsFromUrlSelect } from '../services/search/searchUr
 import type { CompactSearchEntry } from '../utils/compactDataTypes';
 import { toAnnotationLookupKey, toUrlSlug } from '../utils/datasetLayerSlugs';
 import { parseSpatialRouteTarget } from '../utils/spatialRoute';
+import type { DatasetLayerManifest } from '../types/datasetLayers';
 import type { DecodedEntityAnnotation } from '../utils/datasetLayerTypes';
 import { useEntityAnnotations, useLayerIndex, useLoadedLayerManifests } from '../hooks/useLayerData';
 import { useSpaLocation, type StarmapSearchParams } from '../hooks/useSpaLocation';
@@ -49,6 +41,7 @@ export interface ResolvedPlanetDetailsResult {
   readonly selectedEntityIds: readonly string[];
   readonly selectedEntities: readonly SpatialEntityDefinition[];
   readonly activeCorpus: readonly CompactSearchEntry[];
+  readonly loadedLayers: readonly DatasetLayerManifest[];
   readonly urlPlanetSlug: string | null;
   readonly hasExplicitFocus: boolean;
   readonly focusedEntity: SpatialEntityDefinition | null;
@@ -248,12 +241,7 @@ export function useResolvedPlanetDetails(
   const selectedEntities =
     storeSelected.length > 0
       ? storeSelected
-      : resolveSelectedSystemsFromUrlSelect(
-          selectQuery,
-          activeCorpus,
-          layerIndex,
-          loadedLayers,
-        );
+      : resolveSelectedSystemsFromUrlSelect(selectQuery, activeCorpus, layerIndex, loadedLayers);
   const urlExplicitSelectSlugs = useMemo(() => {
     return (selectParam ?? searchParams.get('select') ?? '')
       .split(',')
@@ -278,21 +266,12 @@ export function useResolvedPlanetDetails(
     targetPlanetId,
     orbitingBodyIds,
     systemDetail,
+    pathname,
   });
 
   return {
-    focusedDetails,
-    systemContextDetails,
-    planetEntityDetail,
-    systemDetail,
-    focusedDetail,
-    detailsVersion,
-    canonRecords,
-    selectedEntityIds,
-    selectedEntities,
-    activeCorpus,
-    urlPlanetSlug,
-    hasExplicitFocus,
-    focusedEntity,
+    focusedDetails, systemContextDetails, planetEntityDetail, systemDetail, focusedDetail,
+    detailsVersion, canonRecords, selectedEntityIds, selectedEntities, activeCorpus,
+    loadedLayers, urlPlanetSlug, hasExplicitFocus, focusedEntity,
   };
 }

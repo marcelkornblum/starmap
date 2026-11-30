@@ -64,6 +64,11 @@ test.describe('Journey 3: The Casual Explorer Flow (Serendipitous Discovery)', (
     });
     await expect(discoverToggle).toHaveAttribute('data-active', 'true');
 
+    // Tapping active Discover while inside /discover* is an idempotent no-op
+    await discoverToggle.click();
+    await expect(page).toHaveURL(/\/discover(?:\/(?:system|planet)\/[^?]+)?\?.*layer=[^&]+:[^&]+/);
+    await expect(layerCardItem.getByTestId('layer-card-step')).toHaveText(/2\s*of\s*\d+/i);
+
     // 7. Closes layer card and returns to /discover with DiscoverPanel visible again
     const closeLayerCardLink = layerCardItem.getByTestId('layer-card-close');
     await expect(closeLayerCardLink).toBeVisible();

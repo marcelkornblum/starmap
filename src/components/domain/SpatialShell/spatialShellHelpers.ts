@@ -1,8 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useKeyboardShortcuts } from '../../../hooks/useKeyboardShortcuts';
-import { filterNonLayerSelectValue } from '../../../services/details/detailsCamera';
 import { useUIStore } from '../../../stores/useUIStore';
-import { isDiscoverPathname } from '../../../utils/spatialRoute';
 
 export function useSpatialKeyboardShortcuts(enabled: boolean): void {
   const options = useMemo(() => ({ enabled }), [enabled]);
@@ -99,128 +97,6 @@ export function useIsWideViewport(): boolean {
   }, []);
 
   return isWide;
-}
-
-export function isSpatialMapPath(pathname: string): boolean {
-  return (
-    pathname === '/' ||
-    pathname === '/galaxy' ||
-    pathname.startsWith('/system/') ||
-    pathname.startsWith('/planet/')
-  );
-}
-
-function filterNonSearchSelectValue(rawSelect: string): string | null {
-  const kept = rawSelect
-    .split(',')
-    .map((token) => token.trim())
-    .filter((token) => token.length > 0 && token.toLowerCase() !== 'search');
-  return kept.length > 0 ? kept.join(',') : null;
-}
-
-function sanitizeHrefSearch(
-  pathname: string,
-  rawSearch: string,
-  stripKeys: ReadonlySet<string>,
-  filterSelect: (rawSelect: string) => string | null,
-): string {
-  const cleanSearch = rawSearch.startsWith('?') ? rawSearch.slice(1) : rawSearch;
-  if (!cleanSearch) {
-    return pathname;
-  }
-  const inParams = new URLSearchParams(cleanSearch);
-  const outParams = new URLSearchParams();
-  for (const [key, val] of inParams.entries()) {
-    if (stripKeys.has(key) || val.length === 0) {
-      continue;
-    }
-    if (key === 'select') {
-      const filtered = filterSelect(val);
-      if (filtered !== null) {
-        outParams.append('select', filtered);
-      }
-    } else {
-      outParams.append(key, val);
-    }
-  }
-  const qs = outParams.toString().replace(/%3A/gi, ':').replace(/%2C/gi, ',');
-  return qs ? `${pathname}?${qs}` : pathname;
-}
-
-const MAP_STRIPPED_PARAMS = new Set(['layer']);
-const DISCOVER_STRIPPED_PARAMS = new Set(['q', 'searchCategory']);
-
-/**
- * Strips layer-specific query state (`layer` and `layer:*` tokens in `select`)
- * before persisting `lastMapHref`, preserving literal `:` and `,` separators.
- */
-export function sanitizeLastMapHref(pathname: string, rawSearch: string): string {
-  return sanitizeHrefSearch(pathname, rawSearch, MAP_STRIPPED_PARAMS, filterNonLayerSelectValue);
-}
-
-/**
- * Strips ephemeral search query state (`q`, `searchCategory`, and `'search'` tokens
- * in `select`) before persisting `lastDiscoverHref`, preserving literal `:` and `,`.
- */
-export function sanitizeLastDiscoverHref(pathname: string, rawSearch: string): string {
-  return sanitizeHrefSearch(
-    pathname,
-    rawSearch,
-    DISCOVER_STRIPPED_PARAMS,
-    filterNonSearchSelectValue,
-  );
-}
-
-export interface ResolveConsoleDockConfigOptions {
-  readonly mode: 'spatial' | 'document';
-  readonly activeWorkspace?: 'map' | 'discover' | 'guide';
-  readonly companionMapHref?: string;
-  readonly lastMapHref: string;
-  readonly lastDiscoverHref?: string;
-  readonly pathname: string;
-}
-
-export function resolveConsoleDockConfig({
-  mode,
-  activeWorkspace,
-  companionMapHref,
-  lastMapHref,
-  lastDiscoverHref,
-  pathname,
-}: ResolveConsoleDockConfigOptions): {
-  readonly activeItem: 'map' | 'discover' | 'guide';
-  readonly mapHref: string;
-  readonly discoverHref: string;
-  readonly guideHref: string;
-} {
-  const isDiscoverActive = isDiscoverPathname(pathname) || activeWorkspace === 'discover';
-
-  const activeItem: 'map' | 'discover' | 'guide' = isDiscoverActive
-    ? 'discover'
-    : (activeWorkspace ?? (mode === 'document' && pathname.startsWith('/guide') ? 'guide' : 'map'));
-
-  let mapHref: string;
-  if (activeItem === 'guide') {
-    mapHref =
-      lastMapHref && lastMapHref !== '/galaxy'
-        ? lastMapHref
-        : (companionMapHref ?? lastMapHref ?? '/galaxy');
-  } else if (activeItem === 'discover') {
-    mapHref = lastMapHref || '/galaxy';
-  } else {
-    mapHref = mode === 'document' ? lastMapHref || '/galaxy' : '/galaxy';
-  }
-
-  // Tapping Discover while inside /discover* navigates back to the root browser.
-  const discoverHref =
-    activeItem === 'discover' ? '/discover' : lastDiscoverHref || '/discover';
-
-  return {
-    activeItem,
-    mapHref,
-    discoverHref,
-    guideHref: '/guide/star-types',
-  };
 }
 
 export function shouldCloseBodiesDrawerOnClick(

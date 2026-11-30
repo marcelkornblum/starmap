@@ -7,15 +7,24 @@ import { useSpaLocation } from '../../../hooks/useSpaLocation';
 import type { MinimapOrientationSummary } from '../../../services/details/detailsNavigationTypes';
 import { extractUrlLayerId } from '../../../services/search/searchUrlSelection';
 import { useUIStore } from '../../../stores/useUIStore';
+import { findCanonLayerById } from '../../../utils/datasetLayerSlugs';
 import { isDiscoverPathname } from '../../../utils/spatialRoute';
+import { parseLayerQueryParam } from '../../../utils/url';
 import { ConsoleDock } from '../ConsoleDock';
 import { DiscoverPanel } from '../DiscoverPanel';
 import { VisorScalePill } from '../VisorScalePill';
 import { BodiesOrbitalIcon, SpatialShellBodiesDrawer } from './spatialShellBodiesDrawer';
 import {
-  isSpatialMapPath, resolveConsoleDockConfig, resolvePrimaryPanelsMeta,
-  sanitizeLastDiscoverHref, sanitizeLastMapHref,
-  useIsWideViewport, useSpatialKeyboardShortcuts, useSpatialShellBodiesDrawerState,
+  isSpatialMapPath,
+  resolveConsoleDockConfig,
+  sanitizeLastDiscoverHref,
+  sanitizeLastMapHref,
+} from './consoleDockHelpers';
+import {
+  resolvePrimaryPanelsMeta,
+  useIsWideViewport,
+  useSpatialKeyboardShortcuts,
+  useSpatialShellBodiesDrawerState,
 } from './spatialShellHelpers';
 import { useViewportSafeRectObserver } from './useViewportSafeRectObserver';
 import styles from './SpatialShell.module.css';
@@ -86,8 +95,20 @@ export const SpatialShell: React.FC<SpatialShellProps> = memo(function SpatialSh
   const minimapRegionRef = useRef<HTMLDivElement>(null);
 
   const isDiscoverWorkspace = isDiscoverPathname(pathname) || activeWorkspace === 'discover';
-  const hasActiveLayer = Boolean(new URLSearchParams(locationSearch).get('layer')?.trim());
-  const showDiscoverBrowser = mode === 'spatial' && isDiscoverWorkspace && !hasActiveLayer;
+  const rawLayerSlug =
+    parseLayerQueryParam(new URLSearchParams(locationSearch).get('layer'))?.layerSlug ?? null;
+  const resolvedUrlLayerEntry = useMemo(
+    () => (rawLayerSlug ? findCanonLayerById(rawLayerSlug, layerIndex) : undefined),
+    [rawLayerSlug, layerIndex],
+  );
+  const activeLayerSlug = useMemo(
+    () => extractUrlLayerId(locationSearch, layerIndex),
+    [locationSearch, layerIndex],
+  );
+  const hasResolvedOrLoadingLayer =
+    rawLayerSlug !== null && (layerIndex.length === 0 || resolvedUrlLayerEntry !== undefined);
+  const showDiscoverBrowser =
+    mode === 'spatial' && isDiscoverWorkspace && !hasResolvedOrLoadingLayer;
 
   useEffect(() => {
     if (mode !== 'spatial') return;
@@ -131,9 +152,9 @@ export const SpatialShell: React.FC<SpatialShellProps> = memo(function SpatialSh
   const dockConfig = useMemo(
     () =>
       resolveConsoleDockConfig({
-        mode, activeWorkspace, companionMapHref, lastMapHref, lastDiscoverHref, pathname,
+        mode, activeWorkspace, companionMapHref, lastMapHref, lastDiscoverHref, pathname, locationSearch,
       }),
-    [mode, activeWorkspace, companionMapHref, lastMapHref, lastDiscoverHref, pathname],
+    [mode, activeWorkspace, companionMapHref, lastMapHref, lastDiscoverHref, pathname, locationSearch],
   );
 
   const handleNavigateItem = useCallback(() => {
@@ -141,11 +162,6 @@ export const SpatialShell: React.FC<SpatialShellProps> = memo(function SpatialSh
       handleClose();
     }
   }, [isBodiesDrawerOpen, handleClose]);
-
-  const activeLayerSlug = useMemo(
-    () => extractUrlLayerId(locationSearch, layerIndex),
-    [locationSearch, layerIndex],
-  );
 
   const { content: resolvedPrimaryFloat } = resolvePrimaryPanelsMeta({
     detailsPanel, directionsPanel, isDetailsOpen, isDirectionsOpen,
@@ -178,6 +194,7 @@ export const SpatialShell: React.FC<SpatialShellProps> = memo(function SpatialSh
           mapHref={dockConfig.mapHref}
           discoverHref={dockConfig.discoverHref}
           guideHref={dockConfig.guideHref}
+          suppressActiveNavigation={dockConfig.suppressActiveNavigation}
           onNavigateItem={handleNavigateItem}
         />
       </div>

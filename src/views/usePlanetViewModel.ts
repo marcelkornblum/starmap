@@ -16,7 +16,6 @@ import { extractUrlSceneCameraState } from '../services/details/detailsCamera';
 import { useParams, useSearch } from '@tanstack/react-router';
 import { toUrlSlug } from '../utils/datasetLayerSlugs';
 import { isDiscoverPathname } from '../utils/spatialRoute';
-import { useLoadedLayerManifests } from '../hooks/useLayerData';
 import { getCachedDetailRecord } from '../data/detailsRepository';
 import {
   useOptionalRouter,
@@ -45,6 +44,7 @@ export function usePlanetViewModel(props: UseResolvedPlanetDetailsProps) {
     selectedEntityIds,
     selectedEntities,
     activeCorpus,
+    loadedLayers,
     urlPlanetSlug,
     focusedEntity,
   } = useResolvedPlanetDetails(props, true);
@@ -212,8 +212,6 @@ export function usePlanetViewModel(props: UseResolvedPlanetDetailsProps) {
 
   const isDiscover = isDiscoverPathname(pathname);
   const layerParam = isDiscover ? (layer ?? searchParams.get('layer')) : null;
-  const layerManifestQuery = layerParam ? `?layer=${encodeURIComponent(layerParam)}` : '';
-  const loadedLayers = useLoadedLayerManifests(layerManifestQuery);
   const layerCardSearch = layerParam ? search : '';
   const activeLayerCard = useMemo(
     () =>
@@ -261,7 +259,7 @@ export function usePlanetViewModel(props: UseResolvedPlanetDetailsProps) {
             id !== null
               ? buildMapExitSearch(prev, id)
               : buildDiscoverClearFocusSearch(prev),
-          replace: true,
+          replace: !(id !== null && isDiscoverPath),
         }),
       ).catch(() => {});
     },

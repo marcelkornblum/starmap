@@ -171,3 +171,30 @@ export const hasExplicitFocusParam = (searchString: string): boolean => {
   }
   return toUrlSlug(focusParam).length > 0;
 };
+
+/**
+ * Restores literal `:` and `,` delimiters in an encoded URL query string per RFC 3986 §3.4.
+ */
+export const preserveStarmapSearchDelimiters = (queryString: string): string =>
+  queryString.replace(/%3A/gi, ':').replace(/%2C/gi, ',');
+
+/**
+ * Serialises `URLSearchParams` whilst preserving literal `:` and `,` delimiters.
+ */
+export const serializeStarmapSearchParams = (params: URLSearchParams): string =>
+  preserveStarmapSearchDelimiters(params.toString());
+
+/**
+ * Filters comma-separated `?select=` tokens using `keepToken`, trimming whitespace
+ * and returning `null` when no tokens remain.
+ */
+export const filterSelectParamValue = (
+  rawSelect: string,
+  keepToken: (token: string) => boolean,
+): string | null => {
+  const kept = rawSelect
+    .split(',')
+    .map((token) => token.trim())
+    .filter((token) => token.length > 0 && keepToken(token));
+  return kept.length > 0 ? kept.join(',') : null;
+};

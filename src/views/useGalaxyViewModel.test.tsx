@@ -93,6 +93,7 @@ describe('useGalaxyViewModel', () => {
     expect(navigateSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         to: '/galaxy',
+        replace: true,
       }),
     );
   });
@@ -118,6 +119,7 @@ describe('useGalaxyViewModel', () => {
     expect(navigateSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         to: '/galaxy',
+        replace: true,
       }),
     );
   });
@@ -426,7 +428,7 @@ describe('useGalaxyViewModel', () => {
     expect(navigateSpy).toHaveBeenCalledTimes(1);
     const focusCall = navigateSpy.mock.calls[0][0];
     expect(focusCall.to).toBe('/galaxy');
-    expect(focusCall.replace).toBe(true);
+    expect(focusCall.replace).toBe(false);
     const focusSearchUpdater = focusCall.search as (prev: StarmapSearchParams) => StarmapSearchParams;
     expect(
       focusSearchUpdater({

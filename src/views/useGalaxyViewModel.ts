@@ -12,21 +12,22 @@ import { extractUrlSceneCameraState } from '../services/details/detailsCamera';
 import { mergeActiveStarsIntoCorpus } from '../services/details/activeStarsCorpus';
 import { useSearch } from '@tanstack/react-router';
 import { resolveFocusedEntityFromCorpus } from '../services/search/searchSelection';
-import { prefetchEntitySelection } from '../services/details/prefetchEntitySelection';
 import { toUrlSlug } from '../utils/datasetLayerSlugs';
-import { isDiscoverPathname } from '../utils/spatialRoute';
-import { parseCenterCoordinatesString } from '../utils/url';
+import {
+  parseCenterCoordinatesString,
+  preserveStarmapSearchDelimiters,
+  serializeStarmapSearchParams,
+} from '../utils/url';
 import type { CompactSearchEntry } from '../utils/compactDataTypes';
 import { BoundedLruCache } from '../utils/lruCache';
 import { useLayerIndex, useLoadedLayerManifests } from '../hooks/useLayerData';
 import { useOptionalRouter, useSpaLocation, type StarmapSearchParams } from '../hooks/useSpaLocation';
 import { useActiveStarsStore } from '../stores/useActiveStarsStore';
 import { useCameraStore } from '../stores/useCameraStore';
-import { useUIStore } from '../stores/useUIStore';
-import { buildDiscoverClearFocusSearch, buildMapExitSearch } from './discoverViewHelpers';
 import { resolveGalaxyCenterCoordinates } from './galaxyCenterResolution';
 import { useGalaxyAperture } from './useGalaxyAperture';
 import { useGalaxyFocusAndSelection } from './useGalaxyFocusAndSelection';
+import { useGalaxyFocusNavigation } from './useGalaxyFocusNavigation';
 import { useGalaxyPanels } from './useGalaxyPanels';
 import { useGalaxyStoreSync } from './useGalaxyStoreSync';
 import { useScaleCenterResolution } from './useColdLoadCenterId';
@@ -133,7 +134,7 @@ export function useGalaxyViewModel({
     }
     const p = new URLSearchParams(search);
     p.set('focus', optimisticFocusSlug);
-    return `?${p.toString().replace(/%3A/gi, ':').replace(/%2C/gi, ',')}`;
+    return `?${serializeStarmapSearchParams(p)}`;
   }, [isExplicitLocation, optimisticFocusSlug, urlFocusSlug, search]);
 
   const activeStars = useActiveStarsStore((state) => state.summaries);
@@ -148,7 +149,7 @@ export function useGalaxyViewModel({
     const params = new URLSearchParams(search);
     if (layer && !params.has('layer')) params.set('layer', layer);
     if (select && !params.has('select')) params.set('select', select);
-    const qs = params.toString().replace(/%3A/gi, ':').replace(/%2C/gi, ',');
+    const qs = serializeStarmapSearchParams(params);
     return qs ? `?${qs}` : '';
   }, [isExplicitLocation, search, layer, select]);
   const loadedLayers = useLoadedLayerManifests(loadedLayersSearch);
@@ -156,7 +157,9 @@ export function useGalaxyViewModel({
   const selectValues = searchParams.getAll('select');
   const effectiveSelectValues = selectValues.length > 0 ? selectValues : select ? [select] : [];
   const selectQuery = effectiveSelectValues.length > 0
-    ? `?${effectiveSelectValues.map((v) => `select=${encodeURIComponent(v)}`).join('&')}`.replace(/%3A/gi, ':').replace(/%2C/gi, ',')
+    ? preserveStarmapSearchDelimiters(
+        `?${effectiveSelectValues.map((v) => `select=${encodeURIComponent(v)}`).join('&')}`,
+      )
     : '';
 
   const cameraState = useMemo(() => extractUrlSceneCameraState(search), [search]);
@@ -255,48 +258,7 @@ export function useGalaxyViewModel({
     [storeApi],
   );
 
-  const handleFocusChange = useCallback(
-    (id: string | null): void => {
-      const slug = id ? toUrlSlug(id) : null;
-      const cam = useCameraStore.getState();
-      if (id && slug) {
-        prefetchEntitySelection(id, id);
-        cam.recordCanvasFocus([slug, id]);
-        cam.setPendingCenterSlug(null);
-        cam.setInFlightFocusSlug(slug);
-        if (useUIStore.getState().detailsDetent === 'collapsed') {
-          useUIStore.getState().setDetailsDetent('peek');
-        }
-      } else {
-        cam.clearCanvasFocus();
-        cam.setPendingCenterSlug(null);
-        cam.setInFlightFocusSlug(null);
-      }
-      if (router && typeof router.navigate === 'function') {
-        const currentPathname = router.state?.location?.pathname ?? pathname;
-        const mapRoute = currentPathname === '/' ? '/' : '/galaxy';
-        const targetTo = !id && isDiscoverPathname(currentPathname) ? '/discover' : mapRoute;
-        const navPromise = router.navigate({
-          to: targetTo,
-          search: (prev: StarmapSearchParams = {}) =>
-            id ? buildMapExitSearch(prev, id) : buildDiscoverClearFocusSearch(prev),
-          replace: true,
-        });
-        if (navPromise && typeof navPromise.then === 'function') {
-          void navPromise.catch(() => {}).finally(() => {
-            if (useCameraStore.getState().inFlightFocusSlug === slug) {
-              useCameraStore.getState().setInFlightFocusSlug(undefined);
-            }
-          });
-        } else {
-          cam.setInFlightFocusSlug(undefined);
-        }
-      } else {
-        cam.setInFlightFocusSlug(undefined);
-      }
-    },
-    [router, pathname],
-  );
+  const handleFocusChange = useGalaxyFocusNavigation(router, pathname);
 
   return {
     pathname, search, canvasEntities, cameraState, centerId, resolvedCenterCoordinates,

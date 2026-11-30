@@ -157,6 +157,7 @@ describe('useSystemViewModel', () => {
       expect.objectContaining({
         to: '/system/$systemId',
         params: { systemId: 'sol' },
+        replace: true,
       }),
     );
   });
@@ -321,7 +322,7 @@ describe('useSystemViewModel', () => {
       const selectCall = navigateSpy.mock.calls[0][0];
       expect(selectCall.to).toBe('/system/$systemId');
       expect(selectCall.params).toEqual({ systemId: 'sol' });
-      expect(selectCall.replace).toBe(true);
+      expect(selectCall.replace).toBe(false);
       expect(
         selectCall.search({
           layer: 'project-hail-mary',

@@ -57,10 +57,14 @@ export const SystemView: React.FC<SystemViewProps> = (props) => {
   const breadcrumbsNode = useMemo(
     () => (
       <Breadcrumbs
-        items={isDiscover ? buildDiscoverBreadcrumbs(activeLayerCard) : resolvedBreadcrumbs}
+        items={
+          isDiscover
+            ? buildDiscoverBreadcrumbs(activeLayerCard, pathname !== '/discover')
+            : resolvedBreadcrumbs
+        }
       />
     ),
-    [isDiscover, activeLayerCard, resolvedBreadcrumbs],
+    [isDiscover, activeLayerCard, pathname, resolvedBreadcrumbs],
   );
 
   const searchNode = useMemo(

@@ -223,5 +223,36 @@ describe('usePlanetOutOfScopeGuard', () => {
       expect(navCall.params).toEqual({ planetId: 'earth' });
       expect(navCall.replace).toBe(true);
     });
+
+    it('reacts to pathname prop changes and prefers explicit pathname over router.state.location.pathname', () => {
+      vi.mocked(useRouter).mockReturnValue({
+        navigate: navigateSpy,
+        state: { location: { pathname: '/planet/earth' } },
+      } as never);
+
+      const { rerender } = renderHook(
+        ({ pathname }: { pathname: string }) =>
+          usePlanetOutOfScopeGuard({
+            urlPlanetSlug: 'earth',
+            activeCorpus: dummyCorpus,
+            urlFocusSlug: 'mars',
+            isFocusInPlanetScope: false,
+            targetPlanetId: 'earth',
+            orbitingBodyIds: ['moon'],
+            systemDetail: dummySystemDetail,
+            pathname,
+          }),
+        { initialProps: { pathname: '/planet/earth' } },
+      );
+
+      expect(navigateSpy).toHaveBeenCalledTimes(1);
+      expect(navigateSpy.mock.calls[0][0].to).toBe('/planet/$planetId');
+
+      navigateSpy.mockClear();
+      rerender({ pathname: '/discover/planet/earth' });
+
+      expect(navigateSpy).toHaveBeenCalledTimes(1);
+      expect(navigateSpy.mock.calls[0][0].to).toBe('/discover/planet/$planetId');
+    });
   });
 });

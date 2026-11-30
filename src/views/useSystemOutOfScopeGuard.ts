@@ -15,6 +15,7 @@ export interface UseSystemOutOfScopeGuardParams {
   readonly center?: string;
   readonly targetSystemId: string;
   readonly systemDetail?: DecodedDetailRecord;
+  readonly pathname?: string;
 }
 
 export function useSystemOutOfScopeGuard({
@@ -25,6 +26,7 @@ export function useSystemOutOfScopeGuard({
   center,
   targetSystemId,
   systemDetail,
+  pathname,
 }: UseSystemOutOfScopeGuardParams): void {
   const router = useOptionalRouter();
 
@@ -79,7 +81,7 @@ export function useSystemOutOfScopeGuard({
       }
     }
 
-    const isDiscover = isDiscoverPathname(router?.state?.location?.pathname ?? '');
+    const isDiscover = isDiscoverPathname(pathname ?? router?.state?.location?.pathname ?? '');
     if (stripFocus && import.meta.env?.DEV) {
       console.warn(
         `[router] Out-of-scope focus '${urlFocusSlug}' stripped on ${isDiscover ? '/discover' : ''}/system/${urlSystemSlug}`,
@@ -113,6 +115,7 @@ export function useSystemOutOfScopeGuard({
     center,
     targetSystemId,
     systemDetail,
+    pathname,
     router,
   ]);
 }

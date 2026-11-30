@@ -13,6 +13,10 @@ import {
 } from '../hooks/useSpaLocation';
 import { registerGuideViewsPreloader } from '../services/navigation/guidePreloader';
 import { registerSpatialViewPreloader } from '../services/navigation/scalePreloader';
+import {
+  filterSelectParamValue,
+  preserveStarmapSearchDelimiters,
+} from '../utils/url';
 import { RootLayout } from './RootLayout';
 
 registerSpatialViewPreloader((scope) => {
@@ -93,9 +97,7 @@ export {
  * for clean `?select=tag:habitable-candidate,layer:project-hail-mary,sol` URLs.
  */
 export function stringifyStarmapSearch(search: Record<string, unknown>): string {
-  return defaultStringifySearch(search)
-    .replace(/%3A/gi, ':')
-    .replace(/%2C/gi, ',');
+  return preserveStarmapSearchDelimiters(defaultStringifySearch(search));
 }
 
 // Root route definition with global search params validation
@@ -114,24 +116,16 @@ export const rootRoute = createRootRoute({
       result.focus = search.focus;
     }
     if (typeof search.select === 'string' && search.select.length > 0) {
-      const cleaned = search.select
-        .split(',')
-        .map((s) => s.trim())
-        .filter((token) => {
-          if (!token) return false;
-          if (
-            token.startsWith('tag:') ||
-            token.startsWith('star-type:') ||
-            token.startsWith('planet-type:') ||
-            token.startsWith('collection:') ||
-            token.startsWith('canon:')
-          ) {
-            return false;
-          }
-          return true;
-        })
-        .join(',');
-      if (cleaned.length > 0) {
+      const cleaned = filterSelectParamValue(
+        search.select,
+        (token) =>
+          !token.startsWith('tag:') &&
+          !token.startsWith('star-type:') &&
+          !token.startsWith('planet-type:') &&
+          !token.startsWith('collection:') &&
+          !token.startsWith('canon:'),
+      );
+      if (cleaned !== null) {
         result.select = cleaned;
       }
     }

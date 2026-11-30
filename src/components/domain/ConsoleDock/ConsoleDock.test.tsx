@@ -1,9 +1,18 @@
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { createEvent, fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { ConsoleDock } from './ConsoleDock';
 
+const mockSpaLinkClick = vi.fn();
+
+vi.mock('../../../hooks/spaNavigation', () => ({
+  useSpaLinkClick: () => mockSpaLinkClick,
+}));
+
 describe('<ConsoleDock />', () => {
+  beforeEach(() => {
+    mockSpaLinkClick.mockReset();
+  });
   it('renders primary navigation landmark inside Tier 2 Dock with Icon-wrapped Map, Discover, and Guide items', () => {
     render(<ConsoleDock activeItem="map" />);
 
@@ -146,5 +155,78 @@ describe('<ConsoleDock />', () => {
     expect(discoverLink.tagName.toLowerCase()).toBe('a');
     expect(discoverLink).toHaveAttribute('href', '/discover');
     expect(discoverLink).not.toHaveAttribute('aria-current');
+  });
+
+  it('prevents default navigation on unmodified primary click of the active item by default while still invoking onNavigateItem', () => {
+    const onNavigateItem = vi.fn();
+    render(
+      <ConsoleDock
+        activeItem="discover"
+        discoverHref="/discover/system/tau-ceti?focus=tau-ceti-e"
+        onNavigateItem={onNavigateItem}
+      />,
+    );
+
+    const discoverLink = screen.getByTestId('console-dock-discover');
+    const clickEvent = createEvent.click(discoverLink, { button: 0 });
+    fireEvent(discoverLink, clickEvent);
+
+    expect(onNavigateItem).toHaveBeenCalledWith('discover');
+    expect(clickEvent.defaultPrevented).toBe(true);
+  });
+
+  it('does not prevent default when clicking an inactive item', () => {
+    const onNavigateItem = vi.fn();
+    render(
+      <ConsoleDock
+        activeItem="discover"
+        mapHref="/galaxy"
+        onNavigateItem={onNavigateItem}
+      />,
+    );
+
+    const mapLink = screen.getByTestId('console-dock-map');
+    const clickEvent = createEvent.click(mapLink, { button: 0 });
+    fireEvent(mapLink, clickEvent);
+
+    expect(onNavigateItem).toHaveBeenCalledWith('map');
+    expect(clickEvent.defaultPrevented).toBe(false);
+  });
+
+  it('does not prevent default or call onNavigateItem on modified-key click of the active item', () => {
+    const onNavigateItem = vi.fn();
+    render(
+      <ConsoleDock
+        activeItem="map"
+        mapHref="/galaxy"
+        onNavigateItem={onNavigateItem}
+      />,
+    );
+
+    const mapLink = screen.getByTestId('console-dock-map');
+    const clickEvent = createEvent.click(mapLink, { button: 0, ctrlKey: true });
+    fireEvent(mapLink, clickEvent);
+
+    expect(onNavigateItem).not.toHaveBeenCalled();
+    expect(clickEvent.defaultPrevented).toBe(false);
+  });
+
+  it('invokes onNavigateItem and does not prevent default on active item when suppressActiveNavigation is false', () => {
+    const onNavigateItem = vi.fn();
+    render(
+      <ConsoleDock
+        activeItem="map"
+        mapHref="/system/sol?focus=earth"
+        suppressActiveNavigation={false}
+        onNavigateItem={onNavigateItem}
+      />,
+    );
+
+    const mapLink = screen.getByTestId('console-dock-map');
+    const clickEvent = createEvent.click(mapLink, { button: 0 });
+    fireEvent(mapLink, clickEvent);
+
+    expect(onNavigateItem).toHaveBeenCalledWith('map');
+    expect(clickEvent.defaultPrevented).toBe(false);
   });
 });

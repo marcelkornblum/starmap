@@ -8,6 +8,7 @@ import type {
 } from '../types/datasetLayers';
 import type { CompactSearchEntry } from '../utils/compactDataTypes';
 import { toCanonicalLayerSlug, toUrlSlug } from '../utils/datasetLayerSlugs';
+import { serializeStarmapSearchParams } from '../utils/url';
 import type { OrbitTargetView } from './details/detailsNavigation';
 import {
   findFocusedEntryInCorpus,
@@ -152,7 +153,7 @@ export function resolveLayerItemTargetHref(
   params.set('select', `layer:${layerSlug}`);
   params.set('layer', `${layerSlug}:${itemSlug}`);
 
-  const qs = params.toString().replace(/%3A/gi, ':').replace(/%2C/gi, ',');
+  const qs = serializeStarmapSearchParams(params);
   const href = `${targetPathname}?${qs}`;
 
   return {

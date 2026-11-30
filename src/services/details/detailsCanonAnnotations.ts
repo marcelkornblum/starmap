@@ -6,6 +6,7 @@ import {
   toUrlSlug,
 } from '../../utils/datasetLayerSlugs';
 import type { DecodedEntityAnnotation } from '../../utils/datasetLayerTypes';
+import { serializeStarmapSearchParams } from '../../utils/url';
 import { buildLayerDiscoverHref } from '../search/searchUrls';
 import type {
   CanonAnnotationOrderOptions,
@@ -77,19 +78,15 @@ export function toDiscoverPathname(currentPathname?: string): string {
   return '/discover';
 }
 
-export function buildInPlaceLayerItemHref(
-  layerId: string,
-  targetId: string,
-  name?: string,
+interface LayerItemHrefContext {
+  readonly basePath: string;
+  readonly preservedPrefix: string;
+}
+
+function resolveLayerItemHrefContext(
   currentPathname?: string,
   currentSearch?: string,
-): string {
-  const cleanId = targetId.includes(':')
-    ? targetId.split(':').slice(1).join(':')
-    : targetId;
-  const itemSlug = toUrlSlug(name || cleanId);
-  const layerSlug = toCanonicalLayerSlug(layerId) || toUrlSlug(layerId);
-
+): LayerItemHrefContext {
   const searchSource =
     currentSearch ??
     (currentPathname?.includes('?')
@@ -98,30 +95,56 @@ export function buildInPlaceLayerItemHref(
   const searchParams = new URLSearchParams(searchSource);
   searchParams.delete('q');
   searchParams.delete('searchCategory');
-  searchParams.set('select', `layer:${layerSlug}`);
-  searchParams.set('layer', `${layerSlug}:${itemSlug}`);
-  const qs = searchParams.toString().replace(/%3A/gi, ':').replace(/%2C/gi, ',');
-  const basePath = toDiscoverPathname(currentPathname);
-  return `${basePath}?${qs}`;
+  searchParams.delete('select');
+  searchParams.delete('layer');
+  const preservedQs = serializeStarmapSearchParams(searchParams);
+  return {
+    basePath: toDiscoverPathname(currentPathname),
+    preservedPrefix: preservedQs ? `${preservedQs}&` : '',
+  };
+}
+
+function formatLayerItemHref(
+  context: LayerItemHrefContext,
+  layerId: string,
+  targetId: string,
+  name?: string,
+): string {
+  const cleanId = targetId.includes(':')
+    ? targetId.split(':').slice(1).join(':')
+    : targetId;
+  const itemSlug = toUrlSlug(name || cleanId);
+  const layerSlug = toCanonicalLayerSlug(layerId) || toUrlSlug(layerId);
+  return `${context.basePath}?${context.preservedPrefix}select=layer:${layerSlug}&layer=${layerSlug}:${itemSlug}`;
+}
+
+export function buildInPlaceLayerItemHref(
+  layerId: string,
+  targetId: string,
+  name?: string,
+  currentPathname?: string,
+  currentSearch?: string,
+): string {
+  return formatLayerItemHref(
+    resolveLayerItemHrefContext(currentPathname, currentSearch),
+    layerId,
+    targetId,
+    name,
+  );
 }
 
 const toFocusedCanonAnnotation = (
   record: DecodedEntityAnnotation,
   _corpus?: readonly CompactSearchEntry[],
-  currentPathname?: string,
-  currentSearch?: string,
-  hrefBuilder?: (layerId: string, targetId: string, name?: string) => string,
+  hrefContext?: LayerItemHrefContext,
 ): FocusedCanonAnnotation => {
   const displayName = record.inUniverseName || record.resolvedName;
-  const href = hrefBuilder
-    ? hrefBuilder(record.layerId, record.targetId, displayName)
-    : buildInPlaceLayerItemHref(
-        record.layerId,
-        record.targetId,
-        displayName,
-        currentPathname,
-        currentSearch,
-      );
+  const href = formatLayerItemHref(
+    hrefContext ?? resolveLayerItemHrefContext(),
+    record.layerId,
+    record.targetId,
+    displayName,
+  );
   return {
     layerId: record.layerId,
     layerTitle: record.layerTitle,
@@ -158,29 +181,7 @@ export const resolveFocusedCanonAnnotations = (
     (r) => r.systemId === systemId || r.targetId === systemId,
   );
 
-  const searchSource =
-    currentSearch ??
-    (currentPathname?.includes('?')
-      ? currentPathname.split('?')[1]?.split('#')[0]
-      : '');
-  const searchParams = new URLSearchParams(searchSource);
-  searchParams.delete('q');
-  searchParams.delete('searchCategory');
-  searchParams.delete('select');
-  searchParams.delete('layer');
-  const preservedQs = searchParams.toString().replace(/%3A/gi, ':').replace(/%2C/gi, ',');
-  const preservedPrefix = preservedQs ? `${preservedQs}&` : '';
-  const basePath = toDiscoverPathname(currentPathname);
-
-  const hrefBuilder = (layerId: string, recordTargetId: string, name?: string): string => {
-    const cleanId = recordTargetId.includes(':')
-      ? recordTargetId.split(':').slice(1).join(':')
-      : recordTargetId;
-    const itemSlug = toUrlSlug(name || cleanId);
-    const layerSlug = toCanonicalLayerSlug(layerId) || toUrlSlug(layerId);
-    return `${basePath}?${preservedPrefix}select=layer:${layerSlug}&layer=${layerSlug}:${itemSlug}`;
-  };
-
+  const hrefContext = resolveLayerItemHrefContext(currentPathname, currentSearch);
   const seen = new Set<string>();
   const annotations: FocusedCanonAnnotation[] = [];
 
@@ -190,15 +191,7 @@ export const resolveFocusedCanonAnnotations = (
       continue;
     }
     seen.add(dedupeKey);
-    annotations.push(
-      toFocusedCanonAnnotation(
-        record,
-        corpus,
-        currentPathname,
-        currentSearch,
-        hrefBuilder,
-      ),
-    );
+    annotations.push(toFocusedCanonAnnotation(record, corpus, hrefContext));
   }
 
   return sortCanonAnnotations(annotations, orderOptions);

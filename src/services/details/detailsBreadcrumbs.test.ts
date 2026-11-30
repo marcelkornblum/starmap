@@ -26,6 +26,13 @@ describe('detailsBreadcrumbs', () => {
   describe('buildDiscoverBreadcrumbs', () => {
     it('returns root Discover crumb when activeLayerCard is null', () => {
       expect(buildDiscoverBreadcrumbs(null)).toEqual([{ label: 'Discover' }]);
+      expect(buildDiscoverBreadcrumbs(null, false)).toEqual([{ label: 'Discover' }]);
+    });
+
+    it('returns linked Discover crumb when activeLayerCard is null and linkRootWhenEmpty is true', () => {
+      expect(buildDiscoverBreadcrumbs(null, true)).toEqual([
+        { label: 'Discover', href: '/discover' },
+      ]);
     });
 
     it('returns Discover link and layer title when activeLayerCard is in overview mode', () => {
