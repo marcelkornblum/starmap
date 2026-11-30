@@ -27,9 +27,11 @@ function setRect(
 
 interface HarnessProps {
   readonly isBodiesDrawerOpen: boolean;
+  readonly isDiscoverBrowserVisible?: boolean;
   readonly onRefsReady: (refs: {
     readonly shell: HTMLElement | null;
     readonly topBar: HTMLElement | null;
+    readonly discoverRegion: HTMLElement | null;
     readonly floatingLeft: HTMLElement | null;
     readonly floatingChild: HTMLElement | null;
     readonly bodiesRegion: HTMLElement | null;
@@ -38,9 +40,14 @@ interface HarnessProps {
   }) => void;
 }
 
-function ObserverHarness({ isBodiesDrawerOpen, onRefsReady }: HarnessProps) {
+function ObserverHarness({
+  isBodiesDrawerOpen,
+  isDiscoverBrowserVisible = false,
+  onRefsReady,
+}: HarnessProps) {
   const shellRef = useRef<HTMLElement>(null);
   const topBarRef = useRef<HTMLElement>(null);
+  const discoverRegionRef = useRef<HTMLDivElement>(null);
   const floatingLeftRef = useRef<HTMLDivElement>(null);
   const bodiesRegionRef = useRef<HTMLElement>(null);
   const controlsRegionRef = useRef<HTMLDivElement>(null);
@@ -50,12 +57,13 @@ function ObserverHarness({ isBodiesDrawerOpen, onRefsReady }: HarnessProps) {
   const refs: SpatialShellRegionRefs = {
     shellRef,
     topBarRef,
+    discoverRegionRef,
     floatingLeftRef,
     bodiesRegionRef,
     controlsRegionRef,
   };
 
-  useViewportSafeRectObserver(refs, isBodiesDrawerOpen);
+  useViewportSafeRectObserver(refs, isBodiesDrawerOpen, isDiscoverBrowserVisible);
 
   return (
     <main
@@ -64,6 +72,7 @@ function ObserverHarness({ isBodiesDrawerOpen, onRefsReady }: HarnessProps) {
         onRefsReady({
           shell: shellRef.current,
           topBar: topBarRef.current,
+          discoverRegion: discoverRegionRef.current,
           floatingLeft: floatingLeftRef.current,
           floatingChild: floatingChildRef.current,
           bodiesRegion: bodiesRegionRef.current,
@@ -73,6 +82,7 @@ function ObserverHarness({ isBodiesDrawerOpen, onRefsReady }: HarnessProps) {
       }}
     >
       <header ref={topBarRef} />
+      {isDiscoverBrowserVisible ? <div ref={discoverRegionRef} /> : null}
       <div ref={floatingLeftRef}>
         <div ref={floatingChildRef} />
       </div>
@@ -366,5 +376,57 @@ describe('useViewportSafeRectObserver', () => {
     });
 
     expect(useUIStore.getState().viewportSafeRect?.left).toBe(388);
+  });
+
+  it('re-syncs observers and measures discoverRegionRef when isDiscoverBrowserVisible toggles', () => {
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value: 1280,
+    });
+    Object.defineProperty(window, 'innerHeight', {
+      configurable: true,
+      writable: true,
+      value: 800,
+    });
+
+    let captured: Parameters<HarnessProps['onRefsReady']>[0] | null = null;
+    const { rerender } = render(
+      <ObserverHarness
+        isBodiesDrawerOpen={false}
+        isDiscoverBrowserVisible={false}
+        onRefsReady={(refs) => {
+          captured = refs;
+        }}
+      />,
+    );
+
+    setRect(captured!.shell, { left: 0, top: 0, width: 1280, height: 800 });
+
+    vi.useFakeTimers();
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+      vi.runAllTimers();
+    });
+    expect(useUIStore.getState().viewportSafeRect?.left).toBe(0);
+
+    rerender(
+      <ObserverHarness
+        isBodiesDrawerOpen={false}
+        isDiscoverBrowserVisible={true}
+        onRefsReady={(refs) => {
+          captured = refs;
+        }}
+      />,
+    );
+
+    setRect(captured!.shell, { left: 0, top: 0, width: 1280, height: 800 });
+    setRect(captured!.discoverRegion, { left: 8, top: 72, width: 377, height: 420 });
+
+    act(() => {
+      vi.runAllTimers();
+    });
+
+    expect(useUIStore.getState().viewportSafeRect?.left).toBe(385);
   });
 });

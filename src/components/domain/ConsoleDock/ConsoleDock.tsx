@@ -5,10 +5,9 @@ import styles from './ConsoleDock.module.css';
 export interface ConsoleDockProps {
   readonly activeItem: 'map' | 'discover' | 'guide';
   readonly mapHref?: string;
+  readonly discoverHref?: string;
   readonly guideHref?: string;
-  readonly isDiscoverOpen?: boolean;
-  readonly onSelectDiscover?: (e: React.MouseEvent<HTMLElement>) => void;
-  readonly onNavigateItem?: (item: 'map' | 'guide') => void;
+  readonly onNavigateItem?: (item: 'map' | 'discover' | 'guide') => void;
 }
 
 const MapIcon = (): ReactNode => (
@@ -68,16 +67,15 @@ const GuideIcon = (): ReactNode => (
 export const ConsoleDock = React.memo(function ConsoleDock({
   activeItem,
   mapHref = '/galaxy',
+  discoverHref = '/discover',
   guideHref = '/guide/star-types',
-  isDiscoverOpen,
-  onSelectDiscover,
   onNavigateItem,
 }: ConsoleDockProps): ReactNode {
   const isMapActive = activeItem === 'map';
-  const isDiscoverActive = activeItem === 'discover' || Boolean(isDiscoverOpen);
+  const isDiscoverActive = activeItem === 'discover';
   const isGuideActive = activeItem === 'guide';
 
-  const handleNavClick = (item: 'map' | 'guide') =>
+  const handleNavClick = (item: 'map' | 'discover' | 'guide') =>
     onNavigateItem
       ? (e: React.MouseEvent<HTMLElement>) => {
           if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
@@ -110,8 +108,9 @@ export const ConsoleDock = React.memo(function ConsoleDock({
         <Button
           variant="subtle"
           selected={isDiscoverActive}
-          onClick={onSelectDiscover}
-          aria-current={isDiscoverActive ? 'true' : undefined}
+          href={discoverHref}
+          onClick={handleNavClick('discover')}
+          aria-current={isDiscoverActive ? 'page' : undefined}
           data-dock-item=""
           data-active={isDiscoverActive ? 'true' : undefined}
           data-testid="console-dock-discover"

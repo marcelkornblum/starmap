@@ -18,22 +18,15 @@ describe('useUIStore (Ephemeral)', () => {
     expect(state.activeDrawer).toBeNull();
     expect('isLayerCardOpen' in state).toBe(false);
     expect('setLayerCardOpen' in state).toBe(false);
-    expect(state.isDiscoverOpen).toBe(false);
+    expect('isDiscoverOpen' in state).toBe(false);
+    expect('setDiscoverOpen' in state).toBe(false);
+    expect('toggleDiscover' in state).toBe(false);
     expect(state.lastMapHref).toBe('/galaxy');
     expect(state.lastDiscoverHref).toBe('/discover');
     expect(state.viewportSafeRect).toBeNull();
   });
 
-  it('manages Discover panel open state, lastMapHref, and lastDiscoverHref', () => {
-    useUIStore.getState().toggleDiscover();
-    expect(useUIStore.getState().isDiscoverOpen).toBe(true);
-
-    useUIStore.getState().toggleDiscover();
-    expect(useUIStore.getState().isDiscoverOpen).toBe(false);
-
-    useUIStore.getState().setDiscoverOpen(true);
-    expect(useUIStore.getState().isDiscoverOpen).toBe(true);
-
+  it('manages lastMapHref and lastDiscoverHref', () => {
     useUIStore.getState().setLastMapHref('/system/sol?focus=earth');
     expect(useUIStore.getState().lastMapHref).toBe('/system/sol?focus=earth');
 
@@ -161,7 +154,6 @@ describe('useUIStore (Ephemeral)', () => {
     useUIStore.getState().setActivePrimaryPanel('directions');
     useUIStore.getState().setDetailsDetent('full');
     useUIStore.getState().setActiveDrawer('bodies');
-    useUIStore.getState().setDiscoverOpen(true);
     useUIStore.getState().setLastMapHref('/planet/earth');
     useUIStore.getState().setLastDiscoverHref('/discover/planet/earth');
     useUIStore.getState().setViewportSafeRect({

@@ -90,14 +90,9 @@ export function useKeyboardShortcuts(options?: UseKeyboardShortcutsOptions): voi
         return;
       }
 
-      // 4. 'Escape' closes Discover, active overlay drawer, or clears focus
+      // 4. 'Escape' closes active overlay drawer, or clears focus
       if (event.key === 'Escape') {
         const uiState = useUIStore.getState();
-        if (uiState.isDiscoverOpen) {
-          event.preventDefault();
-          uiState.setDiscoverOpen(false);
-          return;
-        }
         const activeDrawer = uiState.activeDrawer;
         const isOverlayDrawerOpen =
           activeDrawer !== null &&

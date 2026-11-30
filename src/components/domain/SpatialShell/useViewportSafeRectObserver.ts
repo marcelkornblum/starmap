@@ -28,7 +28,7 @@ export interface SpatialShellRegionRefs {
 export function useViewportSafeRectObserver(
   refs: SpatialShellRegionRefs,
   isBodiesDrawerOpen: boolean,
-  isDiscoverOpen?: boolean,
+  isDiscoverBrowserVisible?: boolean,
 ): void {
   const {
     shellRef,
@@ -188,16 +188,10 @@ export function useViewportSafeRectObserver(
     }
 
     let prevDetailsDetent = useUIStore.getState().detailsDetent;
-    let prevIsDiscoverOpen = useUIStore.getState().isDiscoverOpen;
     let prevInFlight = useUIStore.getState().isCameraTransitioning;
     const unsubscribeDetent = useUIStore.subscribe((state) => {
       if (state.detailsDetent !== prevDetailsDetent) {
         prevDetailsDetent = state.detailsDetent;
-        scheduleMeasure();
-      }
-      if (state.isDiscoverOpen !== prevIsDiscoverOpen) {
-        prevIsDiscoverOpen = state.isDiscoverOpen;
-        syncResizeObservers();
         scheduleMeasure();
       }
       if (prevInFlight && !state.isCameraTransitioning) {
@@ -282,5 +276,5 @@ export function useViewportSafeRectObserver(
     }
     syncObserversRef.current?.();
     scheduleMeasureRef.current?.();
-  }, [isDiscoverOpen]);
+  }, [isDiscoverBrowserVisible]);
 }

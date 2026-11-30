@@ -284,7 +284,7 @@ describe('<DiscoverPanel />', () => {
       to: string;
       search: (prev: Record<string, unknown>) => Record<string, unknown>;
     };
-    expect(navCall.to).toBe('/galaxy');
+    expect(navCall.to).toBe('/discover');
     expect(navCall.search({ q: 'test', searchCategory: 'stars', layer: 'recent-discoveries', center: 'sol' })).toEqual({
       center: 'sol',
       select: 'layer:project-hail-mary',
@@ -324,7 +324,7 @@ describe('<DiscoverPanel />', () => {
       to: string;
       search: (prev: Record<string, unknown>) => Record<string, unknown>;
     };
-    expect(navCall.to).toBe('/galaxy');
+    expect(navCall.to).toBe('/discover');
     expect(navCall.search({ layer: 'project-hail-mary' })).toEqual({
       select: 'layer:recent-discoveries',
       layer: 'recent-discoveries',

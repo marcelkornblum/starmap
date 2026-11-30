@@ -55,13 +55,6 @@
     pointer-events: auto;
   }
 
-  .documentDiscoverRegion {
-    padding: var(--space-fib-4);
-    max-inline-size: var(--size-measure-lg);
-    inline-size: 100%;
-    box-sizing: border-box;
-  }
-
   .spatialShell,
   .stage {
     overflow: hidden;
@@ -456,10 +449,6 @@
     .documentRegion {
       grid-column: 1;
       grid-row: 1;
-    }
-
-    .documentDiscoverRegion {
-      padding: var(--space-fib-2);
     }
 
     .dockRegion {

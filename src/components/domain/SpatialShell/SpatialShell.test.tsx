@@ -131,12 +131,15 @@ describe('SpatialShell Domain Component', () => {
   });
 
   describe('ConsoleDock, Document Mode, and DiscoverPanel Integration', () => {
-    it('syncs lastMapHref in spatial mode for map routes and resolves ConsoleDock activeItem and Map href when Discover is open', () => {
+    it('sanitises and syncs lastMapHref in spatial mode for map routes and preserves lastDiscoverHref across ConsoleDock links', () => {
+      act(() => {
+        useUIStore.getState().setLastDiscoverHref('/discover/system/tau-ceti?focus=tau-ceti-e');
+      });
       const mockRouter = {
         state: {
           location: {
             pathname: '/system/alpha',
-            searchStr: '?focus=beta',
+            searchStr: '?focus=beta&layer=project-hail-mary&select=layer:project-hail-mary,beta',
           },
         },
         navigate: vi.fn(),
@@ -146,20 +149,34 @@ describe('SpatialShell Domain Component', () => {
 
       render(<SpatialShell />);
 
-      expect(useUIStore.getState().lastMapHref).toBe('/system/alpha?focus=beta');
+      expect(useUIStore.getState().lastMapHref).toBe('/system/alpha?focus=beta&select=beta');
       expect(screen.getByTestId('console-dock-map')).toHaveAttribute('data-active', 'true');
       expect(screen.getByTestId('console-dock-map')).toHaveAttribute('href', '/galaxy');
+      expect(screen.getByTestId('console-dock-discover')).toHaveAttribute(
+        'href',
+        '/discover/system/tau-ceti?focus=tau-ceti-e',
+      );
       expect(screen.getByTestId('console-dock-guide')).toHaveAttribute('href', '/guide/star-types');
-
-      fireEvent.click(screen.getByTestId('console-dock-discover'));
-      expect(screen.getByTestId('console-dock-map')).toHaveAttribute('href', '/system/alpha?focus=beta');
     });
 
-    it('opens DiscoverPanel top-anchored in spatial mode, stays open on repeat Discover clicks, closes open Bodies drawer, and closes on close/select', () => {
+    it('renders DiscoverPanel top-anchored on /discover without ?layer=, omits close button, hides floatingLeft details/preview, and targets /discover on repeat tap', () => {
       act(() => {
+        useUIStore.getState().setLastMapHref('/system/alpha?focus=beta');
         useUIStore.getState().setActiveDrawer('bodies');
         useUIStore.getState().setDetailsOpen(true);
       });
+
+      const mockRouter = {
+        state: {
+          location: {
+            pathname: '/discover/system/tau-ceti',
+            searchStr: '?q=tau&searchCategory=stars&select=search,tau-ceti-e&focus=tau-ceti-e',
+          },
+        },
+        navigate: vi.fn(),
+        subscribe: vi.fn(() => () => {}),
+      };
+      vi.mocked(useRouter).mockReturnValue(mockRouter as never);
 
       render(
         <SpatialShell
@@ -169,15 +186,11 @@ describe('SpatialShell Domain Component', () => {
         />,
       );
 
-      expect(screen.getByTestId('slot-details')).toBeInTheDocument();
-      expect(screen.getByTestId('spatial-shell-root')).toHaveAttribute('data-bodies-drawer-open', 'true');
-
-      fireEvent.click(screen.getByTestId('console-dock-discover'));
-
-      expect(useUIStore.getState().isDiscoverOpen).toBe(true);
-      expect(useUIStore.getState().activeDrawer).toBeNull();
-      expect(screen.getByTestId('spatial-shell-root')).toHaveAttribute('data-bodies-drawer-open', 'false');
+      expect(useUIStore.getState().lastDiscoverHref).toBe(
+        '/discover/system/tau-ceti?select=tau-ceti-e&focus=tau-ceti-e',
+      );
       expect(screen.getByTestId('discover-panel')).toBeInTheDocument();
+      expect(screen.queryByTestId('discover-close-button')).toBeNull();
       expect(document.querySelector('[data-spatial-region="discover"]')).toContainElement(
         screen.getByTestId('discover-panel'),
       );
@@ -185,42 +198,59 @@ describe('SpatialShell Domain Component', () => {
         screen.getByTestId('discover-panel'),
       );
       expect(screen.queryByTestId('slot-details')).toBeNull();
-      expect(screen.getByTestId('console-dock-discover')).toHaveAttribute('data-active', 'true');
+      expect(screen.queryByTestId('slot-preview')).toBeNull();
 
-      // Re-clicking Discover is idempotent (stays open)
-      fireEvent.click(screen.getByTestId('console-dock-discover'));
-      expect(useUIStore.getState().isDiscoverOpen).toBe(true);
-      expect(screen.getByTestId('discover-panel')).toBeInTheDocument();
+      const discoverLink = screen.getByTestId('console-dock-discover');
+      expect(discoverLink).toHaveAttribute('data-active', 'true');
+      expect(discoverLink).toHaveAttribute('aria-current', 'page');
+      expect(discoverLink).toHaveAttribute('href', '/discover');
 
-      fireEvent.click(screen.getByTestId('discover-layer-link'));
-      expect(useUIStore.getState().isDiscoverOpen).toBe(false);
-      expect(screen.queryByTestId('discover-panel')).toBeNull();
-      expect(screen.getByTestId('slot-details')).toBeInTheDocument();
+      expect(screen.getByTestId('console-dock-map')).toHaveAttribute(
+        'href',
+        '/system/alpha?focus=beta',
+      );
 
-      fireEvent.click(screen.getByTestId('console-dock-discover'));
-      expect(screen.getByTestId('discover-panel')).toBeInTheDocument();
-
-      fireEvent.click(screen.getByTestId('discover-close-button'));
-      expect(useUIStore.getState().isDiscoverOpen).toBe(false);
-      expect(screen.queryByTestId('discover-panel')).toBeNull();
-
-      // Clicking Map or Guide in ConsoleDock clears isDiscoverOpen
-      fireEvent.click(screen.getByTestId('console-dock-discover'));
-      expect(useUIStore.getState().isDiscoverOpen).toBe(true);
-      fireEvent.click(screen.getByTestId('console-dock-map'));
-      expect(useUIStore.getState().isDiscoverOpen).toBe(false);
-
-      fireEvent.click(screen.getByTestId('console-dock-discover'));
-      expect(useUIStore.getState().isDiscoverOpen).toBe(true);
-      fireEvent.click(screen.getByTestId('console-dock-guide'));
-      expect(useUIStore.getState().isDiscoverOpen).toBe(false);
+      // Navigating via ConsoleDock closes open Bodies drawer
+      expect(screen.getByTestId('spatial-shell-root')).toHaveAttribute('data-bodies-drawer-open', 'true');
+      fireEvent.click(discoverLink);
+      expect(useUIStore.getState().activeDrawer).toBeNull();
+      expect(screen.getByTestId('spatial-shell-root')).toHaveAttribute('data-bodies-drawer-open', 'false');
     });
 
-    it('highlights active layer in DiscoverPanel from ?select=layer:<slug>', () => {
+    it('hides DiscoverPanel and renders floatingLeft detailsPanel when ?layer= is active on /discover', () => {
+      act(() => {
+        useUIStore.getState().setDetailsOpen(true);
+      });
       const mockRouter = {
         state: {
           location: {
-            pathname: '/galaxy',
+            pathname: '/discover',
+            searchStr: '?layer=project-hail-mary&select=layer:project-hail-mary',
+          },
+        },
+        navigate: vi.fn(),
+        subscribe: vi.fn(() => () => {}),
+      };
+      vi.mocked(useRouter).mockReturnValue(mockRouter as never);
+
+      render(
+        <SpatialShell
+          detailsPanel={<div data-testid="slot-details">Details Slot</div>}
+        />,
+      );
+
+      expect(screen.queryByTestId('discover-panel')).toBeNull();
+      expect(document.querySelector('[data-spatial-region="discover"]')).toBeNull();
+      expect(screen.getByTestId('slot-details')).toBeInTheDocument();
+      expect(screen.getByTestId('console-dock-discover')).toHaveAttribute('data-active', 'true');
+      expect(screen.getByTestId('console-dock-discover')).toHaveAttribute('href', '/discover');
+    });
+
+    it('highlights active layer in DiscoverPanel on /discover?select=layer:<slug> when ?layer= is absent', () => {
+      const mockRouter = {
+        state: {
+          location: {
+            pathname: '/discover',
             searchStr: '?select=layer:recent-discoveries',
           },
         },
@@ -228,9 +258,6 @@ describe('SpatialShell Domain Component', () => {
         subscribe: vi.fn(() => () => {}),
       };
       vi.mocked(useRouter).mockReturnValue(mockRouter as never);
-      act(() => {
-        useUIStore.getState().setDiscoverOpen(true);
-      });
 
       render(<SpatialShell />);
 
@@ -239,11 +266,11 @@ describe('SpatialShell Domain Component', () => {
       expect(item).toHaveAttribute('data-selected', 'true');
     });
 
-    it('renders document mode layout with ConsoleDock, prefers non-default lastMapHref over companionMapHref, and uses companionMapHref on cold load', () => {
+    it('renders document mode layout directly without DiscoverPanel, prefers non-default lastMapHref over companionMapHref, and preserves lastDiscoverHref', () => {
       act(() => {
         useUIStore.getState().setLastMapHref('/planet/mars-prime');
+        useUIStore.getState().setLastDiscoverHref('/discover/planet/earth');
       });
-      const navigateMock = vi.fn();
       const mockRouter = {
         state: {
           location: {
@@ -251,7 +278,7 @@ describe('SpatialShell Domain Component', () => {
             searchStr: '',
           },
         },
-        navigate: navigateMock,
+        navigate: vi.fn(),
         subscribe: vi.fn(() => () => {}),
       };
       vi.mocked(useRouter).mockReturnValue(mockRouter as never);
@@ -265,6 +292,7 @@ describe('SpatialShell Domain Component', () => {
       const root = screen.getByTestId('spatial-shell-root');
       expect(root.getAttribute('data-mode')).toBe('document');
       expect(screen.getByTestId('doc-content')).toBeInTheDocument();
+      expect(screen.queryByTestId('discover-panel')).toBeNull();
       expect(document.querySelector('[data-spatial-region="document"]')).not.toBeNull();
       expect(document.querySelector('[data-spatial-region="canvas"]')).toBeNull();
       expect(document.querySelector('[data-spatial-region="bodies"]')).toBeNull();
@@ -272,49 +300,23 @@ describe('SpatialShell Domain Component', () => {
       expect(useUIStore.getState().lastMapHref).toBe('/planet/mars-prime');
       expect(screen.getByTestId('console-dock-guide')).toHaveAttribute('data-active', 'true');
       expect(screen.getByTestId('console-dock-map')).toHaveAttribute('href', '/planet/mars-prime');
-
-      fireEvent.click(screen.getByTestId('console-dock-discover'));
-      expect(useUIStore.getState().isDiscoverOpen).toBe(true);
-      expect(navigateMock).not.toHaveBeenCalled();
-      expect(screen.getByTestId('discover-panel')).toBeInTheDocument();
-      expect(screen.queryByTestId('doc-content')).toBeNull();
-      expect(document.querySelector('[data-spatial-region="document"]')).toContainElement(
-        screen.getByTestId('discover-panel'),
+      expect(screen.getByTestId('console-dock-discover')).toHaveAttribute(
+        'href',
+        '/discover/planet/earth',
       );
-
-      fireEvent.click(screen.getByTestId('console-dock-discover'));
-      expect(useUIStore.getState().isDiscoverOpen).toBe(true);
-      expect(navigateMock).not.toHaveBeenCalled();
-      expect(screen.getByTestId('discover-panel')).toBeInTheDocument();
-
-      fireEvent.click(screen.getByTestId('discover-close-button'));
-      expect(useUIStore.getState().isDiscoverOpen).toBe(false);
-      expect(navigateMock).not.toHaveBeenCalled();
-      expect(screen.queryByTestId('discover-panel')).toBeNull();
-      expect(screen.getByTestId('doc-content')).toBeInTheDocument();
-
-      fireEvent.click(screen.getByTestId('console-dock-discover'));
-      expect(screen.getByTestId('discover-panel')).toBeInTheDocument();
-      fireEvent.click(screen.getByTestId('discover-layer-link'));
-      expect(useUIStore.getState().isDiscoverOpen).toBe(false);
-      expect(navigateMock).toHaveBeenCalled();
       unmount();
 
       // Cold load (lastMapHref === '/galaxy'): uses companionMapHref
       act(() => {
         useUIStore.getState().resetUI();
       });
-      navigateMock.mockClear();
       render(
         <SpatialShell mode="document" companionMapHref="/galaxy?focus=sol">
           <article data-testid="doc-content">Guide Content</article>
         </SpatialShell>,
       );
       expect(screen.getByTestId('console-dock-map')).toHaveAttribute('href', '/galaxy?focus=sol');
-      fireEvent.click(screen.getByTestId('console-dock-discover'));
-      expect(useUIStore.getState().isDiscoverOpen).toBe(true);
-      expect(navigateMock).not.toHaveBeenCalled();
-      expect(screen.getByTestId('discover-panel')).toBeInTheDocument();
+      expect(screen.getByTestId('console-dock-discover')).toHaveAttribute('href', '/discover');
     });
 
     it('falls back to lastMapHref in document mode when companionMapHref is omitted', () => {
@@ -341,6 +343,7 @@ describe('SpatialShell Domain Component', () => {
 
       expect(screen.getByTestId('console-dock-guide')).toHaveAttribute('data-active', 'true');
       expect(screen.getByTestId('console-dock-map')).toHaveAttribute('href', '/system/cygnus-a');
+      expect(screen.getByTestId('console-dock-discover')).toHaveAttribute('href', '/discover');
     });
   });
 
@@ -1045,24 +1048,35 @@ describe('SpatialShell Domain Component', () => {
       });
     });
 
-    it('accounts for open top-anchored DiscoverPanel left occlusion on >= 768px and sets data-camera-retracted during camera flight', () => {
+    it('accounts for open top-anchored DiscoverPanel left occlusion on /discover at >= 768px and sets data-camera-retracted during camera flight', () => {
       mockReducedMotion(false);
       Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1024 });
       Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 768 });
+
+      const mockRouter = {
+        state: {
+          location: {
+            pathname: '/discover',
+            searchStr: '',
+          },
+        },
+        navigate: vi.fn(),
+        subscribe: vi.fn(() => () => {}),
+      };
+      vi.mocked(useRouter).mockReturnValue(mockRouter as never);
 
       render(<SpatialShell />);
 
       const root = screen.getByTestId('spatial-shell-root');
       setRect(root, { left: 0, top: 0, width: 1024, height: 768 });
 
+      const discoverRegion = root.querySelector('[data-spatial-region="discover"]');
+      expect(discoverRegion).not.toBeNull();
+      expect(discoverRegion?.getAttribute('data-camera-retracted')).toBe('false');
+      setRect(discoverRegion, { left: 8, top: 72, width: 377, height: 420 });
+
       vi.useFakeTimers();
       try {
-        fireEvent.click(screen.getByTestId('console-dock-discover'));
-        const discoverRegion = root.querySelector('[data-spatial-region="discover"]');
-        expect(discoverRegion).not.toBeNull();
-        expect(discoverRegion?.getAttribute('data-camera-retracted')).toBe('false');
-        setRect(discoverRegion, { left: 8, top: 72, width: 377, height: 420 });
-
         act(() => {
           window.dispatchEvent(new Event('resize'));
           vi.runAllTimers();
@@ -1071,7 +1085,6 @@ describe('SpatialShell Domain Component', () => {
         vi.useRealTimers();
       }
 
-      const discoverRegion = root.querySelector('[data-spatial-region="discover"]');
       expect(useUIStore.getState().viewportSafeRect?.left).toBe(385);
 
       act(() => {
@@ -1087,10 +1100,18 @@ describe('SpatialShell Domain Component', () => {
   });
 
   describe('Tier 1 & Tier 2 Interface Composition', () => {
-    it('composes ConsoleDock inside Tier 2 Dock and DiscoverPanel inside Tier 2 Panel', () => {
-      act(() => {
-        useUIStore.getState().setDiscoverOpen(true);
-      });
+    it('composes ConsoleDock inside Tier 2 Dock and DiscoverPanel inside Tier 2 Panel without close button on /discover', () => {
+      const mockRouter = {
+        state: {
+          location: {
+            pathname: '/discover',
+            searchStr: '',
+          },
+        },
+        navigate: vi.fn(),
+        subscribe: vi.fn(() => () => {}),
+      };
+      vi.mocked(useRouter).mockReturnValue(mockRouter as never);
 
       render(<SpatialShell minimapOrientation={MOCK_ORIENTATION} />);
 
@@ -1105,9 +1126,7 @@ describe('SpatialShell Domain Component', () => {
       expect(discoverPanelSurface).not.toBeNull();
       expect(discoverPanelSurface).toContainElement(screen.getByTestId('discover-panel'));
 
-      const discoverCloseBtn = screen.getByTestId('discover-close-button');
-      expect(discoverCloseBtn.querySelector('svg')).not.toBeNull();
-      expect(discoverCloseBtn.textContent).toBe('');
+      expect(screen.queryByTestId('discover-close-button')).toBeNull();
 
       const topBar = document.querySelector('[data-spatial-region="top-bar"]')!;
       const visorScale = document.querySelector('[data-spatial-region="visor-scale"]')!;

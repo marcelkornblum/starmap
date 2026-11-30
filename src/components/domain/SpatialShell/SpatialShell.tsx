@@ -7,12 +7,14 @@ import { useSpaLocation } from '../../../hooks/useSpaLocation';
 import type { MinimapOrientationSummary } from '../../../services/details/detailsNavigationTypes';
 import { extractUrlLayerId } from '../../../services/search/searchUrlSelection';
 import { useUIStore } from '../../../stores/useUIStore';
+import { isDiscoverPathname } from '../../../utils/spatialRoute';
 import { ConsoleDock } from '../ConsoleDock';
 import { DiscoverPanel } from '../DiscoverPanel';
 import { VisorScalePill } from '../VisorScalePill';
 import { BodiesOrbitalIcon, SpatialShellBodiesDrawer } from './spatialShellBodiesDrawer';
 import {
   isSpatialMapPath, resolveConsoleDockConfig, resolvePrimaryPanelsMeta,
+  sanitizeLastDiscoverHref, sanitizeLastMapHref,
   useIsWideViewport, useSpatialKeyboardShortcuts, useSpatialShellBodiesDrawerState,
 } from './spatialShellHelpers';
 import { useViewportSafeRectObserver } from './useViewportSafeRectObserver';
@@ -66,9 +68,8 @@ export const SpatialShell: React.FC<SpatialShellProps> = memo(function SpatialSh
   const { pathname, search: locationSearch } = useSpaLocation();
   const layerIndex = useLayerIndex();
 
-  const isDiscoverOpen = useUIStore((s) => s.isDiscoverOpen);
-  const setDiscoverOpen = useUIStore((s) => s.setDiscoverOpen);
   const lastMapHref = useUIStore((s) => s.lastMapHref);
+  const lastDiscoverHref = useUIStore((s) => s.lastDiscoverHref);
 
   const isDetailsOpen = useUIStore((s) => s.isDetailsOpen);
   const isDirectionsOpen = useUIStore((s) => s.isDirectionsOpen);
@@ -84,9 +85,16 @@ export const SpatialShell: React.FC<SpatialShellProps> = memo(function SpatialSh
   const bodiesRegionRef = useRef<HTMLElement>(null);
   const minimapRegionRef = useRef<HTMLDivElement>(null);
 
+  const isDiscoverWorkspace = isDiscoverPathname(pathname) || activeWorkspace === 'discover';
+  const hasActiveLayer = Boolean(new URLSearchParams(locationSearch).get('layer')?.trim());
+  const showDiscoverBrowser = mode === 'spatial' && isDiscoverWorkspace && !hasActiveLayer;
+
   useEffect(() => {
-    if (mode === 'spatial' && isSpatialMapPath(pathname)) {
-      useUIStore.getState().setLastMapHref(`${pathname}${locationSearch}`);
+    if (mode !== 'spatial') return;
+    if (isSpatialMapPath(pathname)) {
+      useUIStore.getState().setLastMapHref(sanitizeLastMapHref(pathname, locationSearch));
+    } else if (isDiscoverPathname(pathname)) {
+      useUIStore.getState().setLastDiscoverHref(sanitizeLastDiscoverHref(pathname, locationSearch));
     }
   }, [mode, pathname, locationSearch]);
 
@@ -106,7 +114,7 @@ export const SpatialShell: React.FC<SpatialShellProps> = memo(function SpatialSh
         applyInFlightAttr(state.isCameraTransitioning);
       }
     });
-  }, [prefersReducedMotion, isDiscoverOpen]);
+  }, [prefersReducedMotion, showDiscoverBrowser]);
 
   const { isBodiesDrawerOpen, handleToggle, handleClose } = useSpatialShellBodiesDrawerState(
     initialBodiesDrawerOpen, controlledBodiesOpen, onBodiesDrawerOpenChange,
@@ -117,27 +125,22 @@ export const SpatialShell: React.FC<SpatialShellProps> = memo(function SpatialSh
   useViewportSafeRectObserver(
     { shellRef, topBarRef, discoverRegionRef, floatingLeftRef, bodiesRegionRef },
     isBodiesDrawerOpen,
-    isDiscoverOpen,
+    showDiscoverBrowser,
   );
 
   const dockConfig = useMemo(
     () =>
       resolveConsoleDockConfig({
-        mode, activeWorkspace, companionMapHref, lastMapHref, pathname, locationSearch, isDiscoverOpen,
+        mode, activeWorkspace, companionMapHref, lastMapHref, lastDiscoverHref, pathname,
       }),
-    [mode, activeWorkspace, companionMapHref, lastMapHref, pathname, locationSearch, isDiscoverOpen],
+    [mode, activeWorkspace, companionMapHref, lastMapHref, lastDiscoverHref, pathname],
   );
 
-  const handleOpenDiscover = useCallback(() => {
-    setDiscoverOpen(true);
+  const handleNavigateItem = useCallback(() => {
     if (isBodiesDrawerOpen) {
       handleClose();
     }
-  }, [setDiscoverOpen, isBodiesDrawerOpen, handleClose]);
-
-  const handleNavigateItem = useCallback(() => {
-    setDiscoverOpen(false);
-  }, [setDiscoverOpen]);
+  }, [isBodiesDrawerOpen, handleClose]);
 
   const activeLayerSlug = useMemo(
     () => extractUrlLayerId(locationSearch, layerIndex),
@@ -173,28 +176,15 @@ export const SpatialShell: React.FC<SpatialShellProps> = memo(function SpatialSh
         <ConsoleDock
           activeItem={dockConfig.activeItem}
           mapHref={dockConfig.mapHref}
+          discoverHref={dockConfig.discoverHref}
           guideHref={dockConfig.guideHref}
-          isDiscoverOpen={isDiscoverOpen}
-          onSelectDiscover={handleOpenDiscover}
           onNavigateItem={handleNavigateItem}
         />
       </div>
 
       {mode === 'document' ? (
         <div className={styles.documentRegion} data-spatial-region="document">
-          {isDiscoverOpen ? (
-            <div className={styles.documentDiscoverRegion}>
-              <Panel padding="tight">
-                <DiscoverPanel
-                  activeLayerSlug={activeLayerSlug}
-                  onClose={() => setDiscoverOpen(false)}
-                  onSelectLayer={() => setDiscoverOpen(false)}
-                />
-              </Panel>
-            </div>
-          ) : (
-            children
-          )}
+          {children}
         </div>
       ) : (
         <>
@@ -234,7 +224,7 @@ export const SpatialShell: React.FC<SpatialShellProps> = memo(function SpatialSh
                   {layerCard}
                 </div>
               </header>
-              {isDiscoverOpen ? (
+              {showDiscoverBrowser ? (
                 <div
                   ref={discoverRegionRef}
                   className={styles.discoverRegion}
@@ -242,11 +232,7 @@ export const SpatialShell: React.FC<SpatialShellProps> = memo(function SpatialSh
                   data-camera-retracted={ssrInFlightAttr}
                 >
                   <Panel padding="tight">
-                    <DiscoverPanel
-                      activeLayerSlug={activeLayerSlug}
-                      onClose={() => setDiscoverOpen(false)}
-                      onSelectLayer={() => setDiscoverOpen(false)}
-                    />
+                    <DiscoverPanel activeLayerSlug={activeLayerSlug} />
                   </Panel>
                 </div>
               ) : null}
@@ -262,7 +248,7 @@ export const SpatialShell: React.FC<SpatialShellProps> = memo(function SpatialSh
                   data-spatial-region="floating-left"
                   data-camera-retracted={ssrInFlightAttr}
                 >
-                  {!isDiscoverOpen ? (
+                  {!showDiscoverBrowser ? (
                     <>
                       {resolvedPrimaryFloat}
                       {resolvedPreview}

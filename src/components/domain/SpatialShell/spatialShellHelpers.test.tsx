@@ -4,6 +4,8 @@ import {
   isSpatialMapPath,
   resolveConsoleDockConfig,
   resolvePrimaryPanels,
+  sanitizeLastDiscoverHref,
+  sanitizeLastMapHref,
 } from './spatialShellHelpers';
 
 describe('spatialShellHelpers - resolvePrimaryPanels', () => {
@@ -276,5 +278,34 @@ describe('spatialShellHelpers - resolveConsoleDockConfig', () => {
       discoverHref: '/discover',
       guideHref: '/guide/star-types',
     });
+  });
+});
+
+describe('spatialShellHelpers - sanitizeLastMapHref & sanitizeLastDiscoverHref', () => {
+  it('sanitizeLastMapHref strips layer param and layer:* select tokens while preserving non-layer params and literal separators', () => {
+    expect(
+      sanitizeLastMapHref('/system/sol', '?focus=earth&layer=project-hail-mary&select=layer:project-hail-mary,tag:habitable,earth'),
+    ).toBe('/system/sol?focus=earth&select=tag:habitable,earth');
+
+    expect(
+      sanitizeLastMapHref('/galaxy', '?layer=recent-discoveries&select=layer:recent-discoveries'),
+    ).toBe('/galaxy');
+
+    expect(sanitizeLastMapHref('/planet/mars', '')).toBe('/planet/mars');
+  });
+
+  it('sanitizeLastDiscoverHref strips q, searchCategory, and search select tokens while preserving layer and literal separators', () => {
+    expect(
+      sanitizeLastDiscoverHref(
+        '/discover/system/tau-ceti',
+        '?q=tau&searchCategory=stars&select=search,layer:project-hail-mary,tau-ceti-e&layer=project-hail-mary&focus=tau-ceti-e',
+      ),
+    ).toBe('/discover/system/tau-ceti?select=layer:project-hail-mary,tau-ceti-e&layer=project-hail-mary&focus=tau-ceti-e');
+
+    expect(
+      sanitizeLastDiscoverHref('/discover', '?q=sol&searchCategory=all&select=search'),
+    ).toBe('/discover');
+
+    expect(sanitizeLastDiscoverHref('/discover', '')).toBe('/discover');
   });
 });

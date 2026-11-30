@@ -234,8 +234,8 @@ describe('useKeyboardShortcuts', () => {
     mockRouter = undefined;
   });
 
-  it('closes Discover panel first when Escape is pressed while Discover is open, and respects enabled=false', () => {
-    useUIStore.getState().setDiscoverOpen(true);
+  it('closes active overlay drawer before clearing focus on Escape, and respects enabled=false', () => {
+    useUIStore.getState().setActiveDrawer('search');
     const onClearFocus = vi.fn();
 
     const { rerender } = renderHook(
@@ -244,12 +244,15 @@ describe('useKeyboardShortcuts', () => {
     );
 
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    expect(useUIStore.getState().isDiscoverOpen).toBe(true);
+    expect(useUIStore.getState().activeDrawer).toBe('search');
     expect(onClearFocus).not.toHaveBeenCalled();
 
     rerender({ enabled: true });
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    expect(useUIStore.getState().isDiscoverOpen).toBe(false);
+    expect(useUIStore.getState().activeDrawer).toBeNull();
     expect(onClearFocus).not.toHaveBeenCalled();
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(onClearFocus).toHaveBeenCalledTimes(1);
   });
 });
