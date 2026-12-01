@@ -22,7 +22,7 @@ export type SearchFramingAction =
       readonly href: string;
     }
   | {
-      readonly kind: 'frame-galaxy';
+      readonly kind: 'frame-neighbourhood';
       readonly target: [number, number, number];
       readonly distance: number;
       readonly matchCount: number;
@@ -185,7 +185,7 @@ export function resolveSearchFramingAction(
   }
 
   return {
-    kind: 'frame-galaxy',
+    kind: 'frame-neighbourhood',
     target: bounds.target,
     distance: bounds.distance,
     matchCount: uniquePositions.length,

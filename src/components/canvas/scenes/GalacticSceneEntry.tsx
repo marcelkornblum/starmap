@@ -3,11 +3,11 @@ import { OrbitControls } from '@react-three/drei';
 import { GALACTIC_FRAME } from '../../../config/referenceFrames';
 import { CONTROLS_DAMPING_FACTOR } from '../engineConfig';
 import { DEFAULT_GALACTIC_MIN_DISTANCE_PC } from '../instrument/instrumentDefaults';
-import { GalaxyScene } from './GalaxyScene';
+import { NeighbourhoodScene } from './NeighbourhoodScene';
 import { GalacticCameraController } from './GalacticCameraController';
 import { StandaloneSceneShell } from './StandaloneSceneShell';
 import { resolveCenterCoords } from './cameraControllerUtils';
-import { useGalaxyViewCamera } from './useGalaxyViewCamera';
+import { useNeighbourhoodViewCamera } from './useNeighbourhoodViewCamera';
 import { useGalacticCeilingDistance } from './useGalacticCeilingDistance';
 import type {
   GalacticSceneContentProps,
@@ -46,7 +46,7 @@ export const GalacticSceneContent: React.FC<GalacticSceneContentProps> = React.m
         hasExplicitCenter={hasExplicitCenter}
       />
 
-      <GalaxyScene
+      <NeighbourhoodScene
         initialSelectedId={initialSelectedId ?? centerId}
         onInspectSystem={onInspectSystem}
         onSelectSystem={onSelectSystem}
@@ -61,7 +61,7 @@ export const GalacticSceneContent: React.FC<GalacticSceneContentProps> = React.m
 });
 
 export const GalacticViewScene: React.FC<GalacticViewSceneProps> = (props) => {
-  const standardCam = useGalaxyViewCamera(props.centerCoordinates, props.cameraDistance);
+  const standardCam = useNeighbourhoodViewCamera(props.centerCoordinates, props.cameraDistance);
 
   return (
     <StandaloneSceneShell

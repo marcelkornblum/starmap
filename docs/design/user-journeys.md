@@ -43,8 +43,8 @@ This document is the authoritative specification for Starmap's user archetypes, 
 
 ### Journey 1: Target Acquisition & Travel Planning (The Reader Flow)
 *Goal: Locate a star mentioned in a book, calculate transit times, and inspect its planets.*
-1. **Entry & Search (Galaxy Scale):** User focuses the global Search (`/`) and enters "Tau Ceti". The autocomplete system matches proper name, Bayer designation (`tau Cet`), and catalog ID. The 3D viewport live-frames the candidate star.
-2. **Spatial Framing (Galaxy Scale):** The camera smoothly glides to center Tau Ceti in the focal aperture. Range rings dynamically rescale. The telemetry container displays an intrinsic summary (G8V yellow dwarf, 4 confirmed planets, 0 hazards), purposefully omitting a default Sol distance until an anchor is set.
+1. **Entry & Search (Neighbourhood Scale):** User focuses the global Search (`/`) and enters "Tau Ceti". The autocomplete system matches proper name, Bayer designation (`tau Cet`), and catalog ID. The 3D viewport live-frames the candidate star.
+2. **Spatial Framing (Neighbourhood Scale):** The camera smoothly glides to center Tau Ceti in the focal aperture. Range rings dynamically rescale. The telemetry container displays an intrinsic summary (G8V yellow dwarf, 4 confirmed planets, 0 hazards), purposefully omitting a default Sol distance until an anchor is set.
 3. **Route Mode & Travel Benchmarks:** User activates "Plot Route / Measure" and selects Sol as the secondary spatial anchor. The 3D camera auto-frames both systems and renders the 3D measurement chord. The route panel displays:
    - Light-speed communication delay: 11.9 years one-way / 23.8 years round-trip.
    - 0.05c fusion drive: 238 years.
@@ -54,7 +54,7 @@ This document is the authoritative specification for Starmap's user archetypes, 
 
 ### Journey 2: Candidate Hunting & Territory Mapping (The Author Flow)
 *Goal: Find colonisation candidates within 15 ly of an anchor system, plot a trade route network, and audit local system resources.*
-1. **Set Anchor & Apply Intent Filter (Galaxy Scale):** The author targets *Epsilon Eridani* and designates it as the **Primary Spatial Anchor**. They open the filter drawer and configure:
+1. **Set Anchor & Apply Intent Filter (Neighbourhood Scale):** The author targets *Epsilon Eridani* and designates it as the **Primary Spatial Anchor**. They open the filter drawer and configure:
    - Radius: $\le 15\text{ ly}$ from anchor.
    - Intent Criteria: **"Habitable Zone"** (automatically filters for stable stellar hosts with confirmed or candidate CHZ planets).
 2. **Synchronised 2D List & 3D Spatial Highlighting:**
@@ -69,7 +69,7 @@ This document is the authoritative specification for Starmap's user archetypes, 
 
 ### Journey 3: Serendipitous Discovery (The Casual Explorer Flow)
 *Goal: Browse without a specific destination, discover unusual celestial phenomena, and explore at a glance.*
-1. **Curated On-Ramp ("Newly Discovered Exoplanet"):** User lands on the Galaxy Atlas and clicks a featured prompt in the dock: *"Newly Discovered Exoplanet"* (or *"Extreme Worlds"* / *"Surprise Me"*).
+1. **Curated On-Ramp ("Newly Discovered Exoplanet"):** User lands on the Neighbourhood Atlas and clicks a featured prompt in the dock: *"Newly Discovered Exoplanet"* (or *"Extreme Worlds"* / *"Surprise Me"*).
 2. **Guided Camera Glide & Glanceable Narrative Card:** The camera glides to the featured system (e.g. *LHS 1140 b*). A compact narrative card presents a 2-sentence hook explaining its scientific importance (e.g. temperate super-Earth with possible atmosphere), accompanied by metadata tags: `Habitable Zone`, `Super-Earth`, `Recent JWST Target`.
 3. **Step-Through Waypoints:** The card provides simple navigation controls: `◀ Previous Highlight` | `Next Highlight ▶`.
 4. **Fluid Inspection:** The user clicks "Enter System" to view the orbital plane in motion, or expands the card into full telemetry.

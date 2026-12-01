@@ -6,8 +6,8 @@ test.describe('Journey 4: Classification Deep-Dive via Encyclopedia', () => {
   }) => {
     test.setTimeout(60_000);
 
-    // 1. User starts at Sol in galaxy view
-    await page.goto('/galaxy?focus=sol');
+    // 1. User starts at Sol in neighbourhood view
+    await page.goto('/neighbourhood?focus=sol');
 
     const detailsPane = page.getByRole('complementary', { name: 'Details' });
     await expect(detailsPane).toBeVisible();
@@ -97,8 +97,8 @@ test.describe('Journey 4: Classification Deep-Dive via Encyclopedia', () => {
     await expect(mapLink).toBeVisible();
     await mapLink.click();
 
-    // Verifies returned to galaxy view
-    await expect(page).toHaveURL(/\/galaxy/);
-    await expect(page.getByTestId('galaxy-view-root')).toBeVisible();
+    // Verifies returned to neighbourhood view
+    await expect(page).toHaveURL(/\/neighbourhood/);
+    await expect(page.getByTestId('neighbourhood-view-root')).toBeVisible();
   });
 });

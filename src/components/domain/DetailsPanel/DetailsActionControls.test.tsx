@@ -13,11 +13,11 @@ describe('<DetailsActionControls />', () => {
     useCanvasStageStore.getState().resetCanvasStageStore();
   });
 
-  it('hides details-button-center when centerHref is undefined with zero /galaxy fallback', () => {
+  it('hides details-button-center when centerHref is undefined with zero /neighbourhood fallback', () => {
     render(
       <DetailsActionControls
         id="earth"
-        directionsHref="/galaxy?focus=sol&anchor=sol"
+        directionsHref="/neighbourhood?focus=sol&anchor=sol"
         centerHref={undefined}
       />,
     );
@@ -30,8 +30,8 @@ describe('<DetailsActionControls />', () => {
     render(
       <DetailsActionControls
         id="tau-ceti"
-        directionsHref="/galaxy?focus=tau-ceti&anchor=sol"
-        centerHref="/galaxy?center=tau-ceti&focus=tau-ceti"
+        directionsHref="/neighbourhood?focus=tau-ceti&anchor=sol"
+        centerHref="/neighbourhood?center=tau-ceti&focus=tau-ceti"
       />,
     );
 
@@ -64,7 +64,7 @@ describe('<DetailsActionControls />', () => {
           coordinatesPc={[0, 0, 0]}
           centerHref={centerHref}
           systemDetailsHref="/planet/earth"
-          directionsHref="/galaxy?focus=sol"
+          directionsHref="/neighbourhood?focus=sol"
         />
       </SpatialEntityStoreContext.Provider>,
     );
@@ -94,20 +94,20 @@ describe('<DetailsActionControls />', () => {
     expect(centreBtn.getAttribute('href')).toBe(centerHref);
   });
 
-  it('disables details-button-center as "Centred on map" on GalaxyView when camera target matches coordinatesPc and enables "Centre on map" when panned away', () => {
+  it('disables details-button-center as "Centred on map" on NeighbourhoodView when camera target matches coordinatesPc and enables "Centre on map" when panned away', () => {
     useCameraStore.getState().setCameraPose({
       position: [-0.94, 2.37, 17.07],
       target: [-0.94, 2.37, -2.93],
     });
 
-    const centerHref = '/galaxy?center=tau-ceti&focus=tau-ceti';
+    const centerHref = '/neighbourhood?center=tau-ceti&focus=tau-ceti';
 
     render(
       <DetailsActionControls
         id="tau-ceti"
         coordinatesPc={[-0.94, 2.37, -2.93]}
         centerHref={centerHref}
-        directionsHref="/galaxy?focus=tau-ceti&anchor=sol"
+        directionsHref="/neighbourhood?focus=tau-ceti&anchor=sol"
       />,
     );
 
@@ -225,7 +225,7 @@ describe('<DetailsActionControls />', () => {
           id="sol"
           coordinatesPc={[0, 0, 0]}
           centerHref="/system/sol?center=sol&focus=sol"
-          directionsHref="/galaxy?focus=sol"
+          directionsHref="/neighbourhood?focus=sol"
         />
       </Profiler>,
     );

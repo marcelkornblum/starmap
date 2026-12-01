@@ -9,9 +9,9 @@ const meta: Meta<typeof CanvasLayer> = {
 export default meta;
 type Story = StoryObj<typeof CanvasLayer>;
 
-export const GalaxyCanvas: Story = {
+export const NeighbourhoodCanvas: Story = {
   args: {
-    scope: 'galaxy',
+    scope: 'neighbourhood',
     centerId: 'sol',
     centerCoordinates: [0, 0, 0],
     cameraAzimuthDeg: 45,

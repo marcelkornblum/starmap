@@ -21,7 +21,7 @@ describe('useUIStore (Ephemeral)', () => {
     expect('isDiscoverOpen' in state).toBe(false);
     expect('setDiscoverOpen' in state).toBe(false);
     expect('toggleDiscover' in state).toBe(false);
-    expect(state.lastMapHref).toBe('/galaxy');
+    expect(state.lastMapHref).toBe('/neighbourhood');
     expect(state.lastDiscoverHref).toBe('/discover');
     expect(state.viewportSafeRect).toBeNull();
   });

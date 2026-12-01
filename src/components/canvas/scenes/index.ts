@@ -1,4 +1,4 @@
-export * from './GalaxyScene';
+export * from './NeighbourhoodScene';
 export * from './SystemScene';
 export * from './PlanetScene';
 export * from './GalacticSceneEntry';
@@ -8,5 +8,5 @@ export * from './InteractiveNavigator';
 export * from './SystemCameraController';
 export * from './StandaloneSceneShell';
 export * from './spatialSceneTypes';
-export * from './useGalaxyViewCamera';
+export * from './useNeighbourhoodViewCamera';
 export * from './useGalacticCeilingDistance';

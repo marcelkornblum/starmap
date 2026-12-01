@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { resolveGalacticInstrumentAperture } from './galacticAperture';
 import type { CompactSearchEntry } from '../../utils/compactDataTypes';
 
-const SAMPLE_GALAXY_CORPUS: readonly CompactSearchEntry[] = [
+const SAMPLE_NEIGHBOURHOOD_CORPUS: readonly CompactSearchEntry[] = [
   {
     i: 'sol',
     n: 'Sol',
@@ -45,7 +45,7 @@ describe('galacticAperture', () => {
   describe('resolveGalacticInstrumentAperture', () => {
     it('computes apertureRadiusPc and apertureRadiusLy from cameraState dist and zoom', () => {
       const defaultAperture = resolveGalacticInstrumentAperture({
-        corpus: SAMPLE_GALAXY_CORPUS,
+        corpus: SAMPLE_NEIGHBOURHOOD_CORPUS,
       });
       expect(defaultAperture.centerId).toBe('sol');
       expect(defaultAperture.centerName).toBe('Sol');
@@ -55,13 +55,13 @@ describe('galacticAperture', () => {
 
       const zoomedAperture = resolveGalacticInstrumentAperture({
         cameraState: { dist: 17.45, zoom: 1 },
-        corpus: SAMPLE_GALAXY_CORPUS,
+        corpus: SAMPLE_NEIGHBOURHOOD_CORPUS,
       });
       expect(zoomedAperture.apertureRadiusPc).toBe(5);
 
       const customOriginAperture = resolveGalacticInstrumentAperture({
         cameraState: { x: 10, y: 20, z: -5, center: 'Sector Hub' },
-        corpus: SAMPLE_GALAXY_CORPUS,
+        corpus: SAMPLE_NEIGHBOURHOOD_CORPUS,
       });
       expect(customOriginAperture.centerCoordinatesPc).toEqual([10, 20, -5]);
       expect(customOriginAperture.centerId).toBe('sector-hub');
@@ -70,7 +70,7 @@ describe('galacticAperture', () => {
 
     it('identifies systems inside 3D instrument aperture sphere and excludes outer systems', () => {
       const aperture = resolveGalacticInstrumentAperture({
-        corpus: SAMPLE_GALAXY_CORPUS,
+        corpus: SAMPLE_NEIGHBOURHOOD_CORPUS,
       });
       expect(aperture.apertureIds.has('sol')).toBe(true);
       expect(aperture.apertureIds.has('alpha-centauri')).toBe(true);
@@ -81,7 +81,7 @@ describe('galacticAperture', () => {
 
     it('respects live aperture center and radius overrides', () => {
       const aperture = resolveGalacticInstrumentAperture({
-        corpus: SAMPLE_GALAXY_CORPUS,
+        corpus: SAMPLE_NEIGHBOURHOOD_CORPUS,
         liveApertureCenterPc: [5, 15, 25],
         liveApertureRadiusPc: 42.18,
       });

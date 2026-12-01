@@ -47,9 +47,9 @@ describe('InteractiveNavigator Component', () => {
     const canvasSystem = screen.getByTestId('mock-canvas');
     expect(canvasSystem).toBe(canvasPlanet);
 
-    // Press Escape -> transitions to 'galaxy'
+    // Press Escape -> transitions to 'neighbourhood'
     fireEvent.keyDown(window, { key: 'Escape' });
-    const canvasGalaxy = screen.getByTestId('mock-canvas');
-    expect(canvasGalaxy).toBe(canvasPlanet);
+    const canvasNeighbourhood = screen.getByTestId('mock-canvas');
+    expect(canvasNeighbourhood).toBe(canvasPlanet);
   });
 });

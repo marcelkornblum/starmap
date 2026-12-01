@@ -4,8 +4,8 @@ import { Stack } from '../../interface';
 import storyStyles from '../domainStories.module.css';
 import { VisorScalePill } from './VisorScalePill';
 
-const galaxyOrientation: MinimapOrientationSummary = {
-  scope: 'galaxy',
+const neighbourhoodOrientation: MinimapOrientationSummary = {
+  scope: 'neighbourhood',
   anchorId: 'anchor-origin',
   anchorName: 'Origin Reference',
   systemId: 'sys-origin',
@@ -78,9 +78,9 @@ export const VisorScalePillStory: Story = {
       </header>
       <Stack gap="loose">
         <section className={storyStyles.section}>
-          <h2 className={storyStyles.sectionTitle}>Galaxy Scope</h2>
+          <h2 className={storyStyles.sectionTitle}>Neighbourhood Scope</h2>
           <div className={storyStyles.panelContainer}>
-            <VisorScalePill orientation={galaxyOrientation} />
+            <VisorScalePill orientation={neighbourhoodOrientation} />
           </div>
         </section>
         <section className={storyStyles.section}>

@@ -139,7 +139,7 @@ describe('layerCardService (DEC-039)', () => {
 
       const orionCard = resolveActiveLayerCard({
         layerParam: 'overlay-constellation-orion',
-        currentPathname: '/galaxy',
+        currentPathname: '/neighbourhood',
         currentSearch: '?layer=overlay-constellation-orion',
         layers: LAYER_MANIFESTS,
       });

@@ -208,7 +208,7 @@ const structurePreviewFixture: FocusedPreviewSummary = {
   systemName: 'Orion Nebula',
   focusedKind: 'structure',
   previewMode: 'object-orbit',
-  detailsHref: '/galaxy?focus=orion-nebula',
+  detailsHref: '/neighbourhood?focus=orion-nebula',
   primaryInclinationDeg: 0,
   orbitElements: [],
 };

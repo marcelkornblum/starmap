@@ -68,7 +68,7 @@ const FRAMING_CORPUS: readonly CompactSearchEntry[] = [
   },
 ];
 
-function createMockRouter(pathname = '/galaxy', searchStr = ''): {
+function createMockRouter(pathname = '/neighbourhood', searchStr = ''): {
   router: AppRouterAdapter;
   navigate: ReturnType<typeof vi.fn>;
 } {
@@ -99,7 +99,7 @@ describe('useSearchFraming', () => {
   });
 
   it('does not arm framing on initial cold mount even when query and status are ready', () => {
-    const { router, navigate } = createMockRouter('/galaxy', '?q=Kepler');
+    const { router, navigate } = createMockRouter('/neighbourhood', '?q=Kepler');
     const results = searchCatalog(FRAMING_CORPUS, {
       query: 'Kepler',
       filter: 'all',
@@ -109,7 +109,7 @@ describe('useSearchFraming', () => {
     renderHook(() =>
       useSearchFraming({
         enabled: true,
-        activePathname: '/galaxy',
+        activePathname: '/neighbourhood',
         activeSearch: '?q=Kepler',
         query: 'Kepler',
         filter: 'all',
@@ -160,7 +160,7 @@ describe('useSearchFraming', () => {
     const { result: disabledHook } = renderHook(() =>
       useSearchFraming({
         enabled: false,
-        activePathname: '/galaxy',
+        activePathname: '/neighbourhood',
         activeSearch: '',
         query: 'Kepler',
         filter: 'all',
@@ -181,7 +181,7 @@ describe('useSearchFraming', () => {
 
   it('frames untruncated multi-results after 600ms and respects safeRect from useUIStore', () => {
     expect(SEARCH_FRAMING_SETTLE_MS).toBe(600);
-    const { router, navigate } = createMockRouter('/galaxy', '');
+    const { router, navigate } = createMockRouter('/neighbourhood', '');
     const truncatedResults = searchCatalog(FRAMING_CORPUS, {
       query: 'Kepler',
       filter: 'all',
@@ -203,7 +203,7 @@ describe('useSearchFraming', () => {
       {
         initialProps: {
           enabled: true,
-          activePathname: '/galaxy',
+          activePathname: '/neighbourhood',
           activeSearch: '',
           query: '',
           filter: 'all',
@@ -221,7 +221,7 @@ describe('useSearchFraming', () => {
 
     rerender({
       enabled: true,
-      activePathname: '/galaxy',
+      activePathname: '/neighbourhood',
       activeSearch: '?q=Kepler',
       query: 'Kepler',
       filter: 'all',
@@ -252,7 +252,7 @@ describe('useSearchFraming', () => {
   });
 
   it('cancels pending framing timer when query changes again or cancelSearchFraming is called', () => {
-    const { router } = createMockRouter('/galaxy', '');
+    const { router } = createMockRouter('/neighbourhood', '');
     const results1 = searchCatalog(FRAMING_CORPUS, { query: 'Kepler', filter: 'all' });
 
     const { result, rerender } = renderHook(
@@ -260,7 +260,7 @@ describe('useSearchFraming', () => {
       {
         initialProps: {
           enabled: true,
-          activePathname: '/galaxy',
+          activePathname: '/neighbourhood',
           activeSearch: '',
           query: '',
           filter: 'all',
@@ -277,7 +277,7 @@ describe('useSearchFraming', () => {
     });
     rerender({
       enabled: true,
-      activePathname: '/galaxy',
+      activePathname: '/neighbourhood',
       activeSearch: '?q=Kepler',
       query: 'Kepler',
       filter: 'all',
@@ -299,7 +299,7 @@ describe('useSearchFraming', () => {
   });
 
   it('navigates into Solar System on single Solar System planet match unless already on that target', () => {
-    const { router, navigate } = createMockRouter('/galaxy', '');
+    const { router, navigate } = createMockRouter('/neighbourhood', '');
     const earthResults = searchCatalog(FRAMING_CORPUS, {
       query: 'Earth',
       filter: 'all',
@@ -310,7 +310,7 @@ describe('useSearchFraming', () => {
       {
         initialProps: {
           enabled: true,
-          activePathname: '/galaxy',
+          activePathname: '/neighbourhood',
           activeSearch: '',
           query: '',
           filter: 'all',
@@ -327,7 +327,7 @@ describe('useSearchFraming', () => {
     });
     rerender({
       enabled: true,
-      activePathname: '/galaxy',
+      activePathname: '/neighbourhood',
       activeSearch: '?q=Earth',
       query: 'Earth',
       filter: 'all',
@@ -371,7 +371,7 @@ describe('useSearchFraming', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it('requests search frame and navigates back to /galaxy preserving q and searchCategory when framing from /system/... or /planet/...', () => {
+  it('requests search frame and navigates back to /neighbourhood preserving q and searchCategory when framing from /system/... or /planet/...', () => {
     const { router, navigate } = createMockRouter(SOL_REFERENCE_TARGET.href, '?focus=earth');
     const keplerResults = searchCatalog(FRAMING_CORPUS, {
       query: 'Kepler',
@@ -417,13 +417,13 @@ describe('useSearchFraming', () => {
     expect(useCameraStore.getState().pendingSearchFrame).not.toBeNull();
     expect(navigate).toHaveBeenCalledTimes(1);
     expect(navigate).toHaveBeenCalledWith({
-      href: '/galaxy?q=Kepler&searchCategory=stars',
+      href: '/neighbourhood?q=Kepler&searchCategory=stars',
     });
     expect(useCameraStore.getState().consumeSearchFocusForViewTransition()).toBe(true);
   });
 
   it('restores pre-search camera pose via requestSearchFrame when search is cleared after framing', () => {
-    const { router } = createMockRouter('/galaxy', '');
+    const { router } = createMockRouter('/neighbourhood', '');
     useCameraStore.getState().setCameraPose({
       position: [12, -10, 20],
       target: [2, -3, 4],
@@ -440,7 +440,7 @@ describe('useSearchFraming', () => {
       {
         initialProps: {
           enabled: true,
-          activePathname: '/galaxy',
+          activePathname: '/neighbourhood',
           activeSearch: '',
           query: '',
           filter: 'all',
@@ -457,7 +457,7 @@ describe('useSearchFraming', () => {
     });
     rerender({
       enabled: true,
-      activePathname: '/galaxy',
+      activePathname: '/neighbourhood',
       activeSearch: '?q=Kepler',
       query: 'Kepler',
       filter: 'all',
@@ -488,7 +488,7 @@ describe('useSearchFraming', () => {
     });
     rerender({
       enabled: true,
-      activePathname: '/galaxy',
+      activePathname: '/neighbourhood',
       activeSearch: '',
       query: '',
       filter: 'all',
@@ -509,7 +509,7 @@ describe('useSearchFraming', () => {
     });
     rerender({
       enabled: true,
-      activePathname: '/galaxy',
+      activePathname: '/neighbourhood',
       activeSearch: '',
       query: '',
       filter: 'all',
@@ -522,7 +522,7 @@ describe('useSearchFraming', () => {
   });
 
   it('clamps restored pre-search distance to MIN_SEARCH_FRAMING_DISTANCE_PC', () => {
-    const { router } = createMockRouter('/galaxy', '');
+    const { router } = createMockRouter('/neighbourhood', '');
     useCameraStore.getState().setCameraPose({
       position: [1, 1, 3],
       target: [1, 1, 0],
@@ -539,7 +539,7 @@ describe('useSearchFraming', () => {
       {
         initialProps: {
           enabled: true,
-          activePathname: '/galaxy',
+          activePathname: '/neighbourhood',
           activeSearch: '',
           query: '',
           filter: 'all',
@@ -556,7 +556,7 @@ describe('useSearchFraming', () => {
     });
     rerender({
       enabled: true,
-      activePathname: '/galaxy',
+      activePathname: '/neighbourhood',
       activeSearch: '?q=Kepler',
       query: 'Kepler',
       filter: 'all',
@@ -572,7 +572,7 @@ describe('useSearchFraming', () => {
     });
     rerender({
       enabled: true,
-      activePathname: '/galaxy',
+      activePathname: '/neighbourhood',
       activeSearch: '',
       query: '',
       filter: 'all',
@@ -588,7 +588,7 @@ describe('useSearchFraming', () => {
   });
 
   it('discards saved pre-search pose when discardPreSearchPose is called on result selection', () => {
-    const { router } = createMockRouter('/galaxy', '');
+    const { router } = createMockRouter('/neighbourhood', '');
     useCameraStore.getState().setCameraPose({
       position: [12, -10, 20],
       target: [2, -3, 4],
@@ -605,7 +605,7 @@ describe('useSearchFraming', () => {
       {
         initialProps: {
           enabled: true,
-          activePathname: '/galaxy',
+          activePathname: '/neighbourhood',
           activeSearch: '',
           query: '',
           filter: 'all',
@@ -622,7 +622,7 @@ describe('useSearchFraming', () => {
     });
     rerender({
       enabled: true,
-      activePathname: '/galaxy',
+      activePathname: '/neighbourhood',
       activeSearch: '?q=Kepler',
       query: 'Kepler',
       filter: 'all',
@@ -641,7 +641,7 @@ describe('useSearchFraming', () => {
 
     rerender({
       enabled: true,
-      activePathname: '/galaxy',
+      activePathname: '/neighbourhood',
       activeSearch: '',
       query: '',
       filter: 'all',
@@ -664,8 +664,8 @@ describe('useSearchFraming', () => {
     expect(appendSearchParamsToHref('/system/sol?focus=earth', '   ', 'all')).toBe(
       '/system/sol?focus=earth',
     );
-    expect(appendSearchParamsToHref('/galaxy', 'Kepler', 'stars')).toBe(
-      '/galaxy?q=Kepler&searchCategory=stars',
+    expect(appendSearchParamsToHref('/neighbourhood', 'Kepler', 'stars')).toBe(
+      '/neighbourhood?q=Kepler&searchCategory=stars',
     );
   });
 
@@ -691,7 +691,7 @@ describe('useSearchFraming', () => {
         a: 'titania',
       },
     ];
-    const { router, navigate } = createMockRouter('/galaxy', '');
+    const { router, navigate } = createMockRouter('/neighbourhood', '');
     const titanResults = searchCatalog(multiSolCorpus, {
       query: 'titan',
       filter: 'planets',
@@ -702,7 +702,7 @@ describe('useSearchFraming', () => {
       {
         initialProps: {
           enabled: true,
-          activePathname: '/galaxy',
+          activePathname: '/neighbourhood',
           activeSearch: '',
           query: '',
           filter: 'planets',
@@ -719,7 +719,7 @@ describe('useSearchFraming', () => {
     });
     rerender({
       enabled: true,
-      activePathname: '/galaxy',
+      activePathname: '/neighbourhood',
       activeSearch: '?q=titan&searchCategory=planets',
       query: 'titan',
       filter: 'planets',
@@ -757,7 +757,7 @@ describe('useSearchFraming', () => {
         a: 'epsilon beta',
       },
     ];
-    const { router } = createMockRouter('/galaxy', '');
+    const { router } = createMockRouter('/neighbourhood', '');
     const epsiResults = searchCatalog(epsiCorpus, {
       query: 'epsi',
       filter: 'all',
@@ -772,7 +772,7 @@ describe('useSearchFraming', () => {
       {
         initialProps: {
           enabled: true,
-          activePathname: '/galaxy',
+          activePathname: '/neighbourhood',
           activeSearch: '',
           query: '',
           filter: 'all',
@@ -790,7 +790,7 @@ describe('useSearchFraming', () => {
     });
     rerender({
       enabled: true,
-      activePathname: '/galaxy',
+      activePathname: '/neighbourhood',
       activeSearch: '?q=epsi',
       query: 'epsi',
       filter: 'all',
@@ -816,7 +816,7 @@ describe('useSearchFraming', () => {
     });
     rerender({
       enabled: true,
-      activePathname: '/galaxy',
+      activePathname: '/neighbourhood',
       activeSearch: '?q=epsil',
       query: 'epsil',
       filter: 'all',
@@ -836,7 +836,7 @@ describe('useSearchFraming', () => {
     });
     rerender({
       enabled: true,
-      activePathname: '/galaxy',
+      activePathname: '/neighbourhood',
       activeSearch: '',
       query: '',
       filter: 'all',
@@ -853,7 +853,7 @@ describe('useSearchFraming', () => {
     });
     rerender({
       enabled: true,
-      activePathname: '/galaxy',
+      activePathname: '/neighbourhood',
       activeSearch: '?q=epsi',
       query: 'epsi',
       filter: 'all',
@@ -892,7 +892,7 @@ describe('useSearchFraming', () => {
         a: 'titania',
       },
     ];
-    const { router: galaxyRouter, navigate: galaxyNavigate } = createMockRouter('/galaxy', '');
+    const { router: neighbourhoodRouter, navigate: neighbourhoodNavigate } = createMockRouter('/neighbourhood', '');
     useCameraStore.getState().setCameraPose({
       position: [5, -2, 45],
       target: [5, -2, 3],
@@ -904,54 +904,54 @@ describe('useSearchFraming', () => {
       filter: 'all',
     });
 
-    const galaxyHook = renderHook(
+    const neighbourhoodHook = renderHook(
       (props: UseSearchFramingOptions) => useSearchFraming(props),
       {
         initialProps: {
           enabled: true,
-          activePathname: '/galaxy',
+          activePathname: '/neighbourhood',
           activeSearch: '',
           query: '',
           filter: 'all',
           status: 'idle',
           results: searchCatalog([], { query: '', filter: 'all' }),
           initialCorpus: multiSolCorpus,
-          router: galaxyRouter,
+          router: neighbourhoodRouter,
         } as UseSearchFramingOptions,
       },
     );
 
     act(() => {
-      galaxyHook.result.current.markUserSearchActivity();
+      neighbourhoodHook.result.current.markUserSearchActivity();
     });
-    galaxyHook.rerender({
+    neighbourhoodHook.rerender({
       enabled: true,
-      activePathname: '/galaxy',
+      activePathname: '/neighbourhood',
       activeSearch: '?q=titan',
       query: 'titan',
       filter: 'all',
       status: 'ready',
       results: titanResults,
       initialCorpus: multiSolCorpus,
-      router: galaxyRouter,
+      router: neighbourhoodRouter,
     });
 
     act(() => {
       vi.advanceTimersByTime(SEARCH_FRAMING_SETTLE_MS);
     });
 
-    expect(galaxyNavigate).toHaveBeenCalledWith({
+    expect(neighbourhoodNavigate).toHaveBeenCalledWith({
       href: `${SOL_REFERENCE_TARGET.href}?q=titan`,
     });
     expect(useCameraStore.getState().preSearchOrigin).toEqual({
-      pathname: '/galaxy',
+      pathname: '/neighbourhood',
       search: '?q=titan',
       target: [5, -2, 3],
       distance: 42,
     });
 
-    // Unmount Galaxy SearchRoot and mount System SearchRoot (cross-scale transition)
-    galaxyHook.unmount();
+    // Unmount Neighbourhood SearchRoot and mount System SearchRoot (cross-scale transition)
+    neighbourhoodHook.unmount();
     useCameraStore.getState().clearSearchFrame();
     setPendingSpatialNavigationHref(null);
 
@@ -976,7 +976,7 @@ describe('useSearchFraming', () => {
       },
     );
 
-    // Clear search in /system/sol -> must restore saved preSearchOrigin target/distance and navigate back to /galaxy
+    // Clear search in /system/sol -> must restore saved preSearchOrigin target/distance and navigate back to /neighbourhood
     solHook.rerender({
       enabled: true,
       activePathname: SOL_REFERENCE_TARGET.href,
@@ -994,8 +994,8 @@ describe('useSearchFraming', () => {
       target: [5, -2, 3],
       distance: 42,
     });
-    expect(getPendingSpatialRouteTarget()).toEqual({ scope: 'galaxy' });
-    expect(solNavigate).toHaveBeenCalledWith({ href: '/galaxy' });
+    expect(getPendingSpatialRouteTarget()).toEqual({ scope: 'neighbourhood' });
+    expect(solNavigate).toHaveBeenCalledWith({ href: '/neighbourhood' });
 
     act(() => {
       useCameraStore.getState().clearSearchFrame();
@@ -1004,14 +1004,14 @@ describe('useSearchFraming', () => {
     });
     solHook.rerender({
       enabled: true,
-      activePathname: '/galaxy',
+      activePathname: '/neighbourhood',
       activeSearch: '?q=titan',
       query: 'titan',
       filter: 'all',
       status: 'ready',
       results: titanResults,
       initialCorpus: multiSolCorpus,
-      router: galaxyRouter,
+      router: neighbourhoodRouter,
     });
     act(() => {
       vi.advanceTimersByTime(SEARCH_FRAMING_SETTLE_MS);
@@ -1106,7 +1106,7 @@ describe('useSearchFraming', () => {
     const navigate = vi.fn().mockRejectedValue(new Error('Aborted'));
     const router: AppRouterAdapter = {
       navigate,
-      state: { location: { pathname: '/galaxy', searchStr: '' } },
+      state: { location: { pathname: '/neighbourhood', searchStr: '' } },
     };
     const earthResults = searchCatalog(FRAMING_CORPUS, {
       query: 'Earth',
@@ -1118,7 +1118,7 @@ describe('useSearchFraming', () => {
       {
         initialProps: {
           enabled: true,
-          activePathname: '/galaxy',
+          activePathname: '/neighbourhood',
           activeSearch: '',
           query: '',
           filter: 'all',
@@ -1135,7 +1135,7 @@ describe('useSearchFraming', () => {
     });
     rerender({
       enabled: true,
-      activePathname: '/galaxy',
+      activePathname: '/neighbourhood',
       activeSearch: '?q=Earth',
       query: 'Earth',
       filter: 'all',
@@ -1181,7 +1181,7 @@ describe('useSearchFraming', () => {
         a: 'distant two',
       },
     ];
-    const { router } = createMockRouter('/galaxy', '');
+    const { router } = createMockRouter('/neighbourhood', '');
     const distantResults = searchCatalog(distantCorpus, {
       query: 'Distant',
       filter: 'all',
@@ -1192,7 +1192,7 @@ describe('useSearchFraming', () => {
       {
         initialProps: {
           enabled: true,
-          activePathname: '/galaxy',
+          activePathname: '/neighbourhood',
           activeSearch: '',
           query: '',
           filter: 'all',
@@ -1209,7 +1209,7 @@ describe('useSearchFraming', () => {
     });
     rerender({
       enabled: true,
-      activePathname: '/galaxy',
+      activePathname: '/neighbourhood',
       activeSearch: '?q=Distant',
       query: 'Distant',
       filter: 'all',
@@ -1257,7 +1257,7 @@ describe('useSearchFraming', () => {
     });
     rerender({
       enabled: true,
-      activePathname: '/galaxy',
+      activePathname: '/neighbourhood',
       activeSearch: '?q=Dense',
       query: 'Dense',
       filter: 'all',
@@ -1298,7 +1298,7 @@ describe('useSearchFraming', () => {
         a: 'anchor two',
       },
     ];
-    const { router } = createMockRouter('/galaxy', '');
+    const { router } = createMockRouter('/neighbourhood', '');
     const anchorResults = searchCatalog(outlierCorpus, {
       query: 'Anchor',
       filter: 'all',
@@ -1309,7 +1309,7 @@ describe('useSearchFraming', () => {
       {
         initialProps: {
           enabled: true,
-          activePathname: '/galaxy',
+          activePathname: '/neighbourhood',
           activeSearch: '',
           query: '',
           filter: 'all',
@@ -1326,7 +1326,7 @@ describe('useSearchFraming', () => {
     });
     rerender({
       enabled: true,
-      activePathname: '/galaxy',
+      activePathname: '/neighbourhood',
       activeSearch: '?q=Anchor',
       query: 'Anchor',
       filter: 'all',

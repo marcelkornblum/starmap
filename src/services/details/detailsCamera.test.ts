@@ -45,15 +45,15 @@ describe('detailsCamera', () => {
   });
 
   describe('buildCenterEntityHref', () => {
-    it('returns undefined if focusId is not provided or non-galaxy scope lacks scopeTargetId', () => {
-      expect(buildCenterEntityHref('galaxy', 'sol', undefined)).toBeUndefined();
+    it('returns undefined if focusId is not provided or non-neighbourhood scope lacks scopeTargetId', () => {
+      expect(buildCenterEntityHref('neighbourhood', 'sol', undefined)).toBeUndefined();
       expect(buildCenterEntityHref('system', undefined, 'earth')).toBeUndefined();
       expect(buildCenterEntityHref('planet', undefined, 'moon')).toBeUndefined();
     });
 
-    it('builds center href for galaxy scope', () => {
-      expect(buildCenterEntityHref('galaxy', 'sol', 'alpha-centauri')).toBe(
-        '/galaxy?center=alpha-centauri&focus=alpha-centauri',
+    it('builds center href for neighbourhood scope', () => {
+      expect(buildCenterEntityHref('neighbourhood', 'sol', 'alpha-centauri')).toBe(
+        '/neighbourhood?center=alpha-centauri&focus=alpha-centauri',
       );
     });
 
@@ -72,24 +72,24 @@ describe('detailsCamera', () => {
     it('filters layer and layer:* tokens out of select while preserving route, q, and non-layer select tokens', () => {
       expect(
         buildCenterEntityHref(
-          'galaxy',
+          'neighbourhood',
           'sol',
           'alpha-centauri',
           '?focus=vega&x=1&y=2&z=3&layer=project-hail-mary&select=layer:project-hail-mary&route=sol,tau-ceti&q=alpha',
         ),
       ).toBe(
-        '/galaxy?center=alpha-centauri&focus=alpha-centauri&route=sol,tau-ceti&q=alpha',
+        '/neighbourhood?center=alpha-centauri&focus=alpha-centauri&route=sol,tau-ceti&q=alpha',
       );
 
       expect(
         buildCenterEntityHref(
-          'galaxy',
+          'neighbourhood',
           'sol',
           'alpha-centauri',
           '?select=layer:project-hail-mary,tag:habitable-candidate&layer=project-hail-mary',
         ),
       ).toBe(
-        '/galaxy?center=alpha-centauri&focus=alpha-centauri&select=tag:habitable-candidate',
+        '/neighbourhood?center=alpha-centauri&focus=alpha-centauri&select=tag:habitable-candidate',
       );
     });
   });

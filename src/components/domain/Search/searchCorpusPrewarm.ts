@@ -52,7 +52,7 @@ export const runSearchCorpusPrewarm = async ({
   initialQuery,
   syncUrl,
   isSearchRoute = false,
-  activeScope = 'galaxy',
+  activeScope = 'neighbourhood',
   limitPerCategory,
   store,
   layerIndex,

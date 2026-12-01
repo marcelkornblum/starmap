@@ -66,7 +66,7 @@ describe('<StarTypeDetailView />', () => {
     const focusContext = screen.getByTestId('guide-focus-context');
     expect(focusContext).toBeInTheDocument();
     expect(focusContext.textContent).toContain('sol');
-    expect(screen.getByTestId('console-dock-map')).toHaveAttribute('href', '/galaxy?focus=sol');
+    expect(screen.getByTestId('console-dock-map')).toHaveAttribute('href', '/neighbourhood?focus=sol');
   });
 
   it('renders fallback gracefully when star type is not recognized', () => {

@@ -24,7 +24,7 @@ import styles from './RootCanvasHost.module.css';
 export const RootCanvasHost: React.FC = () => {
   const hostRef = useRef<HTMLDivElement>(null);
   const router = useOptionalRouter();
-  const { pathname } = useSpaLocation(undefined, undefined, '/galaxy', false);
+  const { pathname } = useSpaLocation(undefined, undefined, '/neighbourhood', false);
   const setRootCanvasMounted = useCanvasStageStore((s) => s.setRootCanvasMounted);
   const hasActiveSlot = useCanvasStageStore((s) => s.activeSlotCount > 0);
   const stageProps = useCanvasStageStore((s) => s.stageProps);
@@ -35,7 +35,7 @@ export const RootCanvasHost: React.FC = () => {
   const isStageActive = router
     ? hasActiveSlot || ((hasStageProps || hasRegisteredRouter) && isSpatialRoute)
     : hasActiveSlot;
-  const resolvedInitialScope = stageProps?.scope ?? initialRouteTarget?.scope ?? 'galaxy';
+  const resolvedInitialScope = stageProps?.scope ?? initialRouteTarget?.scope ?? 'neighbourhood';
   const resolvedInitialTargetId = stageProps
     ? stageProps.targetId
     : initialRouteTarget?.targetId;

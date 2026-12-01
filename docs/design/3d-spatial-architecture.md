@@ -69,7 +69,7 @@ To resolve spatial density without falsifying astronomical positions or creating
 ```
 
 ### 2.1 Physical System Nodes (Points)
-* **The "Dot = System" Model:** At the Galaxy Map scale, each physical dot represents an entire **gravitationally bound Stellar System** located at its system barycentre, rather than an individual star.
+* **The "Dot = System" Model:** At the Neighbourhood Map scale, each physical dot represents an entire **gravitationally bound Stellar System** located at its system barycentre, rather than an individual star.
   * Sol, Sirius (A/B), and Alpha Centauri (A/B/Proxima) each project as a single, discrete point.
   * System multiplicity is communicated via symbolic HUD tokens (e.g. `×3`) rather than multiple colliding sub-pixel dots.
 * **Separation Boundary:** Binary, trinary, and multiple stellar bodies unpack into discrete celestial objects and Keplerian orbital paths only upon transitioning into **System View**.

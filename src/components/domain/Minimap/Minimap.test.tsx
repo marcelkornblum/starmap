@@ -5,8 +5,8 @@ import type { MinimapOrientationSummary } from '../../../services/details/detail
 import { Minimap } from './Minimap';
 import styles from './Minimap.module.css';
 
-const mockGalaxyOrientation: MinimapOrientationSummary = {
-  scope: 'galaxy',
+const mockNeighbourhoodOrientation: MinimapOrientationSummary = {
+  scope: 'neighbourhood',
   anchorId: 'sol',
   anchorName: 'Sol',
   systemId: 'sol',
@@ -21,7 +21,7 @@ const mockGalaxyOrientation: MinimapOrientationSummary = {
     name: 'Sol',
     kind: 'star',
     role: 'focused',
-    href: '/galaxy?focus=sol',
+    href: '/neighbourhood?focus=sol',
     coordinatesPc: [0, 0, 0],
   },
   selectedMarkers: [
@@ -30,7 +30,7 @@ const mockGalaxyOrientation: MinimapOrientationSummary = {
       name: 'Alpha Centauri',
       kind: 'system',
       role: 'selected',
-      href: '/galaxy?focus=alpha-centauri',
+      href: '/neighbourhood?focus=alpha-centauri',
       coordinatesPc: [-0.47, 1.32, -0.33],
     },
   ],
@@ -40,7 +40,7 @@ const mockGalaxyOrientation: MinimapOrientationSummary = {
       name: 'Sol',
       kind: 'star',
       role: 'focused',
-      href: '/galaxy?focus=sol',
+      href: '/neighbourhood?focus=sol',
       coordinatesPc: [0, 0, 0],
     },
     {
@@ -48,7 +48,7 @@ const mockGalaxyOrientation: MinimapOrientationSummary = {
       name: 'Alpha Centauri',
       kind: 'system',
       role: 'selected',
-      href: '/galaxy?focus=alpha-centauri',
+      href: '/neighbourhood?focus=alpha-centauri',
       coordinatesPc: [-0.47, 1.32, -0.33],
     },
   ],
@@ -139,10 +139,10 @@ describe('<Minimap />', () => {
       up: [0, 0, 1],
     });
 
-    render(<Minimap orientation={mockGalaxyOrientation} />);
+    render(<Minimap orientation={mockNeighbourhoodOrientation} />);
 
     const panel = screen.getByTestId('minimap-panel');
-    expect(panel.getAttribute('data-scope')).toBe('galaxy');
+    expect(panel.getAttribute('data-scope')).toBe('neighbourhood');
     expect(panel.getAttribute('data-anchor-id')).toBe('sol');
     expect(panel.getAttribute('data-system-id')).toBe('sol');
     const heading = screen.getByRole('heading', { name: 'Minimap' });
@@ -179,8 +179,8 @@ describe('<Minimap />', () => {
     expect(markerItems[1].getAttribute('data-marker-role')).toBe('selected');
 
     const markerLinks = screen.getAllByTestId('minimap-marker-link');
-    expect(markerLinks[0].getAttribute('href')).toBe('/galaxy?focus=sol');
-    expect(markerLinks[1].getAttribute('href')).toBe('/galaxy?focus=alpha-centauri');
+    expect(markerLinks[0].getAttribute('href')).toBe('/neighbourhood?focus=sol');
+    expect(markerLinks[1].getAttribute('href')).toBe('/neighbourhood?focus=alpha-centauri');
 
     const markerRoles = screen.getAllByTestId('minimap-marker-role');
     expect(markerRoles[0].textContent).toBe('focused');
@@ -202,7 +202,7 @@ describe('<Minimap />', () => {
     render(
       <Minimap
         orientation={{
-          ...mockGalaxyOrientation,
+          ...mockNeighbourhoodOrientation,
           coordinatesPc: [1, 2, 120],
           markers: [],
         }}
@@ -216,7 +216,7 @@ describe('<Minimap />', () => {
   });
 
   it('uses spherical fallback pose when camera store is at initial untouched defaults', () => {
-    render(<Minimap orientation={mockGalaxyOrientation} />);
+    render(<Minimap orientation={mockNeighbourhoodOrientation} />);
     expect(screen.getByTestId('minimap-focal-distance').textContent).toBe('42.0pc');
   });
 
@@ -227,15 +227,15 @@ describe('<Minimap />', () => {
       up: [0, 0, 1],
     });
 
-    const { rerender } = render(<Minimap orientation={mockGalaxyOrientation} />);
+    const { rerender } = render(<Minimap orientation={mockNeighbourhoodOrientation} />);
     const slot = screen.getByTestId('minimap-viewport-slot');
-    const galaxySector = slot.querySelector(`.${styles.galacticSector}`)?.getAttribute('points');
+    const neighbourhoodSector = slot.querySelector(`.${styles.galacticSector}`)?.getAttribute('points');
 
     rerender(<Minimap orientation={mockSystemOrientation} />);
     expect(screen.getByTestId('minimap-panel').getAttribute('data-scope')).toBe('system');
     expect(screen.getByTestId('minimap-focal-distance').textContent).toContain('AU');
     const systemSector = slot.querySelector(`.${styles.galacticSector}`)?.getAttribute('points');
-    expect(systemSector).not.toBe(galaxySector);
+    expect(systemSector).not.toBe(neighbourhoodSector);
 
     rerender(<Minimap orientation={mockPlanetOrientation} />);
     expect(screen.getByTestId('minimap-panel').getAttribute('data-scope')).toBe('planet');
@@ -253,7 +253,7 @@ describe('<Minimap />', () => {
     }) as typeof window.requestAnimationFrame;
 
     try {
-      render(<Minimap orientation={mockGalaxyOrientation} />);
+      render(<Minimap orientation={mockNeighbourhoodOrientation} />);
       const slot = screen.getByTestId('minimap-viewport-slot');
       const initialNorthY2 = slot.querySelector(`.${styles.northStalk}`)?.getAttribute('y2');
       const initialCoreX2 = slot.querySelector(`.${styles.toCoreVector}`)?.getAttribute('x2');

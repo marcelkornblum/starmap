@@ -251,7 +251,7 @@ describe('<DiscoverPanel />', () => {
     const navigate = vi.fn();
     vi.mocked(useRouter).mockReturnValue({
       navigate,
-      state: { location: { pathname: '/galaxy', search: { q: 'test', layer: 'recent-discoveries' } } },
+      state: { location: { pathname: '/neighbourhood', search: { q: 'test', layer: 'recent-discoveries' } } },
     } as never);
     const onSelectLayer = vi.fn();
     vi.spyOn(Math, 'random').mockReturnValue(0);

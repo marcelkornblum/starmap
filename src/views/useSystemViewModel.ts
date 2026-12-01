@@ -112,14 +112,16 @@ export function useSystemViewModel(props: UseResolvedSystemDetailsProps) {
     [systemContextDetails, urlSystemSlug],
   );
 
-  const lastGalaxySearch = useCameraStore((s) => s.lastGalaxySearch);
+  const lastNeighbourhoodSearch = useCameraStore((s) => s.lastNeighbourhoodSearch);
   const resolvedBreadcrumbs = useMemo(() => {
-    if (!lastGalaxySearch) return breadcrumbs;
-    const query = lastGalaxySearch.startsWith('?') ? lastGalaxySearch : `?${lastGalaxySearch}`;
+    if (!lastNeighbourhoodSearch) return breadcrumbs;
+    const query = lastNeighbourhoodSearch.startsWith('?')
+      ? lastNeighbourhoodSearch
+      : `?${lastNeighbourhoodSearch}`;
     return breadcrumbs.map((item) =>
-      item.label === 'Galaxy' ? { ...item, href: `/galaxy${query}` } : item,
+      item.label === 'Neighbourhood' ? { ...item, href: `/neighbourhood${query}` } : item,
     );
-  }, [breadcrumbs, lastGalaxySearch]);
+  }, [breadcrumbs, lastNeighbourhoodSearch]);
 
   const handleSelectEntity = useCallback(
     (id: string | null) => {

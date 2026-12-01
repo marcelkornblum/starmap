@@ -437,7 +437,7 @@ describe('WebGL & R3F Performance Audit (scripts/audit-r3f.ts)', () => {
           </Canvas>
         );
       `;
-      const missingDiags = auditSourceFile('src/views/GalaxyView.tsx', missingCode).filter(
+      const missingDiags = auditSourceFile('src/views/NeighbourhoodView.tsx', missingCode).filter(
         (d) => d.ruleId === 'require-demand-frameloop',
       );
       expect(missingDiags).toHaveLength(1);
@@ -628,7 +628,7 @@ describe('WebGL & R3F Performance Audit (scripts/audit-r3f.ts)', () => {
 
     it('flags <Canvas> in unsanctioned view, domain, or router production files', () => {
       const unsanctionedPaths = [
-        'src/views/GalaxyView.tsx',
+        'src/views/NeighbourhoodView.tsx',
         'src/components/domain/MiniMap/MiniMap.tsx',
         'src/router/AppLayout.tsx',
       ];
@@ -649,7 +649,7 @@ describe('WebGL & R3F Performance Audit (scripts/audit-r3f.ts)', () => {
         ),
       ).toEqual([]);
       expect(
-        auditSourceFile('src/views/GalaxyView.test.tsx', canvasCode).filter(
+        auditSourceFile('src/views/NeighbourhoodView.test.tsx', canvasCode).filter(
           (d) => d.ruleId === 'single-canvas-host',
         ),
       ).toEqual([]);

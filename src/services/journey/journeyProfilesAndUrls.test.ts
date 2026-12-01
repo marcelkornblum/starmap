@@ -23,7 +23,7 @@ describe('journeyProfilesAndUrls', () => {
     });
 
     it('prepends default Step 1 origin when single stop provided', () => {
-      expect(extractUrlRouteStops('?route=tau-ceti', 'galaxy')).toEqual(['sol', 'tau-ceti']);
+      expect(extractUrlRouteStops('?route=tau-ceti', 'neighbourhood')).toEqual(['sol', 'tau-ceti']);
       expect(extractUrlRouteStops('?route=mars', 'system')).toEqual(['earth', 'mars']);
       expect(extractUrlRouteStops('?route=moon', 'planet')).toEqual(['earth', 'moon']);
     });
@@ -43,25 +43,25 @@ describe('journeyProfilesAndUrls', () => {
       expect(
         buildDirectionsTriggerHref({
           focusedId: 'tau-ceti',
-          viewScope: 'galaxy',
+          viewScope: 'neighbourhood',
         }),
-      ).toBe('/galaxy?focus=tau-ceti&route=sol,tau-ceti');
+      ).toBe('/neighbourhood?focus=tau-ceti&route=sol,tau-ceti');
 
       expect(
         buildDirectionsTriggerHref({
           focusedId: 'sol',
-          viewScope: 'galaxy',
+          viewScope: 'neighbourhood',
         }),
-      ).toBe('/galaxy?focus=sol&route=sol,sol');
+      ).toBe('/neighbourhood?focus=sol&route=sol,sol');
 
       expect(
         buildDirectionsTriggerHref({
           focusedId: 'tau-ceti',
-          viewScope: 'galaxy',
-          currentPathname: '/galaxy',
+          viewScope: 'neighbourhood',
+          currentPathname: '/neighbourhood',
           currentSearch: '?q=tau&focus=tau-ceti',
         }),
-      ).toBe('/galaxy?q=tau&focus=tau-ceti&route=sol,tau-ceti');
+      ).toBe('/neighbourhood?q=tau&focus=tau-ceti&route=sol,tau-ceti');
 
       expect(
         buildDirectionsTriggerHref({
@@ -75,25 +75,25 @@ describe('journeyProfilesAndUrls', () => {
 
   describe('URL navigation href helpers', () => {
     it('builds option href correctly with compound route departure mode syntax', () => {
-      const href = buildJourneyOptionHref('/galaxy', '?q=sol', ['sol', 'tau-ceti'], 'torchship-1g');
-      expect(href).toBe('/galaxy?q=sol&route=sol:torchship-1g,tau-ceti');
+      const href = buildJourneyOptionHref('/neighbourhood', '?q=sol', ['sol', 'tau-ceti'], 'torchship-1g');
+      expect(href).toBe('/neighbourhood?q=sol&route=sol:torchship-1g,tau-ceti');
     });
 
     it('builds clear option href correctly, stripping departure mode from route stops', () => {
       const href = buildJourneyClearOptionHref(
-        '/galaxy',
+        '/neighbourhood',
         '?route=sol:torchship-1g,tau-ceti',
         ['sol:torchship-1g', 'tau-ceti'],
       );
-      expect(href).toBe('/galaxy?route=sol,tau-ceti');
+      expect(href).toBe('/neighbourhood?route=sol,tau-ceti');
     });
 
     it('builds close href correctly', () => {
       const href = buildJourneyCloseHref(
-        '/galaxy',
+        '/neighbourhood',
         '?route=sol:torchship-1g,tau-ceti&focus=sol',
       );
-      expect(href).toBe('/galaxy?focus=sol');
+      expect(href).toBe('/neighbourhood?focus=sol');
     });
   });
 });

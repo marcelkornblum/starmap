@@ -60,7 +60,7 @@ describe('<SearchPanel />', () => {
           setIsFocused,
         }}
       >
-        <SearchPanel scope="galaxy" />
+        <SearchPanel scope="neighbourhood" />
       </SearchContext.Provider>,
     );
 
@@ -122,7 +122,7 @@ describe('<SearchPanel />', () => {
           setIsFocused,
         }}
       >
-        <SearchPanel scope="galaxy" />
+        <SearchPanel scope="neighbourhood" />
       </SearchContext.Provider>,
     );
 

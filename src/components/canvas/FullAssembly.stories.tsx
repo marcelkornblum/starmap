@@ -33,7 +33,7 @@ const PLANET_OPTIONS = [
 ];
 
 const FullCanvasAssemblyDemo: React.FC = () => {
-  const [scale, setScale] = useState<'galaxy' | 'system' | 'planet'>('galaxy');
+  const [scale, setScale] = useState<'neighbourhood' | 'system' | 'planet'>('neighbourhood');
   const [systemId, setSystemId] = useState<string>('sol');
   const [planetId, setPlanetId] = useState<string>('earth');
 
@@ -43,7 +43,7 @@ const FullCanvasAssemblyDemo: React.FC = () => {
         if (scale === 'planet') {
           setScale('system');
         } else if (scale === 'system') {
-          setScale('galaxy');
+          setScale('neighbourhood');
         }
       }
     };
@@ -73,8 +73,8 @@ const FullCanvasAssemblyDemo: React.FC = () => {
         <nav className={styles.breadcrumbs} aria-label="Reference Frame Scale">
           <button
             type="button"
-            className={`${styles.crumbButton} ${scale === 'galaxy' ? styles.crumbActive : ''}`}
-            onClick={() => setScale('galaxy')}
+            className={`${styles.crumbButton} ${scale === 'neighbourhood' ? styles.crumbActive : ''}`}
+            onClick={() => setScale('neighbourhood')}
           >
             Milky Way (pc)
           </button>
@@ -107,8 +107,8 @@ const FullCanvasAssemblyDemo: React.FC = () => {
             <button
               type="button"
               className={styles.pillButton}
-              data-active={scale === 'galaxy'}
-              onClick={() => setScale('galaxy')}
+              data-active={scale === 'neighbourhood'}
+              onClick={() => setScale('neighbourhood')}
             >
               Galactic (pc)
             </button>
@@ -196,7 +196,7 @@ const FullCanvasAssemblyDemo: React.FC = () => {
       </aside>
 
       {/* 3D Scene Viewport */}
-      {scale === 'galaxy' && (
+      {scale === 'neighbourhood' && (
         <GalacticViewScene
           variant="fullscreen"
           onInspectSystem={(sysId) => {
@@ -214,7 +214,7 @@ const FullCanvasAssemblyDemo: React.FC = () => {
             setPlanetId(pId);
             setScale('planet');
           }}
-          onNavigateGalaxy={() => setScale('galaxy')}
+          onNavigateNeighbourhood={() => setScale('neighbourhood')}
         />
       )}
 
@@ -223,7 +223,7 @@ const FullCanvasAssemblyDemo: React.FC = () => {
           variant="fullscreen"
           planetId={planetId}
           onNavigateSystem={() => setScale('system')}
-          onNavigateGalaxy={() => setScale('galaxy')}
+          onNavigateNeighbourhood={() => setScale('neighbourhood')}
         />
       )}
     </div>

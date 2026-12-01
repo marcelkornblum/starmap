@@ -1,0 +1,465 @@
+import React from 'react';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { renderHook, act } from '@testing-library/react';
+import { useNeighbourhoodViewModel } from './useNeighbourhoodViewModel';
+
+vi.mock('@tanstack/react-router', () => ({
+  useParams: vi.fn(() => ({})),
+  useSearch: vi.fn(() => ({})),
+  useRouter: vi.fn(() => undefined),
+}));
+import { useRouter } from '@tanstack/react-router';
+import { createSpatialEntityStore } from '../components/canvas/entity/SpatialEntityStore';
+import { SpatialEntityStoreContext } from '../components/canvas/entity/SpatialEntityContext';
+import { useCameraStore } from '../stores/useCameraStore';
+import { useUIStore } from '../stores/useUIStore';
+import type { StarmapSearchParams } from '../hooks/useSpaLocation';
+import {
+  clearSearchRepositoryCache,
+  fetchSearchShard,
+} from '../data/searchRepository';
+
+describe('useNeighbourhoodViewModel', () => {
+  let navigateSpy: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    useUIStore.setState({ detailsDetent: 'collapsed' });
+    useCameraStore.setState({
+      canvasFocusedSlugs: new Set(),
+      pendingCenterSlug: null,
+    });
+    navigateSpy = vi.fn().mockResolvedValue(undefined);
+    vi.mocked(useRouter).mockReturnValue({ navigate: navigateSpy } as never);
+  });
+
+  afterEach(() => {
+    vi.mocked(useRouter).mockReturnValue(undefined as never);
+  });
+
+  const createWrapper = (store: ReturnType<typeof createSpatialEntityStore>) => {
+    return ({ children }: { children: React.ReactNode }) => (
+      <SpatialEntityStoreContext.Provider value={store}>
+        {children}
+      </SpatialEntityStoreContext.Provider>
+    );
+  };
+
+  it('initializes neighbourhood view model with defaults and handles hover', async () => {
+    const store = createSpatialEntityStore();
+    let hookResult!: ReturnType<typeof renderHook<ReturnType<typeof useNeighbourhoodViewModel>, unknown>>;
+    await act(async () => {
+      hookResult = renderHook(
+        () =>
+          useNeighbourhoodViewModel({
+            locationPathname: '/neighbourhood',
+            locationSearch: '',
+          }),
+        { wrapper: createWrapper(store) },
+      );
+    });
+
+    expect(hookResult.result.current.pathname).toBe('/neighbourhood');
+    expect(hookResult.result.current.search).toBe('');
+    expect(hookResult.result.current.focusedDetails).toBeNull();
+    expect(hookResult.result.current.activeJourney).toBeNull();
+
+    act(() => {
+      hookResult.result.current.handleHoverEntity('star-1');
+    });
+
+    expect(store.getState().hoveredId).toBe('star-1');
+  });
+
+  it('handles focus change with canvas focus recording, UI detent elevation, and navigation', async () => {
+    const store = createSpatialEntityStore();
+    let hookResult!: ReturnType<typeof renderHook<ReturnType<typeof useNeighbourhoodViewModel>, unknown>>;
+    await act(async () => {
+      hookResult = renderHook(
+        () =>
+          useNeighbourhoodViewModel({
+            locationPathname: '/neighbourhood',
+            locationSearch: '',
+          }),
+        { wrapper: createWrapper(store) },
+      );
+    });
+
+    await act(async () => {
+      hookResult.result.current.handleFocusChange('sol');
+    });
+
+    expect(useCameraStore.getState().canvasFocusedSlugs.has('sol')).toBe(true);
+    expect(useUIStore.getState().detailsDetent).toBe('peek');
+    expect(navigateSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: '/neighbourhood',
+        replace: true,
+      }),
+    );
+  });
+
+  it('handles focus clearance by navigating to remove focus', async () => {
+    const store = createSpatialEntityStore();
+    let hookResult!: ReturnType<typeof renderHook<ReturnType<typeof useNeighbourhoodViewModel>, unknown>>;
+    await act(async () => {
+      hookResult = renderHook(
+        () =>
+          useNeighbourhoodViewModel({
+            locationPathname: '/neighbourhood',
+            locationSearch: '?focus=sol',
+          }),
+        { wrapper: createWrapper(store) },
+      );
+    });
+
+    await act(async () => {
+      hookResult.result.current.handleFocusChange(null);
+    });
+
+    expect(navigateSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: '/neighbourhood',
+        replace: true,
+      }),
+    );
+  });
+
+  it('does not select entities when ?layer=<slug> alone is present without select=', async () => {
+    const store = createSpatialEntityStore();
+    let hookResult!: ReturnType<typeof renderHook<ReturnType<typeof useNeighbourhoodViewModel>, unknown>>;
+    await act(async () => {
+      hookResult = renderHook(
+        () =>
+          useNeighbourhoodViewModel({
+            locationPathname: '/neighbourhood',
+            locationSearch: '?layer=project-hail-mary',
+          }),
+        { wrapper: createWrapper(store) },
+      );
+    });
+
+    expect(hookResult.result.current.canvasEntities).toEqual([]);
+    expect(store.getState().selectedIds.size).toBe(0);
+  });
+
+  it('preserves active search selectedIds when ?q=<query>&select=search sentinel is in the URL', async () => {
+    const store = createSpatialEntityStore();
+    store.getState().registerEntity({
+      id: 'epsilon-indi',
+      name: 'Epsilon Indi',
+      position: [2.02, -1.86, -2.37],
+      classification: 'star',
+    });
+    store.getState().setSelectedIds(['epsilon-indi']);
+
+    let hookResult!: ReturnType<typeof renderHook<ReturnType<typeof useNeighbourhoodViewModel>, unknown>>;
+    await act(async () => {
+      hookResult = renderHook(
+        () =>
+          useNeighbourhoodViewModel({
+            locationPathname: '/neighbourhood',
+            locationSearch: '?q=epsilon&select=search',
+          }),
+        { wrapper: createWrapper(store) },
+      );
+    });
+
+    expect(Array.from(store.getState().selectedIds)).toEqual(['epsilon-indi']);
+    expect(hookResult.result.current.canvasEntities.map((e) => e.id)).toEqual(['epsilon-indi']);
+  });
+
+  it('preserves root path "/" when router.state.location.pathname is "/" during focus change', async () => {
+    vi.mocked(useRouter).mockReturnValue({
+      navigate: navigateSpy,
+      state: { location: { pathname: '/' } },
+    } as never);
+
+    const store = createSpatialEntityStore();
+    let hookResult!: ReturnType<typeof renderHook<ReturnType<typeof useNeighbourhoodViewModel>, unknown>>;
+    await act(async () => {
+      hookResult = renderHook(
+        () =>
+          useNeighbourhoodViewModel({
+            locationPathname: '/',
+            locationSearch: '',
+          }),
+        { wrapper: createWrapper(store) },
+      );
+    });
+
+    await act(async () => {
+      hookResult.result.current.handleFocusChange('sol');
+    });
+
+    expect(navigateSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: '/',
+      }),
+    );
+  });
+
+  it('centres on ?focus= on cold load, but does not force-re-centre when ?focus= changes subsequently without ?center=', async () => {
+    const store = createSpatialEntityStore();
+    const corpus = [
+      { i: 'tau-ceti', n: 'Tau Ceti', p: [3.16, 1.54, -1.0] as [number, number, number] },
+      { i: 'sol', n: 'Sol', p: [0, 0, 0] as [number, number, number] },
+    ];
+    let hookResult!: ReturnType<typeof renderHook<ReturnType<typeof useNeighbourhoodViewModel>, { search: string }>>;
+    await act(async () => {
+      hookResult = renderHook(
+        ({ search }) =>
+          useNeighbourhoodViewModel({
+            initialCorpus: corpus,
+            locationPathname: '/neighbourhood',
+            locationSearch: search,
+          }),
+        { wrapper: createWrapper(store), initialProps: { search: '?focus=tau-ceti' } },
+      );
+    });
+
+    expect(hookResult.result.current.resolvedCenterCoordinates).toEqual([3.16, 1.54, -1.0]);
+
+    await act(async () => {
+      hookResult.rerender({ search: '?focus=sol' });
+    });
+
+    expect(hookResult.result.current.resolvedCenterCoordinates).toBeUndefined();
+  });
+
+  it('does not mutate window.history.replaceState when router.navigate is undefined', async () => {
+    vi.mocked(useRouter).mockReturnValue(undefined as never);
+    const replaceStateSpy = vi.spyOn(window.history, 'replaceState');
+
+    const store = createSpatialEntityStore();
+    let hookResult!: ReturnType<typeof renderHook<ReturnType<typeof useNeighbourhoodViewModel>, unknown>>;
+    await act(async () => {
+      hookResult = renderHook(
+        () =>
+          useNeighbourhoodViewModel({
+            locationPathname: '/neighbourhood',
+            locationSearch: '',
+          }),
+        { wrapper: createWrapper(store) },
+      );
+    });
+
+    await act(async () => {
+      hookResult.result.current.handleFocusChange('sol');
+    });
+
+    expect(replaceStateSpy).not.toHaveBeenCalled();
+    expect(useCameraStore.getState().inFlightFocusSlug).toBeUndefined();
+    replaceStateSpy.mockRestore();
+  });
+
+  it('prefers cached all corpus over startup corpus when initialCorpus is omitted', async () => {
+    clearSearchRepositoryCache();
+    const mockFetch = vi.fn(async (url: string) => {
+      const d = url.includes('core.json')
+        ? [{ i: 'epsilon-indi', n: 'Epsilon Indi', p: [2.5, -1.2, 0.8] }]
+        : url.includes('startup.json')
+          ? [{ i: 'sol', n: 'Sol', p: [0, 0, 0] }]
+          : [];
+      return {
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+        json: async () => ({
+          v: 1,
+          i: url,
+          n: url,
+          c: d.length,
+          t: '2026-10-17T00:00:00Z',
+          d,
+        }),
+      } as unknown as Response;
+    });
+
+    await fetchSearchShard('startup', mockFetch as unknown as typeof fetch);
+    await fetchSearchShard('core', mockFetch as unknown as typeof fetch);
+    await fetchSearchShard('structures', mockFetch as unknown as typeof fetch);
+    await fetchSearchShard('minor-bodies', mockFetch as unknown as typeof fetch);
+
+    const store = createSpatialEntityStore();
+    let hookResult!: ReturnType<typeof renderHook<ReturnType<typeof useNeighbourhoodViewModel>, unknown>>;
+    await act(async () => {
+      hookResult = renderHook(
+        () =>
+          useNeighbourhoodViewModel({
+            locationPathname: '/neighbourhood',
+            locationSearch: '?focus=epsilon-indi',
+          }),
+        { wrapper: createWrapper(store) },
+      );
+    });
+
+    expect(hookResult.result.current.resolvedCenterCoordinates).toEqual([2.5, -1.2, 0.8]);
+    await act(async () => {
+      hookResult.unmount();
+      clearSearchRepositoryCache();
+    });
+  });
+
+  it('escalates search background warmup immediately and resolves cold deep-link coordinates via routing summary fallback', async () => {
+    clearSearchRepositoryCache();
+    const { clearDetailsRepositoryCache } = await import('../data/detailsRepository');
+    const { clearDataManifestCache, seedDataManifest } = await import('../data/dataManifestRepository');
+    const warmupModule = await import('../data/searchBackgroundWarmup');
+    warmupModule.resetSearchBackgroundWarmup();
+    clearDetailsRepositoryCache();
+    clearDataManifestCache();
+
+    seedDataManifest({
+      v: 1,
+      generatedAt: '2026-01-01T00:00:00.000Z',
+      files: {
+        'search/startup.json': 'search/startup.json',
+        'details/routing.json': 'details/routing.json',
+        'summaries/sector_+050_-150_+075.json': 'summaries/sector_+050_-150_+075.json',
+      },
+    });
+
+    const escalateSpy = vi.spyOn(warmupModule, 'escalateSearchBackgroundWarmup');
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
+      if (url.includes('search/startup.json')) {
+        return new Response(
+          JSON.stringify({
+            v: 1,
+            i: 'search-startup',
+            n: 'Startup',
+            c: 1,
+            t: '2026-01-01T00:00:00.000Z',
+            d: [{ i: 'sol', n: 'Sol', h: 1 }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.includes('details/routing.json')) {
+        return new Response(
+          JSON.stringify({
+            v: 1,
+            k: ['sector_+050_-150_+075'],
+            s: { 'exo-kepler-186': 0 },
+            d: { 'exo-kepler-186': 0 },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.includes('summaries/sector_+050_-150_+075.json')) {
+        return new Response(
+          JSON.stringify({
+            v: 1,
+            i: 'sector_+050_-150_+075',
+            c: 1,
+            d: {
+              'exo-kepler-186': {
+                i: 'exo-kepler-186',
+                n: 'Kepler-186',
+                p: [61.5, -112.4, 123.7],
+                m: 14.62,
+                M: 8.36,
+                s: 'M1V',
+                c: 1,
+                e: 5,
+                h: 1,
+              },
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response(
+        JSON.stringify({ v: 1, i: url, n: url, c: 0, t: '2026-01-01T00:00:00.000Z', d: [] }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    });
+
+    const store = createSpatialEntityStore();
+    const { waitFor } = await import('@testing-library/react');
+    const hookResult = renderHook(
+      () =>
+        useNeighbourhoodViewModel({
+          locationPathname: '/neighbourhood',
+          locationSearch: '?center=exo-kepler-186',
+        }),
+      { wrapper: createWrapper(store) },
+    );
+
+    await waitFor(() => {
+      expect(hookResult.result.current.resolvedCenterCoordinates).toEqual([61.5, -112.4, 123.7]);
+    });
+    expect(escalateSpy).toHaveBeenCalled();
+
+    await act(async () => {
+      hookResult.unmount();
+      escalateSpy.mockRestore();
+      fetchSpy.mockRestore();
+      clearSearchRepositoryCache();
+      clearDetailsRepositoryCache();
+      clearDataManifestCache();
+      warmupModule.resetSearchBackgroundWarmup();
+    });
+  });
+
+  it('exits /discover to /neighbourhood stripping layer context on entity click, and preserves /discover on empty-canvas tap', async () => {
+    vi.mocked(useRouter).mockReturnValue({
+      navigate: navigateSpy,
+      state: { location: { pathname: '/discover' } },
+    } as never);
+
+    const store = createSpatialEntityStore();
+    let hookResult!: ReturnType<typeof renderHook<ReturnType<typeof useNeighbourhoodViewModel>, unknown>>;
+    await act(async () => {
+      hookResult = renderHook(
+        () =>
+          useNeighbourhoodViewModel({
+            locationPathname: '/discover',
+            locationSearch: '?layer=project-hail-mary&select=layer:project-hail-mary',
+          }),
+        { wrapper: createWrapper(store) },
+      );
+    });
+
+    await act(async () => {
+      hookResult.result.current.handleFocusChange('sol');
+    });
+
+    expect(navigateSpy).toHaveBeenCalledTimes(1);
+    const focusCall = navigateSpy.mock.calls[0][0];
+    expect(focusCall.to).toBe('/neighbourhood');
+    expect(focusCall.replace).toBe(false);
+    const focusSearchUpdater = focusCall.search as (prev: StarmapSearchParams) => StarmapSearchParams;
+    expect(
+      focusSearchUpdater({
+        layer: 'project-hail-mary',
+        select: 'layer:project-hail-mary,sol',
+      }),
+    ).toEqual({
+      focus: 'sol',
+      select: 'sol',
+    });
+
+    navigateSpy.mockClear();
+
+    await act(async () => {
+      hookResult.result.current.handleFocusChange(null);
+    });
+
+    expect(navigateSpy).toHaveBeenCalledTimes(1);
+    const clearCall = navigateSpy.mock.calls[0][0];
+    expect(clearCall.to).toBe('/discover');
+    expect(clearCall.replace).toBe(true);
+    const clearSearchUpdater = clearCall.search as (prev: StarmapSearchParams) => StarmapSearchParams;
+    expect(
+      clearSearchUpdater({
+        focus: 'sol',
+        layer: 'project-hail-mary',
+        select: 'layer:project-hail-mary',
+      }),
+    ).toEqual({
+      layer: 'project-hail-mary',
+      select: 'layer:project-hail-mary',
+    });
+  });
+});

@@ -17,8 +17,8 @@ describe('searchSelection', () => {
       name: 'Tau Ceti',
       tagSlug: 'habitable-candidate',
     });
-    expect(systemResult.targetView).toBe('galaxy');
-    expect(systemResult.href).toBe('/galaxy?focus=tau-ceti&select=tag:habitable-candidate');
+    expect(systemResult.targetView).toBe('neighbourhood');
+    expect(systemResult.href).toBe('/neighbourhood?focus=tau-ceti&select=tag:habitable-candidate');
 
     const entry: CompactSearchEntry = {
       i: 'tau-ceti',
@@ -30,8 +30,8 @@ describe('searchSelection', () => {
     const item = toSearchResultItem(entry, 800, undefined, 'habitable-candidate');
     expect(item.id).toBe('tau-ceti');
     expect(item.category).toBe('stars');
-    expect(item.targetView).toBe('galaxy');
-    expect(item.href).toBe('/galaxy?focus=tau-ceti&select=tag:habitable-candidate');
+    expect(item.targetView).toBe('neighbourhood');
+    expect(item.href).toBe('/neighbourhood?focus=tau-ceti&select=tag:habitable-candidate');
     expect(item.hasHabitableCandidate).toBe(true);
 
     const moonEntry: CompactSearchEntry = {
@@ -99,7 +99,7 @@ describe('searchSelection', () => {
     });
   });
 
-  it('resolves scope-aware entity IDs across galaxy, system, and planet scopes', () => {
+  it('resolves scope-aware entity IDs across neighbourhood, system, and planet scopes', () => {
     const scopeCorpus: readonly CompactSearchEntry[] = [
       ...SAMPLE_CORPUS,
       {
@@ -134,7 +134,7 @@ describe('searchSelection', () => {
       filter: 'all',
     });
 
-    expect(resolveSelectedEntitiesForScope(titanResults, 'galaxy')).toEqual(['sol']);
+    expect(resolveSelectedEntitiesForScope(titanResults, 'neighbourhood')).toEqual(['sol']);
     expect(resolveSelectedEntitiesForScope(titanResults, 'system')).toEqual([
       'saturn',
       'uranus',

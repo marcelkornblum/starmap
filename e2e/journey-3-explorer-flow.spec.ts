@@ -78,7 +78,7 @@ test.describe('Journey 3: The Casual Explorer Flow (Serendipitous Discovery)', (
     await expect(discoverPanel).toBeVisible();
 
     // 8. Canon Layer activation from Details pane routes to /discover*
-    await page.goto('/galaxy?focus=sol');
+    await page.goto('/neighbourhood?focus=sol');
 
     const detailsPane = page.getByRole('complementary', { name: 'Details' });
     await expect(detailsPane).toBeVisible();

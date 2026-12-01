@@ -34,7 +34,7 @@ export interface SystemSceneContentProps {
 }
 
 export interface SystemViewSceneProps extends SystemSceneContentProps {
-  onNavigateGalaxy?: () => void;
+  onNavigateNeighbourhood?: () => void;
   className?: string;
   variant?: 'card' | 'fullscreen';
 }
@@ -53,7 +53,7 @@ export interface PlanetarySceneContentProps {
 
 export interface PlanetaryViewSceneProps extends PlanetarySceneContentProps {
   onNavigateSystem?: () => void;
-  onNavigateGalaxy?: () => void;
+  onNavigateNeighbourhood?: () => void;
   className?: string;
   variant?: 'card' | 'fullscreen';
 }

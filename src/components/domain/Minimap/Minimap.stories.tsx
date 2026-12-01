@@ -5,8 +5,8 @@ import { Stack } from '../../interface/layouts/Stack/Stack';
 
 import storyStyles from '../domainStories.module.css';
 
-const galaxyOrientationFixture: MinimapOrientationSummary = {
-  scope: 'galaxy',
+const neighbourhoodOrientationFixture: MinimapOrientationSummary = {
+  scope: 'neighbourhood',
   anchorId: 'sol',
   anchorName: 'Sol (Origin Reference)',
   systemId: 'sol',
@@ -147,7 +147,7 @@ const planetOrientationFixture: MinimapOrientationSummary = {
 };
 
 interface MinimapStoryArgs {
-  scope: 'galaxy' | 'system' | 'planet';
+  scope: 'neighbourhood' | 'system' | 'planet';
 }
 
 const meta: Meta<MinimapStoryArgs> = {
@@ -158,7 +158,7 @@ const meta: Meta<MinimapStoryArgs> = {
   argTypes: {
     scope: {
       control: 'radio',
-      options: ['galaxy', 'system', 'planet'],
+      options: ['neighbourhood', 'system', 'planet'],
       description: 'Spatial scope for the minimap orientation instrument',
     },
   },
@@ -170,7 +170,7 @@ type Story = StoryObj<MinimapStoryArgs>;
 export const MinimapStory: Story = {
   name: 'Minimap',
   args: {
-    scope: 'galaxy',
+    scope: 'neighbourhood',
   },
   render: (args) => {
     const fixture =
@@ -178,7 +178,7 @@ export const MinimapStory: Story = {
         ? systemOrientationFixture
         : args.scope === 'planet'
           ? planetOrientationFixture
-          : galaxyOrientationFixture;
+          : neighbourhoodOrientationFixture;
 
     return (
       <div className={storyStyles.storyWrapper}>
@@ -200,9 +200,9 @@ export const MinimapStory: Story = {
           </section>
 
           <section className={storyStyles.section}>
-            <h2 className={storyStyles.sectionTitle}>Galaxy Orientation</h2>
+            <h2 className={storyStyles.sectionTitle}>Neighbourhood Orientation</h2>
             <div className={storyStyles.panelContainer}>
-              <Minimap orientation={galaxyOrientationFixture} />
+              <Minimap orientation={neighbourhoodOrientationFixture} />
             </div>
           </section>
 

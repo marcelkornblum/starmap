@@ -23,8 +23,8 @@ describe('Camera Store: useCameraStore.ts', () => {
     expect(state.pendingAxisRequest).toBeNull();
     expect(state.zoom).toBe(1.0);
     expect(state.recenterTick).toBe(0);
-    expect(state.savedGalaxyCamera).toBeNull();
-    expect(state.lastGalaxySearch).toBe('');
+    expect(state.savedNeighbourhoodCamera).toBeNull();
+    expect(state.lastNeighbourhoodSearch).toBe('');
     expect(state.pendingCenterSlug).toBeNull();
     expect(state.pendingSearchFrame).toBeNull();
     expect(state.inFlightFocusSlug).toBeUndefined();
@@ -109,7 +109,7 @@ describe('Camera Store: useCameraStore.ts', () => {
     expect(useCameraStore.getState().recenterTick).toBe(2);
   });
 
-  it('tracks savedGalaxyCamera, lastGalaxySearch, and pendingCenterSlug', () => {
+  it('tracks savedNeighbourhoodCamera, lastNeighbourhoodSearch, and pendingCenterSlug', () => {
     const savedPose = {
       position: [1, 2, 3] as [number, number, number],
       target: [0, 0, 0] as [number, number, number],
@@ -118,11 +118,11 @@ describe('Camera Store: useCameraStore.ts', () => {
       focalDistance: 3,
       centerKey: 'sol',
     };
-    useCameraStore.getState().setSavedGalaxyCamera(savedPose);
-    expect(useCameraStore.getState().savedGalaxyCamera).toEqual(savedPose);
+    useCameraStore.getState().setSavedNeighbourhoodCamera(savedPose);
+    expect(useCameraStore.getState().savedNeighbourhoodCamera).toEqual(savedPose);
 
-    useCameraStore.getState().setLastGalaxySearch('?q=sol');
-    expect(useCameraStore.getState().lastGalaxySearch).toBe('?q=sol');
+    useCameraStore.getState().setLastNeighbourhoodSearch('?q=sol');
+    expect(useCameraStore.getState().lastNeighbourhoodSearch).toBe('?q=sol');
 
     useCameraStore.getState().setPendingCenterSlug('tau-ceti');
     expect(useCameraStore.getState().pendingCenterSlug).toBe('tau-ceti');
@@ -146,7 +146,7 @@ describe('Camera Store: useCameraStore.ts', () => {
     useCameraStore.getState().setActiveCardinal(null); // already null
     expect(notifications).toBe(0);
 
-    useCameraStore.getState().setLastGalaxySearch(''); // already ''
+    useCameraStore.getState().setLastNeighbourhoodSearch(''); // already ''
     expect(notifications).toBe(0);
 
     useCameraStore.getState().setPendingCenterSlug(null); // already null
@@ -168,9 +168,9 @@ describe('Camera Store: useCameraStore.ts', () => {
     useCameraStore.getState().setActiveCardinal('top');
     expect(notifications).toBe(2);
 
-    useCameraStore.getState().setLastGalaxySearch('?q=test');
+    useCameraStore.getState().setLastNeighbourhoodSearch('?q=test');
     expect(notifications).toBe(3);
-    useCameraStore.getState().setLastGalaxySearch('?q=test');
+    useCameraStore.getState().setLastNeighbourhoodSearch('?q=test');
     expect(notifications).toBe(3);
 
     useCameraStore.getState().setPendingCenterSlug('sol');
@@ -353,7 +353,7 @@ describe('Camera Store: useCameraStore.ts', () => {
       expect(useCameraStore.getState().consumeSearchFocusForViewTransition()).toBe(false);
 
       const origin: PreSearchOrigin = {
-        pathname: '/galaxy',
+        pathname: '/neighbourhood',
         search: '?layer=canon-project-hail-mary',
         target: [1, -2, 3],
         distance: 42,

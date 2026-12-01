@@ -2,15 +2,15 @@ import { describe, expect, it } from 'vitest';
 import {
   buildLayerDiscoverHref,
   buildSearchViewHref,
-  buildTagGalaxyHref,
+  buildTagNeighbourhoodHref,
   buildUpdatedSearchUrl,
   parseSearchUrlParams,
 } from './searchUrls';
 
 describe('searchUrls', () => {
-  it('builds canonical galaxy and discover view URLs with select shortcuts', () => {
-    expect(buildTagGalaxyHref('HabitableCandidate')).toBe('/galaxy?select=tag:habitable-candidate');
-    expect(buildTagGalaxyHref('')).toBe('/galaxy');
+  it('builds canonical neighbourhood and discover view URLs with select shortcuts', () => {
+    expect(buildTagNeighbourhoodHref('HabitableCandidate')).toBe('/neighbourhood?select=tag:habitable-candidate');
+    expect(buildTagNeighbourhoodHref('')).toBe('/neighbourhood');
 
     expect(buildLayerDiscoverHref('canon-project-hail-mary')).toBe(
       '/discover?select=layer:project-hail-mary&layer=project-hail-mary',

@@ -83,7 +83,7 @@ export const StarTypeDetailView: React.FC<StarTypeDetailViewProps> = ({
   }, [primaryDetail]);
 
   const companionMapHref = focusedEntityId
-    ? `/galaxy?focus=${encodeURIComponent(focusedEntityId)}`
+    ? `/neighbourhood?focus=${encodeURIComponent(focusedEntityId)}`
     : undefined;
 
   return (

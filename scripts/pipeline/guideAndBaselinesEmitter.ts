@@ -17,7 +17,7 @@ import type {
   ResolvedGuideExampleItem,
 } from '../../src/types/guideData';
 import {
-  buildGalaxySystemNavigationHref,
+  buildNeighbourhoodSystemNavigationHref,
   buildPlanetDetailsHref,
   buildPlanetElementFocusHref,
   buildSystemDetailsHref,
@@ -487,11 +487,11 @@ function resolveExampleEntity(
 
 function buildCanonicalExampleHref(item: GuideExampleSeedItem, entity: ResolvedEntity): string {
   const sysArg = formatSlugArg(entity.systemName, entity.systemId);
-  if (item.scope === 'galaxy') {
+  if (item.scope === 'neighbourhood') {
     if (entity.kind === 'system') {
-      return buildGalaxySystemNavigationHref(formatSlugArg(entity.name, entity.id));
+      return buildNeighbourhoodSystemNavigationHref(formatSlugArg(entity.name, entity.id));
     }
-    return buildGalaxySystemNavigationHref(entity.id);
+    return buildNeighbourhoodSystemNavigationHref(entity.id);
   }
   if (item.scope === 'planet') {
     if (entity.kind === 'solar-body' && entity.body.parentBodyId && entity.body.parentBodyId !== entity.systemId) {

@@ -1,5 +1,5 @@
 import type {
-  GalaxyBodiesSummary,
+  NeighbourhoodBodiesSummary,
   PlanetaryBodiesSummary,
   SystemBodiesSummary,
 } from '../../src/services/details/detailsHierarchyTypes';
@@ -210,8 +210,8 @@ export const earthPlanetaryBodiesFixture: PlanetaryBodiesSummary = {
   canonAnnotations: [],
 };
 
-export const solGalaxyBodiesFixture: GalaxyBodiesSummary = {
-  scope: 'galaxy',
+export const solNeighbourhoodBodiesFixture: NeighbourhoodBodiesSummary = {
+  scope: 'neighbourhood',
   centerId: 'sol',
   centerName: 'Sol',
   centerCoordinatesPc: [0, 0, 0],
@@ -223,14 +223,14 @@ export const solGalaxyBodiesFixture: GalaxyBodiesSummary = {
     {
       id: 'sol',
       name: 'Sol',
-      href: '/galaxy?focus=sol',
+      href: '/neighbourhood?focus=sol',
       tier: 'focused',
       reticleType: 'stellar-system',
       spectralType: 'G2V',
       starTypeGuideHref: '/guide/star-types/G2V',
       planetCount: 8,
       hasHabitableCandidate: true,
-      habitableZoneGuideHref: '/galaxy?select=tag:habitable-candidate',
+      habitableZoneGuideHref: '/neighbourhood?select=tag:habitable-candidate',
       hazardCount: 0,
       hazardSummaryLabel: '0 hazards',
       hasCriticalHazard: false,
@@ -241,14 +241,14 @@ export const solGalaxyBodiesFixture: GalaxyBodiesSummary = {
     {
       id: 'alpha-centauri',
       name: 'Alpha Centauri',
-      href: '/galaxy?focus=alpha-centauri',
+      href: '/neighbourhood?focus=alpha-centauri',
       tier: 'active',
       reticleType: 'stellar-system',
       spectralType: 'G2V',
       starTypeGuideHref: '/guide/star-types/G2V',
       planetCount: 1,
       hasHabitableCandidate: true,
-      habitableZoneGuideHref: '/galaxy?select=tag:habitable-candidate',
+      habitableZoneGuideHref: '/neighbourhood?select=tag:habitable-candidate',
       hazardCount: 1,
       hazardSummaryLabel: '1 hazard',
       hasCriticalHazard: false,
@@ -259,14 +259,14 @@ export const solGalaxyBodiesFixture: GalaxyBodiesSummary = {
     {
       id: 'tau-ceti',
       name: 'Tau Ceti',
-      href: '/galaxy?focus=tau-ceti',
+      href: '/neighbourhood?focus=tau-ceti',
       tier: 'selected',
       reticleType: 'stellar-system',
       spectralType: 'G8V',
       starTypeGuideHref: '/guide/star-types/G8V',
       planetCount: 4,
       hasHabitableCandidate: true,
-      habitableZoneGuideHref: '/galaxy?select=tag:habitable-candidate',
+      habitableZoneGuideHref: '/neighbourhood?select=tag:habitable-candidate',
       hazardCount: 0,
       hazardSummaryLabel: '0 hazards',
       hasCriticalHazard: false,

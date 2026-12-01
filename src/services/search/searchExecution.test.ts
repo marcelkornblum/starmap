@@ -79,7 +79,7 @@ describe('searchExecution', () => {
     expect(habitableResults.groups.stars.items.length).toBe(1);
     expect(habitableResults.groups.stars.items[0]?.id).toBe('tau-ceti');
     expect(habitableResults.groups.stars.items[0]?.href).toBe(
-      '/galaxy?focus=tau-ceti&select=tag:habitable-candidate',
+      '/neighbourhood?focus=tau-ceti&select=tag:habitable-candidate',
     );
   });
 

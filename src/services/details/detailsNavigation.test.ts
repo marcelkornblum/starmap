@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildEntityOrbitTargetHref,
-  buildGalaxySystemNavigationHref,
+  buildNeighbourhoodSystemNavigationHref,
   buildPlanetDetailsHref,
   buildPlanetElementFocusHref,
   buildSystemDetailsHref,
@@ -10,12 +10,12 @@ import {
 import { DEFAULT_ORIGIN_TARGETS } from '../../config/referenceTargets';
 
 describe('detailsNavigation', () => {
-  describe('buildGalaxySystemNavigationHref', () => {
+  describe('buildNeighbourhoodSystemNavigationHref', () => {
     it('sets focus parameter while preserving non-layer search parameters and stripping layer and layer:* tokens', () => {
       const search =
         '?focus=sol&q=alpha&searchCategory=stars&layer=project-hail-mary&select=layer:project-hail-mary,tag:habitable-candidate,tau-ceti&center=tau-ceti&x=1&y=2&z=3&az=45&el=30&dist=35&zoom=1.5&route=sol,tau-ceti&journeyOption=torchship-1g';
-      const href = buildGalaxySystemNavigationHref('alpha-centauri', search);
-      expect(href).toContain('/galaxy?');
+      const href = buildNeighbourhoodSystemNavigationHref('alpha-centauri', search);
+      expect(href).toContain('/neighbourhood?');
       expect(href).toContain('focus=alpha-centauri');
       expect(href).toContain('q=alpha');
       expect(href).toContain('searchCategory=stars');
@@ -33,17 +33,17 @@ describe('detailsNavigation', () => {
     });
 
     it('omits select parameter completely when only layer:* tokens are present', () => {
-      const href = buildGalaxySystemNavigationHref(
+      const href = buildNeighbourhoodSystemNavigationHref(
         'alpha-centauri',
         '?select=layer:halo&layer=halo&center=sol',
       );
-      expect(href).toBe('/galaxy?focus=alpha-centauri&center=sol');
+      expect(href).toBe('/neighbourhood?focus=alpha-centauri&center=sol');
     });
 
-    it('returns clean galaxy href when no search params are present', () => {
-      expect(buildGalaxySystemNavigationHref('tau-ceti')).toBe('/galaxy?focus=tau-ceti');
-      expect(buildGalaxySystemNavigationHref('tau-ceti', '')).toBe('/galaxy?focus=tau-ceti');
-      expect(buildGalaxySystemNavigationHref('tau-ceti', '?focus=sol')).toBe('/galaxy?focus=tau-ceti');
+    it('returns clean neighbourhood href when no search params are present', () => {
+      expect(buildNeighbourhoodSystemNavigationHref('tau-ceti')).toBe('/neighbourhood?focus=tau-ceti');
+      expect(buildNeighbourhoodSystemNavigationHref('tau-ceti', '')).toBe('/neighbourhood?focus=tau-ceti');
+      expect(buildNeighbourhoodSystemNavigationHref('tau-ceti', '?focus=sol')).toBe('/neighbourhood?focus=tau-ceti');
     });
   });
 
@@ -55,7 +55,7 @@ describe('detailsNavigation', () => {
         entityKind: 'layer',
       });
       expect(res).toEqual({
-        targetView: 'galaxy',
+        targetView: 'neighbourhood',
         href: '/discover?select=layer:recent-discoveries&layer=recent-discoveries',
       });
     });
@@ -98,7 +98,7 @@ describe('detailsNavigation', () => {
           layerId: 'canon-project-hail-mary',
         }),
       ).toEqual({
-        targetView: 'galaxy',
+        targetView: 'neighbourhood',
         href: '/discover?focus=tau-ceti&select=layer:project-hail-mary&layer=project-hail-mary:tau-ceti',
       });
 
@@ -117,15 +117,15 @@ describe('detailsNavigation', () => {
       });
     });
 
-    it('routes systems and galactic structures to galaxy view', () => {
+    it('routes systems and galactic structures to neighbourhood view', () => {
       const sysRes = buildEntityOrbitTargetHref({
         id: 'gaia-2452378776434477184',
         name: 'Tau Ceti',
         entityKind: 'star-system',
       });
       expect(sysRes).toEqual({
-        targetView: 'galaxy',
-        href: '/galaxy?focus=tau-ceti',
+        targetView: 'neighbourhood',
+        href: '/neighbourhood?focus=tau-ceti',
       });
 
       const structRes = buildEntityOrbitTargetHref({
@@ -134,8 +134,8 @@ describe('detailsNavigation', () => {
         entityKind: 'galactic-structure',
       });
       expect(structRes).toEqual({
-        targetView: 'galaxy',
-        href: '/galaxy?focus=great-hercules-cluster',
+        targetView: 'neighbourhood',
+        href: '/neighbourhood?focus=great-hercules-cluster',
       });
     });
 

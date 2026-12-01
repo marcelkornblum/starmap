@@ -4,7 +4,7 @@ import {
   buildPlanetTypeGuideHref,
   buildStarTypeGuideHref,
 } from '../../../content/guide';
-import { buildTagGalaxyHref } from '../../../services/search/searchUrls';
+import { buildTagNeighbourhoodHref } from '../../../services/search/searchUrls';
 import {
   CelestialBadge,
   SpectralBadge,
@@ -36,7 +36,7 @@ export const renderSystemSummarySegments = (
       return React.createElement(CelestialBadge, {
         key: idx,
         type: 'habitable-zone',
-        href: buildTagGalaxyHref('HabitableCandidate'),
+        href: buildTagNeighbourhoodHref('HabitableCandidate'),
         showLabel: true,
         'data-testid': 'details-summary-habitable-link',
       });

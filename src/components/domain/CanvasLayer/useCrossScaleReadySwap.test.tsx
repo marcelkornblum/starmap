@@ -44,7 +44,7 @@ describe('useCrossScaleReadySwap', () => {
   });
 
   it('resolves requested target from pending intent, pendingLocation, or current location with safe state narrowing', () => {
-    let currentPathname = '/galaxy';
+    let currentPathname = '/neighbourhood';
     let pendingLocation: unknown = { pathname: '/system/pending-target' };
     const historyListeners = new Set<() => void>();
     const mockRouter: AppRouterAdapter = {
@@ -67,7 +67,7 @@ describe('useCrossScaleReadySwap', () => {
         CanvasRouterBridgeContext.Provider,
         { value: mockRouter },
         createElement(TargetProbe, {
-          fallbackScope: 'galaxy',
+          fallbackScope: 'neighbourhood',
           fallbackTargetId: 'fallback-id',
           isSpatialSceneMounted: true,
         }),
@@ -84,7 +84,7 @@ describe('useCrossScaleReadySwap', () => {
       pendingLocation = { pathname: 12345 };
       for (const listener of historyListeners) listener();
     });
-    expect(screen.getByTestId('target-probe')).toHaveAttribute('data-scope', 'galaxy');
+    expect(screen.getByTestId('target-probe')).toHaveAttribute('data-scope', 'neighbourhood');
 
     act(() => {
       setPendingSpatialNavigationHref('/planet/intent-target');
@@ -106,13 +106,13 @@ describe('useCrossScaleReadySwap', () => {
         CanvasRouterBridgeContext.Provider,
         { value: mockRouter },
         createElement(TargetProbe, {
-          fallbackScope: 'galaxy',
+          fallbackScope: 'neighbourhood',
           fallbackTargetId: 'fallback-id',
           isSpatialSceneMounted: false,
         }),
       ),
     );
-    expect(screen.getByTestId('target-probe')).toHaveAttribute('data-scope', 'galaxy');
+    expect(screen.getByTestId('target-probe')).toHaveAttribute('data-scope', 'neighbourhood');
     expect(screen.getByTestId('target-probe')).toHaveAttribute('data-target-id', 'fallback-id');
   });
 

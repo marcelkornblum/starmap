@@ -20,7 +20,7 @@ export interface PreSearchOrigin {
   readonly distance: number;
 }
 
-export interface SavedGalaxyCameraPose {
+export interface SavedNeighbourhoodCameraPose {
   position: [number, number, number];
   target: [number, number, number];
   up: [number, number, number];
@@ -58,10 +58,10 @@ export interface CameraState {
   pendingPresetRequest: CameraPreset | null;
   /** Incremental tick counter triggering camera recentering onto target even when target coordinates are unchanged */
   recenterTick: number;
-  /** Saved galaxy camera pose for state restoration when navigating back from system/planet views */
-  savedGalaxyCamera: SavedGalaxyCameraPose | null;
-  /** Last galaxy URL search parameters to preserve query on back/breadcrumbs navigation */
-  lastGalaxySearch: string;
+  /** Saved neighbourhood camera pose for state restoration when navigating back from system/planet views */
+  savedNeighbourhoodCamera: SavedNeighbourhoodCameraPose | null;
+  /** Last neighbourhood URL search parameters to preserve query on back/breadcrumbs navigation */
+  lastNeighbourhoodSearch: string;
   /** Pending focus slug to center the camera upon (e.g. from search result selection) */
   pendingCenterSlug: string | null;
   /** Pending galactic bounding-sphere framing request from settled search results */
@@ -103,8 +103,8 @@ export interface CameraActions {
     zoom?: number;
     focalDistance?: number;
   }) => void;
-  setSavedGalaxyCamera: (pose: SavedGalaxyCameraPose | null) => void;
-  setLastGalaxySearch: (search: string) => void;
+  setSavedNeighbourhoodCamera: (pose: SavedNeighbourhoodCameraPose | null) => void;
+  setLastNeighbourhoodSearch: (search: string) => void;
   setPendingCenterSlug: (slug: string | null) => void;
   requestSearchFrame: (target: readonly [number, number, number], distance: number) => void;
   clearSearchFrame: () => void;
@@ -148,8 +148,8 @@ export const INITIAL_CAMERA_STATE: CameraState = {
   pendingAxisRequest: null,
   pendingPresetRequest: null,
   recenterTick: 0,
-  savedGalaxyCamera: null,
-  lastGalaxySearch: '',
+  savedNeighbourhoodCamera: null,
+  lastNeighbourhoodSearch: '',
   pendingCenterSlug: null,
   pendingSearchFrame: null,
   inFlightFocusSlug: undefined,
@@ -210,11 +210,11 @@ export const useCameraStore = create<CameraStore>()((set, get) => ({
         Math.hypot(pose.position[0] - pose.target[0], pose.position[1] - pose.target[1], pose.position[2] - pose.target[2]),
       ...(pose.zoom !== undefined ? { zoom: pose.zoom } : {}),
     })),
-  setSavedGalaxyCamera: (savedGalaxyCamera: SavedGalaxyCameraPose | null) =>
-    set({ savedGalaxyCamera }),
-  setLastGalaxySearch: (lastGalaxySearch: string) =>
+  setSavedNeighbourhoodCamera: (savedNeighbourhoodCamera: SavedNeighbourhoodCameraPose | null) =>
+    set({ savedNeighbourhoodCamera }),
+  setLastNeighbourhoodSearch: (lastNeighbourhoodSearch: string) =>
     set((state) =>
-      state.lastGalaxySearch === lastGalaxySearch ? state : { lastGalaxySearch },
+      state.lastNeighbourhoodSearch === lastNeighbourhoodSearch ? state : { lastNeighbourhoodSearch },
     ),
   setPendingCenterSlug: (pendingCenterSlug: string | null) =>
     set((state) =>

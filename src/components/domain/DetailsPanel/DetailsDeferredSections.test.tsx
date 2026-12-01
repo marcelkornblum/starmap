@@ -27,8 +27,8 @@ const mockSystemDetails: FocusedSystemEntityDetails = {
   sectorName: 'Sector 01',
   tags: ['SolarNeighborhood10pc', 'HabitableCandidate'],
   systemDetailsHref: '/system/tau-ceti',
-  directionsHref: '/galaxy?focus=tau-ceti&anchor=sol',
-  centerHref: '/galaxy?center=tau-ceti&focus=tau-ceti',
+  directionsHref: '/neighbourhood?focus=tau-ceti&anchor=sol',
+  centerHref: '/neighbourhood?center=tau-ceti&focus=tau-ceti',
   stars: [
     {
       id: 'tau-ceti',

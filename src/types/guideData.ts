@@ -2,7 +2,7 @@ import type { CelestialSymbolType } from './astro';
 
 export type GuideSectionKey = 'starTypes' | 'planetTypes' | 'metricTypes' | 'hazardTypes';
 
-export type GuideExampleScope = 'galaxy' | 'system' | 'planet';
+export type GuideExampleScope = 'neighbourhood' | 'system' | 'planet';
 
 export interface GuideExampleSeedItem {
   readonly entityId: string;

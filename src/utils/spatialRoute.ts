@@ -65,20 +65,20 @@ export function parseSpatialRouteTarget(pathname: string): SpatialRouteTarget | 
     return null;
   }
   if (segments.length === 0) {
-    return { scope: 'galaxy' };
+    return { scope: 'neighbourhood' };
   }
 
   const [rootSegment, secondSegment, thirdSegment] = segments;
 
   if (rootSegment === 'discover') {
     if (segments.length === 1) {
-      return { scope: 'galaxy' };
+      return { scope: 'neighbourhood' };
     }
     return parseScopeAndSlug(secondSegment, thirdSegment);
   }
 
-  if (rootSegment === 'galaxy') {
-    return { scope: 'galaxy' };
+  if (rootSegment === 'neighbourhood') {
+    return { scope: 'neighbourhood' };
   }
 
   return parseScopeAndSlug(rootSegment, secondSegment);
@@ -86,7 +86,7 @@ export function parseSpatialRouteTarget(pathname: string): SpatialRouteTarget | 
 
 /**
  * Returns `true` when `pathname` corresponds to a spatial 3D route
- * (`/`, `/galaxy`, `/galaxy/...`, `/system/...`, `/planet/...`, `/discover`,
+ * (`/`, `/neighbourhood`, `/neighbourhood/...`, `/system/...`, `/planet/...`, `/discover`,
  * `/discover/system/...`, `/discover/planet/...`), ignoring trailing slashes,
  * query strings, and hash fragments.
  */

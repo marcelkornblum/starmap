@@ -43,7 +43,7 @@ describe('useCanvasStageStore', () => {
     const onSelect = vi.fn();
 
     const rawPropsWithFunctions = {
-      scope: 'galaxy' as const,
+      scope: 'neighbourhood' as const,
       targetId: 'sol',
       centerId: 'sol',
       centerCoordinates: [0, 0, 0] as const,
@@ -59,7 +59,7 @@ describe('useCanvasStageStore', () => {
 
     const stageProps = useCanvasStageStore.getState().stageProps;
     expect(stageProps).not.toBeNull();
-    expect(stageProps?.scope).toBe('galaxy');
+    expect(stageProps?.scope).toBe('neighbourhood');
     expect(stageProps?.targetId).toBe('sol');
     expect(stageProps?.centerId).toBe('sol');
     expect(stageProps?.cameraDistance).toBe(100);

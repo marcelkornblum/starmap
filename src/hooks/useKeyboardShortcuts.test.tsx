@@ -181,7 +181,7 @@ describe('useKeyboardShortcuts', () => {
     const navigate = vi.fn().mockResolvedValue(undefined);
     mockRouter = {
       navigate,
-      state: { location: { pathname: '/galaxy', search: { focus: 'sol', center: 'tau-ceti' } } },
+      state: { location: { pathname: '/neighbourhood', search: { focus: 'sol', center: 'tau-ceti' } } },
     };
     const replaceStateSpy = vi.spyOn(window.history, 'replaceState');
     useCameraStore.getState().recordCanvasFocus(['sol', 'sol']);
@@ -210,7 +210,7 @@ describe('useKeyboardShortcuts', () => {
     const navigate = vi.fn().mockResolvedValue(undefined);
     mockRouter = {
       navigate,
-      state: { location: { pathname: '/galaxy', searchStr: '?q=focus-star', search: { q: 'focus-star' } } },
+      state: { location: { pathname: '/neighbourhood', searchStr: '?q=focus-star', search: { q: 'focus-star' } } },
     } as unknown as typeof mockRouter;
 
     renderHook(() => useKeyboardShortcuts());
@@ -224,7 +224,7 @@ describe('useKeyboardShortcuts', () => {
     const navigate = vi.fn().mockResolvedValue(undefined);
     mockRouter = {
       navigate,
-      state: { location: { pathname: '/galaxy', searchStr: '?focus=sol', search: {} } },
+      state: { location: { pathname: '/neighbourhood', searchStr: '?focus=sol', search: {} } },
     } as unknown as typeof mockRouter;
 
     renderHook(() => useKeyboardShortcuts());

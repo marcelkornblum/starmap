@@ -111,11 +111,11 @@ describe('useSystemViewModel', () => {
     expect(hookResult.result.current.targetId).toBe('sol');
     expect(hookResult.result.current.pathname).toBe('/system/sol');
     expect(hookResult.result.current.resolvedBreadcrumbs.length).toBeGreaterThan(0);
-    expect(hookResult.result.current.resolvedBreadcrumbs[0]?.label).toBe('Galaxy');
+    expect(hookResult.result.current.resolvedBreadcrumbs[0]?.label).toBe('Neighbourhood');
   });
 
-  it('updates galaxy breadcrumb link when lastGalaxySearch is in camera store', async () => {
-    useCameraStore.setState({ lastGalaxySearch: '?focus=proxima-centauri' });
+  it('updates neighbourhood breadcrumb link when lastNeighbourhoodSearch is in camera store', async () => {
+    useCameraStore.setState({ lastNeighbourhoodSearch: '?focus=proxima-centauri' });
     const store = createSpatialEntityStore();
     let hookResult!: ReturnType<typeof renderHook<ReturnType<typeof useSystemViewModel>, unknown>>;
     await act(async () => {
@@ -130,8 +130,10 @@ describe('useSystemViewModel', () => {
       );
     });
 
-    const galaxyCrumb = hookResult.result.current.resolvedBreadcrumbs.find((b) => b.label === 'Galaxy');
-    expect(galaxyCrumb?.href).toBe('/galaxy?focus=proxima-centauri');
+    const neighbourhoodCrumb = hookResult.result.current.resolvedBreadcrumbs.find(
+      (b) => b.label === 'Neighbourhood',
+    );
+    expect(neighbourhoodCrumb?.href).toBe('/neighbourhood?focus=proxima-centauri');
   });
 
   it('handles handleSelectEntity by navigating with new focus', async () => {

@@ -22,7 +22,7 @@ flowchart TD
     end
 
     subgraph URLState["URL-Governed State"]
-        ActiveRoute["Route Path: /galaxy, /system/$id, /planet/$id, /discover, /discover/system/$id, /discover/planet/$id, /guide/*"]
+        ActiveRoute["Route Path: /neighbourhood, /system/$id, /planet/$id, /discover, /discover/system/$id, /discover/planet/$id, /guide/*"]
         CenterParam["?center=<coords|id>"]
         SelectParam["?select=<id|layer:slug|route,...>"]
         FocusParam["?focus=<id>"]
@@ -108,7 +108,7 @@ Malformed parameters, empty strings, and null characters are discarded, guarante
 State in Starmap is strictly partitioned into two categories: **URL-Governed State** and **Ephemeral In-Memory State**. Global stores must never duplicate or conflict with URL parameters.
 
 ### 4.1 URL-Governed State
-- Navigational routes (`/galaxy`, `/system/$systemId`, `/planet/$planetId`, `/discover`, `/discover/system/$systemId`, `/discover/planet/$planetId`, `/guide/...`).
+- Navigational routes (`/neighbourhood`, `/system/$systemId`, `/planet/$planetId`, `/discover`, `/discover/system/$systemId`, `/discover/planet/$planetId`, `/guide/...`).
 - Active focal entity (`?focus=`) and focal barycentre (`?center=`).
 - Selected entity set (`?select=`).
 - Route planning waypoints and compound departure modes (`?route=`, e.g. `?route=sol:torchship-1g,tau-ceti`).

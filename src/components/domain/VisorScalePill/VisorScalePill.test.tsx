@@ -11,8 +11,8 @@ import {
 import { STANDARD_CAMERA_DISTANCES, getStandardInitialCamera } from '../../canvas/cartography/cartographyCamera';
 import { VisorScalePill } from './VisorScalePill';
 
-const mockGalaxyOrientation: MinimapOrientationSummary = {
-  scope: 'galaxy',
+const mockNeighbourhoodOrientation: MinimapOrientationSummary = {
+  scope: 'neighbourhood',
   anchorId: 'anchor-a',
   anchorName: 'Anchor A',
   systemId: 'sys-a',
@@ -89,7 +89,7 @@ describe('<VisorScalePill />', () => {
   });
 
   it('renders position, focal distance with scope unit, and rounded elevation cue using fallback pose', () => {
-    render(<VisorScalePill orientation={mockGalaxyOrientation} />);
+    render(<VisorScalePill orientation={mockNeighbourhoodOrientation} />);
 
     const pill = screen.getByTestId('visor-scale-pill');
     expect(pill.tagName.toLowerCase()).toBe('button');
@@ -112,7 +112,7 @@ describe('<VisorScalePill />', () => {
       up: pannedCam.up,
     });
 
-    render(<VisorScalePill orientation={mockGalaxyOrientation} />);
+    render(<VisorScalePill orientation={mockNeighbourhoodOrientation} />);
     expect(screen.getByTestId('visor-position')).toHaveTextContent('-0.9,2.4,-2.9');
   });
 
@@ -139,7 +139,7 @@ describe('<VisorScalePill />', () => {
       navigate: navigate as AppRouterAdapter['navigate'],
       state: {
         location: {
-          pathname: '/galaxy',
+          pathname: '/neighbourhood',
           searchStr: '?az=45&el=30&layer=canon',
           search: { az: '45', el: '30', layer: 'canon' } as AppRouterAdapter['state'] extends { location?: { search?: infer S } } ? S : never,
         },
@@ -148,7 +148,7 @@ describe('<VisorScalePill />', () => {
 
     render(
       <CanvasRouterBridgeContext.Provider value={router}>
-        <VisorScalePill orientation={mockGalaxyOrientation} />
+        <VisorScalePill orientation={mockNeighbourhoodOrientation} />
       </CanvasRouterBridgeContext.Provider>,
     );
 
@@ -182,7 +182,7 @@ describe('<VisorScalePill />', () => {
       navigate: navigate as AppRouterAdapter['navigate'],
       state: {
         location: {
-          pathname: '/galaxy',
+          pathname: '/neighbourhood',
           searchStr: '?dist=64&zoom=1.5',
         },
       },
@@ -190,7 +190,7 @@ describe('<VisorScalePill />', () => {
 
     render(
       <CanvasRouterBridgeContext.Provider value={router}>
-        <VisorScalePill orientation={mockGalaxyOrientation} />
+        <VisorScalePill orientation={mockNeighbourhoodOrientation} />
       </CanvasRouterBridgeContext.Provider>,
     );
 
@@ -226,7 +226,7 @@ describe('<VisorScalePill />', () => {
       navigate: navigate as AppRouterAdapter['navigate'],
       state: {
         location: {
-          pathname: '/galaxy',
+          pathname: '/neighbourhood',
           searchStr: '?focus=tau-ceti&center=-0.9,2.4,-2.9',
           search: { focus: 'tau-ceti', center: '-0.9,2.4,-2.9' },
         },
@@ -235,7 +235,7 @@ describe('<VisorScalePill />', () => {
 
     render(
       <CanvasRouterBridgeContext.Provider value={router}>
-        <VisorScalePill orientation={mockGalaxyOrientation} />
+        <VisorScalePill orientation={mockNeighbourhoodOrientation} />
       </CanvasRouterBridgeContext.Provider>,
     );
 
@@ -274,7 +274,7 @@ describe('<VisorScalePill />', () => {
       up: canonicalCam.up,
     });
 
-    render(<VisorScalePill orientation={mockGalaxyOrientation} />);
+    render(<VisorScalePill orientation={mockNeighbourhoodOrientation} />);
 
     const pill = screen.getByTestId('visor-scale-pill');
     expect(pill).toHaveAttribute('data-next-action', 'all-ready');
@@ -298,7 +298,7 @@ describe('<VisorScalePill />', () => {
       value: 1440,
     });
 
-    render(<VisorScalePill orientation={mockGalaxyOrientation} />);
+    render(<VisorScalePill orientation={mockNeighbourhoodOrientation} />);
     expect(screen.getByTestId('visor-focal-distance')).toHaveTextContent('42.0pc');
 
     act(() => {
@@ -321,7 +321,7 @@ describe('<VisorScalePill />', () => {
     }) as typeof window.requestAnimationFrame;
 
     try {
-      render(<VisorScalePill orientation={mockGalaxyOrientation} />);
+      render(<VisorScalePill orientation={mockNeighbourhoodOrientation} />);
       expect(screen.getByTestId('visor-focal-distance')).toHaveTextContent('42.0pc');
       expect(screen.getByTestId('visor-attitude-cue')).toHaveTextContent('N▲ 30°');
 
@@ -354,7 +354,7 @@ describe('<VisorScalePill />', () => {
       up: [0, 0, 1],
     });
 
-    render(<VisorScalePill orientation={mockGalaxyOrientation} />);
+    render(<VisorScalePill orientation={mockNeighbourhoodOrientation} />);
     expect(screen.getByTestId('visor-attitude-cue')).toHaveTextContent('N▲ 0°');
     expect(screen.getByTestId('visor-attitude-cue').textContent).not.toContain('-0');
   });
@@ -375,7 +375,7 @@ describe('<VisorScalePill />', () => {
       navigate: navigate as AppRouterAdapter['navigate'],
       state: {
         location: {
-          pathname: '/galaxy',
+          pathname: '/neighbourhood',
           searchStr: '?focus=Tau%20Ceti&center=-0.9,2.4,-2.9',
           search: { focus: 'Tau Ceti', center: '-0.9,2.4,-2.9' },
         },
@@ -384,7 +384,7 @@ describe('<VisorScalePill />', () => {
 
     render(
       <CanvasRouterBridgeContext.Provider value={router}>
-        <VisorScalePill orientation={mockGalaxyOrientation} />
+        <VisorScalePill orientation={mockNeighbourhoodOrientation} />
       </CanvasRouterBridgeContext.Provider>,
     );
 
@@ -403,7 +403,7 @@ describe('<VisorScalePill />', () => {
     });
     useUIStore.getState().setCameraTransitioning(true);
 
-    render(<VisorScalePill orientation={mockGalaxyOrientation} />);
+    render(<VisorScalePill orientation={mockNeighbourhoodOrientation} />);
     const pill = screen.getByTestId('visor-scale-pill');
 
     // Click 1 -> reorient

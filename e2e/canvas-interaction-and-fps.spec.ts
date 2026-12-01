@@ -10,7 +10,7 @@ test.describe('3D Canvas Interaction & FPS Telemetry', () => {
   test('pointer hit-test confirms canvas receives pointer events at stage center without overlay occlusion', async ({
     page,
   }) => {
-    await page.goto('/galaxy');
+    await page.goto('/neighbourhood');
 
     const rootHost = page.locator('[data-testid="root-canvas-host"]');
     await expect(rootHost).toBeVisible({ timeout: 15_000 });
@@ -35,7 +35,7 @@ test.describe('3D Canvas Interaction & FPS Telemetry', () => {
   });
 
   test('orbit drag (left-button drag) updates camera position telemetry', async ({ page }) => {
-    await page.goto('/galaxy');
+    await page.goto('/neighbourhood');
 
     const rootHost = page.locator('[data-testid="root-canvas-host"]');
     await expect(rootHost).toBeVisible({ timeout: 15_000 });
@@ -61,7 +61,7 @@ test.describe('3D Canvas Interaction & FPS Telemetry', () => {
   });
 
   test('pan drag (right-button drag) updates camera target telemetry', async ({ page }) => {
-    await page.goto('/galaxy');
+    await page.goto('/neighbourhood');
 
     const rootHost = page.locator('[data-testid="root-canvas-host"]');
     await expect(rootHost).toBeVisible({ timeout: 15_000 });
@@ -87,7 +87,7 @@ test.describe('3D Canvas Interaction & FPS Telemetry', () => {
   });
 
   test('wheel zoom decreases camera focal distance telemetry', async ({ page }) => {
-    await page.goto('/galaxy');
+    await page.goto('/neighbourhood');
 
     const rootHost = page.locator('[data-testid="root-canvas-host"]');
     await expect(rootHost).toBeVisible({ timeout: 15_000 });
@@ -122,7 +122,7 @@ test.describe('3D Canvas Interaction & FPS Telemetry', () => {
     page,
   }) => {
     // Navigate at dist=10 pc so aperture active count (~20 stars) remains well within the desktop active cutoff (<= 96)
-    await page.goto('/galaxy?dist=10');
+    await page.goto('/neighbourhood?dist=10');
 
     const rootHost = page.locator('[data-testid="root-canvas-host"]');
     await expect(rootHost).toBeVisible({ timeout: 15_000 });
@@ -164,7 +164,7 @@ test.describe('3D Canvas Interaction & FPS Telemetry', () => {
   test('frame rate telemetry measures active rendering (FPS > 10) during live orbit drag gesture', async ({
     page,
   }) => {
-    await page.goto('/galaxy');
+    await page.goto('/neighbourhood');
 
     const rootHost = page.locator('[data-testid="root-canvas-host"]');
     await expect(rootHost).toBeVisible({ timeout: 15_000 });
@@ -240,7 +240,7 @@ test.describe('3D Canvas Interaction & FPS Telemetry', () => {
   test('touch hygiene and mobile gestures: overscroll-behavior is none, user-select is none, and tap highlight is transparent', async ({
     page,
   }) => {
-    await page.goto('/galaxy');
+    await page.goto('/neighbourhood');
 
     const rootHost = page.locator('[data-testid="root-canvas-host"]');
     await expect(rootHost).toBeVisible({ timeout: 15_000 });
@@ -272,7 +272,7 @@ test.describe('3D Canvas Interaction & FPS Telemetry', () => {
   test('focusing a non-Sol star system renders Details link to its own system and navigating renders the star scene', async ({
     page,
   }) => {
-    await page.goto('/galaxy?focus=tau-ceti');
+    await page.goto('/neighbourhood?focus=tau-ceti');
 
     const detailsPane = page.getByRole('complementary', { name: 'Details' });
     await expect(detailsPane).toBeVisible({ timeout: 15_000 });
@@ -335,7 +335,7 @@ test.describe('3D Canvas Interaction & FPS Telemetry', () => {
   test('searching for a star and clicking the result focuses the star and opens DetailsPanel', async ({
     page,
   }) => {
-    await page.goto('/galaxy');
+    await page.goto('/neighbourhood');
 
     const rootHost = page.locator('[data-testid="root-canvas-host"]');
     await expect(rootHost).toBeVisible({ timeout: 15_000 });
@@ -373,7 +373,7 @@ test.describe('3D Canvas Interaction & FPS Telemetry', () => {
 
     // At dist=10 (where nearby star reticles are active), search for Sirius, click the search result,
     // and then click Sol [0, 0, 0] on the 3D canvas (which projects to the open centre-right of the stage)
-    await page.goto('/galaxy?dist=10');
+    await page.goto('/neighbourhood?dist=10');
     await expect(searchInput).toBeVisible({ timeout: 10_000 });
     await searchInput.fill('Sirius');
     const siriusResultLink = page
@@ -462,10 +462,10 @@ test.describe('3D Canvas Interaction & FPS Telemetry', () => {
     await expect(rootHost).toHaveAttribute('data-camera-target', /-0\.49,\s*2\.48,\s*-0\.76/);
   });
 
-  test('navigating from galaxy to system view and back via breadcrumbs or browser back preserves galaxy camera zoom and position', async ({
+  test('navigating from neighbourhood to system view and back via breadcrumbs or browser back preserves neighbourhood camera zoom and position', async ({
     page,
   }) => {
-    await page.goto('/galaxy?focus=tau-ceti');
+    await page.goto('/neighbourhood?focus=tau-ceti');
 
     const rootHost = page.locator('[data-testid="root-canvas-host"]');
     await expect(rootHost).toBeVisible({ timeout: 15_000 });
@@ -515,7 +515,7 @@ test.describe('3D Canvas Interaction & FPS Telemetry', () => {
       prevSample = currentSample;
     }
 
-    // Record modified galaxy camera telemetry right before navigating
+    // Record modified neighbourhood camera telemetry right before navigating
     const modifiedPos = await rootHost.getAttribute('data-camera-pos');
     const modifiedTarget = await rootHost.getAttribute('data-camera-target');
     const modifiedDist = await rootHost.getAttribute('data-camera-dist');
@@ -528,17 +528,17 @@ test.describe('3D Canvas Interaction & FPS Telemetry', () => {
     await expect(page.getByTestId('system-view-root')).toBeVisible({ timeout: 10_000 });
     await expect(rootHost).toHaveAttribute('data-camera-target', '0.00,0.00,0.00', { timeout: 10_000 });
 
-    // Return to Galaxy via Breadcrumbs link
-    const galaxyBreadcrumbLink = page
+    // Return to Neighbourhood via Breadcrumbs link
+    const neighbourhoodBreadcrumbLink = page
       .getByTestId('breadcrumb-link')
-      .filter({ hasText: 'Galaxy' });
-    await expect(galaxyBreadcrumbLink).toBeVisible({ timeout: 10_000 });
-    await galaxyBreadcrumbLink.click();
+      .filter({ hasText: 'Neighbourhood' });
+    await expect(neighbourhoodBreadcrumbLink).toBeVisible({ timeout: 10_000 });
+    await neighbourhoodBreadcrumbLink.click();
 
     // Verify URL retains focus=tau-ceti
-    await expect(page).toHaveURL(/\/galaxy.*focus=tau-ceti/);
+    await expect(page).toHaveURL(/\/neighbourhood.*focus=tau-ceti/);
 
-    // Verify galaxy camera values match the pre-navigation modified telemetry within float rounding epsilon
+    // Verify neighbourhood camera values match the pre-navigation modified telemetry within float rounding epsilon
     await expect
       .poll(
         async () => {
@@ -566,7 +566,7 @@ test.describe('3D Canvas Interaction & FPS Telemetry', () => {
     await expect(rootHost).toHaveAttribute('data-camera-target', '0.00,0.00,0.00', { timeout: 10_000 });
 
     await page.goBack();
-    await expect(page).toHaveURL(/\/galaxy.*focus=tau-ceti/);
+    await expect(page).toHaveURL(/\/neighbourhood.*focus=tau-ceti/);
 
     // Verify telemetry restored cleanly after browser back
     await expect
@@ -589,10 +589,10 @@ test.describe('3D Canvas Interaction & FPS Telemetry', () => {
       .toBe(true);
   });
 
-  test('visual stability invariants: no initial-load label flash on default /galaxy and no label flicker or reflow on click/tap in /galaxy?dist=10', async ({
+  test('visual stability invariants: no initial-load label flash on default /neighbourhood and no label flicker or reflow on click/tap in /neighbourhood?dist=10', async ({
     page,
   }) => {
-    // 1. No initial-load label/reticle flash on /galaxy:
+    // 1. No initial-load label/reticle flash on /neighbourhood:
     // Install initScript to track any entity labels mounted and removed during the first 1,500ms
     await page.addInitScript(() => {
       const mounted = new Set<string>();
@@ -635,7 +635,7 @@ test.describe('3D Canvas Interaction & FPS Telemetry', () => {
       observer.observe(document.documentElement, { childList: true, subtree: true });
     });
 
-    await page.goto('/galaxy');
+    await page.goto('/neighbourhood');
     const rootHost = page.locator('[data-testid="root-canvas-host"]');
     await expect(rootHost).toBeVisible({ timeout: 15_000 });
     const canvas = rootHost.locator('canvas');
@@ -655,8 +655,8 @@ test.describe('3D Canvas Interaction & FPS Telemetry', () => {
     });
     expect(flashStats.flashedCount).toBe(0);
 
-    // 2. No label flicker, position jump, or box dimension reflow when hovering/clicking/tapping on /galaxy?dist=10:
-    await page.goto('/galaxy?dist=10');
+    // 2. No label flicker, position jump, or box dimension reflow when hovering/clicking/tapping on /neighbourhood?dist=10:
+    await page.goto('/neighbourhood?dist=10');
     const hostDist10 = page.locator('[data-testid="root-canvas-host"]');
     await expect(hostDist10).toBeVisible({ timeout: 15_000 });
     const canvasDist10 = hostDist10.locator('canvas');
@@ -1041,7 +1041,7 @@ test.describe('3D Canvas Interaction & FPS Telemetry', () => {
     }
 
     // 5. Touch tap sequence does NOT trigger intermediate 'selected' hover state or unmount flicker before 'focused':
-    await page.goto('/galaxy?dist=10');
+    await page.goto('/neighbourhood?dist=10');
     await expect(hostDist10).toBeVisible({ timeout: 15_000 });
     await expect(canvasDist10).toBeVisible({ timeout: 15_000 });
     await expect(hostDist10).toHaveAttribute('data-camera-dist', '10.00', { timeout: 10_000 });
@@ -1120,7 +1120,7 @@ test.describe('3D Canvas Interaction & FPS Telemetry', () => {
   test('navigating to guide and back preserves active aperture states and canvas selection', async ({
     page,
   }) => {
-    await page.goto('/galaxy?dist=10');
+    await page.goto('/neighbourhood?dist=10');
 
     const rootHost = page.locator('[data-testid="root-canvas-host"]');
     await expect(rootHost).toBeVisible({ timeout: 15_000 });
@@ -1135,9 +1135,9 @@ test.describe('3D Canvas Interaction & FPS Telemetry', () => {
     await expect(page).toHaveURL(/\/guide/, { timeout: 10_000 });
     await expect(rootHost).toHaveAttribute('data-stage-inactive', 'true', { timeout: 10_000 });
 
-    // Navigate back to Galaxy via ConsoleDock
+    // Navigate back to Neighbourhood via ConsoleDock
     await page.getByTestId('console-dock-map').click();
-    await expect(page).toHaveURL(/\/galaxy/, { timeout: 10_000 });
+    await expect(page).toHaveURL(/\/neighbourhood/, { timeout: 10_000 });
     await expect(rootHost).not.toHaveAttribute('data-stage-inactive', 'true', { timeout: 10_000 });
 
     const { x: cx, y: cy } = await getSafeCanvasCenter(page, 400);

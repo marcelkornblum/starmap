@@ -31,7 +31,7 @@ import {
   resolveEntityPosition,
   resolveStageSwapProps,
   resolveTargetPlaneMetadata,
-  snapshotPreDiveGalaxyCamera,
+  snapshotPreDiveNeighbourhoodCamera,
   type SpatialStageSceneProps,
 } from './crossScaleStageHelpers';
 
@@ -141,7 +141,7 @@ describe('crossScaleStageHelpers', () => {
   });
 
   it('matches scene targets by scope and targetId for non-galactic scopes', () => {
-    expect(isMatchingSceneTarget('galaxy', 'a', 'galaxy', 'b')).toBe(true);
+    expect(isMatchingSceneTarget('neighbourhood', 'a', 'neighbourhood', 'b')).toBe(true);
     expect(isMatchingSceneTarget('system', 'sys-1', 'system', 'sys-1')).toBe(true);
     expect(isMatchingSceneTarget('system', 'sys-1', 'system', 'sys-2')).toBe(false);
     expect(isMatchingSceneTarget('system', 'sys-1', 'planet', 'sys-1')).toBe(false);
@@ -153,8 +153,8 @@ describe('crossScaleStageHelpers', () => {
     camera.up.set(0, 0, 1);
     const controls = { target: new THREE.Vector3(1, 2, 3) };
 
-    snapshotPreDiveGalaxyCamera(camera, controls, [0, 0, 0]);
-    expect(useCameraStore.getState().savedGalaxyCamera).toMatchObject({
+    snapshotPreDiveNeighbourhoodCamera(camera, controls, [0, 0, 0]);
+    expect(useCameraStore.getState().savedNeighbourhoodCamera).toMatchObject({
       position: [0, -20, 10],
       target: [1, 2, 3],
       up: [0, 0, 1],
@@ -188,7 +188,7 @@ describe('crossScaleStageHelpers', () => {
 
   it('resolves stage swap props from latestProps, matching props, or synthesised target props', () => {
     const committed: SpatialStageSceneProps = {
-      scope: 'galaxy',
+      scope: 'neighbourhood',
       centerId: 'center-a',
       centerCoordinates: [1, 2, 3],
       isSpatialSceneMounted: true,
@@ -219,7 +219,7 @@ describe('crossScaleStageHelpers', () => {
 
   it('renders the committed spatial scene element for each mounted scope', async () => {
     expect(
-      renderCommittedSpatialScene({ scope: 'galaxy', isSpatialSceneMounted: false }),
+      renderCommittedSpatialScene({ scope: 'neighbourhood', isSpatialSceneMounted: false }),
     ).toBeNull();
     expect(
       renderCommittedSpatialScene({ scope: 'system', isSpatialSceneMounted: true }),
@@ -230,7 +230,7 @@ describe('crossScaleStageHelpers', () => {
         'div',
         null,
         renderCommittedSpatialScene({
-          scope: 'galaxy',
+          scope: 'neighbourhood',
           centerId: 'center-a',
           isSpatialSceneMounted: true,
         }),

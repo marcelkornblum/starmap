@@ -45,7 +45,7 @@ export const DockStory: Story = {
           <div className={storyStyles.previewContainer}>
             <Dock {...args}>
               <Cluster gap="tight" align="center">
-                <Button size="sm" variant="primary">Galaxy View</Button>
+                <Button size="sm" variant="primary">Neighbourhood View</Button>
                 <Button size="sm" variant="default">System View</Button>
                 <Button size="sm" variant="subtle">Planet View</Button>
               </Cluster>

@@ -8,7 +8,7 @@ import { SpatialEntityProvider } from '../../canvas/entity/SpatialEntityProvider
 import { SpatialEntityStoreContext } from '../../canvas/entity/SpatialEntityContext';
 import { createSpatialEntityStore } from '../../canvas/entity/SpatialEntityStore';
 import type {
-  GalaxyBodiesSummary,
+  NeighbourhoodBodiesSummary,
   PlanetaryBodiesSummary,
   SystemBodiesSummary,
 } from '../../../services/details/detailsHierarchyTypes';
@@ -16,8 +16,8 @@ import type {
 const renderWithProvider = (ui: React.ReactElement) =>
   render(<SpatialEntityProvider>{ui}</SpatialEntityProvider>);
 
-const mockGalaxyFixture: GalaxyBodiesSummary = {
-  scope: 'galaxy',
+const mockNeighbourhoodFixture: NeighbourhoodBodiesSummary = {
+  scope: 'neighbourhood',
   centerId: 'sol',
   centerName: 'Sol',
   centerCoordinatesPc: [0, 0, 0],
@@ -29,14 +29,14 @@ const mockGalaxyFixture: GalaxyBodiesSummary = {
     {
       id: 'sol',
       name: 'Sol',
-      href: '/galaxy?focus=sol',
+      href: '/neighbourhood?focus=sol',
       tier: 'focused',
       reticleType: 'stellar-system',
       spectralType: 'G2V',
       starTypeGuideHref: '/guide/star-types/G2V',
       planetCount: 8,
       hasHabitableCandidate: true,
-      habitableZoneGuideHref: '/galaxy?select=tag:habitable-candidate',
+      habitableZoneGuideHref: '/neighbourhood?select=tag:habitable-candidate',
       hazardCount: 0,
       hazardSummaryLabel: '0 hazards',
       hasCriticalHazard: false,
@@ -47,14 +47,14 @@ const mockGalaxyFixture: GalaxyBodiesSummary = {
     {
       id: 'alpha-centauri',
       name: 'Alpha Centauri',
-      href: '/galaxy?focus=alpha-centauri',
+      href: '/neighbourhood?focus=alpha-centauri',
       tier: 'active',
       reticleType: 'stellar-system',
       spectralType: 'G2V',
       starTypeGuideHref: '/guide/star-types/G2V',
       planetCount: 1,
       hasHabitableCandidate: true,
-      habitableZoneGuideHref: '/galaxy?select=tag:habitable-candidate',
+      habitableZoneGuideHref: '/neighbourhood?select=tag:habitable-candidate',
       hazardCount: 1,
       hazardSummaryLabel: '1 hazard',
       hasCriticalHazard: true,
@@ -150,21 +150,21 @@ describe('<BodiesPanel />', () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it('renders galaxy scope with distance caption and handles hover interactions', () => {
+  it('renders neighbourhood scope with distance caption and handles hover interactions', () => {
     const onHoverEntity = vi.fn();
     renderWithProvider(
       <BodiesPanel
-        elements={mockGalaxyFixture}
+        elements={mockNeighbourhoodFixture}
         onHoverEntity={onHoverEntity}
       />
     );
 
     const panel = screen.getByTestId('bodies-panel');
-    expect(panel.getAttribute('data-scope')).toBe('galaxy');
+    expect(panel.getAttribute('data-scope')).toBe('neighbourhood');
     expect(panel.getAttribute('data-center-id')).toBe('sol');
     expect(screen.getByText('Distances from Sol')).toBeInTheDocument();
 
-    const systemItems = screen.getAllByTestId('bodies-galaxy-system-item');
+    const systemItems = screen.getAllByTestId('bodies-neighbourhood-system-item');
     expect(systemItems.length).toBe(2);
 
     fireEvent.mouseEnter(systemItems[0]);
@@ -462,12 +462,12 @@ describe('<BodiesPanel />', () => {
     expect(screen.queryByTestId('bodies-minor-bodies-show-more')).toBeNull();
   });
 
-  it('renders stretched primary links on galaxy, primary, and minor-body rows without nesting secondary anchors', () => {
-    const { unmount } = renderWithProvider(<BodiesPanel elements={mockGalaxyFixture} />);
+  it('renders stretched primary links on neighbourhood, primary, and minor-body rows without nesting secondary anchors', () => {
+    const { unmount } = renderWithProvider(<BodiesPanel elements={mockNeighbourhoodFixture} />);
 
-    const galaxyRows = screen.getAllByTestId('bodies-galaxy-system-item');
-    for (const row of galaxyRows) {
-      const primaryLink = row.querySelector('[data-testid="bodies-galaxy-system-link"]');
+    const neighbourhoodRows = screen.getAllByTestId('bodies-neighbourhood-system-item');
+    for (const row of neighbourhoodRows) {
+      const primaryLink = row.querySelector('[data-testid="bodies-neighbourhood-system-link"]');
       expect(primaryLink?.tagName).toBe('A');
       expect(primaryLink).toHaveAttribute('data-stretch-link', 'true');
       expect(primaryLink?.querySelector('a')).toBeNull();

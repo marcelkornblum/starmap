@@ -10,7 +10,7 @@ import {
  */
 export function extractUrlRouteStops(
   searchString: string,
-  viewScope: 'galaxy' | 'system' | 'planet' = 'galaxy',
+  viewScope: 'neighbourhood' | 'system' | 'planet' = 'neighbourhood',
 ): readonly string[] | null {
   if (!searchString) return null;
   const query = searchString.startsWith('?') ? searchString.slice(1) : searchString;
@@ -67,11 +67,11 @@ export function extractUrlJourneyOptionId(searchString: string): string | null {
 
 /**
  * Builds the Directions trigger URL when a user clicks the Directions button.
- * Only defaults the Step 1 origin to Sol (galaxy) or Earth (system/planet).
+ * Only defaults the Step 1 origin to Sol (neighbourhood) or Earth (system/planet).
  * Preserves the current top-level view pathname and existing search parameters.
  */
 export function buildDirectionsTriggerHref(input: {
-  readonly viewScope: 'galaxy' | 'system' | 'planet';
+  readonly viewScope: 'neighbourhood' | 'system' | 'planet';
   readonly focusedId: string;
   readonly systemId?: string;
   readonly focusedKind?: 'system' | 'star' | 'planet' | 'belt' | 'minor-body' | 'structure';
@@ -94,17 +94,17 @@ export function buildDirectionsTriggerHref(input: {
 
   const originId =
     explicitOriginId ??
-    (viewScope === 'galaxy'
+    (viewScope === 'neighbourhood'
       ? DEFAULT_INTERSTELLAR_ORIGIN_ID
       : DEFAULT_INTRA_SYSTEM_ORIGIN_ID);
 
   const basePath =
-    viewScope === 'galaxy' && (!currentPathname || currentPathname.startsWith('/galaxy'))
-      ? '/galaxy'
+    viewScope === 'neighbourhood' && (!currentPathname || currentPathname.startsWith('/neighbourhood'))
+      ? '/neighbourhood'
       : currentPathname && currentPathname.length > 0
         ? currentPathname
-        : viewScope === 'galaxy'
-          ? '/galaxy'
+        : viewScope === 'neighbourhood'
+          ? '/neighbourhood'
           : viewScope === 'system'
             ? `/system/${encodeURIComponent(systemId || targetId)}`
             : `/planet/${encodeURIComponent(targetId)}`;
@@ -113,7 +113,7 @@ export function buildDirectionsTriggerHref(input: {
     currentSearch.startsWith('?') ? currentSearch.slice(1) : currentSearch,
   );
 
-  if (viewScope === 'galaxy') {
+  if (viewScope === 'neighbourhood') {
     if (!searchParams.has('focus') && (systemId || targetId)) {
       searchParams.set('focus', toUrlSlug(focusedId || systemId || ''));
     }

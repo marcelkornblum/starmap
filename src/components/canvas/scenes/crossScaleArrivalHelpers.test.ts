@@ -220,7 +220,7 @@ describe('crossScaleArrivalHelpers', () => {
       landingFov: 45,
       arrival: {
         direction: 'out',
-        targetScope: 'galaxy',
+        targetScope: 'neighbourhood',
         durationSec: durations.arrivalSec,
         frameTiltRad: -Math.PI / 3,
         tiltAxis: [1, 0, 0],
@@ -275,7 +275,7 @@ describe('crossScaleArrivalHelpers', () => {
       landingZoom: 1,
       arrival: {
         direction: 'out',
-        targetScope: 'galaxy',
+        targetScope: 'neighbourhood',
         durationSec: 1.0,
         frameTiltRad: -Math.PI / 3,
         tiltAxis: [1, 0, 0],

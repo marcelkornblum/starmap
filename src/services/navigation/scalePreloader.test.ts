@@ -23,7 +23,7 @@ describe('scalePreloader', () => {
   });
 
   it('delegates preloadSpatialView to the registered view preloader or resolves when unregistered', async () => {
-    await expect(preloadSpatialView('galaxy')).resolves.toBeUndefined();
+    await expect(preloadSpatialView('neighbourhood')).resolves.toBeUndefined();
 
     const viewPreloader = vi.fn().mockResolvedValue({ loaded: true });
     registerSpatialViewPreloader(viewPreloader);

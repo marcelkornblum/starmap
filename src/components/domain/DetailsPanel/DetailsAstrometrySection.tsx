@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 import { buildMetricGuideHref } from '../../../content/guide';
-import { buildTagGalaxyHref } from '../../../services/search/searchUrls';
+import { buildTagNeighbourhoodHref } from '../../../services/search/searchUrls';
 import { Badge, Block, CollapsibleSection, Datum, Stack, Unit } from '../../interface';
 
 export interface DetailsAstrometrySectionProps {
@@ -66,7 +66,7 @@ export const DetailsAstrometrySection = ({
                         }
                       >
                         <a
-                          href={buildTagGalaxyHref(tag)}
+                          href={buildTagNeighbourhoodHref(tag)}
                           data-testid="details-astrometry-tag-link"
                         >
                           {tag}

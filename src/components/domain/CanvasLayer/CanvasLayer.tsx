@@ -12,7 +12,7 @@ import './sceneEntryLoader';
 import styles from './CanvasLayer.module.css';
 
 export interface CanvasLayerProps {
-  readonly scope: 'galaxy' | 'system' | 'planet';
+  readonly scope: 'neighbourhood' | 'system' | 'planet';
   readonly targetId?: string;
   readonly centerId?: string;
   readonly centerCoordinates?: readonly [number, number, number];
@@ -60,7 +60,7 @@ export const CanvasLayer: React.FC<CanvasLayerProps> = React.memo((props) => {
   } = props;
 
   const router = useOptionalRouter();
-  const { pathname } = useSpaLocation(undefined, undefined, '/galaxy', false);
+  const { pathname } = useSpaLocation(undefined, undefined, '/neighbourhood', false);
   const isRootCanvasMounted = useCanvasStageStore((s) => s.isRootCanvasMounted);
   const hasActiveSlot = useCanvasStageStore((s) => s.activeSlotCount > 0);
   const hasStageProps = useCanvasStageStore((s) => s.stageProps !== null);

@@ -74,7 +74,7 @@ describe('crossScaleChoreography', () => {
     const invalidate = vi.fn();
 
     launchCrossScaleDeparture({
-      committedScope: 'galaxy',
+      committedScope: 'neighbourhood',
       committedCenterCoordinates: [0, 0, 0],
       requestedScope: 'system',
       requestedTargetId: 'target-star',
@@ -112,7 +112,7 @@ describe('crossScaleChoreography', () => {
     expect(transitionToPose).toHaveBeenCalledTimes(1);
 
     const [pose, options] = transitionToPose.mock.calls[0];
-    const plane = resolveTargetReferencePlane('galaxy', 'system');
+    const plane = resolveTargetReferencePlane('neighbourhood', 'system');
     expect(pose.target).toEqual([2, 3, -1]);
     expect(pose.frameTiltRad).toBeCloseTo(plane.inclinationRad, 6);
     expect(options?.settleControlsOnComplete).toBe(false);
@@ -160,7 +160,7 @@ describe('crossScaleChoreography', () => {
     launchCrossScaleDeparture({
       committedScope: 'system',
       committedTargetId: 'target-star',
-      requestedScope: 'galaxy',
+      requestedScope: 'neighbourhood',
       activeCamera,
       outerStore: null,
       preloadPromise: Promise.resolve(),
@@ -168,7 +168,7 @@ describe('crossScaleChoreography', () => {
       isTokenCurrent: () => true,
       detachBeat1Listener: vi.fn(),
       setBeat1Cleanup: vi.fn(),
-      resolveFinalScope: () => 'galaxy',
+      resolveFinalScope: () => 'neighbourhood',
       onBeforeSwap,
       onCommitFinal,
       onAbortAndCommit: vi.fn(),
@@ -193,10 +193,10 @@ describe('crossScaleChoreography', () => {
     options?.onComplete?.();
     expect(onBeforeSwap).toHaveBeenCalledTimes(1);
     expect(onCommitFinal).toHaveBeenCalledWith(1);
-    const plane = resolveTargetReferencePlane('system', 'galaxy');
-    expect(consumePendingCrossScaleArrival('galaxy')).toEqual({
+    const plane = resolveTargetReferencePlane('system', 'neighbourhood');
+    expect(consumePendingCrossScaleArrival('neighbourhood')).toEqual({
       direction: 'out',
-      targetScope: 'galaxy',
+      targetScope: 'neighbourhood',
       durationSec: durations.arrivalSec,
       frameTiltRad: plane.inclinationRad,
       tiltAxis: plane.tiltAxis,
@@ -220,7 +220,7 @@ describe('crossScaleChoreography', () => {
     launchCrossScaleDeparture({
       committedScope: 'system',
       committedTargetId: 'target-star',
-      requestedScope: 'galaxy',
+      requestedScope: 'neighbourhood',
       activeCamera,
       outerStore: null,
       preloadPromise: new Promise(() => {}),
@@ -228,7 +228,7 @@ describe('crossScaleChoreography', () => {
       isTokenCurrent: () => true,
       detachBeat1Listener: vi.fn(),
       setBeat1Cleanup: vi.fn(),
-      resolveFinalScope: () => 'galaxy',
+      resolveFinalScope: () => 'neighbourhood',
       onBeforeSwap: vi.fn(),
       onCommitFinal: vi.fn(),
       onAbortAndCommit: vi.fn(),

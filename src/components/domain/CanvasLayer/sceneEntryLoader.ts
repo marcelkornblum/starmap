@@ -9,7 +9,7 @@ import type { SystemSceneContent } from '../../canvas/scenes/SystemSceneEntry';
 import type { PlanetarySceneContent } from '../../canvas/scenes/PlanetarySceneEntry';
 
 interface LoadedSceneMap {
-  galaxy?: typeof GalacticSceneContent;
+  neighbourhood?: typeof GalacticSceneContent;
   system?: typeof SystemSceneContent;
   planet?: typeof PlanetarySceneContent;
 }
@@ -17,10 +17,10 @@ interface LoadedSceneMap {
 const loadedScenes: LoadedSceneMap = {};
 
 function loadSceneEntry(scope: SpatialCanvasScope): Promise<unknown> {
-  if (scope === 'galaxy') {
-    if (loadedScenes.galaxy) return Promise.resolve(loadedScenes.galaxy);
+  if (scope === 'neighbourhood') {
+    if (loadedScenes.neighbourhood) return Promise.resolve(loadedScenes.neighbourhood);
     return import('../../canvas/scenes/GalacticSceneEntry').then((m) => {
-      loadedScenes.galaxy = m.default;
+      loadedScenes.neighbourhood = m.default;
       return m.default;
     });
   }
@@ -41,7 +41,7 @@ function loadSceneEntry(scope: SpatialCanvasScope): Promise<unknown> {
 registerSceneEntryPreloader(loadSceneEntry);
 
 export function getLoadedGalacticScene(): typeof GalacticSceneContent | undefined {
-  return loadedScenes.galaxy;
+  return loadedScenes.neighbourhood;
 }
 
 export function getLoadedSystemScene(): typeof SystemSceneContent | undefined {
@@ -55,7 +55,7 @@ export function getLoadedPlanetaryScene(): typeof PlanetarySceneContent | undefi
 export const LazyGalacticSceneContent: React.LazyExoticComponent<typeof GalacticSceneContent> = lazy(
   () =>
     import('../../canvas/scenes/GalacticSceneEntry').then((m) => {
-      loadedScenes.galaxy = m.default;
+      loadedScenes.neighbourhood = m.default;
       return m;
     }),
 );

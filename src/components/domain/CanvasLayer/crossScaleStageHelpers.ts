@@ -128,19 +128,19 @@ export function isMatchingSceneTarget(
   bScope: SpatialScale,
   bTargetId: string | undefined,
 ): boolean {
-  return aScope === bScope && (aScope === 'galaxy' || aTargetId === bTargetId);
+  return aScope === bScope && (aScope === 'neighbourhood' || aTargetId === bTargetId);
 }
 
 /**
  * Captures and persists the pre-dive galactic camera pose before Stage 1 tilts or zooms.
  */
-export function snapshotPreDiveGalaxyCamera(
+export function snapshotPreDiveNeighbourhoodCamera(
   camera: THREE.Camera,
   controls: OrbitControlsLike | undefined,
   fallbackTarget: readonly [number, number, number],
 ): void {
   const snapshot = computeCameraPoseSnapshot(camera, controls, fallbackTarget);
-  useCameraStore.getState().setSavedGalaxyCamera({
+  useCameraStore.getState().setSavedNeighbourhoodCamera({
     position: snapshot.position,
     target: snapshot.target,
     up: snapshot.up,
@@ -190,7 +190,7 @@ export function resolveStageSwapProps<T extends SpatialStageSceneProps>(
 export function renderCommittedSpatialScene(committedProps: SpatialStageSceneProps): ReactNode {
   if (!committedProps.isSpatialSceneMounted) return null;
 
-  if (committedProps.scope === 'galaxy') {
+  if (committedProps.scope === 'neighbourhood') {
     const GalacticSceneComponent = getLoadedGalacticScene() ?? LazyGalacticSceneContent;
     return createElement(GalacticSceneComponent, {
       initialSelectedId: committedProps.centerId ?? null,

@@ -55,8 +55,8 @@ describe('searchScoring', () => {
       category: 'stars',
       entityKind: 'star-system',
       reticleType: 'stellar-system',
-      targetView: 'galaxy',
-      href: '/galaxy?focus=a',
+      targetView: 'neighbourhood',
+      href: '/neighbourhood?focus=a',
       distancePc: 5,
       score: 800,
     };
@@ -66,8 +66,8 @@ describe('searchScoring', () => {
       category: 'stars',
       entityKind: 'star-system',
       reticleType: 'stellar-system',
-      targetView: 'galaxy',
-      href: '/galaxy?focus=b',
+      targetView: 'neighbourhood',
+      href: '/neighbourhood?focus=b',
       distancePc: 10,
       score: 800,
     };
@@ -77,8 +77,8 @@ describe('searchScoring', () => {
       category: 'stars',
       entityKind: 'star-system',
       reticleType: 'stellar-system',
-      targetView: 'galaxy',
-      href: '/galaxy?focus=c',
+      targetView: 'neighbourhood',
+      href: '/neighbourhood?focus=c',
       distancePc: 5,
       score: 900,
     };

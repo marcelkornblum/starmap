@@ -3,14 +3,14 @@ import { BodiesPanel } from './BodiesPanel';
 import { Stack } from '../../interface/layouts/Stack/Stack';
 import {
   earthPlanetaryBodiesFixture,
-  solGalaxyBodiesFixture,
+  solNeighbourhoodBodiesFixture,
   solSystemBodiesFixture,
 } from '../../../../.storybook/helpers/bodiesPanelFixtures';
 
 import storyStyles from '../domainStories.module.css';
 
 interface BodiesPanelStoryArgs {
-  scope: 'system' | 'planet' | 'galaxy';
+  scope: 'system' | 'planet' | 'neighbourhood';
 }
 
 const meta: Meta<BodiesPanelStoryArgs> = {
@@ -21,7 +21,7 @@ const meta: Meta<BodiesPanelStoryArgs> = {
   argTypes: {
     scope: {
       control: 'radio',
-      options: ['system', 'planet', 'galaxy'],
+      options: ['system', 'planet', 'neighbourhood'],
       description: 'Cartographic view scope',
     },
   },
@@ -39,8 +39,8 @@ export const BodiesPanelStory: Story = {
     const fixture =
       args.scope === 'planet'
         ? earthPlanetaryBodiesFixture
-        : args.scope === 'galaxy'
-          ? solGalaxyBodiesFixture
+        : args.scope === 'neighbourhood'
+          ? solNeighbourhoodBodiesFixture
           : solSystemBodiesFixture;
 
     return (
@@ -75,9 +75,9 @@ export const BodiesPanelStory: Story = {
           </section>
 
           <section className={storyStyles.section}>
-            <h2 className={storyStyles.sectionTitle}>Galaxy Scope (Sol Neighborhood)</h2>
+            <h2 className={storyStyles.sectionTitle}>Neighbourhood Scope (Sol Neighbourhood)</h2>
             <div className={storyStyles.panelContainer}>
-              <BodiesPanel elements={solGalaxyBodiesFixture} />
+              <BodiesPanel elements={solNeighbourhoodBodiesFixture} />
             </div>
           </section>
         </Stack>

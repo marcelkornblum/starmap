@@ -3,7 +3,7 @@ import { toCanonicalLayerSlug, toUrlSlug } from '../../utils/datasetLayerSlugs';
 import { DEFAULT_ORIGIN_TARGETS } from '../../config/referenceTargets';
 import { filterNonLayerSelectValue } from './detailsCamera';
 
-export type OrbitTargetView = 'galaxy' | 'system' | 'planet';
+export type OrbitTargetView = 'neighbourhood' | 'system' | 'planet';
 
 const encodeQueryParam = (v: string): string =>
   encodeURIComponent(v)
@@ -73,7 +73,7 @@ export function buildEntityOrbitTargetHref(
   if (isParentLayer) {
     const layerSlug = toCanonicalLayerSlug(layerId || id);
     return {
-      targetView: 'galaxy',
+      targetView: 'neighbourhood',
       href: `/discover?select=layer:${layerSlug}&layer=${layerSlug}`,
     };
   }
@@ -137,8 +137,8 @@ export function buildEntityOrbitTargetHref(
     }
 
     return {
-      targetView: 'galaxy',
-      href: `${layerSlug ? '/discover' : '/galaxy'}${buildOrbitQuerySuffix(sysSlug, layerSlug, itemSlug, tag)}`,
+      targetView: 'neighbourhood',
+      href: `${layerSlug ? '/discover' : '/neighbourhood'}${buildOrbitQuerySuffix(sysSlug, layerSlug, itemSlug, tag)}`,
     };
   }
 
@@ -184,7 +184,7 @@ export const buildPlanetElementFocusHref = (
   return `${baseHref}?focus=${encodeQueryParam(focusSlug)}`;
 };
 
-const GALAXY_NAV_PRESERVED_PARAMS = new Set([
+const NEIGHBOURHOOD_NAV_PRESERVED_PARAMS = new Set([
   'q',
   'searchCategory',
   'select',
@@ -199,7 +199,7 @@ const GALAXY_NAV_PRESERVED_PARAMS = new Set([
   'route',
 ]);
 
-export function buildGalaxySystemNavigationHref(
+export function buildNeighbourhoodSystemNavigationHref(
   systemId: string,
   currentSearch = '',
 ): string {
@@ -210,7 +210,7 @@ export function buildGalaxySystemNavigationHref(
     (!currentSearch.includes('&') &&
       (currentSearch.startsWith('?focus=') || currentSearch.startsWith('focus=')))
   ) {
-    return `/galaxy?focus=${encodeQueryParam(slug)}`;
+    return `/neighbourhood?focus=${encodeQueryParam(slug)}`;
   }
 
   const outParams = new URLSearchParams();
@@ -222,7 +222,7 @@ export function buildGalaxySystemNavigationHref(
   if (cleanSearch) {
     const inParams = new URLSearchParams(cleanSearch);
     for (const [key, val] of inParams.entries()) {
-      if (!GALAXY_NAV_PRESERVED_PARAMS.has(key)) {
+      if (!NEIGHBOURHOOD_NAV_PRESERVED_PARAMS.has(key)) {
         continue;
       }
       if (key === 'select') {
@@ -237,7 +237,7 @@ export function buildGalaxySystemNavigationHref(
   }
 
   const qs = outParams.toString().replace(/%3A/gi, ':').replace(/%2C/gi, ',');
-  return `/galaxy?${qs}`;
+  return `/neighbourhood?${qs}`;
 }
 
 

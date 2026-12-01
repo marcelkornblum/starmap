@@ -130,7 +130,7 @@ export function resolveLayerItemTargetHref(
     SYSTEM_SCOPED_TARGET_TYPES.has(entry.targetType) ||
     (isInPlaceSystemPath && Boolean(entry.systemId));
 
-  let targetView: OrbitTargetView = 'galaxy';
+  let targetView: OrbitTargetView = 'neighbourhood';
   let targetPathname = '/discover';
   let centerSlug = sysSlug;
 

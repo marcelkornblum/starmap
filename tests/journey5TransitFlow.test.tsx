@@ -19,7 +19,7 @@ import {
   extractUrlSceneCameraState,
 } from '../src/services/details/detailsCamera';
 import { buildFocusedEntityDetails } from '../src/services/details/focusedEntityDetails';
-import { buildGalaxyMinimapOrientation } from '../src/services/details/galaxyMinimap';
+import { buildNeighbourhoodMinimapOrientation } from '../src/services/details/neighbourhoodMinimap';
 import { buildPlanetMinimapOrientation } from '../src/services/details/planetMinimap';
 import { buildSystemMinimapOrientation } from '../src/services/details/systemMinimap';
 import type {
@@ -27,7 +27,7 @@ import type {
   SystemBodiesSummary,
 } from '../src/services/details/detailsHierarchyTypes';
 import type { SceneCameraUrlState } from '../src/services/details/detailsNavigationTypes';
-import { GalaxyView } from '../src/views/GalaxyView';
+import { NeighbourhoodView } from '../src/views/NeighbourhoodView';
 import { PlanetView } from '../src/views/PlanetView';
 import { SearchView } from '../src/views/SearchView';
 import { SystemView } from '../src/views/SystemView';
@@ -40,10 +40,10 @@ import { SAMPLE_CORPUS } from './fixtures/searchFixtures';
 
 describe('Journey 5: Transit Flow - ControlBar & Cross-View Overlays (DEC-019, DEC-020)', () => {
   it('DEC-019: <ControlBar /> renders time controller, mode group, and shortcuts', () => {
-    render(createElement(ControlBar, { scope: 'galaxy' }));
+    render(createElement(ControlBar, { scope: 'neighbourhood' }));
     const controlBar = screen.getByTestId('control-bar');
     expect(controlBar).toBeInTheDocument();
-    expect(controlBar).toHaveAttribute('data-scope', 'galaxy');
+    expect(controlBar).toHaveAttribute('data-scope', 'neighbourhood');
     expect(screen.getByTestId('control-bar-time-controller')).toBeInTheDocument();
     expect(screen.getByTestId('control-bar-play-pause')).toBeInTheDocument();
     expect(screen.getByTestId('control-bar-time-scrubber')).toBeInTheDocument();
@@ -64,31 +64,31 @@ describe('Journey 5: Transit Flow - ControlBar & Cross-View Overlays (DEC-019, D
   });
 
   it('DEC-020: mounts <CanvasLayer />, <ConsoleDock />, and scoped <Search.Panel /> across views without retired <ControlBar />', async () => {
-    render(createElement(CanvasLayer, { scope: 'galaxy' }));
+    render(createElement(CanvasLayer, { scope: 'neighbourhood' }));
     const directCanvas = screen.getByTestId('canvas-layer');
     expect(directCanvas).toBeInTheDocument();
-    expect(directCanvas).toHaveAttribute('data-scope', 'galaxy');
+    expect(directCanvas).toHaveAttribute('data-scope', 'neighbourhood');
     cleanup();
 
     const store = createSpatialEntityStore();
 
-    // GalaxyView
+    // NeighbourhoodView
     await act(async () => {
       render(
         createElement(
           SpatialEntityProvider,
           { store },
-          createElement(GalaxyView, {
+          createElement(NeighbourhoodView, {
             initialCorpus: SAMPLE_CORPUS,
-            locationPathname: '/galaxy',
+            locationPathname: '/neighbourhood',
             locationSearch: '',
           }),
         ),
       );
     });
-    const galaxyCanvas = screen.getByTestId('canvas-layer');
-    expect(galaxyCanvas).toBeInTheDocument();
-    expect(galaxyCanvas).toHaveAttribute('data-scope', 'galaxy');
+    const neighbourhoodCanvas = screen.getByTestId('canvas-layer');
+    expect(neighbourhoodCanvas).toBeInTheDocument();
+    expect(neighbourhoodCanvas).toHaveAttribute('data-scope', 'neighbourhood');
     expect(screen.queryByTestId('control-bar')).toBeNull();
     expect(screen.getByTestId('console-dock')).toBeInTheDocument();
     expect(screen.getByTestId('search-panel')).toBeInTheDocument();
@@ -195,10 +195,10 @@ describe('Journey 5: Transit Flow - 3D View Reference Point, Camera URL State & 
     expect(invalidState.center).toBeUndefined();
   });
 
-  it('DEC-021: buildCenterEntityHref constructs valid center URL for galaxy, system, and planet scopes', () => {
-    expect(buildCenterEntityHref('galaxy', undefined, undefined)).toBeUndefined();
-    expect(buildCenterEntityHref('galaxy', undefined, 'tau-ceti')).toBe(
-      '/galaxy?center=tau-ceti&focus=tau-ceti',
+  it('DEC-021: buildCenterEntityHref constructs valid center URL for neighbourhood, system, and planet scopes', () => {
+    expect(buildCenterEntityHref('neighbourhood', undefined, undefined)).toBeUndefined();
+    expect(buildCenterEntityHref('neighbourhood', undefined, 'tau-ceti')).toBe(
+      '/neighbourhood?center=tau-ceti&focus=tau-ceti',
     );
     expect(buildCenterEntityHref('system', 'sol', 'earth')).toBe(
       '/system/sol?center=earth&focus=earth',
@@ -220,7 +220,7 @@ describe('Journey 5: Transit Flow - 3D View Reference Point, Camera URL State & 
       },
       corpus: SAMPLE_CORPUS,
     });
-    expect(details?.centerHref).toBe('/galaxy?center=tau-ceti&focus=tau-ceti');
+    expect(details?.centerHref).toBe('/neighbourhood?center=tau-ceti&focus=tau-ceti');
 
     const systemPlanetDetails = buildFocusedEntityDetails({
       focusedEntity: {
@@ -235,7 +235,7 @@ describe('Journey 5: Transit Flow - 3D View Reference Point, Camera URL State & 
     expect(systemPlanetDetails?.centerHref).toBe('/system/sol?center=earth&focus=earth');
   });
 
-  it('DEC-021: buildGalaxyMinimapOrientation, buildSystemMinimapOrientation, and buildPlanetMinimapOrientation reflect cameraState and centerEntity', () => {
+  it('DEC-021: buildNeighbourhoodMinimapOrientation, buildSystemMinimapOrientation, and buildPlanetMinimapOrientation reflect cameraState and centerEntity', () => {
     const cameraState: SceneCameraUrlState = {
       center: 'tau-ceti',
       az: 120,
@@ -249,20 +249,20 @@ describe('Journey 5: Transit Flow - 3D View Reference Point, Camera URL State & 
       classification: 'stellar-system' as const,
     };
 
-    // Galaxy
-    const galaxyOrientation = buildGalaxyMinimapOrientation(
+    // Neighbourhood
+    const neighbourhoodOrientation = buildNeighbourhoodMinimapOrientation(
       undefined,
       [],
       null,
       cameraState,
       centerEntity,
     );
-    expect(galaxyOrientation.anchorId).toBe('tau-ceti');
-    expect(galaxyOrientation.anchorName).toBe('Tau Ceti');
-    expect(galaxyOrientation.coordinatesPc).toEqual([-0.94, 2.37, -2.93]);
-    expect(galaxyOrientation.cameraAzimuthDeg).toBe(120);
-    expect(galaxyOrientation.cameraElevationDeg).toBe(45);
-    expect(galaxyOrientation.cameraDistance).toBe(300);
+    expect(neighbourhoodOrientation.anchorId).toBe('tau-ceti');
+    expect(neighbourhoodOrientation.anchorName).toBe('Tau Ceti');
+    expect(neighbourhoodOrientation.coordinatesPc).toEqual([-0.94, 2.37, -2.93]);
+    expect(neighbourhoodOrientation.cameraAzimuthDeg).toBe(120);
+    expect(neighbourhoodOrientation.cameraElevationDeg).toBe(45);
+    expect(neighbourhoodOrientation.cameraDistance).toBe(300);
 
     // System
     const dummySystemBodies: SystemBodiesSummary = {
@@ -335,7 +335,7 @@ describe('Journey 5: Transit Flow - 3D View Reference Point, Camera URL State & 
   it('DEC-021: <CanvasLayer /> renders data attributes for center and camera parameters', () => {
     const { unmount } = render(
       createElement(CanvasLayer, {
-        scope: 'galaxy',
+        scope: 'neighbourhood',
         centerId: 'tau-ceti',
         centerCoordinates: [-0.94, 2.37, -2.93],
         cameraAzimuthDeg: 45,
@@ -353,24 +353,24 @@ describe('Journey 5: Transit Flow - 3D View Reference Point, Camera URL State & 
     unmount();
   });
 
-  it('DEC-021: GalaxyView, SystemView, and PlanetView pass URL camera state to CanvasLayer and Minimap', async () => {
+  it('DEC-021: NeighbourhoodView, SystemView, and PlanetView pass URL camera state to CanvasLayer and Minimap', async () => {
     const store = createSpatialEntityStore();
     const searchString = '?center=tau-ceti&az=45&el=15&dist=100';
 
-    let unmountGalaxy: () => void;
+    let unmountNeighbourhood: () => void;
     await act(async () => {
       const res = render(
         createElement(
           SpatialEntityProvider,
           { store },
-          createElement(GalaxyView, {
+          createElement(NeighbourhoodView, {
             initialCorpus: SAMPLE_CORPUS,
-            locationPathname: '/galaxy',
+            locationPathname: '/neighbourhood',
             locationSearch: searchString,
           }),
         ),
       );
-      unmountGalaxy = res.unmount;
+      unmountNeighbourhood = res.unmount;
     });
 
     const canvasLayer = screen.getByTestId('canvas-layer');
@@ -379,7 +379,7 @@ describe('Journey 5: Transit Flow - 3D View Reference Point, Camera URL State & 
     expect(canvasLayer).toHaveAttribute('data-camera-az', '45');
     expect(canvasLayer).toHaveAttribute('data-camera-el', '15');
     expect(canvasLayer).toHaveAttribute('data-camera-dist', '100');
-    unmountGalaxy!();
+    unmountNeighbourhood!();
   });
 
   it('DEC-022 & DEC-021: DetailsPanel renders Centre CTA and swaps Partial / Full detent contents', () => {

@@ -7,7 +7,7 @@ import {
 import type { CompactSearchEntry } from '../../utils/compactDataTypes';
 import type { SystemSummaryNode } from '../../types/astro';
 
-const SAMPLE_GALAXY_CORPUS: readonly CompactSearchEntry[] = [
+const SAMPLE_NEIGHBOURHOOD_CORPUS: readonly CompactSearchEntry[] = [
   {
     i: 'sol',
     n: 'Sol',
@@ -27,8 +27,8 @@ const SAMPLE_GALAXY_CORPUS: readonly CompactSearchEntry[] = [
 
 describe('activeStarsCorpus', () => {
   it('returns same corpus if activeStars is empty', () => {
-    expect(mergeActiveStarsIntoCorpus(SAMPLE_GALAXY_CORPUS, [])).toBe(SAMPLE_GALAXY_CORPUS);
-    expect(getMergedCorpusParts(SAMPLE_GALAXY_CORPUS)).toBeUndefined();
+    expect(mergeActiveStarsIntoCorpus(SAMPLE_NEIGHBOURHOOD_CORPUS, [])).toBe(SAMPLE_NEIGHBOURHOOD_CORPUS);
+    expect(getMergedCorpusParts(SAMPLE_NEIGHBOURHOOD_CORPUS)).toBeUndefined();
   });
 
   it('merges active stars deduplicating by ID', () => {
@@ -65,13 +65,13 @@ describe('activeStarsCorpus', () => {
       },
     ];
 
-    const merged = mergeActiveStarsIntoCorpus(SAMPLE_GALAXY_CORPUS, activeStars);
-    expect(merged.length).toBe(SAMPLE_GALAXY_CORPUS.length + 1);
+    const merged = mergeActiveStarsIntoCorpus(SAMPLE_NEIGHBOURHOOD_CORPUS, activeStars);
+    expect(merged.length).toBe(SAMPLE_NEIGHBOURHOOD_CORPUS.length + 1);
     expect(merged.some((e) => e.i === 'new-star')).toBe(true);
 
     const parts = getMergedCorpusParts(merged);
     expect(parts).toBeDefined();
-    expect(parts?.base).toBe(SAMPLE_GALAXY_CORPUS);
+    expect(parts?.base).toBe(SAMPLE_NEIGHBOURHOOD_CORPUS);
     expect(parts?.extras).toHaveLength(1);
     expect(parts?.extras[0]?.i).toBe('new-star');
   });
@@ -97,23 +97,23 @@ describe('activeStarsCorpus', () => {
     const activeList2 = [makeStar('star-x', 'Star X'), makeStar('star-y', 'Star Y')];
 
     expect(activeList1).not.toBe(activeList2);
-    const merged1 = mergeActiveStarsIntoCorpus(SAMPLE_GALAXY_CORPUS, activeList1);
-    const merged2 = mergeActiveStarsIntoCorpus(SAMPLE_GALAXY_CORPUS, activeList2);
+    const merged1 = mergeActiveStarsIntoCorpus(SAMPLE_NEIGHBOURHOOD_CORPUS, activeList1);
+    const merged2 = mergeActiveStarsIntoCorpus(SAMPLE_NEIGHBOURHOOD_CORPUS, activeList2);
 
     expect(merged1).toBe(merged2);
   });
 
   it('provides layered array access and appendExtraEntriesToCorpus without cloning base corpus', () => {
     const extra: CompactSearchEntry = { i: 'extra-1', n: 'Extra 1', c: 'stars' };
-    const layered = appendExtraEntriesToCorpus(SAMPLE_GALAXY_CORPUS, [extra]);
+    const layered = appendExtraEntriesToCorpus(SAMPLE_NEIGHBOURHOOD_CORPUS, [extra]);
     expect(Array.isArray(layered)).toBe(true);
     expect(layered.length).toBe(3);
-    expect(layered[0]).toBe(SAMPLE_GALAXY_CORPUS[0]);
+    expect(layered[0]).toBe(SAMPLE_NEIGHBOURHOOD_CORPUS[0]);
     expect(layered[2]).toBe(extra);
     expect(Array.from(layered)).toHaveLength(3);
     expect(layered.some((e) => e.i === 'extra-1')).toBe(true);
     expect(getMergedCorpusParts(layered)).toEqual({
-      base: SAMPLE_GALAXY_CORPUS,
+      base: SAMPLE_NEIGHBOURHOOD_CORPUS,
       extras: [extra],
     });
   });

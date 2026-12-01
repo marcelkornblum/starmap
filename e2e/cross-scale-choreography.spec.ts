@@ -1,7 +1,7 @@
 import { test, expect } from 'playwright/test';
 
 test.describe('Cross-Scale Choreography Diagnostic & Regression Guard', () => {
-  test('measures page load, Galaxy -> Sol zoom-in continuity, and Sol -> Galaxy tilt-back', async ({
+  test('measures page load, Neighbourhood -> Sol zoom-in continuity, and Sol -> Neighbourhood tilt-back', async ({
     page,
   }) => {
     const t0 = Date.now();
@@ -21,7 +21,7 @@ test.describe('Cross-Scale Choreography Diagnostic & Regression Guard', () => {
       }
     });
 
-    await page.goto('/galaxy?focus=sol', { waitUntil: 'domcontentloaded' });
+    await page.goto('/neighbourhood?focus=sol', { waitUntil: 'domcontentloaded' });
     const tDom = Date.now() - t0;
 
     const rootHost = page.locator('[data-testid="root-canvas-host"]');
@@ -104,7 +104,7 @@ test.describe('Cross-Scale Choreography Diagnostic & Regression Guard', () => {
     const systemLandedDist = await rootHost.getAttribute('data-camera-dist');
     console.log(`[System Landed Pose] pos=${systemLandedPos} dist=${systemLandedDist}`);
 
-    // Now zoom back out to Galaxy via Breadcrumb and record trace
+    // Now zoom back out to Neighbourhood via Breadcrumb and record trace
     const zoomOutTrace = await page.evaluate(async () => {
       const samples: Array<{
         t: number;
@@ -134,10 +134,10 @@ test.describe('Cross-Scale Choreography Diagnostic & Regression Guard', () => {
       requestAnimationFrame(tick);
 
       await new Promise((r) => setTimeout(r, 20));
-      const galaxyCrumb = Array.from(document.querySelectorAll('a')).find(
-        (a) => a.getAttribute('href')?.startsWith('/galaxy'),
+      const neighbourhoodCrumb = Array.from(document.querySelectorAll('a')).find(
+        (a) => a.getAttribute('href')?.startsWith('/neighbourhood'),
       );
-      galaxyCrumb?.click();
+      neighbourhoodCrumb?.click();
 
       await new Promise((r) => setTimeout(r, 3200));
       running = false;

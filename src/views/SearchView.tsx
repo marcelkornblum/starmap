@@ -30,7 +30,7 @@ export const SearchView: FC<SearchViewProps> = ({
         <Stack gap="fib-4">
           <Breadcrumbs
             items={[
-              { label: 'Galaxy', href: '/galaxy' },
+              { label: 'Neighbourhood', href: '/neighbourhood' },
               { label: 'Search' },
             ]}
           />

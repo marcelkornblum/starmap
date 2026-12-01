@@ -186,13 +186,13 @@ describe('focusedEntityDetails', () => {
     expect(details?.hazards[0]?.code).toBe('flare-star');
   });
 
-  it('resolves focusedKind to system on GalaxyView and star when in SystemView', () => {
-    const galaxySol = buildFocusedEntityDetails({
+  it('resolves focusedKind to system on NeighbourhoodView and star when in SystemView', () => {
+    const neighbourhoodSol = buildFocusedEntityDetails({
       focusedEntity: { id: 'sol', name: 'Sol', spectralType: 'G2V', position: [0, 0, 0] },
       hasExplicitFocus: true,
       urlSystemSlug: null,
     });
-    expect(galaxySol?.focusedKind).toBe('system');
+    expect(neighbourhoodSol?.focusedKind).toBe('system');
 
     const systemSol = buildFocusedEntityDetails({
       focusedEntity: { id: 'sol', name: 'Sol', spectralType: 'G2V', position: [0, 0, 0] },

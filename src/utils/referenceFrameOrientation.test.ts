@@ -30,20 +30,20 @@ describe('referenceFrameOrientation', () => {
   });
 
   it('maps each SpatialScale to its hierarchical rank', () => {
-    const scales: SpatialScale[] = ['galaxy', 'system', 'planet'];
+    const scales: SpatialScale[] = ['neighbourhood', 'system', 'planet'];
     expect(scales.map(getScaleRank)).toEqual([0, 1, 2]);
   });
 
   it('computes signed cross-scale orbital-plane tilts in radians', () => {
-    expect(getCrossScaleTiltRad('galaxy', 'galaxy')).toBe(0);
+    expect(getCrossScaleTiltRad('neighbourhood', 'neighbourhood')).toBe(0);
     expect(getCrossScaleTiltRad('system', 'system')).toBe(0);
     expect(getCrossScaleTiltRad('planet', 'planet')).toBe(0);
 
-    expect(getCrossScaleTiltRad('galaxy', 'system')).toBeCloseTo(
+    expect(getCrossScaleTiltRad('neighbourhood', 'system')).toBeCloseTo(
       60.19 * DEG_TO_RADIANS,
       8,
     );
-    expect(getCrossScaleTiltRad('system', 'galaxy')).toBeCloseTo(
+    expect(getCrossScaleTiltRad('system', 'neighbourhood')).toBeCloseTo(
       -60.19 * DEG_TO_RADIANS,
       8,
     );
@@ -58,8 +58,8 @@ describe('referenceFrameOrientation', () => {
     );
 
     const combinedRad = (60.19 + 23.4392911) * DEG_TO_RADIANS;
-    expect(getCrossScaleTiltRad('galaxy', 'planet')).toBeCloseTo(combinedRad, 8);
-    expect(getCrossScaleTiltRad('planet', 'galaxy')).toBeCloseTo(-combinedRad, 8);
+    expect(getCrossScaleTiltRad('neighbourhood', 'planet')).toBeCloseTo(combinedRad, 8);
+    expect(getCrossScaleTiltRad('planet', 'neighbourhood')).toBeCloseTo(-combinedRad, 8);
   });
 
   it('normalises windowed progress and evaluates easeOutCubic over arbitrary windows', () => {
@@ -135,7 +135,7 @@ describe('referenceFrameOrientation', () => {
   });
 
   it('returns each SpatialScale reference frame radius from ReferenceFrame config', () => {
-    expect(getReferenceFrameRadius('galaxy')).toBe(GALACTIC_FRAME.radius);
+    expect(getReferenceFrameRadius('neighbourhood')).toBe(GALACTIC_FRAME.radius);
     expect(getReferenceFrameRadius('system')).toBe(SYSTEM_FRAME.radius);
     expect(getReferenceFrameRadius('planet')).toBe(PLANETARY_FRAME.radius);
   });
@@ -200,30 +200,30 @@ describe('referenceFrameOrientation', () => {
   });
 
   it('resolves data-driven target reference planes with frame fallbacks and metadata overrides', () => {
-    expect(resolveTargetReferencePlane('galaxy', 'galaxy')).toEqual({
+    expect(resolveTargetReferencePlane('neighbourhood', 'neighbourhood')).toEqual({
       inclinationRad: 0,
       ascendingNodeRad: 0,
       tiltAxis: [1, 0, 0],
     });
 
-    const galToSys = resolveTargetReferencePlane('galaxy', 'system');
+    const galToSys = resolveTargetReferencePlane('neighbourhood', 'system');
     expect(galToSys.inclinationRad).toBeCloseTo(60.19 * DEG_TO_RADIANS, 8);
     expect(galToSys.ascendingNodeRad).toBe(0);
     expect(galToSys.tiltAxis).toEqual([1, 0, 0]);
 
-    const sysToGal = resolveTargetReferencePlane('system', 'galaxy');
+    const sysToGal = resolveTargetReferencePlane('system', 'neighbourhood');
     expect(sysToGal.inclinationRad).toBeCloseTo(-60.19 * DEG_TO_RADIANS, 8);
 
     const sysToPlanet = resolveTargetReferencePlane('system', 'planet');
     expect(sysToPlanet.inclinationRad).toBeCloseTo(EARTH_OBLIQUITY_DEG * DEG_TO_RADIANS, 8);
 
-    const galToPlanet = resolveTargetReferencePlane('galaxy', 'planet');
+    const galToPlanet = resolveTargetReferencePlane('neighbourhood', 'planet');
     expect(galToPlanet.inclinationRad).toBeCloseTo(
       (60.19 + EARTH_OBLIQUITY_DEG) * DEG_TO_RADIANS,
       8,
     );
 
-    const customSysIn = resolveTargetReferencePlane('galaxy', 'system', {
+    const customSysIn = resolveTargetReferencePlane('neighbourhood', 'system', {
       inclinationDeg: 38.5,
       ascendingNodeDeg: 45,
     });
@@ -233,7 +233,7 @@ describe('referenceFrameOrientation', () => {
     expect(customSysIn.tiltAxis[1]).toBeCloseTo(Math.SQRT1_2, 8);
     expect(customSysIn.tiltAxis[2]).toBe(0);
 
-    const customSysOut = resolveTargetReferencePlane('system', 'galaxy', {
+    const customSysOut = resolveTargetReferencePlane('system', 'neighbourhood', {
       inclinationDeg: 38.5,
       ascendingNodeDeg: 45,
     });

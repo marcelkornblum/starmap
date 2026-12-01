@@ -37,7 +37,7 @@ describe('<SearchView />', () => {
 
     const breadcrumbs = screen.getByTestId('view-breadcrumbs');
     expect(breadcrumbs).toBeTruthy();
-    expect(breadcrumbs.textContent).toContain('Galaxy');
+    expect(breadcrumbs.textContent).toContain('Neighbourhood');
     expect(breadcrumbs.textContent).toContain('Search');
 
     const searchRoot = screen.getByTestId('search-root');

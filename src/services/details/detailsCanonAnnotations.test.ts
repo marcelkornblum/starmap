@@ -46,7 +46,7 @@ describe('detailsCanonAnnotations', () => {
     expect(toDiscoverPathname(undefined)).toBe('/discover');
     expect(toDiscoverPathname('')).toBe('/discover');
     expect(toDiscoverPathname('/')).toBe('/discover');
-    expect(toDiscoverPathname('/galaxy?center=sol#top')).toBe('/discover');
+    expect(toDiscoverPathname('/neighbourhood?center=sol#top')).toBe('/discover');
     expect(toDiscoverPathname('/system/sol?focus=earth')).toBe('/discover/system/sol');
     expect(toDiscoverPathname('/planet/earth?focus=moon#orbit')).toBe('/discover/planet/earth');
     expect(toDiscoverPathname('/discover')).toBe('/discover');
@@ -55,7 +55,7 @@ describe('detailsCanonAnnotations', () => {
   });
 
   it('buildInPlaceLayerItemHref formats /discover* query params preserving search state and dropping q/searchCategory', () => {
-    const href = buildInPlaceLayerItemHref('canon-the-expanse', 'sol', 'Sol', '/galaxy?center=sol');
+    const href = buildInPlaceLayerItemHref('canon-the-expanse', 'sol', 'Sol', '/neighbourhood?center=sol');
     expect(href).toBe('/discover?center=sol&select=layer:the-expanse&layer=the-expanse:sol');
 
     const systemHref = buildInPlaceLayerItemHref(
@@ -121,21 +121,21 @@ describe('detailsCanonAnnotations', () => {
       },
     ];
 
-    const galaxyResult = resolveFocusedCanonAnnotations(
+    const neighbourhoodResult = resolveFocusedCanonAnnotations(
       'earth',
       'sol',
       records,
       undefined,
       undefined,
-      '/galaxy?q=earth&searchCategory=planets&center=sol&select=layer:old&layer=old:target',
+      '/neighbourhood?q=earth&searchCategory=planets&center=sol&select=layer:old&layer=old:target',
       '?q=earth&searchCategory=planets&center=sol&select=layer:old&layer=old:target',
     );
 
-    expect(galaxyResult).toHaveLength(2);
-    expect(galaxyResult[0]?.href).toBe(
+    expect(neighbourhoodResult).toHaveLength(2);
+    expect(neighbourhoodResult[0]?.href).toBe(
       '/discover?center=sol&select=layer:expanse&layer=expanse:earth',
     );
-    expect(galaxyResult[1]?.href).toBe(
+    expect(neighbourhoodResult[1]?.href).toBe(
       '/discover?center=sol&select=layer:mars&layer=mars:mars',
     );
 

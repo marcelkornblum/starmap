@@ -96,7 +96,7 @@ describe('<SystemView />', () => {
     expect(screen.getByTestId('system-view-root')).toBeInTheDocument();
     expect(screen.getByTestId('console-dock')).toBeInTheDocument();
     expect(screen.getByTestId('view-breadcrumbs')).toBeInTheDocument();
-    expect(screen.getByTestId('view-breadcrumbs').textContent).toContain('Galaxy');
+    expect(screen.getByTestId('view-breadcrumbs').textContent).toContain('Neighbourhood');
     expect(screen.getByTestId('view-breadcrumbs').textContent).toContain('Sol');
     expect(screen.getByTestId('visor-scale-pill')).toBeInTheDocument();
     expect(screen.getByTestId('search-root')).toBeInTheDocument();
@@ -191,7 +191,7 @@ describe('<SystemView />', () => {
       expect(screen.queryByTestId('layer-card')).toBeNull();
       expect(screen.getByTestId('search-root')).toBeInTheDocument();
       expect(screen.getByTestId('console-dock-map').getAttribute('data-active')).toBe('true');
-      expect(screen.getByTestId('view-breadcrumbs').textContent).toContain('Galaxy');
+      expect(screen.getByTestId('view-breadcrumbs').textContent).toContain('Neighbourhood');
 
       await act(async () => {
         rerender(

@@ -10,8 +10,8 @@ import { handleSpaNavigation } from '../hooks/spaNavigation';
 import { useOptionalRouter, useSpaLocation } from '../hooks/useSpaLocation';
 import { normalizeRoutePathname, parseSpatialRouteTarget } from '../utils/spatialRoute';
 
-const LazyGalaxyView = lazy(() =>
-  import('../views/GalaxyView').then((m) => ({ default: m.GalaxyView })),
+const LazyNeighbourhoodView = lazy(() =>
+  import('../views/NeighbourhoodView').then((m) => ({ default: m.NeighbourhoodView })),
 );
 
 export const RootLayout: React.FC = () => {
@@ -66,10 +66,10 @@ export const RootLayout: React.FC = () => {
 
   const hasRegisteredRouter = router?.state !== undefined;
   const normalizedPathname = normalizeRoutePathname(pathname);
-  const isPersistentGalaxyRoute =
+  const isPersistentNeighbourhoodRoute =
     hasRegisteredRouter &&
     (normalizedPathname === '/' ||
-      normalizedPathname === '/galaxy' ||
+      normalizedPathname === '/neighbourhood' ||
       normalizedPathname === '/discover');
 
   return (
@@ -84,7 +84,7 @@ export const RootLayout: React.FC = () => {
         <RootCanvasStageContext.Provider value={true}>
           <RootCanvasHost />
           <Suspense fallback={null}>
-            {isPersistentGalaxyRoute ? <LazyGalaxyView /> : <Outlet />}
+            {isPersistentNeighbourhoodRoute ? <LazyNeighbourhoodView /> : <Outlet />}
           </Suspense>
         </RootCanvasStageContext.Provider>
       </div>

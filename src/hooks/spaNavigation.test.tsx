@@ -49,11 +49,11 @@ describe('handleSpaNavigation', () => {
 
   it('navigates via passed router for relative internal href', () => {
     const event = createMockEvent();
-    const result = handleSpaNavigation(event, '/galaxy?focus=tau-ceti', mockRouter);
+    const result = handleSpaNavigation(event, '/neighbourhood?focus=tau-ceti', mockRouter);
 
     expect(result).toBe(true);
     expect(event.preventDefault).toHaveBeenCalled();
-    expect(mockNavigate).toHaveBeenCalledWith({ href: '/galaxy?focus=tau-ceti' });
+    expect(mockNavigate).toHaveBeenCalledWith({ href: '/neighbourhood?focus=tau-ceti' });
   });
 
   it('publishes pending spatial route target synchronously before calling router.navigate', () => {
@@ -75,18 +75,18 @@ describe('handleSpaNavigation', () => {
   it('triggers camera recenter only when URLSearchParams includes center parameter', () => {
     const recenterSpy = vi.spyOn(useCameraStore.getState(), 'triggerRecenter');
 
-    handleSpaNavigation(createMockEvent(), '/galaxy?notcenter=sol', mockRouter);
+    handleSpaNavigation(createMockEvent(), '/neighbourhood?notcenter=sol', mockRouter);
     expect(recenterSpy).not.toHaveBeenCalled();
 
-    handleSpaNavigation(createMockEvent(), '/galaxy?center=sol&focus=sol', mockRouter);
+    handleSpaNavigation(createMockEvent(), '/neighbourhood?center=sol&focus=sol', mockRouter);
     expect(recenterSpy).toHaveBeenCalledTimes(1);
   });
 
   it('ignores empty or whitespace-only center query params when triggering recenter', () => {
     const recenterSpy = vi.spyOn(useCameraStore.getState(), 'triggerRecenter');
 
-    handleSpaNavigation(createMockEvent(), '/galaxy?center=&focus=sol', mockRouter);
-    handleSpaNavigation(createMockEvent(), '/galaxy?center=%20%20&focus=sol', mockRouter);
+    handleSpaNavigation(createMockEvent(), '/neighbourhood?center=&focus=sol', mockRouter);
+    handleSpaNavigation(createMockEvent(), '/neighbourhood?center=%20%20&focus=sol', mockRouter);
     expect(recenterSpy).not.toHaveBeenCalled();
   });
 
@@ -101,11 +101,11 @@ describe('handleSpaNavigation', () => {
     );
     const asyncRouter: AppRouterAdapter = {
       navigate: asyncNavigate as unknown as AppRouterAdapter['navigate'],
-      state: { location: { pathname: '/galaxy', searchStr: '?center=sol', search: { center: 'sol' } } },
+      state: { location: { pathname: '/neighbourhood', searchStr: '?center=sol', search: { center: 'sol' } } },
     };
 
-    handleSpaNavigation(createMockEvent(), '/galaxy?center=alpha-centauri', asyncRouter);
-    expect(asyncNavigate).toHaveBeenCalledWith({ href: '/galaxy?center=alpha-centauri' });
+    handleSpaNavigation(createMockEvent(), '/neighbourhood?center=alpha-centauri', asyncRouter);
+    expect(asyncNavigate).toHaveBeenCalledWith({ href: '/neighbourhood?center=alpha-centauri' });
     expect(recenterSpy).not.toHaveBeenCalled();
 
     await act(async () => {
@@ -120,10 +120,10 @@ describe('handleSpaNavigation', () => {
     const asyncNavigate = vi.fn(() => new Promise<void>(() => {}));
     const asyncRouter: AppRouterAdapter = {
       navigate: asyncNavigate as unknown as AppRouterAdapter['navigate'],
-      state: { location: { pathname: '/galaxy', searchStr: '?center=sol', search: { center: 'sol' } } },
+      state: { location: { pathname: '/neighbourhood', searchStr: '?center=sol', search: { center: 'sol' } } },
     };
 
-    handleSpaNavigation(createMockEvent(), '/galaxy?center=sol', asyncRouter);
+    handleSpaNavigation(createMockEvent(), '/neighbourhood?center=sol', asyncRouter);
     expect(recenterSpy).toHaveBeenCalledTimes(1);
   });
 
@@ -191,26 +191,26 @@ describe('handleSpaNavigation', () => {
 
   it('ignores modified clicks (meta, ctrl, shift, alt, right button)', () => {
     const metaEvent = createMockEvent({ metaKey: true });
-    expect(handleSpaNavigation(metaEvent, '/galaxy', mockRouter)).toBe(false);
+    expect(handleSpaNavigation(metaEvent, '/neighbourhood', mockRouter)).toBe(false);
 
     const ctrlEvent = createMockEvent({ ctrlKey: true });
-    expect(handleSpaNavigation(ctrlEvent, '/galaxy', mockRouter)).toBe(false);
+    expect(handleSpaNavigation(ctrlEvent, '/neighbourhood', mockRouter)).toBe(false);
 
     const shiftEvent = createMockEvent({ shiftKey: true });
-    expect(handleSpaNavigation(shiftEvent, '/galaxy', mockRouter)).toBe(false);
+    expect(handleSpaNavigation(shiftEvent, '/neighbourhood', mockRouter)).toBe(false);
 
     const altEvent = createMockEvent({ altKey: true });
-    expect(handleSpaNavigation(altEvent, '/galaxy', mockRouter)).toBe(false);
+    expect(handleSpaNavigation(altEvent, '/neighbourhood', mockRouter)).toBe(false);
 
     const rightClickEvent = createMockEvent({ button: 2 });
-    expect(handleSpaNavigation(rightClickEvent, '/galaxy', mockRouter)).toBe(false);
+    expect(handleSpaNavigation(rightClickEvent, '/neighbourhood', mockRouter)).toBe(false);
 
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it('ignores already default-prevented events or empty href', () => {
     const preventedEvent = createMockEvent({ defaultPrevented: true });
-    expect(handleSpaNavigation(preventedEvent, '/galaxy', mockRouter)).toBe(false);
+    expect(handleSpaNavigation(preventedEvent, '/neighbourhood', mockRouter)).toBe(false);
     expect(handleSpaNavigation(createMockEvent(), '', mockRouter)).toBe(false);
     expect(handleSpaNavigation(createMockEvent(), undefined, mockRouter)).toBe(false);
     expect(mockNavigate).not.toHaveBeenCalled();
@@ -231,18 +231,18 @@ describe('handleSpaNavigation', () => {
   it('navigates with actual router instance', async () => {
     const { router } = await import('../router');
 
-    // Step 1: navigate to /galaxy?focus=tau-ceti
+    // Step 1: navigate to /neighbourhood?focus=tau-ceti
     const event1 = createMockEvent();
-    handleSpaNavigation(event1, '/galaxy?focus=tau-ceti', router);
+    handleSpaNavigation(event1, '/neighbourhood?focus=tau-ceti', router);
     await new Promise((r) => setTimeout(r, 50));
-    expect(router.state.location.pathname).toBe('/galaxy');
+    expect(router.state.location.pathname).toBe('/neighbourhood');
     expect(router.state.location.search).toEqual({ focus: 'tau-ceti' });
 
-    // Step 2: navigate to /galaxy?focus=tau-ceti&route=sol,gaia-2452378776434477184
+    // Step 2: navigate to /neighbourhood?focus=tau-ceti&route=sol,gaia-2452378776434477184
     const event2 = createMockEvent();
-    handleSpaNavigation(event2, '/galaxy?focus=tau-ceti&route=sol,gaia-2452378776434477184', router);
+    handleSpaNavigation(event2, '/neighbourhood?focus=tau-ceti&route=sol,gaia-2452378776434477184', router);
     await new Promise((r) => setTimeout(r, 50));
-    expect(router.state.location.pathname).toBe('/galaxy');
+    expect(router.state.location.pathname).toBe('/neighbourhood');
     expect(router.state.location.search).toEqual({
       focus: 'tau-ceti',
       route: 'sol,gaia-2452378776434477184',

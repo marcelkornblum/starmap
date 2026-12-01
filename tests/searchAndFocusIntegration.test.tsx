@@ -10,7 +10,7 @@ import { render, screen } from '@testing-library/react';
 import * as THREE from 'three';
 import { SpatialEntityProvider } from '../src/components/canvas/entity/SpatialEntityProvider';
 import { createSpatialEntityStore } from '../src/components/canvas/entity/SpatialEntityStore';
-import { GalaxyView } from '../src/views/GalaxyView';
+import { NeighbourhoodView } from '../src/views/NeighbourhoodView';
 import { useUIStore } from '../src/stores/useUIStore';
 import { useCameraStore } from '../src/stores/useCameraStore';
 import type { CompactSearchEntry } from '../src/utils/compactDataTypes';
@@ -71,7 +71,7 @@ describe('Search and Focus Integration - Infinite Render Loop Regression', () =>
     useCameraStore.getState().reset();
   });
 
-  it('renders GalaxyView with ?focus=tau-ceti without throwing Maximum update depth exceeded when already registered', () => {
+  it('renders NeighbourhoodView with ?focus=tau-ceti without throwing Maximum update depth exceeded when already registered', () => {
     const store = createSpatialEntityStore();
     store.getState().registerEntity({
       id: 'tau-ceti',
@@ -85,16 +85,16 @@ describe('Search and Focus Integration - Infinite Render Loop Regression', () =>
     expect(() => {
       renderedResult = render(
         <SpatialEntityProvider store={store}>
-          <GalaxyView
+          <NeighbourhoodView
             initialCorpus={SAMPLE_CORPUS}
-            locationPathname="/galaxy"
+            locationPathname="/neighbourhood"
             locationSearch="?focus=tau-ceti"
           />
         </SpatialEntityProvider>,
       );
     }).not.toThrow();
 
-    expect(screen.getByTestId('galaxy-view-root')).toBeInTheDocument();
+    expect(screen.getByTestId('neighbourhood-view-root')).toBeInTheDocument();
     expect(store.getState().focusedId).toBe('tau-ceti');
     expect(screen.getAllByText('Tau Ceti').length).toBeGreaterThan(0);
 

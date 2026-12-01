@@ -35,9 +35,9 @@ function persistGalacticSavedPose(
   explicitDist?: number,
 ): void {
   const store = useCameraStore.getState();
-  if (onlyIfPresent && !store.savedGalaxyCamera) return;
+  if (onlyIfPresent && !store.savedNeighbourhoodCamera) return;
   const focalDistance = explicitDist ?? Math.hypot(cam.position.x - target[0], cam.position.y - target[1], cam.position.z - target[2]);
-  store.setSavedGalaxyCamera({
+  store.setSavedNeighbourhoodCamera({
     position: [cam.position.x, cam.position.y, cam.position.z],
     target: [target[0], target[1], target[2]],
     up: [cam.up.x, cam.up.y, cam.up.z],

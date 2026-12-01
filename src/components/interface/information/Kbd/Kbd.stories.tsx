@@ -106,7 +106,7 @@ export const KbdStory: Story = {
                 <DataTable.Cell>Global</DataTable.Cell>
               </DataTable.Row>
               <DataTable.Row>
-                <DataTable.Cell>Galaxy Overview View</DataTable.Cell>
+                <DataTable.Cell>Neighbourhood Overview View</DataTable.Cell>
                 <DataTable.Cell>
                   <Kbd>G</Kbd>
                 </DataTable.Cell>

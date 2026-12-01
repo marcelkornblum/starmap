@@ -3,8 +3,8 @@ import { panCanvasOffCenter } from './helpers/safeCanvasCenter';
 
 test.describe('Click freeze & anchor navigation regression', () => {
   test('internal anchor clicks preserve query parameters without stripping them', async ({ page }) => {
-    // 1. Opens /galaxy
-    await page.goto('/galaxy');
+    // 1. Opens /neighbourhood
+    await page.goto('/neighbourhood');
 
     // 2. Types "Tau Ceti" into searchbox
     const searchbox = page.getByRole('searchbox', { name: 'Search query' });
@@ -26,13 +26,13 @@ test.describe('Click freeze & anchor navigation regression', () => {
     // Click the anchor link
     await tauCetiLink.click();
 
-    // The URL must preserve the query parameters (e.g. ?focus=tau-ceti) instead of stripping them to /galaxy
+    // The URL must preserve the query parameters (e.g. ?focus=tau-ceti) instead of stripping them to /neighbourhood
     await expect(page).toHaveURL(/focus=tau-ceti/);
   });
 
   test('clicking system link/search result and repeated clicks does not freeze main thread or trigger infinite re-renders', async ({ page }) => {
-    // 1. Opens /galaxy
-    await page.goto('/galaxy');
+    // 1. Opens /neighbourhood
+    await page.goto('/neighbourhood');
 
     // 2. Types "Tau Ceti" into searchbox and clicks the result
     const searchbox = page.getByRole('searchbox', { name: 'Search query' });

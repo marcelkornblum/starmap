@@ -21,8 +21,8 @@ const mockOverviewCard: ActiveLayerOverviewCardModel = {
     summary: 'Project Source',
     url: 'https://example.com/source',
   },
-  closeHref: '/galaxy',
-  startHref: '/galaxy?focus=tau-ceti&layer=hard-scifi:tau-ceti',
+  closeHref: '/neighbourhood',
+  startHref: '/neighbourhood?focus=tau-ceti&layer=hard-scifi:tau-ceti',
   firstItemTitle: 'Tau Ceti',
 };
 
@@ -40,11 +40,11 @@ const mockItemCard: ActiveLayerItemCardModel = {
   stepIndex: 1,
   totalItems: 12,
   confidence: 'confirmed',
-  closeHref: '/galaxy',
-  overviewHref: '/galaxy?layer=hard-scifi',
-  prevHref: '/galaxy?layer=hard-scifi:sol',
+  closeHref: '/neighbourhood',
+  overviewHref: '/neighbourhood?layer=hard-scifi',
+  prevHref: '/neighbourhood?layer=hard-scifi:sol',
   prevLabel: 'Sol',
-  nextHref: '/galaxy?layer=hard-scifi:alpha-centauri',
+  nextHref: '/neighbourhood?layer=hard-scifi:alpha-centauri',
   nextLabel: 'Alpha Centauri',
 };
 

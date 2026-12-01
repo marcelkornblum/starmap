@@ -10,7 +10,7 @@ test.describe('Search typing responsiveness', () => {
     const pageErrors: string[] = [];
     page.on('pageerror', (error) => pageErrors.push(error.message));
 
-    await page.goto('/galaxy');
+    await page.goto('/neighbourhood');
 
     const searchbox = page.getByRole('searchbox', { name: 'Search query' });
     await expect(searchbox).toBeVisible();
@@ -52,7 +52,7 @@ test.describe('Search typing responsiveness', () => {
   test('typing one or two characters shows the text and does not suggest results', async ({
     page,
   }) => {
-    await page.goto('/galaxy');
+    await page.goto('/neighbourhood');
 
     const searchbox = page.getByRole('searchbox', { name: 'Search query' });
     await searchbox.click();

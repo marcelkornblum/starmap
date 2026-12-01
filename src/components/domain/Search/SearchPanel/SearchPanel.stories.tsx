@@ -13,5 +13,5 @@ export default meta;
 type Story = StoryObj<typeof SearchPanel>;
 
 export const Default: Story = {
-  render: () => <SearchPanel scope="galaxy" />,
+  render: () => <SearchPanel scope="neighbourhood" />,
 };

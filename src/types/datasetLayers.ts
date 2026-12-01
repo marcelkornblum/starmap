@@ -36,7 +36,7 @@ export interface DatasetLayerSourceMeta {
 
 /**
  * Flattened annotation record for a specific celestial entity inside a dataset layer.
- * Every entry attaches to a real host star system (`systemId`) so Galactic View highlighting
+ * Every entry attaches to a real host star system (`systemId`) so Neighbourhood View highlighting
  * and System View drill-down work uniformly for systems, real exoplanets, and fictional bodies.
  */
 export interface DatasetLayerEntry {

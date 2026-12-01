@@ -14,7 +14,7 @@ import PlanetarySceneEntryDefault, {
   PlanetarySceneContent,
 } from './PlanetarySceneEntry';
 import { InteractiveNavigator } from './InteractiveNavigator';
-import { GALAXY_SCENE_MAX_STREAMED_ENTITIES } from './GalaxyScene';
+import { NEIGHBOURHOOD_SCENE_MAX_STREAMED_ENTITIES } from './NeighbourhoodScene';
 import { SYSTEM_FRAME, PLANETARY_FRAME } from '../../../config/referenceFrames';
 import * as galacticCameraHelpers from './galacticCameraHelpers';
 import * as planetaryEntityResolver from './planetaryEntityResolver';
@@ -122,8 +122,8 @@ describe('SpatialScenes Storybook Suite', () => {
       expect(screen.getByTestId('mock-canvas')).toBeInTheDocument();
     });
 
-    it('exports GALAXY_SCENE_MAX_STREAMED_ENTITIES = 1200', () => {
-      expect(GALAXY_SCENE_MAX_STREAMED_ENTITIES).toBe(1200);
+    it('exports NEIGHBOURHOOD_SCENE_MAX_STREAMED_ENTITIES = 1200', () => {
+      expect(NEIGHBOURHOOD_SCENE_MAX_STREAMED_ENTITIES).toBe(1200);
     });
   });
 
@@ -150,11 +150,11 @@ describe('SpatialScenes Storybook Suite', () => {
       const canvasSystem = screen.getByTestId('mock-canvas');
       expect(canvasSystem).toBe(canvasPlanet);
 
-      // Press Escape -> scale transitions to 'galaxy'
+      // Press Escape -> scale transitions to 'neighbourhood'
       fireEvent.keyDown(window, { key: 'Escape' });
 
-      const canvasGalaxy = screen.getByTestId('mock-canvas');
-      expect(canvasGalaxy).toBe(canvasPlanet);
+      const canvasNeighbourhood = screen.getByTestId('mock-canvas');
+      expect(canvasNeighbourhood).toBe(canvasPlanet);
     });
   });
 

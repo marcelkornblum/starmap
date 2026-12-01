@@ -29,7 +29,7 @@ export type SearchEntityKind =
   | 'fictional-entry'
   | 'layer';
 
-export type SearchTargetView = 'galaxy' | 'system' | 'planet';
+export type SearchTargetView = 'neighbourhood' | 'system' | 'planet';
 
 export interface SearchResultItem {
   readonly id: string;
