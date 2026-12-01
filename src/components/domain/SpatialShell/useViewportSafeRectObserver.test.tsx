@@ -429,4 +429,280 @@ describe('useViewportSafeRectObserver', () => {
 
     expect(useUIStore.getState().viewportSafeRect?.left).toBe(385);
   });
+
+  it('defers viewportSafeRect update by 250ms after markCanvasEntityClick and commits once elapsed', () => {
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value: 1280,
+    });
+    Object.defineProperty(window, 'innerHeight', {
+      configurable: true,
+      writable: true,
+      value: 800,
+    });
+
+    let captured: Parameters<HarnessProps['onRefsReady']>[0] | null = null;
+    render(
+      <ObserverHarness
+        isBodiesDrawerOpen={false}
+        onRefsReady={(refs) => {
+          captured = refs;
+        }}
+      />,
+    );
+
+    setRect(captured!.shell, { left: 0, top: 0, width: 1280, height: 800 });
+
+    vi.useFakeTimers();
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+      vi.runAllTimers();
+    });
+    expect(useUIStore.getState().viewportSafeRect?.left).toBe(0);
+
+    // Simulate clicking an unfocused 3D entity, mounting DetailsPanel on the left
+    act(() => {
+      useUIStore.getState().markCanvasEntityClick();
+    });
+    setRect(captured!.floatingChild, { left: 8, top: 80, width: 377, height: 420 });
+    act(() => {
+      captured!.shell?.dispatchEvent(new Event('transitionend', { bubbles: true }));
+      vi.advanceTimersByTime(16);
+    });
+    // Still deferred before 250ms
+    expect(useUIStore.getState().viewportSafeRect?.left).toBe(0);
+
+    act(() => {
+      vi.advanceTimersByTime(220);
+    });
+    expect(useUIStore.getState().viewportSafeRect?.left).toBe(0);
+
+    // Commits once 250ms has elapsed
+    act(() => {
+      vi.advanceTimersByTime(20);
+    });
+    expect(useUIStore.getState().viewportSafeRect?.left).toBe(385);
+  });
+
+  it('reschedules click-defer timer when a second marker click updates lastCanvasEntityClickAt before timer fires', () => {
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value: 1280,
+    });
+    Object.defineProperty(window, 'innerHeight', {
+      configurable: true,
+      writable: true,
+      value: 800,
+    });
+
+    let captured: Parameters<HarnessProps['onRefsReady']>[0] | null = null;
+    render(
+      <ObserverHarness
+        isBodiesDrawerOpen={false}
+        onRefsReady={(refs) => {
+          captured = refs;
+        }}
+      />,
+    );
+
+    setRect(captured!.shell, { left: 0, top: 0, width: 1280, height: 800 });
+
+    vi.useFakeTimers();
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+      vi.runAllTimers();
+    });
+    expect(useUIStore.getState().viewportSafeRect?.left).toBe(0);
+
+    // Marker 1 click at t=0
+    act(() => {
+      useUIStore.getState().markCanvasEntityClick();
+    });
+    setRect(captured!.floatingChild, { left: 8, top: 80, width: 377, height: 420 });
+    act(() => {
+      captured!.shell?.dispatchEvent(new Event('transitionend', { bubbles: true }));
+      vi.advanceTimersByTime(16);
+    });
+    expect(useUIStore.getState().viewportSafeRect?.left).toBe(0);
+
+    // At t=150, Marker 2 is clicked without re-measuring DOM -> resets 250ms window to t=400
+    act(() => {
+      vi.advanceTimersByTime(134);
+      useUIStore.getState().markCanvasEntityClick();
+    });
+
+    // At t=250 (first timer fires), 150ms remain for Marker 2 -> must reschedule, not commit early
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    expect(useUIStore.getState().viewportSafeRect?.left).toBe(0);
+
+    // At t=380, still within Marker 2's 250ms defer window
+    act(() => {
+      vi.advanceTimersByTime(130);
+    });
+    expect(useUIStore.getState().viewportSafeRect?.left).toBe(0);
+
+    // At t=400, full 250ms since Marker 2 has elapsed -> commits
+    act(() => {
+      vi.advanceTimersByTime(20);
+    });
+    expect(useUIStore.getState().viewportSafeRect?.left).toBe(385);
+  });
+
+  it('cancels click-defer timer and re-measures live DOM on next frame when clearCanvasEntityClick is called', () => {
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value: 1280,
+    });
+    Object.defineProperty(window, 'innerHeight', {
+      configurable: true,
+      writable: true,
+      value: 800,
+    });
+
+    let captured: Parameters<HarnessProps['onRefsReady']>[0] | null = null;
+    render(
+      <ObserverHarness
+        isBodiesDrawerOpen={false}
+        onRefsReady={(refs) => {
+          captured = refs;
+        }}
+      />,
+    );
+
+    setRect(captured!.shell, { left: 0, top: 0, width: 1280, height: 800 });
+
+    vi.useFakeTimers();
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+      vi.runAllTimers();
+    });
+    expect(useUIStore.getState().viewportSafeRect?.left).toBe(0);
+
+    // Double-click case: panel remains open -> clears timer synchronously, commits live DOM on next rAF
+    act(() => {
+      useUIStore.getState().markCanvasEntityClick();
+    });
+    setRect(captured!.floatingChild, { left: 8, top: 80, width: 377, height: 420 });
+    act(() => {
+      captured!.shell?.dispatchEvent(new Event('transitionend', { bubbles: true }));
+      vi.advanceTimersByTime(16);
+    });
+    expect(useUIStore.getState().viewportSafeRect?.left).toBe(0);
+
+    act(() => {
+      useUIStore.getState().clearCanvasEntityClick();
+    });
+    expect(useUIStore.getState().viewportSafeRect?.left).toBe(0);
+
+    act(() => {
+      vi.advanceTimersByTime(16);
+    });
+    expect(useUIStore.getState().viewportSafeRect?.left).toBe(385);
+
+    // Escape / pointer-missed case: panel unmounts before next frame -> stale rect is never committed
+    setRect(captured!.floatingChild, { left: 0, top: 0, width: 0, height: 0 });
+    act(() => {
+      captured!.shell?.dispatchEvent(new Event('transitionend', { bubbles: true }));
+      vi.advanceTimersByTime(16);
+    });
+    expect(useUIStore.getState().viewportSafeRect?.left).toBe(0);
+
+    act(() => {
+      useUIStore.getState().markCanvasEntityClick();
+    });
+    setRect(captured!.floatingChild, { left: 8, top: 80, width: 377, height: 420 });
+    act(() => {
+      captured!.shell?.dispatchEvent(new Event('transitionend', { bubbles: true }));
+      vi.advanceTimersByTime(16);
+    });
+    expect(useUIStore.getState().viewportSafeRect?.left).toBe(0);
+
+    setRect(captured!.floatingChild, { left: 0, top: 0, width: 0, height: 0 });
+    act(() => {
+      useUIStore.getState().clearCanvasEntityClick();
+    });
+    expect(useUIStore.getState().viewportSafeRect?.left).toBe(0);
+
+    act(() => {
+      vi.advanceTimersByTime(16);
+    });
+    expect(useUIStore.getState().viewportSafeRect?.left).toBe(0);
+
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(useUIStore.getState().viewportSafeRect?.left).toBe(0);
+  });
+
+  it('commits non-canvas-click drawer toggle immediately without waiting 250ms and cleans up click-defer timer on unmount', () => {
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value: 1024,
+    });
+    Object.defineProperty(window, 'innerHeight', {
+      configurable: true,
+      writable: true,
+      value: 768,
+    });
+
+    let captured: Parameters<HarnessProps['onRefsReady']>[0] | null = null;
+    const { rerender, unmount } = render(
+      <ObserverHarness
+        isBodiesDrawerOpen={false}
+        onRefsReady={(refs) => {
+          captured = refs;
+        }}
+      />,
+    );
+
+    setRect(captured!.shell, { left: 0, top: 0, width: 1024, height: 768 });
+    setRect(captured!.bodiesRegion, { left: 640, top: 0, width: 384, height: 768 });
+
+    vi.useFakeTimers();
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+      vi.advanceTimersByTime(20);
+    });
+    expect(useUIStore.getState().viewportSafeRect?.right).toBe(0);
+
+    // Drawer toggle commits on next rAF tick (20ms), without 250ms delay
+    rerender(
+      <ObserverHarness
+        isBodiesDrawerOpen={true}
+        onRefsReady={(refs) => {
+          captured = refs;
+        }}
+      />,
+    );
+    setRect(captured!.shell, { left: 0, top: 0, width: 1024, height: 768 });
+    setRect(captured!.bodiesRegion, { left: 640, top: 0, width: 384, height: 768 });
+    act(() => {
+      vi.advanceTimersByTime(20);
+    });
+    expect(useUIStore.getState().viewportSafeRect?.right).toBe(384);
+
+    // Pending click-defer timer does not fire after unmount
+    act(() => {
+      useUIStore.getState().markCanvasEntityClick();
+    });
+    setRect(captured!.floatingChild, { left: 8, top: 80, width: 300, height: 400 });
+    act(() => {
+      captured!.shell?.dispatchEvent(new Event('transitionend', { bubbles: true }));
+      vi.advanceTimersByTime(16);
+    });
+
+    unmount();
+    expect(useUIStore.getState().viewportSafeRect).toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(useUIStore.getState().viewportSafeRect).toBeNull();
+  });
 });

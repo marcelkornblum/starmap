@@ -101,6 +101,7 @@ export function useKeyboardShortcuts(options?: UseKeyboardShortcutsOptions): voi
           event.preventDefault();
           uiState.setActiveDrawer(null);
         } else {
+          uiState.clearCanvasEntityClick();
           if (options?.onClearFocus) {
             options.onClearFocus();
           } else {

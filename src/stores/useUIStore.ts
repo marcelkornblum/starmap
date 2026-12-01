@@ -31,6 +31,7 @@ export interface EphemeralUIState {
   lastMapHref: string;
   lastDiscoverHref: string;
   viewportSafeRect: ViewportSafeRect | null;
+  lastCanvasEntityClickAt: number | null;
 }
 
 export interface EphemeralUIActions {
@@ -51,6 +52,8 @@ export interface EphemeralUIActions {
   setLastMapHref: (href: string) => void;
   setLastDiscoverHref: (href: string) => void;
   setViewportSafeRect: (rect: ViewportSafeRect | null) => void;
+  markCanvasEntityClick: () => void;
+  clearCanvasEntityClick: () => void;
   resetUI: () => void;
 }
 
@@ -72,6 +75,7 @@ export const INITIAL_UI_STATE: EphemeralUIState = {
   lastMapHref: '/neighbourhood',
   lastDiscoverHref: '/discover',
   viewportSafeRect: null,
+  lastCanvasEntityClickAt: null,
 };
 
 export const useUIStore = create<UIStore>()((set) => ({
@@ -100,6 +104,14 @@ export const useUIStore = create<UIStore>()((set) => ({
       areViewportSafeRectsEqual(state.viewportSafeRect, viewportSafeRect)
         ? state
         : { viewportSafeRect },
+    ),
+  markCanvasEntityClick: () =>
+    set({
+      lastCanvasEntityClickAt: typeof performance !== 'undefined' ? performance.now() : Date.now(),
+    }),
+  clearCanvasEntityClick: () =>
+    set((state) =>
+      state.lastCanvasEntityClickAt === null ? state : { lastCanvasEntityClickAt: null },
     ),
   resetUI: () => set({ ...INITIAL_UI_STATE }),
 }));

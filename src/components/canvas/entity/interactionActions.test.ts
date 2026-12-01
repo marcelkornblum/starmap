@@ -41,12 +41,18 @@ describe('Entity interaction actions', () => {
       expect(Array.from(store.getState().selectedIds)).toEqual(['sirius', 'proxima']);
     });
 
-    it('clears focus to null when re-activated with no overlapping neighbours without touching selection', () => {
+    it('retains focus on the entity when re-activated with no overlapping neighbours without touching selection', () => {
       store.getState().setSelectedIds(['sirius']);
       store.getState().setFocused('sirius');
       activateEntity(store, 'sirius');
-      expect(store.getState().focusedId).toBeNull();
+      expect(store.getState().focusedId).toBe('sirius');
       expect(Array.from(store.getState().selectedIds)).toEqual(['sirius']);
+    });
+
+    it('retains focus on the entity when cyclic target resolver returns null', () => {
+      store.getState().setFocused('sirius');
+      activateEntity(store, 'sirius', () => null as unknown as string);
+      expect(store.getState().focusedId).toBe('sirius');
     });
   });
 

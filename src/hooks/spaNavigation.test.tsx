@@ -5,7 +5,7 @@ import { handleSpaNavigation, useSpaLinkClick } from './spaNavigation';
 import type { AppRouterAdapter } from './useSpaLocation';
 import { useCameraStore } from '../stores/useCameraStore';
 import {
-  getPendingSpatialRouteTarget,
+  getPendingSpatialNavigationTarget,
   setPendingSpatialNavigationHref,
 } from '../utils/spatialRoute';
 
@@ -57,10 +57,10 @@ describe('handleSpaNavigation', () => {
   });
 
   it('publishes pending spatial route target synchronously before calling router.navigate', () => {
-    let targetDuringNavigate: ReturnType<typeof getPendingSpatialRouteTarget> = null;
+    let targetDuringNavigate: ReturnType<typeof getPendingSpatialNavigationTarget> = null;
     const asyncRouter: AppRouterAdapter = {
       navigate: vi.fn(() => {
-        targetDuringNavigate = getPendingSpatialRouteTarget();
+        targetDuringNavigate = getPendingSpatialNavigationTarget();
         return new Promise<void>(() => {});
       }) as unknown as AppRouterAdapter['navigate'],
     };
@@ -69,6 +69,7 @@ describe('handleSpaNavigation', () => {
     expect(targetDuringNavigate).toEqual({
       scope: 'system',
       targetId: 'alpha-centauri',
+      workspace: 'map',
     });
   });
 
@@ -150,13 +151,17 @@ describe('handleSpaNavigation', () => {
     };
 
     handleSpaNavigation(createMockEvent(), '/system/sol', rejectingRouter);
-    expect(getPendingSpatialRouteTarget()).toEqual({ scope: 'system', targetId: 'sol' });
+    expect(getPendingSpatialNavigationTarget()).toEqual({
+      scope: 'system',
+      targetId: 'sol',
+      workspace: 'map',
+    });
 
     await act(async () => {
       await Promise.resolve();
       await Promise.resolve();
     });
-    expect(getPendingSpatialRouteTarget()).toBeNull();
+    expect(getPendingSpatialNavigationTarget()).toBeNull();
 
     const throwingRouter: AppRouterAdapter = {
       navigate: vi.fn(() => {
@@ -164,7 +169,7 @@ describe('handleSpaNavigation', () => {
       }) as unknown as AppRouterAdapter['navigate'],
     };
     expect(() => handleSpaNavigation(createMockEvent(), '/planet/earth', throwingRouter)).toThrow('Sync failure');
-    expect(getPendingSpatialRouteTarget()).toBeNull();
+    expect(getPendingSpatialNavigationTarget()).toBeNull();
 
     const syncRouter: AppRouterAdapter = {
       navigate: vi.fn(() => undefined) as unknown as AppRouterAdapter['navigate'],
@@ -173,7 +178,7 @@ describe('handleSpaNavigation', () => {
     await act(async () => {
       await Promise.resolve();
     });
-    expect(getPendingSpatialRouteTarget()).toBeNull();
+    expect(getPendingSpatialNavigationTarget()).toBeNull();
   });
 
   it('ignores external URLs, anchors, mailto, and tel', () => {

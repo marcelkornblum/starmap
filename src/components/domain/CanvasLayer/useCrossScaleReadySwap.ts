@@ -2,10 +2,11 @@ import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { useOptionalRouter, useSpaLocation } from '../../../hooks/useSpaLocation';
 import type { SpatialScale } from '../../../utils/referenceFrameOrientation';
 import {
-  getPendingSpatialRouteTarget,
-  parseSpatialRouteTarget,
+  getPendingSpatialNavigationTarget,
+  parseSpatialNavigationTarget,
   setPendingSpatialNavigationHref,
   subscribePendingSpatialRoute,
+  type SpatialWorkspace,
 } from '../../../utils/spatialRoute';
 import { isMatchingSceneTarget } from './crossScaleStageHelpers';
 
@@ -30,18 +31,19 @@ export function useRequestedSpatialTarget(
   readonly router: ReturnType<typeof useOptionalRouter>;
   readonly requestedScope: SpatialScale;
   readonly requestedTargetId: string | undefined;
+  readonly requestedWorkspace: SpatialWorkspace;
 } {
   const router = useOptionalRouter();
   const location = useSpaLocation();
   const pendingIntentTarget = useSyncExternalStore(
     subscribePendingSpatialRoute,
-    getPendingSpatialRouteTarget,
-    getPendingSpatialRouteTarget,
+    getPendingSpatialNavigationTarget,
+    getPendingSpatialNavigationTarget,
   );
-  const currentLocationTarget = parseSpatialRouteTarget(location.pathname);
+  const currentLocationTarget = parseSpatialNavigationTarget(location.pathname);
   const pendingLocationPathname = extractPendingLocationPathname(router?.state);
   const pendingLocationTarget = pendingLocationPathname
-    ? parseSpatialRouteTarget(pendingLocationPathname)
+    ? parseSpatialNavigationTarget(pendingLocationPathname)
     : null;
   const routeTarget =
     router && isSpatialSceneMounted
@@ -52,6 +54,7 @@ export function useRequestedSpatialTarget(
     if (
       pendingIntentTarget &&
       currentLocationTarget &&
+      pendingIntentTarget.workspace === currentLocationTarget.workspace &&
       isMatchingSceneTarget(
         currentLocationTarget.scope,
         currentLocationTarget.targetId,
@@ -67,6 +70,7 @@ export function useRequestedSpatialTarget(
     router,
     requestedScope: routeTarget?.scope ?? fallbackScope,
     requestedTargetId: routeTarget ? routeTarget.targetId : fallbackTargetId,
+    requestedWorkspace: routeTarget?.workspace ?? 'map',
   };
 }
 

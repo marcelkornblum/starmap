@@ -4,6 +4,7 @@ import type { ThreeEvent } from '@react-three/fiber';
 import {
   computeMarkerDotWorldScale,
   getPointerCoord,
+  getThreePointerDetail,
   syncBodyMarkerHitareaTransform,
   captureThreePointer,
   releaseThreePointer,
@@ -97,6 +98,14 @@ describe('bodyMarkerHelpers', () => {
     } as unknown as ThreeEvent<PointerEvent>;
     expect(() => captureThreePointer(throwingEv)).not.toThrow();
     expect(() => releaseThreePointer(throwingEv)).not.toThrow();
+  });
+
+  it('extracts pointer detail from ThreeEvent or nativeEvent safely without casts', () => {
+    expect(getThreePointerDetail({ detail: 2 } as unknown as ThreeEvent<PointerEvent>)).toBe(2);
+    expect(
+      getThreePointerDetail({ nativeEvent: { detail: 3 } } as unknown as ThreeEvent<PointerEvent>),
+    ).toBe(3);
+    expect(getThreePointerDetail({} as unknown as ThreeEvent<PointerEvent>)).toBe(0);
   });
 
   it('tracks and consumes active entity pointer IDs cleanly', () => {

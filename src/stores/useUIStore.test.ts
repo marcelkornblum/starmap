@@ -24,6 +24,28 @@ describe('useUIStore (Ephemeral)', () => {
     expect(state.lastMapHref).toBe('/neighbourhood');
     expect(state.lastDiscoverHref).toBe('/discover');
     expect(state.viewportSafeRect).toBeNull();
+    expect(state.lastCanvasEntityClickAt).toBeNull();
+  });
+
+  it('tracks and clears lastCanvasEntityClickAt without redundant notifications', () => {
+    const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(1234.5);
+    const listener = vi.fn();
+    const unsubscribe = useUIStore.subscribe(listener);
+
+    useUIStore.getState().markCanvasEntityClick();
+    expect(useUIStore.getState().lastCanvasEntityClickAt).toBe(1234.5);
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    useUIStore.getState().clearCanvasEntityClick();
+    expect(useUIStore.getState().lastCanvasEntityClickAt).toBeNull();
+    expect(listener).toHaveBeenCalledTimes(2);
+
+    // Clearing again when already null must not notify subscribers
+    useUIStore.getState().clearCanvasEntityClick();
+    expect(listener).toHaveBeenCalledTimes(2);
+
+    unsubscribe();
+    nowSpy.mockRestore();
   });
 
   it('manages lastMapHref and lastDiscoverHref', () => {

@@ -6,7 +6,7 @@ import {
   type PreSearchOrigin,
 } from './useCameraStore';
 import {
-  getPendingSpatialRouteTarget,
+  getPendingSpatialNavigationTarget,
   setPendingSpatialNavigationHref,
 } from '../utils/spatialRoute';
 
@@ -367,12 +367,16 @@ describe('Camera Store: useCameraStore.ts', () => {
       useCameraStore.getState().setPreSearchOrigin(origin);
       useCameraStore.getState().markSearchFocusForViewTransition();
       setPendingSpatialNavigationHref('/system/sol');
-      expect(getPendingSpatialRouteTarget()).toEqual({ scope: 'system', targetId: 'sol' });
+      expect(getPendingSpatialNavigationTarget()).toEqual({
+        scope: 'system',
+        targetId: 'sol',
+        workspace: 'map',
+      });
 
       useCameraStore.getState().reset();
       expect(useCameraStore.getState().preSearchOrigin).toBeNull();
       expect(useCameraStore.getState().pendingViewTransitionFocus).toBe(false);
-      expect(getPendingSpatialRouteTarget()).toBeNull();
+      expect(getPendingSpatialNavigationTarget()).toBeNull();
     });
 
     it('preserves unchanged target and position tuple references across setCameraTransform / setCameraPose', () => {

@@ -3,6 +3,7 @@ import { renderHook, act } from '@testing-library/react';
 import { useViewportPointerHandlers } from './useViewportPointerHandlers';
 import { createSpatialEntityStore } from '../entity';
 import { resetStageCallbacks, setStageCallbacks } from '../../../stores/canvasStageCallbacks';
+import { useUIStore } from '../../../stores/useUIStore';
 import type { ThreeEvent } from '@react-three/fiber';
 
 describe('useViewportPointerHandlers hook', () => {
@@ -22,6 +23,7 @@ describe('useViewportPointerHandlers hook', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     resetStageCallbacks();
+    useUIStore.getState().resetUI();
     mockStore.getState().setFocused(null);
     mockStore.getState().setSelected(null);
     mockStore.getState().registerEntity({
@@ -404,5 +406,60 @@ describe('useViewportPointerHandlers hook', () => {
     });
     expect(onTouchPointerMissed).toHaveBeenCalledTimes(1);
     expect(mockStore.getState().focusedId).toBe('star-1');
+  });
+
+  it('marks canvas entity click timestamp on single click and clears it on double click and pointer missed', () => {
+    const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(2500);
+    const { result } = renderHook(() =>
+      useViewportPointerHandlers({
+        storeApi: mockStore,
+        occlusionManager: mockOcclusionManager,
+        transitionTo,
+        invalidate: mockInvalidate,
+        onInspect,
+        onFocusChange,
+      }),
+    );
+
+    expect(useUIStore.getState().lastCanvasEntityClickAt).toBeNull();
+
+    act(() => {
+      result.current.handleEntityClick('star-1');
+    });
+    expect(useUIStore.getState().lastCanvasEntityClickAt).toBe(2500);
+    expect(mockStore.getState().focusedId).toBe('star-1');
+
+    // detail >= 2 click must not overwrite or mark canvas click
+    useUIStore.getState().clearCanvasEntityClick();
+    act(() => {
+      result.current.handleEntityClick('star-1', { detail: 2 } as unknown as ThreeEvent<MouseEvent>);
+    });
+    expect(useUIStore.getState().lastCanvasEntityClickAt).toBeNull();
+
+    // Re-mark on click then clear immediately on double-click
+    act(() => {
+      result.current.handleEntityClick('star-1');
+    });
+    expect(useUIStore.getState().lastCanvasEntityClickAt).toBe(2500);
+
+    act(() => {
+      result.current.handleEntityDoubleClick('star-1', {} as ThreeEvent<MouseEvent>);
+    });
+    expect(useUIStore.getState().lastCanvasEntityClickAt).toBeNull();
+    expect(transitionTo).toHaveBeenCalledWith([10, 20, 30], undefined);
+    expect(mockStore.getState().focusedId).toBe('star-1');
+    expect(onInspect).toHaveBeenCalledWith('star-1');
+
+    // Pointer missed clears canvas entity click timestamp as well
+    act(() => {
+      result.current.handleEntityClick('star-1');
+    });
+    expect(useUIStore.getState().lastCanvasEntityClickAt).toBe(2500);
+    act(() => {
+      result.current.handlePointerMissed();
+    });
+    expect(useUIStore.getState().lastCanvasEntityClickAt).toBeNull();
+
+    nowSpy.mockRestore();
   });
 });

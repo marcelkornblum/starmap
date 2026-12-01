@@ -11,7 +11,7 @@ import {
   registerSpatialViewPreloader,
 } from '../../../services/navigation/scalePreloader';
 import {
-  getPendingSpatialRouteTarget,
+  getPendingSpatialNavigationTarget,
   setPendingSpatialNavigationHref,
 } from '../../../utils/spatialRoute';
 import { CameraTransitionProvider } from '../../canvas/instrument/useCameraTransition';
@@ -828,7 +828,7 @@ describe('CrossScaleStageHost', () => {
       currentPathname = '/system/alpha-centauri';
       for (const listener of historyListeners) listener();
     });
-    expect(getPendingSpatialRouteTarget()).toBeNull();
+    expect(getPendingSpatialNavigationTarget()).toBeNull();
   });
 
   it('starts Stage 1 at t=0ms from router.state.pendingLocation during Back/Forward navigation', async () => {
@@ -1122,6 +1122,275 @@ describe('CrossScaleStageHost', () => {
       advanceDuration(t, durations.departureSec * 1000, nowSpy);
     });
     expect(await screen.findByTestId('mock-system-scene')).toBeInTheDocument();
+    unmount();
+  });
+
+  it('bypasses 3-beat choreography and snaps immediately when crossing workspaces (Map <-> Discover)', async () => {
+    const preloadSpy = vi
+      .spyOn(scalePreloader, 'preloadTargetScaleEntry')
+      .mockResolvedValue(undefined);
+    let currentPathname = '/neighbourhood';
+    let pendingPathname: string | undefined;
+    const historyListeners = new Set<() => void>();
+    const mockRouter = {
+      get state() {
+        return {
+          location: { pathname: currentPathname, searchStr: '' },
+          ...(pendingPathname ? { pendingLocation: { pathname: pendingPathname } } : {}),
+        };
+      },
+      history: {
+        subscribe: (cb: () => void) => {
+          historyListeners.add(cb);
+          return () => historyListeners.delete(cb);
+        },
+      },
+    } as unknown as AppRouterAdapter;
+
+    const { rerender, unmount } = render(
+      <CanvasRouterBridgeContext.Provider value={mockRouter}>
+        <CameraTransitionProvider>
+          <CrossScaleStageHost scope="neighbourhood" centerId="sol" isSpatialSceneMounted />
+        </CameraTransitionProvider>
+      </CanvasRouterBridgeContext.Provider>,
+    );
+    await screen.findByTestId('mock-galactic-scene');
+
+    // Switch Map (/neighbourhood) -> Discover (/discover/system/tau-ceti) via pending navigation intent
+    act(() => {
+      setPendingSpatialNavigationHref('/discover/system/tau-ceti');
+    });
+
+    expect(preloadSpy).toHaveBeenCalledWith('system', 'tau-ceti');
+    expect(useUIStore.getState().isCameraTransitioning).toBe(false);
+    expect(hasPendingCrossScaleArrival()).toBe(false);
+    expect(getCrossScaleInstrumentFade()).toBe(1);
+    expect(getCrossScaleSceneScale()).toBe(1);
+    expect(getCrossScalePlanePreviewState().active).toBe(false);
+    const tauScene = await screen.findByTestId('mock-system-scene');
+    expect(tauScene.getAttribute('data-system-id')).toBe('tau-ceti');
+
+    // Router & props catch up to /discover/system/tau-ceti without triggering a second transition
+    act(() => {
+      currentPathname = '/discover/system/tau-ceti';
+      for (const listener of historyListeners) listener();
+    });
+    rerender(
+      <CanvasRouterBridgeContext.Provider value={mockRouter}>
+        <CameraTransitionProvider>
+          <CrossScaleStageHost
+            scope="system"
+            targetId="tau-ceti"
+            centerId="tau-ceti"
+            isSpatialSceneMounted
+          />
+        </CameraTransitionProvider>
+      </CanvasRouterBridgeContext.Provider>,
+    );
+    expect(getPendingSpatialNavigationTarget()).toBeNull();
+    expect(screen.getByTestId('mock-system-scene').getAttribute('data-center-id')).toBe('tau-ceti');
+
+    // Switch Discover (/discover/system/tau-ceti) -> Map (/neighbourhood) via Back/Forward pendingLocation
+    act(() => {
+      pendingPathname = '/neighbourhood';
+      for (const listener of historyListeners) listener();
+    });
+
+    expect(useUIStore.getState().isCameraTransitioning).toBe(false);
+    expect(hasPendingCrossScaleArrival()).toBe(false);
+    expect(getCrossScaleInstrumentFade()).toBe(1);
+    expect(getCrossScaleSceneScale()).toBe(1);
+    expect(getCrossScalePlanePreviewState().active).toBe(false);
+    expect(await screen.findByTestId('mock-galactic-scene')).toBeInTheDocument();
+    unmount();
+  });
+
+  it('keeps committed workspace in sync on same-scale workspace switch and still runs 3-beat choreography within Discover', async () => {
+    vi.spyOn(scalePreloader, 'preloadTargetScaleEntry').mockResolvedValue(undefined);
+    let currentPathname = '/neighbourhood';
+    const historyListeners = new Set<() => void>();
+    const mockRouter: AppRouterAdapter = {
+      get state() {
+        return { location: { pathname: currentPathname, searchStr: '' } };
+      },
+      history: {
+        subscribe: (cb) => {
+          historyListeners.add(cb);
+          return () => historyListeners.delete(cb);
+        },
+      },
+    };
+
+    const { rerender, unmount } = render(
+      <CanvasRouterBridgeContext.Provider value={mockRouter}>
+        <CameraTransitionProvider>
+          <CrossScaleStageHost scope="neighbourhood" centerId="sol" isSpatialSceneMounted />
+        </CameraTransitionProvider>
+      </CanvasRouterBridgeContext.Provider>,
+    );
+    await screen.findByTestId('mock-galactic-scene');
+
+    // Same-scale switch /neighbourhood (map) -> /discover (discover)
+    act(() => {
+      currentPathname = '/discover';
+      for (const listener of historyListeners) listener();
+    });
+    rerender(
+      <CanvasRouterBridgeContext.Provider value={mockRouter}>
+        <CameraTransitionProvider>
+          <CrossScaleStageHost scope="neighbourhood" centerId="sol" isSpatialSceneMounted />
+        </CameraTransitionProvider>
+      </CanvasRouterBridgeContext.Provider>,
+    );
+    expect(useUIStore.getState().isCameraTransitioning).toBe(false);
+    expect(getCrossScalePlanePreviewState().active).toBe(false);
+
+    // In-workspace transition inside Discover (/discover -> /discover/system/tau-ceti) MUST still run 3-beat choreography
+    act(() => {
+      currentPathname = '/discover/system/tau-ceti';
+      for (const listener of historyListeners) listener();
+    });
+    expect(useUIStore.getState().isCameraTransitioning).toBe(true);
+    expect(getCrossScalePlanePreviewState().mode).toBe('expanding');
+    expect(screen.getByTestId('mock-galactic-scene')).toBeInTheDocument();
+    unmount();
+  });
+
+  it('aborts an active in-workspace departure immediately when a workspace switch arrives mid-choreography', async () => {
+    vi.spyOn(scalePreloader, 'preloadTargetScaleEntry').mockResolvedValue(undefined);
+    let currentPathname = '/neighbourhood';
+    const historyListeners = new Set<() => void>();
+    const mockRouter: AppRouterAdapter = {
+      get state() {
+        return { location: { pathname: currentPathname, searchStr: '' } };
+      },
+      history: {
+        subscribe: (cb) => {
+          historyListeners.add(cb);
+          return () => historyListeners.delete(cb);
+        },
+      },
+    };
+
+    const { unmount } = render(
+      <CanvasRouterBridgeContext.Provider value={mockRouter}>
+        <CameraTransitionProvider>
+          <CrossScaleStageHost scope="neighbourhood" centerId="sol" isSpatialSceneMounted />
+        </CameraTransitionProvider>
+      </CanvasRouterBridgeContext.Provider>,
+    );
+    await screen.findByTestId('mock-galactic-scene');
+
+    // Start in-workspace 3-beat departure: /neighbourhood -> /system/alpha-centauri
+    act(() => {
+      currentPathname = '/system/alpha-centauri';
+      for (const listener of historyListeners) listener();
+    });
+    expect(useUIStore.getState().isCameraTransitioning).toBe(true);
+    expect(getCrossScalePlanePreviewState().mode).toBe('expanding');
+    expect(screen.getByTestId('mock-galactic-scene')).toBeInTheDocument();
+
+    // Workspace switch arrives mid-departure for the same target in Discover: /discover/system/alpha-centauri
+    act(() => {
+      setPendingSpatialNavigationHref('/discover/system/alpha-centauri');
+    });
+
+    expect(useUIStore.getState().isCameraTransitioning).toBe(false);
+    expect(hasPendingCrossScaleArrival()).toBe(false);
+    expect(getCrossScaleInstrumentFade()).toBe(1);
+    expect(getCrossScaleSceneScale()).toBe(1);
+    expect(getCrossScalePlanePreviewState().active).toBe(false);
+    const sysScene = await screen.findByTestId('mock-system-scene');
+    expect(sysScene.getAttribute('data-system-id')).toBe('alpha-centauri');
+    unmount();
+  });
+
+  it('commits requested neighbourhood target on /system/sol -> /guide -> /discover remount when stale system props arrive first', async () => {
+    vi.spyOn(scalePreloader, 'preloadTargetScaleEntry').mockResolvedValue(undefined);
+    let currentPathname = '/system/sol';
+    const historyListeners = new Set<() => void>();
+    const mockRouter: AppRouterAdapter = {
+      get state() {
+        return { location: { pathname: currentPathname, searchStr: '' } };
+      },
+      history: {
+        subscribe: (cb) => {
+          historyListeners.add(cb);
+          return () => historyListeners.delete(cb);
+        },
+      },
+    };
+
+    const { rerender, unmount } = render(
+      <CanvasRouterBridgeContext.Provider value={mockRouter}>
+        <CameraTransitionProvider>
+          <CrossScaleStageHost
+            scope="system"
+            targetId="sol"
+            centerId="sol"
+            isSpatialSceneMounted
+          />
+        </CameraTransitionProvider>
+      </CanvasRouterBridgeContext.Provider>,
+    );
+    expect(await screen.findByTestId('mock-system-scene')).toBeInTheDocument();
+
+    // Navigate to non-spatial route (/guide): spatial scene unmounts
+    act(() => {
+      currentPathname = '/guide';
+      for (const listener of historyListeners) listener();
+    });
+    rerender(
+      <CanvasRouterBridgeContext.Provider value={mockRouter}>
+        <CameraTransitionProvider>
+          <CrossScaleStageHost
+            scope="system"
+            targetId="sol"
+            centerId="sol"
+            isSpatialSceneMounted={false}
+          />
+        </CameraTransitionProvider>
+      </CanvasRouterBridgeContext.Provider>,
+    );
+    expect(screen.queryByTestId('mock-system-scene')).toBeNull();
+    expect(screen.queryByTestId('mock-galactic-scene')).toBeNull();
+
+    // Navigate from /guide to /discover while stale system props arrive before neighbourhood props
+    act(() => {
+      currentPathname = '/discover';
+      for (const listener of historyListeners) listener();
+    });
+    rerender(
+      <CanvasRouterBridgeContext.Provider value={mockRouter}>
+        <CameraTransitionProvider>
+          <CrossScaleStageHost
+            scope="system"
+            targetId="sol"
+            centerId="sol"
+            isSpatialSceneMounted
+          />
+        </CameraTransitionProvider>
+      </CanvasRouterBridgeContext.Provider>,
+    );
+
+    expect(screen.getByTestId('mock-galactic-scene')).toBeInTheDocument();
+    expect(screen.queryByTestId('mock-system-scene')).toBeNull();
+    expect(useUIStore.getState().isCameraTransitioning).toBe(false);
+
+    // Fresh neighbourhood props catch up cleanly without triggering a transition
+    rerender(
+      <CanvasRouterBridgeContext.Provider value={mockRouter}>
+        <CameraTransitionProvider>
+          <CrossScaleStageHost
+            scope="neighbourhood"
+            centerId="sol"
+            isSpatialSceneMounted
+          />
+        </CameraTransitionProvider>
+      </CanvasRouterBridgeContext.Provider>,
+    );
+    expect(screen.getByTestId('mock-galactic-scene').getAttribute('data-center-id')).toBe('sol');
+    expect(useUIStore.getState().isCameraTransitioning).toBe(false);
     unmount();
   });
 });
