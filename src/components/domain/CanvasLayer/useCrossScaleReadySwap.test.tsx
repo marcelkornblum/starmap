@@ -6,7 +6,7 @@ import {
   type AppRouterAdapter,
 } from '../../../hooks/useSpaLocation';
 import {
-  getPendingSpatialRouteTarget,
+  getPendingSpatialNavigationTarget,
   setPendingSpatialNavigationHref,
 } from '../../../utils/spatialRoute';
 import type { SpatialScale } from '../../../utils/referenceFrameOrientation';
@@ -29,6 +29,7 @@ function TargetProbe(props: {
     'data-testid': 'target-probe',
     'data-scope': result.requestedScope,
     'data-target-id': result.requestedTargetId ?? '',
+    'data-workspace': result.requestedWorkspace,
   });
 }
 
@@ -99,7 +100,7 @@ describe('useCrossScaleReadySwap', () => {
       currentPathname = '/planet/intent-target';
       for (const listener of historyListeners) listener();
     });
-    expect(getPendingSpatialRouteTarget()).toBeNull();
+    expect(getPendingSpatialNavigationTarget()).toBeNull();
 
     rerender(
       createElement(
@@ -114,6 +115,66 @@ describe('useCrossScaleReadySwap', () => {
     );
     expect(screen.getByTestId('target-probe')).toHaveAttribute('data-scope', 'neighbourhood');
     expect(screen.getByTestId('target-probe')).toHaveAttribute('data-target-id', 'fallback-id');
+    expect(screen.getByTestId('target-probe')).toHaveAttribute('data-workspace', 'map');
+  });
+
+  it('derives requestedWorkspace from winning target and retains cross-workspace pending intent until location matches', () => {
+    let currentPathname = '/neighbourhood';
+    let pendingLocation: unknown;
+    const historyListeners = new Set<() => void>();
+    const mockRouter: AppRouterAdapter = {
+      get state() {
+        return {
+          location: { pathname: currentPathname, searchStr: '' },
+          ...(pendingLocation ? { pendingLocation } : {}),
+        } as AppRouterAdapter['state'];
+      },
+      history: {
+        subscribe: (cb) => {
+          historyListeners.add(cb);
+          return () => historyListeners.delete(cb);
+        },
+      },
+    };
+
+    render(
+      createElement(
+        CanvasRouterBridgeContext.Provider,
+        { value: mockRouter },
+        createElement(TargetProbe, {
+          fallbackScope: 'neighbourhood',
+          isSpatialSceneMounted: true,
+        }),
+      ),
+    );
+
+    expect(screen.getByTestId('target-probe')).toHaveAttribute('data-workspace', 'map');
+
+    // Pending intent for /discover while currentPathname is still /neighbourhood (same scope!)
+    act(() => {
+      setPendingSpatialNavigationHref('/discover');
+    });
+    expect(screen.getByTestId('target-probe')).toHaveAttribute('data-workspace', 'discover');
+    expect(getPendingSpatialNavigationTarget()).toEqual({
+      scope: 'neighbourhood',
+      workspace: 'discover',
+    });
+
+    // Once router catches up to /discover, pending intent clears
+    act(() => {
+      currentPathname = '/discover';
+      for (const listener of historyListeners) listener();
+    });
+    expect(getPendingSpatialNavigationTarget()).toBeNull();
+    expect(screen.getByTestId('target-probe')).toHaveAttribute('data-workspace', 'discover');
+
+    // Back/Forward pendingLocation takes precedence over currentLocationTarget
+    act(() => {
+      pendingLocation = { pathname: '/system/sol' };
+      for (const listener of historyListeners) listener();
+    });
+    expect(screen.getByTestId('target-probe')).toHaveAttribute('data-workspace', 'map');
+    expect(screen.getByTestId('target-probe')).toHaveAttribute('data-scope', 'system');
   });
 
   it('commits immediately when ready, holds and flushes when waiting, and falls back after 800ms', () => {

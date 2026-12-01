@@ -9,25 +9,18 @@ import { useEntityDotsBatchRegistry } from './entityDotsBatchContext';
 import { useSpatialFrameSafe } from '../instrument/spatialFrameContext';
 import {
   NOOP_RAYCAST,
-  POINTER_TAP_SLOP_MOUSE_PX,
-  POINTER_TAP_SLOP_TOUCH_PX,
   getCoarsePointerSnapshot,
-  promoteCoarseTouch,
   subscribeCoarsePointer,
 } from '../engineConfig';
 import {
   SHARED_DOT_GEOMETRY,
   SHARED_HITAREA_GEOMETRY,
   SHARED_HITAREA_INVISIBLE_MATERIAL,
-  captureThreePointer,
   computeMarkerDotWorldScale,
-  getPointerCoord,
-  getThreePointerId,
-  markEntityPointerActive,
-  releaseThreePointer,
   syncBodyMarkerHitareaTransform,
   type BillboardSyncState,
 } from './bodyMarkerHelpers';
+import { useBodyMarkerPointerHandlers } from './useBodyMarkerPointerHandlers';
 import type { NodeAlphaRef } from './types';
 
 export interface BodyMarkerProps {
@@ -98,9 +91,7 @@ export const BodyMarker: React.FC<BodyMarkerProps> = React.memo(({
   const setBillboardRef = useCallback((node: THREE.Group | null) => { if (node === null || 'isGroup' in node) billboardRef.current = node; }, []);
   const setGroupRef = useCallback((node: THREE.Group | null) => { if (node === null || 'isGroup' in node) groupRef.current = node; }, [groupRef]);
 
-  const pointerDownPosRef = useRef<{ x: number; y: number; isTouch: boolean } | null>(null);
   const isCoarseOrTouchRef = useLazyRef(() => getCoarsePointerSnapshot());
-  const isLocalHoveredRef = useRef(false);
   const hasSyncedFrameRef = useRef(false);
   const lastAlphaRef = useRef(Number.NaN);
   const lastBillboardSyncRef = useRef<BillboardSyncState>({ qx: Number.NaN, qy: Number.NaN, qz: Number.NaN, qw: Number.NaN, scale: Number.NaN, hx: Number.NaN, hy: Number.NaN });
@@ -133,102 +124,30 @@ export const BodyMarker: React.FC<BodyMarkerProps> = React.memo(({
     invalidate();
   }, [id, posX, posY, posZ, worldPosition, pixelSize, hitRadius, reticleSize, minWorldHitRadius, interactive, debugHitarea, invalidate]);
 
-  const triggerClick = useCallback(
-    (e: ThreeEvent<MouseEvent | PointerEvent>) => {
-      onClick?.(id, e as unknown as ThreeEvent<MouseEvent>);
-    },
-    [id, onClick],
-  );
-
-  const handlePointerDown = useCallback((e: ThreeEvent<PointerEvent>) => {
-    e.stopPropagation();
-    captureThreePointer(e);
-    markEntityPointerActive(getThreePointerId(e));
-    const pointerType = e.pointerType || (e.nativeEvent as PointerEvent | undefined)?.pointerType;
-    const isTouch = pointerType === 'touch';
-    if (isTouch) {
-      promoteCoarseTouch();
-      if (!isCoarseOrTouchRef.current) {
-        isCoarseOrTouchRef.current = true;
-        hasSyncedFrameRef.current = false;
-        invalidate();
-      }
+  const handleTouchDetected = useCallback(() => {
+    if (!isCoarseOrTouchRef.current) {
+      isCoarseOrTouchRef.current = true;
+      hasSyncedFrameRef.current = false;
+      invalidate();
     }
-    const coords = getPointerCoord(e);
-    pointerDownPosRef.current = { x: coords.x, y: coords.y, isTouch };
   }, [isCoarseOrTouchRef, invalidate]);
 
-  const handlePointerUp = useCallback(
-    (e: ThreeEvent<PointerEvent>) => {
-      e.stopPropagation();
-      releaseThreePointer(e);
-      if (!pointerDownPosRef.current) return;
-      const { x: startX, y: startY, isTouch: downTouch } = pointerDownPosRef.current;
-      const pointerType = e.pointerType || (e.nativeEvent as PointerEvent | undefined)?.pointerType;
-      const isTouch = downTouch || pointerType === 'touch';
-      pointerDownPosRef.current = null;
-      const { x, y } = getPointerCoord(e);
-      const tapSlopPx = isTouch ? POINTER_TAP_SLOP_TOUCH_PX : POINTER_TAP_SLOP_MOUSE_PX;
-      if (Math.hypot(x - startX, y - startY) <= tapSlopPx) {
-        triggerClick(e);
-      }
-    },
-    [triggerClick],
-  );
-
-  const handlePointerCancel = useCallback((e: ThreeEvent<PointerEvent>) => {
-    e.stopPropagation();
-    releaseThreePointer(e);
-    pointerDownPosRef.current = null;
-  }, []);
-
-  const handleDoubleClick = useCallback(
-    (e: ThreeEvent<MouseEvent>) => {
-      e.stopPropagation();
-      onDoubleClick?.(id, e);
-    },
-    [id, onDoubleClick],
-  );
-
-  const handlePointerOver = useCallback(
-    (e: ThreeEvent<PointerEvent>) => {
-      e.stopPropagation();
-      if (e.pointerType === 'touch' || e.buttons > 0) return;
-      isLocalHoveredRef.current = true;
-      if (document.body.style.cursor !== 'pointer') document.body.style.cursor = 'pointer';
-      onPointerOver?.(id, e);
-    },
-    [id, onPointerOver],
-  );
-
-  const handlePointerOut = useCallback(
-    (e: ThreeEvent<PointerEvent>) => {
-      e.stopPropagation();
-      if (e.pointerType === 'touch' || e.buttons > 0) return;
-      isLocalHoveredRef.current = false;
-      if (document.body.style.cursor !== 'auto') document.body.style.cursor = 'auto';
-      onPointerOut?.(id, e);
-    },
-    [id, onPointerOut],
-  );
-
-  useEffect(() => {
-    if (!interactive && isLocalHoveredRef.current) {
-      isLocalHoveredRef.current = false;
-      if (typeof document !== 'undefined' && document.body.style.cursor !== 'auto') {
-        document.body.style.cursor = 'auto';
-      }
-    }
-  }, [interactive]);
-
-  useEffect(() => {
-    return () => {
-      if (isLocalHoveredRef.current) {
-        isLocalHoveredRef.current = false;
-        if (typeof document !== 'undefined') document.body.style.cursor = 'auto';
-      }
-    };
-  }, []);
+  const {
+    handlePointerDown,
+    handlePointerUp,
+    handlePointerCancel,
+    handleDoubleClick,
+    handlePointerOver,
+    handlePointerOut,
+  } = useBodyMarkerPointerHandlers({
+    id,
+    interactive,
+    onTouchDetected: handleTouchDetected,
+    onClick,
+    onDoubleClick,
+    onPointerOver,
+    onPointerOut,
+  });
 
   useFrame(({ camera, size }) => {
     if (!groupRef.current || (isBatched && !interactive)) return;

@@ -30,6 +30,43 @@ export interface BillboardSyncState {
   hy: number;
 }
 
+export const DOUBLE_CLICK_WINDOW_MS = 350;
+
+export interface LastMarkerClickState {
+  readonly id: string;
+  readonly at: number;
+  readonly x: number;
+  readonly y: number;
+}
+
+export function getThreePointerDetail(e: ThreeEvent<PointerEvent>): number {
+  if ('detail' in e && typeof e.detail === 'number') return e.detail;
+  const nativeEvent: unknown = e.nativeEvent;
+  if (
+    typeof nativeEvent === 'object' &&
+    nativeEvent !== null &&
+    'detail' in nativeEvent &&
+    typeof nativeEvent.detail === 'number'
+  ) {
+    return nativeEvent.detail;
+  }
+  return 0;
+}
+
+export function isRapidMarkerDoubleClick(
+  lastClick: LastMarkerClickState | null,
+  id: string,
+  nowMs: number,
+  x: number,
+  y: number,
+  tapSlopPx: number,
+): boolean {
+  if (!lastClick || lastClick.id !== id) return false;
+  const elapsedMs = nowMs - lastClick.at;
+  if (elapsedMs < 0 || elapsedMs > DOUBLE_CLICK_WINDOW_MS) return false;
+  return Math.hypot(x - lastClick.x, y - lastClick.y) <= tapSlopPx;
+}
+
 export function getPointerCoord(e: ThreeEvent<PointerEvent>): { x: number; y: number } {
   const n = e.nativeEvent as (PointerEvent | MouseEvent | undefined);
   return {

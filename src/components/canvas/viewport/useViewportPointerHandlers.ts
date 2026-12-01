@@ -9,6 +9,7 @@ import {
   clearInteraction,
 } from '../entity';
 import { getStageCallbacks } from '../../../stores/canvasStageCallbacks';
+import { useUIStore } from '../../../stores/useUIStore';
 import {
   isCoarsePointerDevice,
   POINTER_TAP_SLOP_MOUSE_PX,
@@ -78,6 +79,7 @@ export function useViewportPointerHandlers({
         return;
       }
 
+      useUIStore.getState().markCanvasEntityClick();
       activateEntity(storeApi, id, (targetId) =>
         occlusionManager.getCyclicSelectionTarget(targetId),
       );
@@ -96,6 +98,7 @@ export function useViewportPointerHandlers({
   // Double click: centre the instrument, focus the entity, and inspect
   const handleEntityDoubleClick = useCallback(
     (id: string, e: ThreeEvent<MouseEvent>) => {
+      useUIStore.getState().clearCanvasEntityClick();
       const entity = storeApi.getState().entities[id];
       if (entity?.position && enableFocusTransition) {
         transitionTo(
@@ -181,6 +184,7 @@ export function useViewportPointerHandlers({
         }
       }
 
+      useUIStore.getState().clearCanvasEntityClick();
       clearInteraction(storeApi);
       triggerInvalidate();
       onSelect?.(null);

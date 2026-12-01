@@ -1,9 +1,17 @@
 import type { SpatialScale } from './referenceFrameOrientation';
 
+/** Top-level spatial workspace owning the active 3D stage. */
+export type SpatialWorkspace = 'map' | 'discover';
+
 /** Parsed spatial navigation target extracted from a route pathname. */
 export type SpatialRouteTarget = {
   readonly scope: SpatialScale;
   readonly targetId?: string;
+};
+
+/** Spatial route target paired with its owning workspace (`'map'` or `'discover'`). */
+export type SpatialNavigationTarget = SpatialRouteTarget & {
+  readonly workspace: SpatialWorkspace;
 };
 
 function safeDecodeSlug(raw: string): string {
@@ -85,6 +93,29 @@ export function parseSpatialRouteTarget(pathname: string): SpatialRouteTarget | 
 }
 
 /**
+ * Returns the workspace (`'discover'` or `'map'`) associated with `pathname`
+ * via `isDiscoverPathname`.
+ */
+export function parseSpatialWorkspace(pathname: string): SpatialWorkspace {
+  return isDiscoverPathname(pathname) ? 'discover' : 'map';
+}
+
+/**
+ * Parses a SPA pathname into a spatial scale, optional target slug, and owning workspace.
+ * Returns `null` for non-spatial routes (e.g. `/guide`, `/search`) or incomplete paths.
+ */
+export function parseSpatialNavigationTarget(pathname: string): SpatialNavigationTarget | null {
+  const target = parseSpatialRouteTarget(pathname);
+  if (!target) {
+    return null;
+  }
+  return {
+    ...target,
+    workspace: parseSpatialWorkspace(pathname),
+  };
+}
+
+/**
  * Returns `true` when `pathname` corresponds to a spatial 3D route
  * (`/`, `/neighbourhood`, `/neighbourhood/...`, `/system/...`, `/planet/...`, `/discover`,
  * `/discover/system/...`, `/discover/planet/...`), ignoring trailing slashes,
@@ -94,7 +125,7 @@ export function isSpatialRoutePathname(pathname: string): boolean {
   return parseSpatialRouteTarget(pathname) !== null;
 }
 
-let pendingSpatialRouteTarget: SpatialRouteTarget | null = null;
+let pendingSpatialNavigationTarget: SpatialNavigationTarget | null = null;
 const pendingRouteListeners = new Set<() => void>();
 
 function stripBasePath(pathname: string): string {
@@ -110,24 +141,27 @@ function stripBasePath(pathname: string): string {
  * async router chunk loading, or clears it when given `null` or a non-spatial href.
  */
 export function setPendingSpatialNavigationHref(href: string | null): void {
-  const next = href === null ? null : parseSpatialRouteTarget(stripBasePath(href));
+  const normalized = href === null ? null : stripBasePath(href);
+  const nextNav = normalized === null ? null : parseSpatialNavigationTarget(normalized);
   if (
-    pendingSpatialRouteTarget?.scope === next?.scope &&
-    pendingSpatialRouteTarget?.targetId === next?.targetId
+    pendingSpatialNavigationTarget?.scope === nextNav?.scope &&
+    pendingSpatialNavigationTarget?.targetId === nextNav?.targetId &&
+    pendingSpatialNavigationTarget?.workspace === nextNav?.workspace
   ) {
     return;
   }
-  pendingSpatialRouteTarget = next;
+  pendingSpatialNavigationTarget = nextNav;
   for (const listener of pendingRouteListeners) {
     listener();
   }
 }
 
 /**
- * Returns the latest pending spatial navigation target, or `null` when idle.
+ * Returns the latest pending spatial navigation target including its owning workspace,
+ * or `null` when idle.
  */
-export function getPendingSpatialRouteTarget(): SpatialRouteTarget | null {
-  return pendingSpatialRouteTarget;
+export function getPendingSpatialNavigationTarget(): SpatialNavigationTarget | null {
+  return pendingSpatialNavigationTarget;
 }
 
 /**

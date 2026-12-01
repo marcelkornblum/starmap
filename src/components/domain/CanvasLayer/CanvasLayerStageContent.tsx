@@ -5,6 +5,7 @@ import { useIsomorphicLayoutEffect } from '../../../hooks/useIsomorphicLayoutEff
 import { preloadTargetScaleEntry } from '../../../services/navigation/scalePreloader';
 import { prefersReducedMotion } from '../../../utils/reducedMotion';
 import type { SpatialScale } from '../../../utils/referenceFrameOrientation';
+import type { SpatialWorkspace } from '../../../utils/spatialRoute';
 import { useOptionalSpatialEntityStoreApi } from '../../canvas/entity/SpatialEntityContext';
 import { ORBIT_CONTROLS_PRIORITY } from '../../canvas/engineConfig';
 import { TargetReferencePlanePreview } from '../../canvas/instrument/TargetReferencePlanePreview';
@@ -47,11 +48,9 @@ export const CrossScaleStageHost: React.FC<CrossScaleStageHostProps> = React.mem
   const { clearPendingReadySwap, flushPendingReadySwap, scheduleReadySwap } =
     useCrossScaleReadySwap();
 
-  const { router, requestedScope, requestedTargetId } = useRequestedSpatialTarget(
-    props.scope,
-    props.targetId,
-    props.isSpatialSceneMounted,
-  );
+  const { router, requestedScope, requestedTargetId, requestedWorkspace } =
+    useRequestedSpatialTarget(props.scope, props.targetId, props.isSpatialSceneMounted);
+  const committedWorkspaceRef = useRef<SpatialWorkspace>(requestedWorkspace);
   const camera = useThree((s) => s.camera);
   const rawControls = useThree((s) => s.controls);
   const invalidate = useThree((s) => s.invalidate);
@@ -117,6 +116,7 @@ export const CrossScaleStageHost: React.FC<CrossScaleStageHostProps> = React.mem
   useEffect(() => {
     const baseProps = latestMirroredPropsRef.current;
     const commitProps = (nextProps: CrossScaleStageHostProps) => {
+      committedWorkspaceRef.current = requestedWorkspace;
       latestMirroredPropsRef.current = nextProps;
       setCommittedProps(nextProps);
     };
@@ -145,16 +145,21 @@ export const CrossScaleStageHost: React.FC<CrossScaleStageHostProps> = React.mem
       );
 
     if (isUnmountedBoundary) {
+      committedWorkspaceRef.current = requestedWorkspace;
+      const nextProps = props.isSpatialSceneMounted
+        ? (doPropsMatchRequested ? props : resolveFinalProps())
+        : props;
       if (isDepartingRef.current) {
         abortPendingDeparture();
-        commitProps(props);
+        commitProps(nextProps);
       } else if (committedProps.isSpatialSceneMounted !== props.isSpatialSceneMounted) {
-        commitProps(props);
+        commitProps(nextProps);
       }
       return;
     }
 
     if (isSameAsCommitted) {
+      committedWorkspaceRef.current = requestedWorkspace;
       if (isDepartingRef.current) {
         abortPendingDeparture();
         if (doPropsMatchRequested) commitProps(props);
@@ -162,7 +167,10 @@ export const CrossScaleStageHost: React.FC<CrossScaleStageHostProps> = React.mem
       return;
     }
 
+    const isWorkspaceSwitch = committedWorkspaceRef.current !== requestedWorkspace;
+
     if (
+      !isWorkspaceSwitch &&
       isDepartingRef.current &&
       inFlightTargetRef.current &&
       isMatchingSceneTarget(
@@ -181,7 +189,7 @@ export const CrossScaleStageHost: React.FC<CrossScaleStageHostProps> = React.mem
 
     const preloadPromise = preloadTargetScaleEntry(requestedScope, requestedTargetId);
 
-    if (prefersReducedMotion()) {
+    if (isWorkspaceSwitch || prefersReducedMotion()) {
       const nextProps = resolveFinalProps();
       if (isDepartingRef.current) abortPendingDeparture();
       else resetAllCrossScaleVisualState();
@@ -268,7 +276,7 @@ export const CrossScaleStageHost: React.FC<CrossScaleStageHostProps> = React.mem
       },
     });
   }, [
-    props, committedProps, router, requestedScope, requestedTargetId,
+    props, committedProps, router, requestedScope, requestedTargetId, requestedWorkspace,
     doPropsMatchRequested, isUnmountedBoundary, isSameAsCommitted,
     camera, rawControls, invalidate, get, outerStore, transitionToPose,
     cancelTransition, clearPendingReadySwap, flushPendingReadySwap, scheduleReadySwap,

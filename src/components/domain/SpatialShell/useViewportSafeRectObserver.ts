@@ -1,13 +1,9 @@
 import { type RefObject, useEffect, useRef } from 'react';
 import { useUIStore } from '../../../stores/useUIStore';
-import { computeViewportSafeRect } from '../../../utils/viewportSafeRect';
+import type { ViewportSafeRect } from '../../../utils/viewportSafeRect';
 import {
-  type FloatingLeftEntry,
-  isElementVisible,
-  MOBILE_BREAKPOINT_PX,
-  resolveBodiesRegion,
-  resolveMobileDetentSheet,
-  toPanelRectLike,
+  getRemainingCanvasClickDeferMs,
+  measureSpatialShellSafeRect,
 } from './viewportSafeRectDomHelpers';
 
 const POST_FLIGHT_SETTLE_DELAY_MS = 180;
@@ -51,79 +47,67 @@ export function useViewportSafeRectObserver(
 
     let rafId: number | null = null;
     let settleTimerId: ReturnType<typeof setTimeout> | null = null;
+    let clickDeferTimerId: ReturnType<typeof setTimeout> | null = null;
+    let pendingClickSafeRect: ViewportSafeRect | null = null;
     let deferredUntilSettle = false;
 
-    const measure = () => {
-      const shellRect = shellEl.getBoundingClientRect();
-      const viewportWidth =
-        shellRect.width > 0
-          ? shellRect.width
-          : typeof window !== 'undefined'
-            ? window.innerWidth
-            : 0;
-      const viewportHeight =
-        shellRect.height > 0
-          ? shellRect.height
-          : typeof window !== 'undefined'
-            ? window.innerHeight
-            : 0;
-
-      const topBarEl = topBarRef.current;
-      const discoverEl = discoverRegionRef?.current ?? null;
-      const floatingLeftEl = floatingLeftRef.current;
-      const bodiesEl = bodiesRegionRef.current;
-      const controlsEl = controlsRegionRef?.current ?? null;
-
-      const topBar =
-        topBarEl && isElementVisible(topBarEl)
-          ? toPanelRectLike(topBarEl.getBoundingClientRect())
-          : null;
-
-      const floatingLeftEntries: FloatingLeftEntry[] = floatingLeftEl
-        ? Array.from(floatingLeftEl.children).map((element) => ({
-            rect: toPanelRectLike(element.getBoundingClientRect()),
-            element,
-          }))
-        : [];
-      const floatingLeftItems = floatingLeftEntries.map((entry) => entry.rect);
-      if (
-        discoverEl &&
-        viewportWidth >= MOBILE_BREAKPOINT_PX &&
-        isElementVisible(discoverEl)
-      ) {
-        const discoverRect = toPanelRectLike(discoverEl.getBoundingClientRect());
-        if (discoverRect.width > 0 && discoverRect.height > 0) {
-          floatingLeftItems.push(discoverRect);
-        }
+    const clearClickDeferTimer = () => {
+      if (clickDeferTimerId !== null) {
+        clearTimeout(clickDeferTimerId);
+        clickDeferTimerId = null;
       }
+      pendingClickSafeRect = null;
+    };
 
-      const detailsDetent = useUIStore.getState().detailsDetent;
-      const mobileDetentSheet = resolveMobileDetentSheet(
-        floatingLeftEntries,
-        viewportWidth,
-        detailsDetent,
+    const scheduleClickDeferFlush = (delayMs: number) => {
+      if (clickDeferTimerId !== null) {
+        clearTimeout(clickDeferTimerId);
+      }
+      clickDeferTimerId = setTimeout(() => {
+        clickDeferTimerId = null;
+        const nextRect = pendingClickSafeRect;
+        if (!nextRect) return;
+        const remaining = getRemainingCanvasClickDeferMs(
+          useUIStore.getState().lastCanvasEntityClickAt,
+        );
+        if (remaining > 0) {
+          scheduleClickDeferFlush(remaining);
+          return;
+        }
+        pendingClickSafeRect = null;
+        if (useUIStore.getState().isCameraTransitioning) {
+          deferredUntilSettle = true;
+          return;
+        }
+        useUIStore.getState().setViewportSafeRect(nextRect);
+      }, delayMs);
+    };
+
+    const publishSafeRect = (safeRect: ViewportSafeRect) => {
+      const remainingMs = getRemainingCanvasClickDeferMs(
+        useUIStore.getState().lastCanvasEntityClickAt,
       );
+      if (remainingMs <= 0) {
+        clearClickDeferTimer();
+        useUIStore.getState().setViewportSafeRect(safeRect);
+        return;
+      }
+      pendingClickSafeRect = safeRect;
+      scheduleClickDeferFlush(remainingMs);
+    };
 
-      const bodiesRegion = resolveBodiesRegion(
-        bodiesEl,
-        isBodiesDrawerOpenRef.current,
-        viewportWidth,
-      );
-
-      const controlsRegion =
-        controlsEl && isElementVisible(controlsEl)
-          ? toPanelRectLike(controlsEl.getBoundingClientRect())
-          : null;
-
-      const safeRect = computeViewportSafeRect(viewportWidth, viewportHeight, {
-        topBar,
-        floatingLeftItems,
-        bodiesRegion,
-        controlsRegion,
-        mobileDetentSheet,
+    const measure = () => {
+      const safeRect = measureSpatialShellSafeRect({
+        shellEl,
+        topBarEl: topBarRef.current,
+        discoverEl: discoverRegionRef?.current ?? null,
+        floatingLeftEl: floatingLeftRef.current,
+        bodiesEl: bodiesRegionRef.current,
+        controlsEl: controlsRegionRef?.current ?? null,
+        isBodiesDrawerOpen: isBodiesDrawerOpenRef.current,
+        detailsDetent: useUIStore.getState().detailsDetent,
       });
-
-      useUIStore.getState().setViewportSafeRect(safeRect);
+      publishSafeRect(safeRect);
     };
 
     const scheduleMeasure = () => {
@@ -189,10 +173,23 @@ export function useViewportSafeRectObserver(
 
     let prevDetailsDetent = useUIStore.getState().detailsDetent;
     let prevInFlight = useUIStore.getState().isCameraTransitioning;
+    let prevClickAt = useUIStore.getState().lastCanvasEntityClickAt;
     const unsubscribeDetent = useUIStore.subscribe((state) => {
       if (state.detailsDetent !== prevDetailsDetent) {
         prevDetailsDetent = state.detailsDetent;
         scheduleMeasure();
+      }
+      if (state.lastCanvasEntityClickAt !== prevClickAt) {
+        const wasPending = prevClickAt !== null;
+        prevClickAt = state.lastCanvasEntityClickAt;
+        if (wasPending && state.lastCanvasEntityClickAt === null) {
+          const hadPendingClickDefer =
+            clickDeferTimerId !== null || pendingClickSafeRect !== null;
+          clearClickDeferTimer();
+          if (hadPendingClickDefer) {
+            scheduleMeasure();
+          }
+        }
       }
       if (prevInFlight && !state.isCameraTransitioning) {
         prevInFlight = false;
@@ -242,6 +239,7 @@ export function useViewportSafeRectObserver(
       if (settleTimerId !== null) {
         clearTimeout(settleTimerId);
       }
+      clearClickDeferTimer();
       unsubscribeDetent();
       shellEl.removeEventListener('transitionend', handleTransitionEnd);
       resizeObserver?.disconnect();

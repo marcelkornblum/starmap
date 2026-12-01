@@ -13,7 +13,8 @@ export const occlusionCyclicTargetResolver: CyclicTargetResolver = (id) =>
 /**
  * Single-click activation (§2.2).
  * Focuses the entity (cyan reticle, cyan datum footprint, drop stalk).
- * Re-clicking an already-focused entity deselects to null, or cycles to next overlapping entity.
+ * Re-clicking an already-focused entity advances cyclic selection to the next
+ * overlapping entity, or retains focus on the entity when isolated.
  */
 export function activateEntity(
   store: SpatialEntityStore,
@@ -23,9 +24,7 @@ export function activateEntity(
   const { focusedId, setFocused } = store.getState();
   if (focusedId === id) {
     const next = resolveCyclicTarget(id);
-    if (next === id || next === null) {
-      setFocused(null);
-    } else {
+    if (next !== id && next !== null) {
       setFocused(next);
     }
   } else {

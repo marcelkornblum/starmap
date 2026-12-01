@@ -1,10 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
-  getPendingSpatialRouteTarget,
+  getPendingSpatialNavigationTarget,
   isDiscoverPathname,
   isSpatialRoutePathname,
   normalizeRoutePathname,
+  parseSpatialNavigationTarget,
   parseSpatialRouteTarget,
+  parseSpatialWorkspace,
   setPendingSpatialNavigationHref,
   subscribePendingSpatialRoute,
 } from './spatialRoute';
@@ -182,44 +184,126 @@ describe('pending spatial navigation intent', () => {
     const listener = vi.fn();
     const unsubscribe = subscribePendingSpatialRoute(listener);
 
-    expect(getPendingSpatialRouteTarget()).toBeNull();
+    expect(getPendingSpatialNavigationTarget()).toBeNull();
 
     setPendingSpatialNavigationHref('/system/alpha-centauri?focus=proxima');
-    expect(getPendingSpatialRouteTarget()).toEqual({
+    expect(getPendingSpatialNavigationTarget()).toEqual({
       scope: 'system',
       targetId: 'alpha-centauri',
+      workspace: 'map',
     });
     expect(listener).toHaveBeenCalledTimes(1);
 
     setPendingSpatialNavigationHref('/planet/earth');
-    expect(getPendingSpatialRouteTarget()).toEqual({
+    expect(getPendingSpatialNavigationTarget()).toEqual({
       scope: 'planet',
       targetId: 'earth',
+      workspace: 'map',
     });
     expect(listener).toHaveBeenCalledTimes(2);
 
     // Non-spatial route clears pending spatial target
     setPendingSpatialNavigationHref('/guide');
-    expect(getPendingSpatialRouteTarget()).toBeNull();
+    expect(getPendingSpatialNavigationTarget()).toBeNull();
     expect(listener).toHaveBeenCalledTimes(3);
 
     setPendingSpatialNavigationHref('/neighbourhood');
-    expect(getPendingSpatialRouteTarget()).toEqual({ scope: 'neighbourhood' });
+    expect(getPendingSpatialNavigationTarget()).toEqual({
+      scope: 'neighbourhood',
+      workspace: 'map',
+    });
     expect(listener).toHaveBeenCalledTimes(4);
 
     setPendingSpatialNavigationHref('/discover/system/tau-ceti?layer=project-hail-mary');
-    expect(getPendingSpatialRouteTarget()).toEqual({
+    expect(getPendingSpatialNavigationTarget()).toEqual({
       scope: 'system',
       targetId: 'tau-ceti',
+      workspace: 'discover',
     });
     expect(listener).toHaveBeenCalledTimes(5);
 
     setPendingSpatialNavigationHref(null);
-    expect(getPendingSpatialRouteTarget()).toBeNull();
+    expect(getPendingSpatialNavigationTarget()).toBeNull();
     expect(listener).toHaveBeenCalledTimes(6);
 
     unsubscribe();
     setPendingSpatialNavigationHref('/system/sol');
     expect(listener).toHaveBeenCalledTimes(6);
+  });
+
+  it('tracks workspace on pending navigation targets and notifies when workspace changes on identical scope', () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribePendingSpatialRoute(listener);
+
+    setPendingSpatialNavigationHref('/neighbourhood');
+    expect(getPendingSpatialNavigationTarget()).toEqual({
+      scope: 'neighbourhood',
+      workspace: 'map',
+    });
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    // Same scope & targetId, different workspace -> must update & notify
+    setPendingSpatialNavigationHref('/discover');
+    expect(getPendingSpatialNavigationTarget()).toEqual({
+      scope: 'neighbourhood',
+      workspace: 'discover',
+    });
+    expect(listener).toHaveBeenCalledTimes(2);
+
+    setPendingSpatialNavigationHref('/discover/system/tau-ceti');
+    expect(getPendingSpatialNavigationTarget()).toEqual({
+      scope: 'system',
+      targetId: 'tau-ceti',
+      workspace: 'discover',
+    });
+    expect(listener).toHaveBeenCalledTimes(3);
+
+    unsubscribe();
+  });
+});
+
+describe('parseSpatialWorkspace and parseSpatialNavigationTarget', () => {
+  it('resolves workspace as discover or map via isDiscoverPathname', () => {
+    expect(parseSpatialWorkspace('/discover')).toBe('discover');
+    expect(parseSpatialWorkspace('/discover/system/tau-ceti')).toBe('discover');
+    expect(parseSpatialWorkspace('/discover/planet/earth?focus=moon')).toBe('discover');
+    expect(parseSpatialWorkspace('/')).toBe('map');
+    expect(parseSpatialWorkspace('/neighbourhood')).toBe('map');
+    expect(parseSpatialWorkspace('/system/sol')).toBe('map');
+    expect(parseSpatialWorkspace('/planet/earth')).toBe('map');
+    expect(parseSpatialWorkspace('/guide')).toBe('map');
+  });
+
+  it('parses navigation targets with owning workspace and returns null for non-spatial paths', () => {
+    expect(parseSpatialNavigationTarget('/')).toEqual({
+      scope: 'neighbourhood',
+      workspace: 'map',
+    });
+    expect(parseSpatialNavigationTarget('/system/sol')).toEqual({
+      scope: 'system',
+      targetId: 'sol',
+      workspace: 'map',
+    });
+    expect(parseSpatialNavigationTarget('/planet/earth')).toEqual({
+      scope: 'planet',
+      targetId: 'earth',
+      workspace: 'map',
+    });
+    expect(parseSpatialNavigationTarget('/discover')).toEqual({
+      scope: 'neighbourhood',
+      workspace: 'discover',
+    });
+    expect(parseSpatialNavigationTarget('/discover/system/tau-ceti')).toEqual({
+      scope: 'system',
+      targetId: 'tau-ceti',
+      workspace: 'discover',
+    });
+    expect(parseSpatialNavigationTarget('/discover/planet/earth')).toEqual({
+      scope: 'planet',
+      targetId: 'earth',
+      workspace: 'discover',
+    });
+    expect(parseSpatialNavigationTarget('/guide')).toBeNull();
+    expect(parseSpatialNavigationTarget('/discover/foo')).toBeNull();
   });
 });

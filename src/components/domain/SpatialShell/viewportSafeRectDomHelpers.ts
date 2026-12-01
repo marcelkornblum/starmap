@@ -1,8 +1,19 @@
-import { type PanelRectLike } from '../../../utils/viewportSafeRect';
+import { computeViewportSafeRect, type PanelRectLike, type ViewportSafeRect } from '../../../utils/viewportSafeRect';
 import { DESKTOP_DOCK_BREAKPOINT_PX } from './spatialShellHelpers';
 
 export const MOBILE_BREAKPOINT_PX = 768;
+export const CANVAS_CLICK_SAFE_RECT_DEFER_MS = 250;
 const FULL_WIDTH_SHEET_RATIO = 0.65;
+
+export function getRemainingCanvasClickDeferMs(
+  lastClickAt: number | null,
+  nowMs: number = typeof performance !== 'undefined' ? performance.now() : Date.now(),
+): number {
+  if (lastClickAt === null) return 0;
+  const elapsedMs = Math.max(0, nowMs - lastClickAt);
+  if (elapsedMs >= CANVAS_CLICK_SAFE_RECT_DEFER_MS) return 0;
+  return CANVAS_CLICK_SAFE_RECT_DEFER_MS - elapsedMs;
+}
 
 export function toPanelRectLike(rect: DOMRect): PanelRectLike {
   const { top, right, bottom, left, width, height } = rect;
@@ -82,4 +93,76 @@ export function resolveMobileDetentSheet(
     beyondPartial,
     ...(partialHeightPx !== undefined ? { partialHeightPx } : {}),
   };
+}
+
+export interface SpatialShellDomSnapshot {
+  readonly shellEl: HTMLElement;
+  readonly topBarEl: HTMLElement | null;
+  readonly discoverEl: HTMLElement | null;
+  readonly floatingLeftEl: HTMLElement | null;
+  readonly bodiesEl: HTMLElement | null;
+  readonly controlsEl: HTMLElement | null;
+  readonly isBodiesDrawerOpen: boolean;
+  readonly detailsDetent: string;
+}
+
+export function measureSpatialShellSafeRect({
+  shellEl,
+  topBarEl,
+  discoverEl,
+  floatingLeftEl,
+  bodiesEl,
+  controlsEl,
+  isBodiesDrawerOpen,
+  detailsDetent,
+}: SpatialShellDomSnapshot): ViewportSafeRect {
+  const shellRect = shellEl.getBoundingClientRect();
+  const viewportWidth =
+    shellRect.width > 0
+      ? shellRect.width
+      : typeof window !== 'undefined'
+        ? window.innerWidth
+        : 0;
+  const viewportHeight =
+    shellRect.height > 0
+      ? shellRect.height
+      : typeof window !== 'undefined'
+        ? window.innerHeight
+        : 0;
+
+  const topBar =
+    topBarEl && isElementVisible(topBarEl) ? toPanelRectLike(topBarEl.getBoundingClientRect()) : null;
+
+  const floatingLeftEntries: FloatingLeftEntry[] = floatingLeftEl
+    ? Array.from(floatingLeftEl.children).map((element) => ({
+        rect: toPanelRectLike(element.getBoundingClientRect()),
+        element,
+      }))
+    : [];
+  const floatingLeftItems = floatingLeftEntries.map((entry) => entry.rect);
+  if (discoverEl && viewportWidth >= MOBILE_BREAKPOINT_PX && isElementVisible(discoverEl)) {
+    const discoverRect = toPanelRectLike(discoverEl.getBoundingClientRect());
+    if (discoverRect.width > 0 && discoverRect.height > 0) {
+      floatingLeftItems.push(discoverRect);
+    }
+  }
+
+  const mobileDetentSheet = resolveMobileDetentSheet(
+    floatingLeftEntries,
+    viewportWidth,
+    detailsDetent,
+  );
+  const bodiesRegion = resolveBodiesRegion(bodiesEl, isBodiesDrawerOpen, viewportWidth);
+  const controlsRegion =
+    controlsEl && isElementVisible(controlsEl)
+      ? toPanelRectLike(controlsEl.getBoundingClientRect())
+      : null;
+
+  return computeViewportSafeRect(viewportWidth, viewportHeight, {
+    topBar,
+    floatingLeftItems,
+    bodiesRegion,
+    controlsRegion,
+    mobileDetentSheet,
+  });
 }

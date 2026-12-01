@@ -694,4 +694,67 @@ describe('BodyMarker Component & Interaction (AUD-115, AUD-116)', () => {
 
     await renderer.unmount();
   });
+
+  it('suppresses synthetic onClick on rapid second pointerUp within double-click window and fires onClick again after window or outside tap slop', async () => {
+    let now = 10_000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const handleClick = vi.fn();
+    const handleDoubleClick = vi.fn();
+
+    const renderer = await ReactThreeTest.create(
+      <SpatialEntityProvider>
+        <SpatialFrameProvider frame={GALACTIC_FRAME}>
+          <BodyMarker
+            id="sirius"
+            position={[0, 0, 0]}
+            onClick={handleClick}
+            onDoubleClick={handleDoubleClick}
+          />
+        </SpatialFrameProvider>
+      </SpatialEntityProvider>,
+    );
+
+    const hitarea = renderer.scene.find((node) => node.props.name === 'celestial-hitarea');
+
+    // Click 1 at t = 10_000 -> triggers onClick
+    await renderer.fireEvent(hitarea, 'pointerDown', { clientX: 100, clientY: 100, stopPropagation: vi.fn() });
+    await renderer.fireEvent(hitarea, 'pointerUp', { clientX: 101, clientY: 100, stopPropagation: vi.fn() });
+    expect(handleClick).toHaveBeenCalledTimes(1);
+
+    // Click 2 at t = 10_150 (within 350ms and within tap slop) -> suppresses synthetic onClick
+    now += 150;
+    await renderer.fireEvent(hitarea, 'pointerDown', { clientX: 102, clientY: 101, stopPropagation: vi.fn() });
+    await renderer.fireEvent(hitarea, 'pointerUp', { clientX: 102, clientY: 101, stopPropagation: vi.fn() });
+    expect(handleClick).toHaveBeenCalledTimes(1);
+
+    // Native doubleClick still invokes onDoubleClick cleanly
+    await renderer.fireEvent(hitarea, 'doubleClick', { stopPropagation: vi.fn() });
+    expect(handleDoubleClick).toHaveBeenCalledTimes(1);
+    expect(handleDoubleClick).toHaveBeenCalledWith('sirius', expect.anything());
+
+    // Subsequent click after double-click (at t = 10_600) triggers onClick normally
+    now += 450;
+    await renderer.fireEvent(hitarea, 'pointerDown', { clientX: 102, clientY: 101, stopPropagation: vi.fn() });
+    await renderer.fireEvent(hitarea, 'pointerUp', { clientX: 102, clientY: 101, stopPropagation: vi.fn() });
+    expect(handleClick).toHaveBeenCalledTimes(2);
+
+    // Rapid click at a different screen coordinate (> 8px mouse tap slop from previous click) is not suppressed
+    now += 100;
+    await renderer.fireEvent(hitarea, 'pointerDown', { clientX: 120, clientY: 101, stopPropagation: vi.fn() });
+    await renderer.fireEvent(hitarea, 'pointerUp', { clientX: 120, clientY: 101, stopPropagation: vi.fn() });
+    expect(handleClick).toHaveBeenCalledTimes(3);
+
+    // Native detail >= 2 suppresses onClick regardless of elapsed time
+    now += 1000;
+    await renderer.fireEvent(hitarea, 'pointerDown', { clientX: 120, clientY: 101, stopPropagation: vi.fn() });
+    await renderer.fireEvent(hitarea, 'pointerUp', {
+      clientX: 120,
+      clientY: 101,
+      nativeEvent: { detail: 2 },
+      stopPropagation: vi.fn(),
+    });
+    expect(handleClick).toHaveBeenCalledTimes(3);
+
+    await renderer.unmount();
+  });
 });

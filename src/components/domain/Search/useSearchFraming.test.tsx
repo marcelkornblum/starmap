@@ -12,7 +12,7 @@ import { useUIStore } from '../../../stores/useUIStore';
 import type { AppRouterAdapter } from '../../../hooks/useSpaLocation';
 import { searchCatalog } from './searchHelpers';
 import {
-  getPendingSpatialRouteTarget,
+  getPendingSpatialNavigationTarget,
   setPendingSpatialNavigationHref,
 } from '../../../utils/spatialRoute';
 import { appendSearchParamsToHref } from './searchFramingHelpers';
@@ -994,7 +994,10 @@ describe('useSearchFraming', () => {
       target: [5, -2, 3],
       distance: 42,
     });
-    expect(getPendingSpatialRouteTarget()).toEqual({ scope: 'neighbourhood' });
+    expect(getPendingSpatialNavigationTarget()).toEqual({
+      scope: 'neighbourhood',
+      workspace: 'map',
+    });
     expect(solNavigate).toHaveBeenCalledWith({ href: '/neighbourhood' });
 
     act(() => {
@@ -1149,14 +1152,18 @@ describe('useSearchFraming', () => {
       vi.advanceTimersByTime(SEARCH_FRAMING_SETTLE_MS);
     });
 
-    expect(getPendingSpatialRouteTarget()).toEqual({ scope: 'system', targetId: 'sol' });
+    expect(getPendingSpatialNavigationTarget()).toEqual({
+      scope: 'system',
+      targetId: 'sol',
+      workspace: 'map',
+    });
 
     await act(async () => {
       await Promise.resolve();
       await Promise.resolve();
     });
 
-    expect(getPendingSpatialRouteTarget()).toBeNull();
+    expect(getPendingSpatialNavigationTarget()).toBeNull();
   });
 
   it('clamps search framing distance using computeCeilingMaxCameraDistancePc hardware budget without dense-volume choke', () => {
