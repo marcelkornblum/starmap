@@ -1,0 +1,12 @@
+{
+  "id": "neighbourhood-route_20261201",
+  "type": "feature",
+  "status": "in_progress",
+  "created_at": "2026-12-01T09:05:00Z",
+  "updated_at": "2026-12-01T09:05:00Z",
+  "initiative": null,
+  "phase": 1,
+  "depends_on": [
+    "discover-route_20261130"
+  ]
+}
