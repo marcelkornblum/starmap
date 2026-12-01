@@ -1,9 +1,20 @@
 import { toUrlSlug } from '../../utils/datasetLayerSlugs';
-import { parseCenterCoordinatesString } from '../../utils/url';
+import {
+  filterSelectParamValue,
+  parseCenterCoordinatesString,
+  serializeStarmapSearchParams,
+} from '../../utils/url';
 import type { SceneCameraUrlState } from './detailsNavigationTypes';
 
-const CENTER_HREF_PRESERVED_PARAMS = new Set(['layer', 'select', 'route', 'q']);
+const CENTER_HREF_PRESERVED_PARAMS = new Set(['select', 'route', 'q']);
 const CONTEXT_PRESERVED_PARAMS = ['q', 'searchCategory', 'select', 'layer', 'route'] as const;
+
+/**
+ * Filters out `layer:*` tokens from a comma-separated `?select=` parameter value,
+ * returning the remaining tokens joined by commas or `null` when none remain.
+ */
+export const filterNonLayerSelectValue = (rawSelect: string): string | null =>
+  filterSelectParamValue(rawSelect, (token) => !token.startsWith('layer:'));
 
 export const buildPreservedContextSearch = (searchParams: URLSearchParams): string => {
   const out = new URLSearchParams();
@@ -14,7 +25,7 @@ export const buildPreservedContextSearch = (searchParams: URLSearchParams): stri
       }
     }
   }
-  const qs = out.toString();
+  const qs = serializeStarmapSearchParams(out);
   return qs ? `?${qs}` : '';
 };
 
@@ -48,14 +59,22 @@ export const buildCenterEntityHref = (
     if (cleanSearch) {
       const inParams = new URLSearchParams(cleanSearch);
       for (const [key, val] of inParams.entries()) {
-        if (CENTER_HREF_PRESERVED_PARAMS.has(key) && val.length > 0) {
+        if (!CENTER_HREF_PRESERVED_PARAMS.has(key) || val.length === 0) {
+          continue;
+        }
+        if (key === 'select') {
+          const filtered = filterNonLayerSelectValue(val);
+          if (filtered !== null) {
+            outParams.append(key, filtered);
+          }
+        } else {
           outParams.append(key, val);
         }
       }
     }
   }
 
-  const qs = outParams.toString().replace(/%3A/gi, ':').replace(/%2C/gi, ',');
+  const qs = serializeStarmapSearchParams(outParams);
   return `${basePath}?${qs}`;
 };
 

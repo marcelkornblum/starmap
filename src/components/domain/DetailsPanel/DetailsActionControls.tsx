@@ -144,6 +144,7 @@ export const DetailsActionControls = memo(function DetailsActionControls({
         href={directionsHref}
         size="sm"
         variant="default"
+        disabled
         data-testid="details-button-directions"
       >
         Directions

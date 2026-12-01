@@ -267,4 +267,24 @@ describe('useResolvedPlanetDetails', () => {
     expect(hookResult.result.current.systemContextDetails).toBe(initialContextDetails);
     expect(hookResult.result.current.focusedDetails).toBe(initialFocusedDetails);
   });
+
+  it('resolves urlPlanetSlug from /discover/planet/<slug> pathname fallback when planetId prop is omitted', async () => {
+    const store = createSpatialEntityStore();
+    let hookResult!: ReturnType<typeof renderHook<ReturnType<typeof useResolvedPlanetDetails>, unknown>>;
+    await act(async () => {
+      hookResult = renderHook(
+        () =>
+          useResolvedPlanetDetails({
+            initialCorpus: corpus,
+            locationPathname: '/discover/planet/earth',
+            locationSearch: '?focus=moon',
+          }),
+        { wrapper: createWrapper(store) },
+      );
+    });
+
+    expect(hookResult.result.current.urlPlanetSlug).toBe('earth');
+    expect(hookResult.result.current.focusedDetails).toBeTruthy();
+    expect(Array.isArray(hookResult.result.current.loadedLayers)).toBe(true);
+  });
 });

@@ -6,8 +6,8 @@ import storyStyles from '../domainStories.module.css';
 const fictionalWithSubtitle: FocusedCanonAnnotation = {
   layerId: 'layer-project-hail-mary',
   layerTitle: 'Project Hail Mary',
-  layerHref: '/galaxy?select=layer:project-hail-mary&layer=project-hail-mary',
-  href: '/system/40-eridani?select=layer:project-hail-mary&layer=project-hail-mary:erid',
+  layerHref: '/discover?select=layer:project-hail-mary&layer=project-hail-mary',
+  href: '/discover/system/40-eridani?select=layer:project-hail-mary&layer=project-hail-mary:erid',
   kind: 'fictional-canon',
   targetId: 'erid',
   targetType: 'planet',
@@ -19,8 +19,8 @@ const fictionalWithSubtitle: FocusedCanonAnnotation = {
 const scientificOverlay: FocusedCanonAnnotation = {
   layerId: 'overlay-recent-discoveries',
   layerTitle: 'Recent Discoveries',
-  layerHref: '/galaxy?select=layer:recent-discoveries&layer=recent-discoveries',
-  href: '/system/lhs-1140?focus=lhs-1140-b&select=layer:recent-discoveries&layer=recent-discoveries:lhs-1140-b',
+  layerHref: '/discover?select=layer:recent-discoveries&layer=recent-discoveries',
+  href: '/discover/system/lhs-1140?focus=lhs-1140-b&select=layer:recent-discoveries&layer=recent-discoveries:lhs-1140-b',
   kind: 'scientific-overlay',
   targetId: 'lhs-1140-b',
   targetType: 'planet',
@@ -32,8 +32,8 @@ const scientificOverlay: FocusedCanonAnnotation = {
 const simpleAnnotation: FocusedCanonAnnotation = {
   layerId: 'hard-scifi',
   layerTitle: 'Hard Sci-Fi Canon',
-  layerHref: '/galaxy?select=layer:hard-scifi&layer=hard-scifi',
-  href: '/galaxy?focus=tau-ceti&select=layer:hard-scifi&layer=hard-scifi:tau-ceti',
+  layerHref: '/discover?select=layer:hard-scifi&layer=hard-scifi',
+  href: '/discover?focus=tau-ceti&select=layer:hard-scifi&layer=hard-scifi:tau-ceti',
   kind: 'fictional-canon',
   targetId: 'tau-ceti',
   targetType: 'system',

@@ -22,17 +22,17 @@ flowchart TD
     end
 
     subgraph URLState["URL-Governed State"]
-        ActiveRoute["Route Path: /galaxy, /system/$id, /planet/$id, /guide/*"]
+        ActiveRoute["Route Path: /galaxy, /system/$id, /planet/$id, /discover, /discover/system/$id, /discover/planet/$id, /guide/*"]
         CenterParam["?center=<coords|id>"]
         SelectParam["?select=<id|layer:slug|route,...>"]
         FocusParam["?focus=<id>"]
         RouteParam["?route=<origin[:mode],wp1[:mode],...>"]
-        LayerParam["?layer=<id>"]
+        LayerParam["?layer=<slug[:itemSlug]>"]
         SearchParam["?q=<text>&searchCategory=<cat>"]
     end
 
     subgraph EphemeralStores["Ephemeral Zustand Stores (Non-URL State)"]
-        UIStore["useUIStore\nDetent states, drawer toggles"]
+        UIStore["useUIStore\nDetent states, drawer toggles, workspace memory"]
         CamStore["useCameraStore\nCamera mode, real-time focal pos, recentering triggers"]
         StageStore["useCanvasStageStore\nPersistent Canvas stage slots & callbacks"]
         SettingsStore["useSettingsStore\nLocal preferences, units"]
@@ -67,7 +67,7 @@ Starmap enforces a strictly orthogonal URL search query grammar governed by `DEC
 | `?select=` | Comma-separated tokens (`<id>`, `layer:<slug>`, `route`) | Controls 3D reticle highlighting and selection membership (`DEC-R014f/g/i`) | `?select=sol,layer:project-hail-mary,route` |
 | `?focus=` | String (`id`) | Pinned celestial focal target commanding primary reticle annotations and DetailsPanel | `?focus=tau-ceti` |
 | `?route=` | Comma-separated waypoints (`<stop>[:<mode>]`) | Ordered sequence of waypoints and optional per-leg transit mode (`DEC-R014h`) | `?route=sol:torchship-1g,tau-ceti` |
-| `?layer=` | String (`slug`) | Opens the `<LayerCard />` overlay only; never implicitly highlights 3D entities (`DEC-R014f`) | `?layer=project-hail-mary` |
+| `?layer=` | String (`slug[:itemSlug]`) | Mounts `<LayerCard />` in overview or item mode exclusively inside `/discover*` routes without implicitly selecting 3D entities (`DEC-R014f`) | `?layer=project-hail-mary` or `?layer=project-hail-mary:tau-ceti` |
 | `?q=` | String | Free-text search query string | `?q=trappist` |
 | `?searchCategory=` | String | Category filter for search queries (`all`, `stars`, `planets`, `structures`, `moons`, etc.) | `?searchCategory=planets` |
 
@@ -108,7 +108,7 @@ Malformed parameters, empty strings, and null characters are discarded, guarante
 State in Starmap is strictly partitioned into two categories: **URL-Governed State** and **Ephemeral In-Memory State**. Global stores must never duplicate or conflict with URL parameters.
 
 ### 4.1 URL-Governed State
-- Navigational routes (`/galaxy`, `/system/$systemId`, `/planet/$planetId`, `/guide/...`).
+- Navigational routes (`/galaxy`, `/system/$systemId`, `/planet/$planetId`, `/discover`, `/discover/system/$systemId`, `/discover/planet/$planetId`, `/guide/...`).
 - Active focal entity (`?focus=`) and focal barycentre (`?center=`).
 - Selected entity set (`?select=`).
 - Route planning waypoints and compound departure modes (`?route=`, e.g. `?route=sol:torchship-1g,tau-ceti`).
@@ -123,9 +123,9 @@ Ephemeral stores hold high-frequency, transient, or hardware-specific state that
    - Recenter animation triggers and glide interpolations.
    - Panning and orbit velocities.
 2. **`useUIStore` (`src/stores/useUIStore.ts`):**
-   - Mobile `DetentSheet` active levels (`peek`, `partial`, `full`).
-   - Filter drawer open/closed states.
-   - Contextual modal dialogs.
+   - Mobile `DetentSheet` active levels (`collapsed`, `peek`, `partial`, `full`) and primary panel priority.
+   - Drawer open/closed state (`activeDrawer`) and measured viewport safe rectangle (`viewportSafeRect`).
+   - Workspace return memory (`lastMapHref` and `lastDiscoverHref`), sanitised on workspace switches so Map search parameters (`?q=`, `?searchCategory=`, `select=search`) and Discover layer parameters (`?layer=`, `select=layer:*`) stay separated.
 3. **`useCanvasStageStore` (`src/stores/useCanvasStageStore.ts`):**
    - Active stage slot count and stage properties.
    - Imperative stage event callbacks (`onInspect`, `onSelect`, `onFocusChange`).

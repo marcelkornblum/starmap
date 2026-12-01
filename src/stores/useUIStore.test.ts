@@ -16,24 +16,34 @@ describe('useUIStore (Ephemeral)', () => {
     expect(state.activePrimaryPanel).toBe('details');
     expect(state.detailsDetent).toBe('peek');
     expect(state.activeDrawer).toBeNull();
-    expect(state.isLayerCardOpen).toBe(true);
-    expect(state.isDiscoverOpen).toBe(false);
+    expect('isLayerCardOpen' in state).toBe(false);
+    expect('setLayerCardOpen' in state).toBe(false);
+    expect('isDiscoverOpen' in state).toBe(false);
+    expect('setDiscoverOpen' in state).toBe(false);
+    expect('toggleDiscover' in state).toBe(false);
     expect(state.lastMapHref).toBe('/galaxy');
+    expect(state.lastDiscoverHref).toBe('/discover');
     expect(state.viewportSafeRect).toBeNull();
   });
 
-  it('manages Discover panel open state and lastMapHref', () => {
-    useUIStore.getState().toggleDiscover();
-    expect(useUIStore.getState().isDiscoverOpen).toBe(true);
-
-    useUIStore.getState().toggleDiscover();
-    expect(useUIStore.getState().isDiscoverOpen).toBe(false);
-
-    useUIStore.getState().setDiscoverOpen(true);
-    expect(useUIStore.getState().isDiscoverOpen).toBe(true);
-
+  it('manages lastMapHref and lastDiscoverHref', () => {
     useUIStore.getState().setLastMapHref('/system/sol?focus=earth');
     expect(useUIStore.getState().lastMapHref).toBe('/system/sol?focus=earth');
+
+    const listener = vi.fn();
+    const unsubscribe = useUIStore.subscribe(listener);
+
+    useUIStore.getState().setLastDiscoverHref('/discover/system/tau-ceti?focus=tau-ceti-e');
+    expect(useUIStore.getState().lastDiscoverHref).toBe(
+      '/discover/system/tau-ceti?focus=tau-ceti-e',
+    );
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    // Setting identical lastDiscoverHref must not notify subscribers
+    useUIStore.getState().setLastDiscoverHref('/discover/system/tau-ceti?focus=tau-ceti-e');
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    unsubscribe();
   });
 
   it('handles audio toggle and explicit setter', () => {
@@ -99,14 +109,6 @@ describe('useUIStore (Ephemeral)', () => {
     expect(useUIStore.getState().activeDrawer).toBeNull();
   });
 
-  it('manages layer card visibility', () => {
-    useUIStore.getState().setLayerCardOpen(false);
-    expect(useUIStore.getState().isLayerCardOpen).toBe(false);
-
-    useUIStore.getState().setLayerCardOpen(true);
-    expect(useUIStore.getState().isLayerCardOpen).toBe(true);
-  });
-
   it('updates viewportSafeRect and deduplicates sub-pixel updates', () => {
     const listener = vi.fn();
     const unsubscribe = useUIStore.subscribe(listener);
@@ -152,9 +154,8 @@ describe('useUIStore (Ephemeral)', () => {
     useUIStore.getState().setActivePrimaryPanel('directions');
     useUIStore.getState().setDetailsDetent('full');
     useUIStore.getState().setActiveDrawer('bodies');
-    useUIStore.getState().setLayerCardOpen(false);
-    useUIStore.getState().setDiscoverOpen(true);
     useUIStore.getState().setLastMapHref('/planet/earth');
+    useUIStore.getState().setLastDiscoverHref('/discover/planet/earth');
     useUIStore.getState().setViewportSafeRect({
       top: 0,
       right: 0,

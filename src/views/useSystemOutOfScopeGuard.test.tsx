@@ -244,4 +244,56 @@ describe('useSystemOutOfScopeGuard', () => {
     }
     expect(navigateSpy).not.toHaveBeenCalled();
   });
+
+  it('navigates to /discover/system/$systemId when stripping out-of-scope focus on /discover/system/sol', () => {
+    vi.mocked(useRouter).mockReturnValue({
+      navigate: navigateSpy,
+      state: { location: { pathname: '/discover/system/sol' } },
+    } as never);
+
+    renderHook(() =>
+      useSystemOutOfScopeGuard({
+        urlSystemSlug: 'sol',
+        activeCorpus: dummyCorpus,
+        urlFocusSlug: 'alpha-centauri',
+        isFocusInThisSystem: false,
+        targetSystemId: 'sol',
+      }),
+    );
+
+    expect(navigateSpy).toHaveBeenCalledTimes(1);
+    const navCall = navigateSpy.mock.calls[0][0];
+    expect(navCall.to).toBe('/discover/system/$systemId');
+    expect(navCall.params).toEqual({ systemId: 'sol' });
+    expect(navCall.replace).toBe(true);
+  });
+
+  it('reacts to pathname prop changes and prefers explicit pathname over router.state.location.pathname', () => {
+    vi.mocked(useRouter).mockReturnValue({
+      navigate: navigateSpy,
+      state: { location: { pathname: '/system/sol' } },
+    } as never);
+
+    const { rerender } = renderHook(
+      ({ pathname }: { pathname: string }) =>
+        useSystemOutOfScopeGuard({
+          urlSystemSlug: 'sol',
+          activeCorpus: dummyCorpus,
+          urlFocusSlug: 'alpha-centauri',
+          isFocusInThisSystem: false,
+          targetSystemId: 'sol',
+          pathname,
+        }),
+      { initialProps: { pathname: '/system/sol' } },
+    );
+
+    expect(navigateSpy).toHaveBeenCalledTimes(1);
+    expect(navigateSpy.mock.calls[0][0].to).toBe('/system/$systemId');
+
+    navigateSpy.mockClear();
+    rerender({ pathname: '/discover/system/sol' });
+
+    expect(navigateSpy).toHaveBeenCalledTimes(1);
+    expect(navigateSpy.mock.calls[0][0].to).toBe('/discover/system/$systemId');
+  });
 });

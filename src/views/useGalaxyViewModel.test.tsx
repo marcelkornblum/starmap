@@ -13,6 +13,7 @@ import { createSpatialEntityStore } from '../components/canvas/entity/SpatialEnt
 import { SpatialEntityStoreContext } from '../components/canvas/entity/SpatialEntityContext';
 import { useCameraStore } from '../stores/useCameraStore';
 import { useUIStore } from '../stores/useUIStore';
+import type { StarmapSearchParams } from '../hooks/useSpaLocation';
 import {
   clearSearchRepositoryCache,
   fetchSearchShard,
@@ -92,6 +93,7 @@ describe('useGalaxyViewModel', () => {
     expect(navigateSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         to: '/galaxy',
+        replace: true,
       }),
     );
   });
@@ -117,6 +119,7 @@ describe('useGalaxyViewModel', () => {
     expect(navigateSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         to: '/galaxy',
+        replace: true,
       }),
     );
   });
@@ -396,6 +399,67 @@ describe('useGalaxyViewModel', () => {
       clearDetailsRepositoryCache();
       clearDataManifestCache();
       warmupModule.resetSearchBackgroundWarmup();
+    });
+  });
+
+  it('exits /discover to /galaxy stripping layer context on entity click, and preserves /discover on empty-canvas tap', async () => {
+    vi.mocked(useRouter).mockReturnValue({
+      navigate: navigateSpy,
+      state: { location: { pathname: '/discover' } },
+    } as never);
+
+    const store = createSpatialEntityStore();
+    let hookResult!: ReturnType<typeof renderHook<ReturnType<typeof useGalaxyViewModel>, unknown>>;
+    await act(async () => {
+      hookResult = renderHook(
+        () =>
+          useGalaxyViewModel({
+            locationPathname: '/discover',
+            locationSearch: '?layer=project-hail-mary&select=layer:project-hail-mary',
+          }),
+        { wrapper: createWrapper(store) },
+      );
+    });
+
+    await act(async () => {
+      hookResult.result.current.handleFocusChange('sol');
+    });
+
+    expect(navigateSpy).toHaveBeenCalledTimes(1);
+    const focusCall = navigateSpy.mock.calls[0][0];
+    expect(focusCall.to).toBe('/galaxy');
+    expect(focusCall.replace).toBe(false);
+    const focusSearchUpdater = focusCall.search as (prev: StarmapSearchParams) => StarmapSearchParams;
+    expect(
+      focusSearchUpdater({
+        layer: 'project-hail-mary',
+        select: 'layer:project-hail-mary,sol',
+      }),
+    ).toEqual({
+      focus: 'sol',
+      select: 'sol',
+    });
+
+    navigateSpy.mockClear();
+
+    await act(async () => {
+      hookResult.result.current.handleFocusChange(null);
+    });
+
+    expect(navigateSpy).toHaveBeenCalledTimes(1);
+    const clearCall = navigateSpy.mock.calls[0][0];
+    expect(clearCall.to).toBe('/discover');
+    expect(clearCall.replace).toBe(true);
+    const clearSearchUpdater = clearCall.search as (prev: StarmapSearchParams) => StarmapSearchParams;
+    expect(
+      clearSearchUpdater({
+        focus: 'sol',
+        layer: 'project-hail-mary',
+        select: 'layer:project-hail-mary',
+      }),
+    ).toEqual({
+      layer: 'project-hail-mary',
+      select: 'layer:project-hail-mary',
     });
   });
 });

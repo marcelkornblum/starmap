@@ -8,11 +8,14 @@ import {
   buildMetricGuideHref,
   buildPlanetTypeGuideHref,
   buildStarTypeGuideHref,
+  filterSelectParamValue,
   hasExplicitFocusParam,
   parseCenterCoordinatesString,
   parseLayerQueryParam,
+  preserveStarmapSearchDelimiters,
   resolveAppHref,
   resolveDataUrl,
+  serializeStarmapSearchParams,
 } from './url';
 
 describe('url utils', () => {
@@ -143,6 +146,39 @@ describe('url utils', () => {
       expect(parseCenterCoordinatesString('1,NaN,3')).toBeUndefined();
       expect(parseCenterCoordinatesString('1,Infinity,3')).toBeUndefined();
       expect(parseCenterCoordinatesString('1,abc,3')).toBeUndefined();
+    });
+  });
+
+  describe('search parameter serialisation and select filtering', () => {
+    it('preserveStarmapSearchDelimiters restores literal colons and commas', () => {
+      expect(
+        preserveStarmapSearchDelimiters('select=layer%3Aproject-hail-mary%2Csol&layer=project-hail-mary%3Atau-ceti'),
+      ).toBe('select=layer:project-hail-mary,sol&layer=project-hail-mary:tau-ceti');
+      expect(preserveStarmapSearchDelimiters('focus=sol%3a1%2c2')).toBe('focus=sol:1,2');
+      expect(preserveStarmapSearchDelimiters('')).toBe('');
+    });
+
+    it('serializeStarmapSearchParams serialises URLSearchParams with literal colons and commas', () => {
+      const params = new URLSearchParams();
+      params.set('select', 'layer:project-hail-mary,sol');
+      params.set('layer', 'project-hail-mary:tau-ceti');
+      expect(serializeStarmapSearchParams(params)).toBe(
+        'select=layer:project-hail-mary,sol&layer=project-hail-mary:tau-ceti',
+      );
+      expect(serializeStarmapSearchParams(new URLSearchParams())).toBe('');
+    });
+
+    it('filterSelectParamValue trims tokens, drops empty tokens, applies predicate, and returns null if empty', () => {
+      expect(
+        filterSelectParamValue('layer:foo, sol , , tag:habitable', (token) => !token.startsWith('layer:')),
+      ).toBe('sol,tag:habitable');
+      expect(
+        filterSelectParamValue('layer:foo, layer:bar', (token) => !token.startsWith('layer:')),
+      ).toBeNull();
+      expect(filterSelectParamValue('   ', () => true)).toBeNull();
+      expect(
+        filterSelectParamValue('search, layer:foo, sol', (token) => token.toLowerCase() !== 'search'),
+      ).toBe('layer:foo,sol');
     });
   });
 });

@@ -15,11 +15,13 @@ import { buildSystemViewBreadcrumbs } from '../services/details/detailsBreadcrum
 import { extractUrlSceneCameraState } from '../services/details/detailsCamera';
 import { resolveSelectedSystemsFromUrlSelect } from '../services/search/searchUrlSelectionResolvers';
 import { toUrlSlug } from '../utils/datasetLayerSlugs';
+import { isDiscoverPathname } from '../utils/spatialRoute';
 import { useLayerIndex, useLoadedLayerManifests } from '../hooks/useLayerData';
 import { getCachedDetailRecord } from '../data/detailsRepository';
 import { useOptionalRouter, useSpaLocation, type StarmapSearchParams } from '../hooks/useSpaLocation';
 import { useCameraStore } from '../stores/useCameraStore';
 import { useUIStore } from '../stores/useUIStore';
+import { buildDiscoverClearFocusSearch, buildMapExitSearch } from './discoverViewHelpers';
 import { useResolvedSystemDetails, type UseResolvedSystemDetailsProps } from './useResolvedSystemDetails';
 import { useSystemOutOfScopeGuard } from './useSystemOutOfScopeGuard';
 import { useScaleCenterResolution } from './useColdLoadCenterId';
@@ -133,31 +135,26 @@ export function useSystemViewModel(props: UseResolvedSystemDetailsProps) {
       if (!router || typeof router.navigate !== 'function') {
         return;
       }
-      if (id) {
-        void Promise.resolve(
-          router.navigate({
-            to: '/system/$systemId',
-            params: { systemId: targetId },
-            search: (prev: StarmapSearchParams = {}) => ({ ...prev, focus: id }),
-            replace: true,
-          }),
-        ).catch(() => {});
-      } else {
-        void Promise.resolve(
-          router.navigate({
-            to: '/system/$systemId',
-            params: { systemId: targetId },
-            search: (prev: StarmapSearchParams = {}) => {
-              const next = { ...prev };
-              delete next.focus;
-              return next;
-            },
-            replace: true,
-          }),
-        ).catch(() => {});
-      }
+      const currentPathname = router.state?.location?.pathname ?? pathname;
+      const isDiscoverPath = isDiscoverPathname(currentPathname);
+      void Promise.resolve(
+        router.navigate({
+          to:
+            id !== null
+              ? '/system/$systemId'
+              : isDiscoverPath
+                ? '/discover/system/$systemId'
+                : '/system/$systemId',
+          params: { systemId: targetId },
+          search: (prev: StarmapSearchParams = {}) =>
+            id !== null
+              ? buildMapExitSearch(prev, id)
+              : buildDiscoverClearFocusSearch(prev),
+          replace: !(id !== null && isDiscoverPath),
+        }),
+      ).catch(() => {});
     },
-    [router, targetId],
+    [router, pathname, targetId],
   );
 
   const layerIndex = useLayerIndex();
@@ -206,6 +203,7 @@ export function useSystemViewModel(props: UseResolvedSystemDetailsProps) {
     center,
     targetSystemId,
     systemDetail,
+    pathname,
   });
 
   const [epochMs] = useState(() => Math.floor(Date.now() / 60_000) * 60_000);
@@ -257,11 +255,12 @@ export function useSystemViewModel(props: UseResolvedSystemDetailsProps) {
     return { routeStops: stops, activeJourney: journey };
   }, [route, search, activeCorpus, pathname]);
 
-  const layerParam = layer ?? searchParams.get('layer');
+  const isDiscover = isDiscoverPathname(pathname);
+  const layerParam = isDiscover ? (layer ?? searchParams.get('layer')) : null;
   const layerCardSearch = layerParam ? search : '';
   const activeLayerCard = useMemo(
     () =>
-      layerParam
+      isDiscover && layerParam
         ? resolveActiveLayerCard({
             layerParam,
             currentPathname: pathname,
@@ -270,7 +269,7 @@ export function useSystemViewModel(props: UseResolvedSystemDetailsProps) {
             layers: loadedLayers,
           })
         : null,
-    [layerParam, pathname, layerCardSearch, activeCorpus, loadedLayers],
+    [isDiscover, layerParam, pathname, layerCardSearch, activeCorpus, loadedLayers],
   );
 
   return {

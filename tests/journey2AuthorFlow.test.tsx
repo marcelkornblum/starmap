@@ -11,7 +11,7 @@ import { SpatialEntityProvider } from '../src/components/canvas/entity/SpatialEn
 import { createSpatialEntityStore } from '../src/components/canvas/entity/SpatialEntityStore';
 import { DetailsPanel } from '../src/components/domain/DetailsPanel';
 import { buildFocusedEntityDetails } from '../src/services/details/focusedEntityDetails';
-import { buildLayerGalaxyHref } from '../src/services/search/searchUrls';
+import { buildLayerDiscoverHref } from '../src/services/search/searchUrls';
 import { extractUrlLayerId } from '../src/services/search/searchUrlSelection';
 import { resolveSelectedSystemsFromLayer } from '../src/services/search/searchUrlSelectionResolvers';
 import { findCanonLayerById } from '../src/utils/datasetLayerSlugs';
@@ -30,11 +30,11 @@ describe('Journey 2: Author Flow - Fictional Canon Layers & Galaxy Annotations',
   beforeAll(seedAllLayerData);
   afterAll(resetLayerRuntime);
 
-  it('links each canon title in DetailsPanel to /galaxy?select=layer:<layerSlug>&layer=<layerSlug> and selects all annotated systems when GalaxyView loads', async () => {
-    expect(buildLayerGalaxyHref('canon-project-hail-mary')).toBe(
-      '/galaxy?select=layer:project-hail-mary&layer=project-hail-mary',
+  it('links each canon title in DetailsPanel to /discover?select=layer:<layerSlug>&layer=<layerSlug> and selects all annotated systems when GalaxyView loads', async () => {
+    expect(buildLayerDiscoverHref('canon-project-hail-mary')).toBe(
+      '/discover?select=layer:project-hail-mary&layer=project-hail-mary',
     );
-    expect(buildLayerGalaxyHref('   ')).toBe('/galaxy');
+    expect(buildLayerDiscoverHref('   ')).toBe('/discover');
     expect(findCanonLayerById('canon-project-hail-mary', LAYER_MANIFESTS)?.title).toBe(
       'Hail Mary',
     );
@@ -68,9 +68,9 @@ describe('Journey 2: Author Flow - Fictional Canon Layers & Galaxy Annotations',
     expect(container.querySelector('[data-testid="details-canon-item-title"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="details-canon-link"]')).not.toBeNull();
     expect(
-      container.querySelector('a[href="/galaxy?select=layer:project-hail-mary&layer=project-hail-mary"]'),
+      container.querySelector('a[href="/discover?select=layer:project-hail-mary&layer=project-hail-mary"]'),
     ).not.toBeNull();
-    expect(container.querySelector('a[href="/galaxy?select=layer:halo&layer=halo"]')).not.toBeNull();
+    expect(container.querySelector('a[href="/discover?select=layer:halo&layer=halo"]')).not.toBeNull();
     unmount();
 
     // resolveSelectedSystemsFromLayer resolves all annotated systems

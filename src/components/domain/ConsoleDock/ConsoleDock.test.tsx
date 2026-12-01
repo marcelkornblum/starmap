@@ -1,11 +1,20 @@
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { createEvent, fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { ConsoleDock } from './ConsoleDock';
 
+const mockSpaLinkClick = vi.fn();
+
+vi.mock('../../../hooks/spaNavigation', () => ({
+  useSpaLinkClick: () => mockSpaLinkClick,
+}));
+
 describe('<ConsoleDock />', () => {
+  beforeEach(() => {
+    mockSpaLinkClick.mockReset();
+  });
   it('renders primary navigation landmark inside Tier 2 Dock with Icon-wrapped Map, Discover, and Guide items', () => {
-    render(<ConsoleDock activeItem="map" onSelectDiscover={vi.fn()} />);
+    render(<ConsoleDock activeItem="map" />);
 
     const nav = screen.getByRole('navigation', { name: 'Primary navigation' });
     expect(nav).toHaveAttribute('data-testid', 'console-dock');
@@ -32,8 +41,8 @@ describe('<ConsoleDock />', () => {
     }
   });
 
-  it('uses default hrefs for Map and Guide and sets active state on activeItem="map"', () => {
-    render(<ConsoleDock activeItem="map" onSelectDiscover={vi.fn()} />);
+  it('uses default hrefs for Map, Discover, and Guide and sets active state on activeItem="map"', () => {
+    render(<ConsoleDock activeItem="map" />);
 
     const mapItem = screen.getByTestId('console-dock-map');
     expect(mapItem.tagName.toLowerCase()).toBe('a');
@@ -42,6 +51,14 @@ describe('<ConsoleDock />', () => {
     expect(mapItem).toHaveAttribute('data-variant', 'subtle');
     expect(mapItem).toHaveAttribute('data-selected', 'true');
     expect(mapItem).toHaveAttribute('data-active', 'true');
+
+    const discoverItem = screen.getByTestId('console-dock-discover');
+    expect(discoverItem.tagName.toLowerCase()).toBe('a');
+    expect(discoverItem).toHaveAttribute('href', '/discover');
+    expect(discoverItem).not.toHaveAttribute('aria-current');
+    expect(discoverItem).toHaveAttribute('data-variant', 'subtle');
+    expect(discoverItem).not.toHaveAttribute('data-selected');
+    expect(discoverItem).not.toHaveAttribute('data-active');
 
     const guideItem = screen.getByTestId('console-dock-guide');
     expect(guideItem.tagName.toLowerCase()).toBe('a');
@@ -52,60 +69,47 @@ describe('<ConsoleDock />', () => {
     expect(guideItem).not.toHaveAttribute('data-active');
   });
 
-  it('renders Discover with idempotent destination semantics and forwards click event to onSelectDiscover', () => {
-    const onSelectDiscover = vi.fn();
-    const { rerender } = render(
+  it('renders Discover as a link with discoverHref and sets active state when activeItem="discover"', () => {
+    render(
       <ConsoleDock
-        activeItem="map"
-        isDiscoverOpen={false}
-        onSelectDiscover={onSelectDiscover}
+        activeItem="discover"
+        discoverHref="/discover/system/tau-ceti?focus=tau-ceti-e"
       />,
     );
 
-    const discoverBtn = screen.getByTestId('console-dock-discover');
-    expect(discoverBtn.tagName.toLowerCase()).toBe('button');
-    expect(discoverBtn).not.toHaveAttribute('aria-pressed');
-    expect(discoverBtn).not.toHaveAttribute('aria-current');
-    expect(discoverBtn).toHaveAttribute('data-variant', 'subtle');
-    expect(discoverBtn).not.toHaveAttribute('data-selected');
-
-    fireEvent.click(discoverBtn);
-    expect(onSelectDiscover).toHaveBeenCalledTimes(1);
-    expect(onSelectDiscover.mock.calls[0]?.[0]).toBeDefined();
-
-    rerender(
-      <ConsoleDock
-        activeItem="map"
-        isDiscoverOpen={true}
-        onSelectDiscover={onSelectDiscover}
-      />,
-    );
-
-    expect(discoverBtn).not.toHaveAttribute('aria-pressed');
-    expect(discoverBtn).toHaveAttribute('aria-current', 'true');
-    expect(discoverBtn).toHaveAttribute('data-variant', 'subtle');
-    expect(discoverBtn).toHaveAttribute('data-selected', 'true');
-    expect(discoverBtn).toHaveAttribute('data-active', 'true');
+    const discoverLink = screen.getByTestId('console-dock-discover');
+    expect(discoverLink.tagName.toLowerCase()).toBe('a');
+    expect(discoverLink).toHaveAttribute('href', '/discover/system/tau-ceti?focus=tau-ceti-e');
+    expect(discoverLink).toHaveAttribute('aria-current', 'page');
+    expect(discoverLink).toHaveAttribute('data-variant', 'subtle');
+    expect(discoverLink).toHaveAttribute('data-selected', 'true');
+    expect(discoverLink).toHaveAttribute('data-active', 'true');
   });
 
-  it('invokes onNavigateItem when Map or Guide is clicked', () => {
+  it('invokes onNavigateItem for Map, Discover, and Guide on plain clicks', () => {
     const onNavigateItem = vi.fn();
     render(
       <ConsoleDock
         activeItem="discover"
         mapHref="/galaxy?center=sol"
+        discoverHref="/discover"
         guideHref="/guide/planet-types"
         onNavigateItem={onNavigateItem}
       />,
     );
 
     const mapLink = screen.getByTestId('console-dock-map');
+    const discoverLink = screen.getByTestId('console-dock-discover');
     const guideLink = screen.getByTestId('console-dock-guide');
     expect(mapLink).toHaveAttribute('href', '/galaxy?center=sol');
+    expect(discoverLink).toHaveAttribute('href', '/discover');
     expect(guideLink).toHaveAttribute('href', '/guide/planet-types');
 
     fireEvent.click(mapLink);
     expect(onNavigateItem).toHaveBeenCalledWith('map');
+
+    fireEvent.click(discoverLink);
+    expect(onNavigateItem).toHaveBeenCalledWith('discover');
 
     fireEvent.click(guideLink);
     expect(onNavigateItem).toHaveBeenCalledWith('guide');
@@ -117,20 +121,23 @@ describe('<ConsoleDock />', () => {
       <ConsoleDock
         activeItem="discover"
         mapHref="/galaxy"
+        discoverHref="/discover"
         guideHref="/guide/star-types"
         onNavigateItem={onNavigateItem}
       />,
     );
 
     const mapLink = screen.getByTestId('console-dock-map');
+    const discoverLink = screen.getByTestId('console-dock-discover');
     const guideLink = screen.getByTestId('console-dock-guide');
 
     fireEvent.click(mapLink, { ctrlKey: true });
+    fireEvent.click(discoverLink, { ctrlKey: true });
     fireEvent.click(guideLink, { ctrlKey: true });
     expect(onNavigateItem).not.toHaveBeenCalled();
   });
 
-  it('sets active state on Guide when activeItem="guide" and renders Discover as button', () => {
+  it('sets active state on Guide when activeItem="guide" and renders Discover as link', () => {
     render(<ConsoleDock activeItem="guide" />);
 
     const guideItem = screen.getByTestId('console-dock-guide');
@@ -144,8 +151,82 @@ describe('<ConsoleDock />', () => {
     expect(mapItem).toHaveAttribute('data-variant', 'subtle');
     expect(mapItem).not.toHaveAttribute('data-selected');
 
-    const discoverBtn = screen.getByTestId('console-dock-discover');
-    expect(discoverBtn.tagName.toLowerCase()).toBe('button');
-    expect(discoverBtn).not.toHaveAttribute('aria-current');
+    const discoverLink = screen.getByTestId('console-dock-discover');
+    expect(discoverLink.tagName.toLowerCase()).toBe('a');
+    expect(discoverLink).toHaveAttribute('href', '/discover');
+    expect(discoverLink).not.toHaveAttribute('aria-current');
+  });
+
+  it('prevents default navigation on unmodified primary click of the active item by default while still invoking onNavigateItem', () => {
+    const onNavigateItem = vi.fn();
+    render(
+      <ConsoleDock
+        activeItem="discover"
+        discoverHref="/discover/system/tau-ceti?focus=tau-ceti-e"
+        onNavigateItem={onNavigateItem}
+      />,
+    );
+
+    const discoverLink = screen.getByTestId('console-dock-discover');
+    const clickEvent = createEvent.click(discoverLink, { button: 0 });
+    fireEvent(discoverLink, clickEvent);
+
+    expect(onNavigateItem).toHaveBeenCalledWith('discover');
+    expect(clickEvent.defaultPrevented).toBe(true);
+  });
+
+  it('does not prevent default when clicking an inactive item', () => {
+    const onNavigateItem = vi.fn();
+    render(
+      <ConsoleDock
+        activeItem="discover"
+        mapHref="/galaxy"
+        onNavigateItem={onNavigateItem}
+      />,
+    );
+
+    const mapLink = screen.getByTestId('console-dock-map');
+    const clickEvent = createEvent.click(mapLink, { button: 0 });
+    fireEvent(mapLink, clickEvent);
+
+    expect(onNavigateItem).toHaveBeenCalledWith('map');
+    expect(clickEvent.defaultPrevented).toBe(false);
+  });
+
+  it('does not prevent default or call onNavigateItem on modified-key click of the active item', () => {
+    const onNavigateItem = vi.fn();
+    render(
+      <ConsoleDock
+        activeItem="map"
+        mapHref="/galaxy"
+        onNavigateItem={onNavigateItem}
+      />,
+    );
+
+    const mapLink = screen.getByTestId('console-dock-map');
+    const clickEvent = createEvent.click(mapLink, { button: 0, ctrlKey: true });
+    fireEvent(mapLink, clickEvent);
+
+    expect(onNavigateItem).not.toHaveBeenCalled();
+    expect(clickEvent.defaultPrevented).toBe(false);
+  });
+
+  it('invokes onNavigateItem and does not prevent default on active item when suppressActiveNavigation is false', () => {
+    const onNavigateItem = vi.fn();
+    render(
+      <ConsoleDock
+        activeItem="map"
+        mapHref="/system/sol?focus=earth"
+        suppressActiveNavigation={false}
+        onNavigateItem={onNavigateItem}
+      />,
+    );
+
+    const mapLink = screen.getByTestId('console-dock-map');
+    const clickEvent = createEvent.click(mapLink, { button: 0 });
+    fireEvent(mapLink, clickEvent);
+
+    expect(onNavigateItem).toHaveBeenCalledWith('map');
+    expect(clickEvent.defaultPrevented).toBe(false);
   });
 });

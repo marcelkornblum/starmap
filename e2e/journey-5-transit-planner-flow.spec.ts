@@ -4,6 +4,7 @@ test.describe('Journey 5: The Transit Planner Flow (Intra-System Logistics & Orb
   test('plans intra-system transfers and verifies route-gating shortcuts', async ({
     page,
   }) => {
+    test.fixme(true, 'Directions button globally disabled until routing initiative lands');
     test.setTimeout(90_000);
 
     await page.goto('/system/sol');

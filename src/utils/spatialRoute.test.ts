@@ -1,11 +1,45 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   getPendingSpatialRouteTarget,
+  isDiscoverPathname,
   isSpatialRoutePathname,
+  normalizeRoutePathname,
   parseSpatialRouteTarget,
   setPendingSpatialNavigationHref,
   subscribePendingSpatialRoute,
 } from './spatialRoute';
+
+describe('normalizeRoutePathname', () => {
+  it('strips trailing slashes while preserving root slash', () => {
+    expect(normalizeRoutePathname('/')).toBe('/');
+    expect(normalizeRoutePathname('/galaxy/')).toBe('/galaxy');
+    expect(normalizeRoutePathname('/discover///')).toBe('/discover');
+    expect(normalizeRoutePathname('/system/sol/')).toBe('/system/sol');
+  });
+});
+
+describe('isDiscoverPathname', () => {
+  it('returns true for discover routes, ignoring trailing slashes, queries, and hashes', () => {
+    expect(isDiscoverPathname('/discover')).toBe(true);
+    expect(isDiscoverPathname('/discover/')).toBe(true);
+    expect(isDiscoverPathname('/discover?layer=project-hail-mary')).toBe(true);
+    expect(isDiscoverPathname('/discover#overlay')).toBe(true);
+    expect(isDiscoverPathname('/discover/system/tau-ceti')).toBe(true);
+    expect(isDiscoverPathname('/discover/planet/earth?focus=moon')).toBe(true);
+    expect(isDiscoverPathname('/discover/system/')).toBe(true);
+  });
+
+  it('returns false for non-discover routes and empty paths', () => {
+    expect(isDiscoverPathname('/')).toBe(false);
+    expect(isDiscoverPathname('/galaxy')).toBe(false);
+    expect(isDiscoverPathname('/system/sol')).toBe(false);
+    expect(isDiscoverPathname('/planet/earth')).toBe(false);
+    expect(isDiscoverPathname('/guide/star-types')).toBe(false);
+    expect(isDiscoverPathname('/search')).toBe(false);
+    expect(isDiscoverPathname('/discover-foo')).toBe(false);
+    expect(isDiscoverPathname('')).toBe(false);
+  });
+});
 
 describe('isSpatialRoutePathname', () => {
   it('returns true for root and galaxy routes, ignoring trailing slashes and query strings', () => {
@@ -28,6 +62,16 @@ describe('isSpatialRoutePathname', () => {
     expect(isSpatialRoutePathname('/planet/kepler-186f?center=0,0,0')).toBe(true);
   });
 
+  it('returns true for discover routes with galaxy, system, or planet targets', () => {
+    expect(isSpatialRoutePathname('/discover')).toBe(true);
+    expect(isSpatialRoutePathname('/discover/')).toBe(true);
+    expect(isSpatialRoutePathname('/discover?layer=project-hail-mary')).toBe(true);
+    expect(isSpatialRoutePathname('/discover/system/tau-ceti')).toBe(true);
+    expect(isSpatialRoutePathname('/discover/system/tau%20ceti/')).toBe(true);
+    expect(isSpatialRoutePathname('/discover/planet/earth')).toBe(true);
+    expect(isSpatialRoutePathname('/discover/planet/earth/?focus=moon')).toBe(true);
+  });
+
   it('returns false for non-spatial routes and malformed paths', () => {
     expect(isSpatialRoutePathname('')).toBe(false);
     expect(isSpatialRoutePathname('/guide')).toBe(false);
@@ -42,6 +86,12 @@ describe('isSpatialRoutePathname', () => {
     expect(isSpatialRoutePathname('/system/')).toBe(false);
     expect(isSpatialRoutePathname('/planet')).toBe(false);
     expect(isSpatialRoutePathname('/planet/')).toBe(false);
+    expect(isSpatialRoutePathname('/discover/system')).toBe(false);
+    expect(isSpatialRoutePathname('/discover/system/')).toBe(false);
+    expect(isSpatialRoutePathname('/discover/planet')).toBe(false);
+    expect(isSpatialRoutePathname('/discover/planet/')).toBe(false);
+    expect(isSpatialRoutePathname('/discover/foo')).toBe(false);
+    expect(isSpatialRoutePathname('/discover-guide')).toBe(false);
   });
 });
 
@@ -77,6 +127,37 @@ describe('parseSpatialRouteTarget', () => {
     });
     expect(parseSpatialRouteTarget('/planet/')).toBeNull();
     expect(parseSpatialRouteTarget('/planet')).toBeNull();
+  });
+
+  it('parses discover paths into galaxy, system, and planet scopes', () => {
+    expect(parseSpatialRouteTarget('/discover')).toEqual({ scope: 'galaxy' });
+    expect(parseSpatialRouteTarget('/discover/')).toEqual({ scope: 'galaxy' });
+    expect(parseSpatialRouteTarget('/discover?layer=x')).toEqual({ scope: 'galaxy' });
+
+    expect(parseSpatialRouteTarget('/discover/system/tau-ceti')).toEqual({
+      scope: 'system',
+      targetId: 'tau-ceti',
+    });
+    expect(parseSpatialRouteTarget('/discover/system/tau%20ceti/')).toEqual({
+      scope: 'system',
+      targetId: 'tau ceti',
+    });
+
+    expect(parseSpatialRouteTarget('/discover/planet/earth')).toEqual({
+      scope: 'planet',
+      targetId: 'earth',
+    });
+    expect(parseSpatialRouteTarget('/discover/planet/world%2Done/?focus=moon')).toEqual({
+      scope: 'planet',
+      targetId: 'world-one',
+    });
+
+    expect(parseSpatialRouteTarget('/discover/system')).toBeNull();
+    expect(parseSpatialRouteTarget('/discover/system/')).toBeNull();
+    expect(parseSpatialRouteTarget('/discover/planet')).toBeNull();
+    expect(parseSpatialRouteTarget('/discover/planet/')).toBeNull();
+    expect(parseSpatialRouteTarget('/discover/foo')).toBeNull();
+    expect(parseSpatialRouteTarget('/discover-guide')).toBeNull();
   });
 
   it('returns null for non-spatial routes, empty paths, and malformed encodings fall back safely', () => {
@@ -126,12 +207,19 @@ describe('pending spatial navigation intent', () => {
     expect(getPendingSpatialRouteTarget()).toEqual({ scope: 'galaxy' });
     expect(listener).toHaveBeenCalledTimes(4);
 
+    setPendingSpatialNavigationHref('/discover/system/tau-ceti?layer=project-hail-mary');
+    expect(getPendingSpatialRouteTarget()).toEqual({
+      scope: 'system',
+      targetId: 'tau-ceti',
+    });
+    expect(listener).toHaveBeenCalledTimes(5);
+
     setPendingSpatialNavigationHref(null);
     expect(getPendingSpatialRouteTarget()).toBeNull();
-    expect(listener).toHaveBeenCalledTimes(5);
+    expect(listener).toHaveBeenCalledTimes(6);
 
     unsubscribe();
     setPendingSpatialNavigationHref('/system/sol');
-    expect(listener).toHaveBeenCalledTimes(5);
+    expect(listener).toHaveBeenCalledTimes(6);
   });
 });

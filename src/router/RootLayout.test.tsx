@@ -103,7 +103,7 @@ describe('<RootLayout />', () => {
     expect(handleSpaNavSpy).not.toHaveBeenCalled();
   });
 
-  it('keeps GalaxyView mounted without remounting when router transitions between / and /galaxy', async () => {
+  it('keeps GalaxyView mounted without remounting when router transitions between /, /galaxy, and /discover', async () => {
     let resolvedCallback: (() => void) | undefined;
     let routerState = {
       matches: [{ routeId: '/' }],
@@ -133,6 +133,19 @@ describe('<RootLayout />', () => {
       window.history.pushState({}, '', '/galaxy?focus=tau-ceti');
       routerState = {
         matches: [{ routeId: '/galaxy' }],
+      };
+      resolvedCallback?.();
+    });
+
+    expect(screen.getByTestId('mock-galaxy-view')).toBeInTheDocument();
+    expect(galaxyViewMountSpy).toHaveBeenCalledTimes(1);
+    expect(galaxyViewUnmountSpy).not.toHaveBeenCalled();
+
+    // Transition to /discover
+    act(() => {
+      window.history.pushState({}, '', '/discover?layer=project-hail-mary');
+      routerState = {
+        matches: [{ routeId: '/discover' }],
       };
       resolvedCallback?.();
     });
@@ -171,6 +184,53 @@ describe('<RootLayout />', () => {
 
     expect(await screen.findByTestId('mock-galaxy-view')).toBeInTheDocument();
     expect(galaxyViewMountSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('normalises trailing slashes for /, /galaxy/, and /discover/ persistent GalaxyView routes', async () => {
+    let resolvedCallback: (() => void) | undefined;
+    let routerState = {
+      matches: [{ routeId: '/galaxy' }],
+    };
+
+    vi.mocked(useRouter).mockReturnValue({
+      get state() {
+        return routerState;
+      },
+      subscribe: (_event: string, callback: () => void) => {
+        resolvedCallback = callback;
+        return () => {
+          resolvedCallback = undefined;
+        };
+      },
+    } as never);
+
+    galaxyViewMountSpy.mockClear();
+    galaxyViewUnmountSpy.mockClear();
+
+    window.history.pushState({}, '', '/galaxy/');
+    render(<RootLayout />);
+
+    expect(await screen.findByTestId('mock-galaxy-view')).toBeInTheDocument();
+    expect(galaxyViewMountSpy).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      window.history.pushState({}, '', '/discover/');
+      routerState = { matches: [{ routeId: '/discover' }] };
+      resolvedCallback?.();
+    });
+
+    expect(screen.getByTestId('mock-galaxy-view')).toBeInTheDocument();
+    expect(galaxyViewMountSpy).toHaveBeenCalledTimes(1);
+    expect(galaxyViewUnmountSpy).not.toHaveBeenCalled();
+
+    act(() => {
+      window.history.pushState({}, '', '/search/');
+      routerState = { matches: [{ routeId: '/search' }] };
+      resolvedCallback?.();
+    });
+
+    expect(await screen.findByTestId('router-outlet')).toBeInTheDocument();
+    expect(galaxyViewUnmountSpy).toHaveBeenCalledTimes(1);
   });
 
   it('preloads spatial target entry on anchor hover/pointerDown and ignores non-anchor elements', () => {

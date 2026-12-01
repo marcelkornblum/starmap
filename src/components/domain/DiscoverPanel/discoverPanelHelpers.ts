@@ -1,5 +1,5 @@
 import type { DatasetLayerIndexEntry } from '../../../types/datasetLayers';
-import { buildLayerGalaxyHref } from '../../../services/search/searchUrls';
+import { buildLayerDiscoverHref } from '../../../services/search/searchUrls';
 import { toCanonicalLayerSlug } from '../../../utils/datasetLayerSlugs';
 
 export interface GroupedDiscoverLayers {
@@ -15,7 +15,7 @@ export function buildDiscoverLayerHref(layerId: string): {
   const slug = toCanonicalLayerSlug(layerId);
   return {
     slug,
-    href: buildLayerGalaxyHref(layerId),
+    href: buildLayerDiscoverHref(layerId),
   };
 }
 

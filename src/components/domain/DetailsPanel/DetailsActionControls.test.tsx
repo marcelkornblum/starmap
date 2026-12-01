@@ -26,6 +26,21 @@ describe('<DetailsActionControls />', () => {
     expect(screen.getByTestId('details-button-directions')).toBeInTheDocument();
   });
 
+  it('disables details-button-directions with aria-disabled and no href until routing lands', () => {
+    render(
+      <DetailsActionControls
+        id="tau-ceti"
+        directionsHref="/galaxy?focus=tau-ceti&anchor=sol"
+        centerHref="/galaxy?center=tau-ceti&focus=tau-ceti"
+      />,
+    );
+
+    const directionsBtn = screen.getByTestId('details-button-directions');
+    expect(directionsBtn).toHaveAttribute('data-disabled', 'true');
+    expect(directionsBtn).toHaveAttribute('aria-disabled', 'true');
+    expect(directionsBtn).not.toHaveAttribute('href');
+  });
+
   it('disables details-button-center as "Centred on map" when camera target matches scene-local SpatialEntityStore position on SystemView and enables "Centre on map" with preserved params once panned away', () => {
     const store = createSpatialEntityStore();
     store.getState().registerEntity({

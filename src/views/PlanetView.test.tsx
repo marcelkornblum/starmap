@@ -16,6 +16,10 @@ import {
 } from '../data/detailsRepository';
 import type { SystemManifest, SystemSummaryNode } from '../types/astro';
 import type { CompactSearchEntry } from '../utils/compactDataTypes';
+import {
+  resetLayerRuntime,
+  seedLayerRuntime,
+} from '../../tests/fixtures/layerFixtures';
 
 const SOL_FIXTURE: SystemManifest = {
   id: 'sol',
@@ -184,5 +188,49 @@ describe('<PlanetView />', () => {
     });
 
     expect(screen.getByTestId('spatial-shell-bodies-toggle')).toBeDisabled();
+  });
+
+  it('omits LayerCard on /planet/earth even with ?layer=, and renders Discover workspace, breadcrumbs, LayerCard, and no Search on /discover/planet/earth', async () => {
+    await seedLayerRuntime({ manifestIds: ['canon-project-hail-mary'] });
+    try {
+      const { rerender } = await act(async () =>
+        render(
+          <SpatialEntityProvider>
+            <PlanetView
+              planetId="earth"
+              initialCorpus={corpus}
+              locationPathname="/planet/earth"
+              locationSearch="?layer=project-hail-mary"
+            />
+          </SpatialEntityProvider>,
+        ),
+      );
+
+      expect(screen.queryByTestId('layer-card')).toBeNull();
+      expect(screen.getByTestId('search-root')).toBeInTheDocument();
+      expect(screen.getByTestId('console-dock-map').getAttribute('data-active')).toBe('true');
+      expect(screen.getByTestId('view-breadcrumbs').textContent).toContain('Galaxy');
+
+      await act(async () => {
+        rerender(
+          <SpatialEntityProvider>
+            <PlanetView
+              planetId="earth"
+              initialCorpus={corpus}
+              locationPathname="/discover/planet/earth"
+              locationSearch="?layer=project-hail-mary"
+            />
+          </SpatialEntityProvider>,
+        );
+      });
+
+      expect(screen.getByTestId('layer-card')).toBeInTheDocument();
+      expect(screen.queryByTestId('search-root')).toBeNull();
+      expect(screen.getByTestId('console-dock-discover').getAttribute('data-active')).toBe('true');
+      expect(screen.getByTestId('view-breadcrumbs').textContent).toContain('Discover');
+      expect(screen.getByTestId('view-breadcrumbs').textContent).toContain('Hail Mary');
+    } finally {
+      resetLayerRuntime();
+    }
   });
 });

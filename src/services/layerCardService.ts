@@ -25,14 +25,14 @@ import { formatSlugFallbackTitle } from '../utils/starNaming';
 
 /**
  * Random exploration picker excluding the currently active layer.
- * Returns `/galaxy?select=layer:${layerSlug}&layer=${layerSlug}`.
+ * Returns `/discover?select=layer:${layerSlug}&layer=${layerSlug}`.
  */
 export function pickRandomLayerOverviewHref(
   currentLayerParam: string | null | undefined,
   randomFn: () => number,
   layers: readonly DatasetLayerIndexEntry[],
 ): string {
-  if (layers.length === 0) return '/galaxy';
+  if (layers.length === 0) return '/discover';
   const parsedCurrent = parseLayerQueryParam(currentLayerParam);
   const activeSlug = parsedCurrent?.layerSlug;
 
@@ -45,9 +45,9 @@ export function pickRandomLayerOverviewHref(
   const pool = candidates.length > 0 ? candidates : basePool;
   const pickedIndex = Math.min(Math.floor(randomFn() * pool.length), pool.length - 1);
   const chosen = pool[pickedIndex] ?? pool[0];
-  if (!chosen) return '/galaxy';
+  if (!chosen) return '/discover';
   const chosenSlug = toCanonicalLayerSlug(chosen.layerId);
-  return `/galaxy?select=layer:${chosenSlug}&layer=${chosenSlug}`;
+  return `/discover?select=layer:${chosenSlug}&layer=${chosenSlug}`;
 }
 
 export function buildLayerOverviewCard(
@@ -92,7 +92,7 @@ export function buildLayerItemCard(
   closeHref: string,
 ): ActiveLayerCardModel {
   const orderedEntries = getOrderedLayerEntries(layer);
-  const overviewHref = `/galaxy?select=layer:${layerSlug}&layer=${layerSlug}`;
+  const overviewHref = `/discover?select=layer:${layerSlug}&layer=${layerSlug}`;
 
   const entryIndex = orderedEntries.findIndex((entry) => {
     const rawTargetSlug = toUrlSlug(entry.targetId);
@@ -188,7 +188,7 @@ export function resolveActiveLayerCard(
         ? 'Custom Layer'
         : 'Fictional Canon';
 
-  const closeHref = buildLayerCloseHref(input.currentPathname, input.currentSearch);
+  const closeHref = buildLayerCloseHref();
 
   if (!parsed.itemSlug) {
     return buildLayerOverviewCard(layer, layerSlug, kindLabel, input, closeHref);

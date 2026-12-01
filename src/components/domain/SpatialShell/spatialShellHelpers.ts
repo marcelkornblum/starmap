@@ -99,58 +99,6 @@ export function useIsWideViewport(): boolean {
   return isWide;
 }
 
-export function isSpatialMapPath(pathname: string): boolean {
-  return (
-    pathname === '/' ||
-    pathname === '/galaxy' ||
-    pathname.startsWith('/system/') ||
-    pathname.startsWith('/planet/')
-  );
-}
-
-export interface ResolveConsoleDockConfigOptions {
-  readonly mode: 'spatial' | 'document';
-  readonly activeWorkspace?: 'map' | 'discover' | 'guide';
-  readonly companionMapHref?: string;
-  readonly lastMapHref: string;
-  readonly pathname: string;
-  readonly locationSearch?: string;
-  readonly isDiscoverOpen: boolean;
-}
-
-export function resolveConsoleDockConfig({
-  mode,
-  activeWorkspace,
-  companionMapHref,
-  lastMapHref,
-  pathname,
-  locationSearch,
-  isDiscoverOpen,
-}: ResolveConsoleDockConfigOptions): {
-  readonly activeItem: 'map' | 'discover' | 'guide';
-  readonly mapHref: string;
-  readonly guideHref: string;
-} {
-  const activeItem = isDiscoverOpen
-    ? 'discover'
-    : activeWorkspace ?? (mode === 'document' && pathname.startsWith('/guide') ? 'guide' : 'map');
-
-  const mapHref =
-    mode === 'document'
-      ? lastMapHref && lastMapHref !== '/galaxy'
-        ? lastMapHref
-        : (companionMapHref ?? lastMapHref ?? '/galaxy')
-      : isDiscoverOpen && isSpatialMapPath(pathname)
-        ? `${pathname}${locationSearch ?? ''}`
-        : '/galaxy';
-
-  return {
-    activeItem,
-    mapHref,
-    guideHref: '/guide/star-types',
-  };
-}
-
 export function shouldCloseBodiesDrawerOnClick(
   target: EventTarget | null,
   viewportWidth: number,

@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useState } from 'react';
 import { Stack } from '../../interface';
 import storyStyles from '../domainStories.module.css';
 import { ConsoleDock } from './ConsoleDock';
@@ -16,8 +15,6 @@ export default meta;
 type Story = StoryObj<typeof ConsoleDock>;
 
 const ConsoleDockDemo = () => {
-  const [discoverOpen, setDiscoverOpen] = useState(false);
-
   return (
     <div className={storyStyles.storyWrapper}>
       <header className={storyStyles.header}>
@@ -28,13 +25,22 @@ const ConsoleDockDemo = () => {
       </header>
       <Stack gap="loose">
         <section className={storyStyles.section}>
-          <h2 className={storyStyles.sectionTitle}>Map Active (Discover Selectable)</h2>
+          <h2 className={storyStyles.sectionTitle}>Map Active (Preserved Discover Link)</h2>
           <div className={storyStyles.previewContainer}>
             <ConsoleDock
               activeItem="map"
-              isDiscoverOpen={discoverOpen}
-              onSelectDiscover={() => setDiscoverOpen(true)}
-              onNavigateItem={() => setDiscoverOpen(false)}
+              discoverHref="/discover/system/tau-ceti?focus=tau-ceti-e"
+            />
+          </div>
+        </section>
+
+        <section className={storyStyles.section}>
+          <h2 className={storyStyles.sectionTitle}>Discover Active (Root Browser Target)</h2>
+          <div className={storyStyles.previewContainer}>
+            <ConsoleDock
+              activeItem="discover"
+              mapHref="/system/sol?focus=earth"
+              discoverHref="/discover"
             />
           </div>
         </section>
@@ -42,7 +48,10 @@ const ConsoleDockDemo = () => {
         <section className={storyStyles.section}>
           <h2 className={storyStyles.sectionTitle}>Guide Active</h2>
           <div className={storyStyles.previewContainer}>
-            <ConsoleDock activeItem="guide" />
+            <ConsoleDock
+              activeItem="guide"
+              discoverHref="/discover/planet/earth"
+            />
           </div>
         </section>
       </Stack>

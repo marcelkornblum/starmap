@@ -6,8 +6,8 @@ import type { FocusedCanonAnnotation } from '../../../services/details/detailsCa
 const sampleAnnotation: FocusedCanonAnnotation = {
   layerId: 'layer-project-hail-mary',
   layerTitle: 'Project Hail Mary',
-  layerHref: '/galaxy?select=layer:project-hail-mary&layer=project-hail-mary',
-  href: '/system/tau-ceti?select=layer:project-hail-mary&layer=project-hail-mary:erid',
+  layerHref: '/discover?select=layer:project-hail-mary&layer=project-hail-mary',
+  href: '/discover/system/tau-ceti?select=layer:project-hail-mary&layer=project-hail-mary:erid',
   kind: 'fictional-canon',
   targetId: 'erid',
   targetType: 'planet',
@@ -25,7 +25,7 @@ describe('DEC-041: <CanonLayerItem /> Component', () => {
 
     const link = screen.getByTestId('details-canon-item-link');
     expect(link.getAttribute('href')).toBe(
-      '/system/tau-ceti?select=layer:project-hail-mary&layer=project-hail-mary:erid',
+      '/discover/system/tau-ceti?select=layer:project-hail-mary&layer=project-hail-mary:erid',
     );
 
     const title = screen.getByTestId('details-canon-item-title');
@@ -52,6 +52,9 @@ describe('DEC-041: <CanonLayerItem /> Component', () => {
     expect(item.tagName.toLowerCase()).toBe('div');
     expect(screen.queryByTestId('details-canon-item-link')).toBeNull();
     expect(screen.getByTestId('details-canon-item-title').textContent).toBe('TRAPPIST-1 System');
+    expect(screen.getByTestId('details-canon-link').getAttribute('href')).toBe(
+      '/discover?select=layer:scientific-overlays&layer=scientific-overlays',
+    );
   });
 
   it('renders the layer badge on the right with link to layer overview', () => {
@@ -60,7 +63,7 @@ describe('DEC-041: <CanonLayerItem /> Component', () => {
     const badge = screen.getByTestId('details-canon-link');
     expect(badge.textContent).toBe('Project Hail Mary');
     expect(badge.getAttribute('href')).toBe(
-      '/galaxy?select=layer:project-hail-mary&layer=project-hail-mary',
+      '/discover?select=layer:project-hail-mary&layer=project-hail-mary',
     );
     expect(badge.getAttribute('data-status')).toBe('neutral');
 

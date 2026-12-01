@@ -11,6 +11,7 @@ import {
   seedSummaryNode,
 } from '../data/detailsRepository';
 import type { SystemManifest, SystemSummaryNode } from '../types/astro';
+import type { DatasetLayerManifest } from '../types/datasetLayers';
 import type { GalacticInstrumentApertureResult } from '../services/details/detailsNavigationTypes';
 
 const TAU_CETI_FIXTURE: SystemManifest = {
@@ -179,6 +180,53 @@ describe('useGalaxyPanels', () => {
 
     expect(hookResult.result.current.routeStops).toBeNull();
     expect(hookResult.result.current.activeJourney).toBeNull();
+  });
+
+  it('computes activeLayerCard only on /discover routes and returns null on Map routes', async () => {
+    const sampleLayer: DatasetLayerManifest = {
+      version: 1,
+      layerId: 'canon-project-hail-mary',
+      title: 'Hail Mary',
+      kind: 'fictional-canon',
+      description: 'Project Hail Mary canon.',
+      entries: {
+        'tau-ceti': {
+          targetId: 'tau-ceti',
+          targetType: 'system',
+          systemId: 'tau-ceti',
+          text: 'Destination star system.',
+        },
+      },
+    };
+
+    let mapHook!: ReturnType<typeof renderHook<ReturnType<typeof useGalaxyPanels>, unknown>>;
+    await act(async () => {
+      mapHook = renderHook(() =>
+        useGalaxyPanels({
+          ...baseParams,
+          pathname: '/galaxy',
+          search: '?layer=project-hail-mary',
+          layerParam: 'project-hail-mary',
+          loadedLayers: [sampleLayer],
+        }),
+      );
+    });
+    expect(mapHook.result.current.activeLayerCard).toBeNull();
+
+    let discoverHook!: ReturnType<typeof renderHook<ReturnType<typeof useGalaxyPanels>, unknown>>;
+    await act(async () => {
+      discoverHook = renderHook(() =>
+        useGalaxyPanels({
+          ...baseParams,
+          pathname: '/discover',
+          search: '?layer=project-hail-mary',
+          layerParam: 'project-hail-mary',
+          loadedLayers: [sampleLayer],
+        }),
+      );
+    });
+    expect(discoverHook.result.current.activeLayerCard).not.toBeNull();
+    expect(discoverHook.result.current.activeLayerCard?.layerId).toBe('canon-project-hail-mary');
   });
 
   describe('stripFocusFromSearch', () => {

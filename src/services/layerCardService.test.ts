@@ -12,8 +12,12 @@ describe('layerCardService (DEC-039)', () => {
   describe('pickRandomLayerOverviewHref', () => {
     it('picks a random layer overview href excluding the currently active layer', () => {
       const href = pickRandomLayerOverviewHref('recent-discoveries', () => 0, LAYER_INDEX_ENTRIES);
-      expect(href).toMatch(/^\/galaxy\?select=layer:[a-z0-9-]+&layer=[a-z0-9-]+$/);
+      expect(href).toMatch(/^\/discover\?select=layer:[a-z0-9-]+&layer=[a-z0-9-]+$/);
       expect(href).not.toContain('recent-discoveries');
+    });
+
+    it('returns /discover fallback when layers list is empty', () => {
+      expect(pickRandomLayerOverviewHref(null, () => 0, [])).toBe('/discover');
     });
 
     it('is deterministic when custom randomFn is supplied', () => {
@@ -27,7 +31,7 @@ describe('layerCardService (DEC-039)', () => {
     it('returns null when layer parameter is missing or unknown', () => {
       const card = resolveActiveLayerCard({
         layerParam: null,
-        currentPathname: '/galaxy',
+        currentPathname: '/discover',
         currentSearch: '',
         layers: LAYER_MANIFESTS,
       });
@@ -35,7 +39,7 @@ describe('layerCardService (DEC-039)', () => {
 
       const unknownCard = resolveActiveLayerCard({
         layerParam: 'unknown-layer-1234',
-        currentPathname: '/galaxy',
+        currentPathname: '/discover',
         currentSearch: '',
         layers: LAYER_MANIFESTS,
       });
@@ -45,7 +49,7 @@ describe('layerCardService (DEC-039)', () => {
     it('returns Overview card model when itemSlug is omitted', () => {
       const card = resolveActiveLayerCard({
         layerParam: 'recent-discoveries',
-        currentPathname: '/galaxy',
+        currentPathname: '/discover',
         currentSearch: '?select=layer:recent-discoveries&layer=recent-discoveries',
         corpus: SAMPLE_CORPUS,
         layers: LAYER_MANIFESTS,
@@ -60,8 +64,9 @@ describe('layerCardService (DEC-039)', () => {
       expect(card.kind).toBe('scientific-overlay');
       expect(card.kindLabel).toBe('Scientific Layer');
       expect(card.itemCount).toBeGreaterThan(0);
+      expect(card.startHref).toContain('/discover');
       expect(card.startHref).toContain('layer=recent-discoveries:');
-      expect(card.closeHref).toBe('/galaxy?select=layer:recent-discoveries');
+      expect(card.closeHref).toBe('/discover');
     });
 
     it('returns Item card model with step index, prev/next links, and tag links when itemSlug is present', () => {
@@ -70,7 +75,7 @@ describe('layerCardService (DEC-039)', () => {
       )!;
       const cardItem1 = resolveActiveLayerCard({
         layerParam: 'recent-discoveries:lhs-1140-b',
-        currentPathname: '/system/lhs-1140',
+        currentPathname: '/discover/system/lhs-1140',
         currentSearch:
           '?focus=lhs-1140-b&select=layer:recent-discoveries&layer=recent-discoveries:lhs-1140-b',
         corpus: SAMPLE_CORPUS,
@@ -83,11 +88,16 @@ describe('layerCardService (DEC-039)', () => {
       expect(cardItem1.mode).toBe('item');
       expect(cardItem1.stepIndex).toBe(1);
       expect(cardItem1.totalItems).toBe(Object.keys(layer.entries).length);
+      expect(cardItem1.overviewHref).toBe(
+        '/discover?select=layer:recent-discoveries&layer=recent-discoveries',
+      );
       expect(cardItem1.prevHref).toBe(
-        '/galaxy?select=layer:recent-discoveries&layer=recent-discoveries',
+        '/discover?select=layer:recent-discoveries&layer=recent-discoveries',
       );
       expect(cardItem1.prevLabel).toBe('Overview');
+      expect(cardItem1.nextHref).toContain('/discover');
       expect(cardItem1.nextHref).toContain('layer=recent-discoveries:');
+      expect(cardItem1.closeHref).toBe('/discover');
     });
 
     it('wraps nextHref back to item 1 on final item (Item N)', () => {

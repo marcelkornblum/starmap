@@ -11,15 +11,17 @@ import { DEFAULT_ORIGIN_TARGETS } from '../../config/referenceTargets';
 
 describe('detailsNavigation', () => {
   describe('buildGalaxySystemNavigationHref', () => {
-    it('sets focus parameter while preserving active search parameters and literal : and ,', () => {
+    it('sets focus parameter while preserving non-layer search parameters and stripping layer and layer:* tokens', () => {
       const search =
-        '?focus=sol&q=alpha&searchCategory=stars&select=layer:project-hail-mary,tag:habitable-candidate&center=tau-ceti&x=1&y=2&z=3&az=45&el=30&dist=35&zoom=1.5&route=sol,tau-ceti&journeyOption=torchship-1g';
+        '?focus=sol&q=alpha&searchCategory=stars&layer=project-hail-mary&select=layer:project-hail-mary,tag:habitable-candidate,tau-ceti&center=tau-ceti&x=1&y=2&z=3&az=45&el=30&dist=35&zoom=1.5&route=sol,tau-ceti&journeyOption=torchship-1g';
       const href = buildGalaxySystemNavigationHref('alpha-centauri', search);
       expect(href).toContain('/galaxy?');
       expect(href).toContain('focus=alpha-centauri');
       expect(href).toContain('q=alpha');
       expect(href).toContain('searchCategory=stars');
-      expect(href).toContain('select=layer:project-hail-mary,tag:habitable-candidate');
+      expect(href).toContain('select=tag:habitable-candidate,tau-ceti');
+      expect(href).not.toContain('layer=project-hail-mary');
+      expect(href).not.toContain('layer:project-hail-mary');
       expect(href).toContain('center=tau-ceti');
       expect(href).toContain('x=1');
       expect(href).toContain('y=2');
@@ -30,6 +32,14 @@ describe('detailsNavigation', () => {
       expect(href).not.toContain('journeyOption');
     });
 
+    it('omits select parameter completely when only layer:* tokens are present', () => {
+      const href = buildGalaxySystemNavigationHref(
+        'alpha-centauri',
+        '?select=layer:halo&layer=halo&center=sol',
+      );
+      expect(href).toBe('/galaxy?focus=alpha-centauri&center=sol');
+    });
+
     it('returns clean galaxy href when no search params are present', () => {
       expect(buildGalaxySystemNavigationHref('tau-ceti')).toBe('/galaxy?focus=tau-ceti');
       expect(buildGalaxySystemNavigationHref('tau-ceti', '')).toBe('/galaxy?focus=tau-ceti');
@@ -38,7 +48,7 @@ describe('detailsNavigation', () => {
   });
 
   describe('buildEntityOrbitTargetHref', () => {
-    it('routes layer manifests to galaxy overview card URL', () => {
+    it('routes layer manifests to discover overview card URL', () => {
       const res = buildEntityOrbitTargetHref({
         id: 'overlay-recent-discoveries',
         name: 'Newly Discovered Worlds',
@@ -46,7 +56,64 @@ describe('detailsNavigation', () => {
       });
       expect(res).toEqual({
         targetView: 'galaxy',
-        href: '/galaxy?select=layer:recent-discoveries&layer=recent-discoveries',
+        href: '/discover?select=layer:recent-discoveries&layer=recent-discoveries',
+      });
+    });
+
+    it('routes layer-scoped entries to /discover* routes across moon, in-place system, system/structure, and planet/star scopes', () => {
+      expect(
+        buildEntityOrbitTargetHref({
+          id: 'europa',
+          name: 'Europa',
+          entityKind: 'moon',
+          systemId: 'sol',
+          parentBodyId: 'jupiter',
+          layerId: 'overlay-recent-discoveries',
+        }),
+      ).toEqual({
+        targetView: 'planet',
+        href: '/discover/planet/jupiter?focus=europa&select=layer:recent-discoveries&layer=recent-discoveries:europa',
+      });
+
+      expect(
+        buildEntityOrbitTargetHref({
+          id: 'tau-ceti',
+          name: 'Tau Ceti',
+          entityKind: 'star-system',
+          systemId: 'tau-ceti',
+          layerId: 'canon-project-hail-mary',
+          currentPathname: '/discover/system/tau-ceti',
+        }),
+      ).toEqual({
+        targetView: 'system',
+        href: '/discover/system/tau-ceti?select=layer:project-hail-mary&layer=project-hail-mary:tau-ceti',
+      });
+
+      expect(
+        buildEntityOrbitTargetHref({
+          id: 'tau-ceti',
+          name: 'Tau Ceti',
+          entityKind: 'star-system',
+          systemId: 'tau-ceti',
+          layerId: 'canon-project-hail-mary',
+        }),
+      ).toEqual({
+        targetView: 'galaxy',
+        href: '/discover?focus=tau-ceti&select=layer:project-hail-mary&layer=project-hail-mary:tau-ceti',
+      });
+
+      expect(
+        buildEntityOrbitTargetHref({
+          id: 'lhs-1140-b',
+          name: 'LHS 1140 b',
+          entityKind: 'planet',
+          systemId: 'lhs-1140',
+          systemName: 'LHS 1140',
+          layerId: 'overlay-recent-discoveries',
+        }),
+      ).toEqual({
+        targetView: 'system',
+        href: '/discover/system/lhs-1140?focus=lhs-1140-b&select=layer:recent-discoveries&layer=recent-discoveries:lhs-1140-b',
       });
     });
 

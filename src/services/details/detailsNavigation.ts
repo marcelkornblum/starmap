@@ -1,6 +1,7 @@
 
 import { toCanonicalLayerSlug, toUrlSlug } from '../../utils/datasetLayerSlugs';
 import { DEFAULT_ORIGIN_TARGETS } from '../../config/referenceTargets';
+import { filterNonLayerSelectValue } from './detailsCamera';
 
 export type OrbitTargetView = 'galaxy' | 'system' | 'planet';
 
@@ -9,6 +10,27 @@ const encodeQueryParam = (v: string): string =>
     .replace(/%20/g, '+')
     .replace(/%3A/gi, ':')
     .replace(/%2C/gi, ',');
+
+const buildOrbitQuerySuffix = (
+  focusSlug: string | undefined,
+  layerSlug: string | undefined,
+  itemSlug: string,
+  tag: string | undefined,
+): string => {
+  const parts: string[] = [];
+  if (focusSlug) {
+    parts.push(`focus=${encodeQueryParam(focusSlug)}`);
+  }
+  if (layerSlug) {
+    parts.push(
+      `select=layer:${encodeQueryParam(layerSlug)}`,
+      `layer=${encodeQueryParam(layerSlug)}:${encodeQueryParam(itemSlug)}`,
+    );
+  } else if (tag) {
+    parts.push(`select=tag:${encodeQueryParam(tag)}`);
+  }
+  return parts.length > 0 ? `?${parts.join('&')}` : '';
+};
 
 export interface EntityOrbitTargetInput {
   readonly id: string;
@@ -52,11 +74,12 @@ export function buildEntityOrbitTargetHref(
     const layerSlug = toCanonicalLayerSlug(layerId || id);
     return {
       targetView: 'galaxy',
-      href: `/galaxy?select=layer:${layerSlug}&layer=${layerSlug}`,
+      href: `/discover?select=layer:${layerSlug}&layer=${layerSlug}`,
     };
   }
 
   const layerSlug = layerId ? toCanonicalLayerSlug(layerId) : undefined;
+  const routePrefix = layerSlug ? '/discover' : '';
   const tag = tagSlug ? toUrlSlug(tagSlug.replace(/^tag:/i, '')) : undefined;
   const cleanId = id.includes(':') ? id.split(':').slice(1).join(':') : id;
   const targetSlug = toUrlSlug(name || cleanId || id);
@@ -68,15 +91,9 @@ export function buildEntityOrbitTargetHref(
   if (isMoon) {
     const parentPlanetSlug = toUrlSlug(parentBodyId ?? DEFAULT_ORIGIN_TARGETS.intraSystemOriginId);
     const moonSlug = targetSlug;
-    let qs = `focus=${encodeQueryParam(moonSlug)}`;
-    if (layerSlug) {
-      qs += `&select=layer:${encodeQueryParam(layerSlug)}&layer=${encodeQueryParam(layerSlug)}:${encodeQueryParam(moonSlug)}`;
-    } else if (tag) {
-      qs += `&select=tag:${encodeQueryParam(tag)}`;
-    }
     return {
       targetView: 'planet',
-      href: `/planet/${encodeURIComponent(parentPlanetSlug)}?${qs}`,
+      href: `${routePrefix}/planet/${encodeURIComponent(parentPlanetSlug)}${buildOrbitQuerySuffix(moonSlug, layerSlug, moonSlug, tag)}`,
     };
   }
 
@@ -94,7 +111,7 @@ export function buildEntityOrbitTargetHref(
     const itemSlug = toUrlSlug(systemName || cleanId || name || id);
 
     const currentSystemMatch =
-      currentPathname && /^\/system\/([^/?#]+)/i.exec(currentPathname.trim());
+      currentPathname && /^(?:\/discover)?\/system\/([^/?#]+)/i.exec(currentPathname.trim());
     const rawSysParam = currentSystemMatch?.[1];
     const decodedSys = (() => {
       if (!rawSysParam) return null;
@@ -113,41 +130,23 @@ export function buildEntityOrbitTargetHref(
 
     if (matchesCurrentSystem) {
       const activeSystemSlug = currentSysSlug ?? sysSlug;
-      let qs = '';
-      if (layerSlug) {
-        qs = `select=layer:${encodeQueryParam(layerSlug)}&layer=${encodeQueryParam(layerSlug)}:${encodeQueryParam(itemSlug)}`;
-      } else if (tag) {
-        qs = `select=tag:${encodeQueryParam(tag)}`;
-      }
       return {
         targetView: 'system',
-        href: `/system/${encodeURIComponent(activeSystemSlug)}${qs.length > 0 ? `?${qs}` : ''}`,
+        href: `${routePrefix}/system/${encodeURIComponent(activeSystemSlug)}${buildOrbitQuerySuffix(undefined, layerSlug, itemSlug, tag)}`,
       };
     }
 
-    let qs = `focus=${encodeQueryParam(sysSlug)}`;
-    if (layerSlug) {
-      qs += `&select=layer:${encodeQueryParam(layerSlug)}&layer=${encodeQueryParam(layerSlug)}:${encodeQueryParam(itemSlug)}`;
-    } else if (tag) {
-      qs += `&select=tag:${encodeQueryParam(tag)}`;
-    }
     return {
       targetView: 'galaxy',
-      href: `/galaxy?${qs}`,
+      href: `${layerSlug ? '/discover' : '/galaxy'}${buildOrbitQuerySuffix(sysSlug, layerSlug, itemSlug, tag)}`,
     };
   }
 
   const sysSlug = toUrlSlug(systemName ?? systemId ?? name ?? id ?? DEFAULT_ORIGIN_TARGETS.interstellarOriginId);
   const itemSlug = targetSlug;
-  let qs = `focus=${encodeQueryParam(itemSlug)}`;
-  if (layerSlug) {
-    qs += `&select=layer:${encodeQueryParam(layerSlug)}&layer=${encodeQueryParam(layerSlug)}:${encodeQueryParam(itemSlug)}`;
-  } else if (tag) {
-    qs += `&select=tag:${encodeQueryParam(tag)}`;
-  }
   return {
     targetView: 'system',
-    href: `/system/${encodeURIComponent(sysSlug)}?${qs}`,
+    href: `${routePrefix}/system/${encodeURIComponent(sysSlug)}${buildOrbitQuerySuffix(itemSlug, layerSlug, itemSlug, tag)}`,
   };
 }
 
@@ -189,7 +188,6 @@ const GALAXY_NAV_PRESERVED_PARAMS = new Set([
   'q',
   'searchCategory',
   'select',
-  'layer',
   'center',
   'x',
   'y',
@@ -224,7 +222,15 @@ export function buildGalaxySystemNavigationHref(
   if (cleanSearch) {
     const inParams = new URLSearchParams(cleanSearch);
     for (const [key, val] of inParams.entries()) {
-      if (GALAXY_NAV_PRESERVED_PARAMS.has(key)) {
+      if (!GALAXY_NAV_PRESERVED_PARAMS.has(key)) {
+        continue;
+      }
+      if (key === 'select') {
+        const filtered = filterNonLayerSelectValue(val);
+        if (filtered !== null) {
+          outParams.append(key, filtered);
+        }
+      } else {
         outParams.append(key, val);
       }
     }

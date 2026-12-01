@@ -20,6 +20,7 @@ import { findFocusedEntryInCorpus } from '../services/search/searchCorpusHelpers
 import { resolveFocusedEntityFromCorpus } from '../services/search/searchSelection';
 import type { CompactSearchEntry } from '../utils/compactDataTypes';
 import { toAnnotationLookupKey, toUrlSlug } from '../utils/datasetLayerSlugs';
+import { parseSpatialRouteTarget } from '../utils/spatialRoute';
 import type { DecodedEntityAnnotation } from '../utils/datasetLayerTypes';
 import { useEntityAnnotations } from '../hooks/useLayerData';
 import {
@@ -72,9 +73,11 @@ export function useResolvedSystemDetails(
   const rawSystemId = isExplicitLocation
     ? propSystemId
     : (routeParams?.systemId ?? propSystemId);
-  const fallbackSlug = pathname.startsWith('/system/')
-    ? toUrlSlug(pathname.slice('/system/'.length).split('/')[0])
-    : null;
+  const routeTarget = parseSpatialRouteTarget(pathname);
+  const fallbackSlug =
+    routeTarget?.scope === 'system' && routeTarget.targetId
+      ? toUrlSlug(routeTarget.targetId)
+      : null;
   const urlSystemSlug = toUrlSlug(rawSystemId ?? '') || fallbackSlug || null;
 
   const searchParams = useMemo(() => new URLSearchParams(search), [search]);

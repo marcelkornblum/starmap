@@ -14,32 +14,24 @@ function safeDecodeSlug(raw: string): string {
   }
 }
 
-/**
- * Parses a SPA pathname into a spatial scale and optional target slug.
- * Returns `null` for non-spatial routes (e.g. `/guide`, `/search`) or incomplete paths.
- */
-export function parseSpatialRouteTarget(pathname: string): SpatialRouteTarget | null {
+function extractPathSegments(pathname: string): string[] | null {
   const withoutQueryOrHash = (pathname.split('?')[0] ?? '').split('#')[0] ?? '';
   if (!withoutQueryOrHash) {
     return null;
   }
 
-  const segments = withoutQueryOrHash.split('/').filter((segment) => segment.length > 0);
-  if (segments.length === 0) {
-    return { scope: 'galaxy' };
-  }
+  return withoutQueryOrHash.split('/').filter((segment) => segment.length > 0);
+}
 
-  const [rootSegment, slug] = segments;
-
-  if (rootSegment === 'galaxy') {
-    return { scope: 'galaxy' };
-  }
-
-  if (rootSegment === 'system' && slug) {
+function parseScopeAndSlug(
+  scopeSegment: string | undefined,
+  slug: string | undefined,
+): SpatialRouteTarget | null {
+  if (scopeSegment === 'system' && slug) {
     return { scope: 'system', targetId: safeDecodeSlug(slug) };
   }
 
-  if (rootSegment === 'planet' && slug) {
+  if (scopeSegment === 'planet' && slug) {
     return { scope: 'planet', targetId: safeDecodeSlug(slug) };
   }
 
@@ -47,9 +39,56 @@ export function parseSpatialRouteTarget(pathname: string): SpatialRouteTarget | 
 }
 
 /**
+ * Normalises a route pathname by stripping trailing slashes while preserving `'/'`.
+ */
+export function normalizeRoutePathname(pathname: string): string {
+  return pathname.replace(/\/+$/, '') || '/';
+}
+
+/**
+ * Returns `true` when `pathname` belongs to the `/discover` workspace route
+ * (any pathname whose first non-empty segment after stripping query strings
+ * and hash fragments is `'discover'`).
+ */
+export function isDiscoverPathname(pathname: string): boolean {
+  const segments = extractPathSegments(pathname);
+  return segments?.[0] === 'discover';
+}
+
+/**
+ * Parses a SPA pathname into a spatial scale and optional target slug.
+ * Returns `null` for non-spatial routes (e.g. `/guide`, `/search`) or incomplete paths.
+ */
+export function parseSpatialRouteTarget(pathname: string): SpatialRouteTarget | null {
+  const segments = extractPathSegments(pathname);
+  if (!segments) {
+    return null;
+  }
+  if (segments.length === 0) {
+    return { scope: 'galaxy' };
+  }
+
+  const [rootSegment, secondSegment, thirdSegment] = segments;
+
+  if (rootSegment === 'discover') {
+    if (segments.length === 1) {
+      return { scope: 'galaxy' };
+    }
+    return parseScopeAndSlug(secondSegment, thirdSegment);
+  }
+
+  if (rootSegment === 'galaxy') {
+    return { scope: 'galaxy' };
+  }
+
+  return parseScopeAndSlug(rootSegment, secondSegment);
+}
+
+/**
  * Returns `true` when `pathname` corresponds to a spatial 3D route
- * (`/`, `/galaxy`, `/galaxy/...`, `/system/...`, `/planet/...`), ignoring
- * trailing slashes, query strings, and hash fragments.
+ * (`/`, `/galaxy`, `/galaxy/...`, `/system/...`, `/planet/...`, `/discover`,
+ * `/discover/system/...`, `/discover/planet/...`), ignoring trailing slashes,
+ * query strings, and hash fragments.
  */
 export function isSpatialRoutePathname(pathname: string): boolean {
   return parseSpatialRouteTarget(pathname) !== null;

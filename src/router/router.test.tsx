@@ -21,6 +21,9 @@ import {
   mainGalaxyRoute,
   mainSystemRoute,
   mainPlanetRoute,
+  mainDiscoverRoute,
+  discoverSystemRoute,
+  discoverPlanetRoute,
   starTypesListRoute,
   starTypeDetailRoute,
   planetTypesListRoute,
@@ -60,6 +63,9 @@ describe('TanStack Router Architecture', () => {
     expect((flatRoutes as Record<string, unknown>)['/galaxy/$systemId']).toBeUndefined();
     expect(flatRoutes['/system/$systemId']).toBeDefined();
     expect(flatRoutes['/planet/$planetId']).toBeDefined();
+    expect(flatRoutes['/discover']).toBeDefined();
+    expect(flatRoutes['/discover/system/$systemId']).toBeDefined();
+    expect(flatRoutes['/discover/planet/$planetId']).toBeDefined();
     expect(flatRoutes['/guide/star-types']).toBeDefined();
     expect(flatRoutes['/guide/star-types/$starType']).toBeDefined();
     expect(flatRoutes['/guide/planet-types']).toBeDefined();
@@ -80,7 +86,7 @@ describe('TanStack Router Architecture', () => {
   it('contains expected route tree structure', () => {
     expect(routeTree).toBeDefined();
     expect(routeTree.children).toBeDefined();
-    expect(routeTree.children?.length).toBe(14);
+    expect(routeTree.children?.length).toBe(17);
   });
 
   it('validates search parameters correctly on rootRoute across all branches and keeps : and , unencoded in stringifyStarmapSearch', () => {
@@ -170,12 +176,18 @@ describe('TanStack Router Architecture', () => {
       mainGalaxyRoute.options.component,
       mainSystemRoute.options.component,
       mainPlanetRoute.options.component,
+      mainDiscoverRoute.options.component,
+      discoverSystemRoute.options.component,
+      discoverPlanetRoute.options.component,
     ];
     for (const comp of spatialRouteComponents) {
       expect(comp).toBeDefined();
       expect((comp as unknown as { $$typeof?: symbol }).$$typeof).toBe(REACT_LAZY_TYPE);
     }
     expect(indexRoute.options.component).toBe(mainGalaxyRoute.options.component);
+    expect(mainDiscoverRoute.options.component).toBe(mainGalaxyRoute.options.component);
+    expect(discoverSystemRoute.options.component).toBe(mainSystemRoute.options.component);
+    expect(discoverPlanetRoute.options.component).toBe(mainPlanetRoute.options.component);
 
     const documentRouteComponents = [
       mainSearchRoute.options.component,
