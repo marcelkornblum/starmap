@@ -55,7 +55,7 @@ export const HazardDetailView: React.FC<HazardDetailViewProps> = ({
   const primaryEntry = entries[0];
 
   const companionMapHref = focusedEntityId
-    ? `/galaxy?focus=${encodeURIComponent(focusedEntityId)}`
+    ? `/neighbourhood?focus=${encodeURIComponent(focusedEntityId)}`
     : undefined;
 
   return (

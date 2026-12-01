@@ -23,7 +23,7 @@ export const syncSelectedSystemsToStore = (
   corpus: readonly CompactSearchEntry[],
   layerIndex: readonly DatasetLayerIndexEntry[],
   loadedLayers: readonly DatasetLayerManifest[],
-  activeScope: SpatialScale = 'galaxy',
+  activeScope: SpatialScale = 'neighbourhood',
 ): void => {
   const urlSelected =
     results.query.trim().length === 0
@@ -36,7 +36,7 @@ export const syncSelectedSystemsToStore = (
       : [];
   const state = store.getState();
 
-  if (activeScope !== 'galaxy') {
+  if (activeScope !== 'neighbourhood') {
     const candidateIds =
       urlSelected.length > 0
         ? urlSelected.map((s) => s.id)

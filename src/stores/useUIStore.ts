@@ -69,7 +69,7 @@ export const INITIAL_UI_STATE: EphemeralUIState = {
   primaryPanelPriority: 'directions',
   dualPanelPolicy: 'auto',
   activeDrawer: null,
-  lastMapHref: '/galaxy',
+  lastMapHref: '/neighbourhood',
   lastDiscoverHref: '/discover',
   viewportSafeRect: null,
 };

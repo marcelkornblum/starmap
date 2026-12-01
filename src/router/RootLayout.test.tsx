@@ -7,18 +7,18 @@ import * as spaNav from '../hooks/spaNavigation';
 import * as scalePreloader from '../services/navigation/scalePreloader';
 import * as guidePreloader from '../services/navigation/guidePreloader';
 
-const galaxyViewMountSpy = vi.fn();
-const galaxyViewUnmountSpy = vi.fn();
+const neighbourhoodViewMountSpy = vi.fn();
+const neighbourhoodViewUnmountSpy = vi.fn();
 
-vi.mock('../views/GalaxyView', () => ({
-  GalaxyView: () => {
+vi.mock('../views/NeighbourhoodView', () => ({
+  NeighbourhoodView: () => {
     useEffect(() => {
-      galaxyViewMountSpy();
+      neighbourhoodViewMountSpy();
       return () => {
-        galaxyViewUnmountSpy();
+        neighbourhoodViewUnmountSpy();
       };
     }, []);
-    return <div data-testid="mock-galaxy-view">Mock Galaxy View</div>;
+    return <div data-testid="mock-neighbourhood-view">Mock Neighbourhood View</div>;
   },
 }));
 
@@ -26,11 +26,11 @@ vi.mock('@tanstack/react-router', () => ({
   useRouter: vi.fn(() => undefined),
   Outlet: () => (
     <div data-testid="router-outlet">
-      <a href="/galaxy?focus=sol" data-testid="test-link">
+      <a href="/neighbourhood?focus=sol" data-testid="test-link">
         Go to Sol
       </a>
       <a
-        href="/galaxy?focus=sirius"
+        href="/neighbourhood?focus=sirius"
         data-testid="prevented-link"
         onClick={(e) => {
           e.preventDefault();
@@ -82,7 +82,7 @@ describe('<RootLayout />', () => {
 
     expect(handleSpaNavSpy).toHaveBeenCalledWith(
       expect.anything(),
-      '/galaxy?focus=sol',
+      '/neighbourhood?focus=sol',
       undefined,
     );
   });
@@ -103,7 +103,7 @@ describe('<RootLayout />', () => {
     expect(handleSpaNavSpy).not.toHaveBeenCalled();
   });
 
-  it('keeps GalaxyView mounted without remounting when router transitions between /, /galaxy, and /discover', async () => {
+  it('keeps NeighbourhoodView mounted without remounting when router transitions between /, /neighbourhood, and /discover', async () => {
     let resolvedCallback: (() => void) | undefined;
     let routerState = {
       matches: [{ routeId: '/' }],
@@ -124,22 +124,22 @@ describe('<RootLayout />', () => {
     window.history.pushState({}, '', '/');
     render(<RootLayout />);
 
-    expect(await screen.findByTestId('mock-galaxy-view')).toBeInTheDocument();
-    expect(galaxyViewMountSpy).toHaveBeenCalledTimes(1);
-    expect(galaxyViewUnmountSpy).not.toHaveBeenCalled();
+    expect(await screen.findByTestId('mock-neighbourhood-view')).toBeInTheDocument();
+    expect(neighbourhoodViewMountSpy).toHaveBeenCalledTimes(1);
+    expect(neighbourhoodViewUnmountSpy).not.toHaveBeenCalled();
 
-    // Transition to /galaxy
+    // Transition to /neighbourhood
     act(() => {
-      window.history.pushState({}, '', '/galaxy?focus=tau-ceti');
+      window.history.pushState({}, '', '/neighbourhood?focus=tau-ceti');
       routerState = {
-        matches: [{ routeId: '/galaxy' }],
+        matches: [{ routeId: '/neighbourhood' }],
       };
       resolvedCallback?.();
     });
 
-    expect(screen.getByTestId('mock-galaxy-view')).toBeInTheDocument();
-    expect(galaxyViewMountSpy).toHaveBeenCalledTimes(1);
-    expect(galaxyViewUnmountSpy).not.toHaveBeenCalled();
+    expect(screen.getByTestId('mock-neighbourhood-view')).toBeInTheDocument();
+    expect(neighbourhoodViewMountSpy).toHaveBeenCalledTimes(1);
+    expect(neighbourhoodViewUnmountSpy).not.toHaveBeenCalled();
 
     // Transition to /discover
     act(() => {
@@ -150,9 +150,9 @@ describe('<RootLayout />', () => {
       resolvedCallback?.();
     });
 
-    expect(screen.getByTestId('mock-galaxy-view')).toBeInTheDocument();
-    expect(galaxyViewMountSpy).toHaveBeenCalledTimes(1);
-    expect(galaxyViewUnmountSpy).not.toHaveBeenCalled();
+    expect(screen.getByTestId('mock-neighbourhood-view')).toBeInTheDocument();
+    expect(neighbourhoodViewMountSpy).toHaveBeenCalledTimes(1);
+    expect(neighbourhoodViewUnmountSpy).not.toHaveBeenCalled();
 
     // Transition to /search to verify it unmounts and renders outlet
     act(() => {
@@ -164,10 +164,10 @@ describe('<RootLayout />', () => {
     });
 
     expect(await screen.findByTestId('router-outlet')).toBeInTheDocument();
-    expect(galaxyViewUnmountSpy).toHaveBeenCalledTimes(1);
+    expect(neighbourhoodViewUnmountSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('mounts GalaxyView from Render 1 when routerState.matches starts empty []', async () => {
+  it('mounts NeighbourhoodView from Render 1 when routerState.matches starts empty []', async () => {
     const routerState = {
       matches: [],
     };
@@ -179,17 +179,17 @@ describe('<RootLayout />', () => {
       subscribe: () => () => {},
     } as never);
 
-    window.history.pushState({}, '', '/galaxy');
+    window.history.pushState({}, '', '/neighbourhood');
     render(<RootLayout />);
 
-    expect(await screen.findByTestId('mock-galaxy-view')).toBeInTheDocument();
-    expect(galaxyViewMountSpy).toHaveBeenCalledTimes(1);
+    expect(await screen.findByTestId('mock-neighbourhood-view')).toBeInTheDocument();
+    expect(neighbourhoodViewMountSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('normalises trailing slashes for /, /galaxy/, and /discover/ persistent GalaxyView routes', async () => {
+  it('normalises trailing slashes for /, /neighbourhood/, and /discover/ persistent NeighbourhoodView routes', async () => {
     let resolvedCallback: (() => void) | undefined;
     let routerState = {
-      matches: [{ routeId: '/galaxy' }],
+      matches: [{ routeId: '/neighbourhood' }],
     };
 
     vi.mocked(useRouter).mockReturnValue({
@@ -204,14 +204,14 @@ describe('<RootLayout />', () => {
       },
     } as never);
 
-    galaxyViewMountSpy.mockClear();
-    galaxyViewUnmountSpy.mockClear();
+    neighbourhoodViewMountSpy.mockClear();
+    neighbourhoodViewUnmountSpy.mockClear();
 
-    window.history.pushState({}, '', '/galaxy/');
+    window.history.pushState({}, '', '/neighbourhood/');
     render(<RootLayout />);
 
-    expect(await screen.findByTestId('mock-galaxy-view')).toBeInTheDocument();
-    expect(galaxyViewMountSpy).toHaveBeenCalledTimes(1);
+    expect(await screen.findByTestId('mock-neighbourhood-view')).toBeInTheDocument();
+    expect(neighbourhoodViewMountSpy).toHaveBeenCalledTimes(1);
 
     act(() => {
       window.history.pushState({}, '', '/discover/');
@@ -219,9 +219,9 @@ describe('<RootLayout />', () => {
       resolvedCallback?.();
     });
 
-    expect(screen.getByTestId('mock-galaxy-view')).toBeInTheDocument();
-    expect(galaxyViewMountSpy).toHaveBeenCalledTimes(1);
-    expect(galaxyViewUnmountSpy).not.toHaveBeenCalled();
+    expect(screen.getByTestId('mock-neighbourhood-view')).toBeInTheDocument();
+    expect(neighbourhoodViewMountSpy).toHaveBeenCalledTimes(1);
+    expect(neighbourhoodViewUnmountSpy).not.toHaveBeenCalled();
 
     act(() => {
       window.history.pushState({}, '', '/search/');
@@ -230,7 +230,7 @@ describe('<RootLayout />', () => {
     });
 
     expect(await screen.findByTestId('router-outlet')).toBeInTheDocument();
-    expect(galaxyViewUnmountSpy).toHaveBeenCalledTimes(1);
+    expect(neighbourhoodViewUnmountSpy).toHaveBeenCalledTimes(1);
   });
 
   it('preloads spatial target entry on anchor hover/pointerDown and ignores non-anchor elements', () => {
@@ -242,7 +242,7 @@ describe('<RootLayout />', () => {
 
     const link = screen.getByTestId('test-link');
     fireEvent.mouseOver(link);
-    expect(preloadSpy).toHaveBeenCalledWith('galaxy', undefined);
+    expect(preloadSpy).toHaveBeenCalledWith('neighbourhood', undefined);
 
     preloadSpy.mockClear();
     fireEvent.pointerDown(screen.getByTestId('router-outlet'));

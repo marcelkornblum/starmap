@@ -23,7 +23,7 @@ import type {
 const ORIGIN_3D: readonly [number, number, number] = [0, 0, 0];
 
 /**
- * Pure unit function that determines whether a search result navigates to the Galaxy View,
+ * Pure unit function that determines whether a search result navigates to the Neighbourhood View,
  * System View, or Planetary View based on centralized Orbit-Context targeting (DEC-038).
  */
 export const buildResultTargetLink = (
@@ -177,13 +177,13 @@ export const resolveSelectedSystemsFromSearchResults = (
 
 /**
  * Resolves deduplicated entity IDs/slugs that should be marked `selected` in
- * `SpatialEntityStore` for the active spatial scale (`galaxy`, `system`, or `planet`).
+ * `SpatialEntityStore` for the active spatial scale (`neighbourhood`, `system`, or `planet`).
  */
 export const resolveSelectedEntitiesForScope = (
   results: GroupedSearchResults,
   scope: SpatialScale,
 ): readonly string[] => {
-  if (scope === 'galaxy') {
+  if (scope === 'neighbourhood') {
     return resolveSelectedSystemsFromSearchResults(results).map((s) => s.id);
   }
 

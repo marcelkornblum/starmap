@@ -79,7 +79,7 @@ const SCENARIOS: Record<ScenarioKey, ReturnType<typeof buildJourneyPlan>> = {
   }),
   'coming-soon-gated': buildJourneyPlan({
     stops: ['sol', 'earth'],
-    viewScope: 'galaxy',
+    viewScope: 'neighbourhood',
     corpus: STORY_CORPUS,
   }),
 };

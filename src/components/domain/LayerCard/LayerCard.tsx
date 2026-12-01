@@ -21,7 +21,7 @@ export interface LayerCardProps {
  * Non-modal HUD overlay displaying layer context in two modes:
  * 1. Overview Mode: Layer title, kind badge, description, item count, source link, and "Explore Layer" action.
  * 2. Item Mode: Active layer item details, step counter (X of Y), item title, prose text, observational confidence,
- *    thematic tags with filtered galaxy links, and step-by-step previous/next navigation with wrapping.
+ *    thematic tags with filtered neighbourhood links, and step-by-step previous/next navigation with wrapping.
  */
 const CloseIcon: React.FC = () => (
   <Icon size="sm">

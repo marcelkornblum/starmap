@@ -6,16 +6,16 @@ test.describe('URL Contract E2E Suite (AUD-009, DEC-R014a–DEC-R014l)', () => {
   });
 
   test.describe('Active Passing URL Grammar Contracts', () => {
-    test('galaxy view cold-load, focus details panel, and layer card overview mode', async ({
+    test('neighbourhood view cold-load, focus details panel, and layer card overview mode', async ({
       page,
     }) => {
-      // 1. Cold-load /galaxy without ?focus=
-      await page.goto('/galaxy');
-      await expect(page.getByTestId('galaxy-view-root')).toBeVisible({ timeout: 15_000 });
+      // 1. Cold-load /neighbourhood without ?focus=
+      await page.goto('/neighbourhood');
+      await expect(page.getByTestId('neighbourhood-view-root')).toBeVisible({ timeout: 15_000 });
       await expect(page.getByTestId('details-panel')).not.toBeVisible();
 
-      // 2. /galaxy?focus=tau-ceti opens DetailsPanel for Tau Ceti
-      await page.goto('/galaxy?focus=tau-ceti');
+      // 2. /neighbourhood?focus=tau-ceti opens DetailsPanel for Tau Ceti
+      await page.goto('/neighbourhood?focus=tau-ceti');
       const detailsPanel = page.getByTestId('details-panel');
       await expect(detailsPanel).toBeVisible({ timeout: 15_000 });
       await expect(detailsPanel).toHaveAttribute(
@@ -23,9 +23,9 @@ test.describe('URL Contract E2E Suite (AUD-009, DEC-R014a–DEC-R014l)', () => {
         /^(tau-ceti|gaia-2452378776434477184)$/,
       );
 
-      // 3. /galaxy?select=layer:project-hail-mary&layer=project-hail-mary omits LayerCard (LayerCard is exclusive to /discover*)
-      await page.goto('/galaxy?select=layer:project-hail-mary&layer=project-hail-mary');
-      await expect(page.getByTestId('galaxy-view-root')).toBeVisible({ timeout: 15_000 });
+      // 3. /neighbourhood?select=layer:project-hail-mary&layer=project-hail-mary omits LayerCard (LayerCard is exclusive to /discover*)
+      await page.goto('/neighbourhood?select=layer:project-hail-mary&layer=project-hail-mary');
+      await expect(page.getByTestId('neighbourhood-view-root')).toBeVisible({ timeout: 15_000 });
       await expect(page.getByTestId('layer-card')).not.toBeVisible();
 
       // 4. /discover?select=layer:project-hail-mary&layer=project-hail-mary opens LayerCard in overview mode
@@ -124,12 +124,12 @@ test.describe('URL Contract E2E Suite (AUD-009, DEC-R014a–DEC-R014l)', () => {
       'AUD-091 (DEC-R014a): ?center=<x>,<y>,<z> sets coordinate centre and panning away from ?center=<entityId> writes coordinates on settle',
       async ({ page }) => {
         // Navigating with coordinate centre sets camera target in reference frame
-        await page.goto('/galaxy?center=10.5,20.0,-5.2');
-        await expect(page.getByTestId('galaxy-view-root')).toBeVisible();
+        await page.goto('/neighbourhood?center=10.5,20.0,-5.2');
+        await expect(page.getByTestId('neighbourhood-view-root')).toBeVisible();
         await expect(page).toHaveURL(/center=10\.5%2C20(?:\.0)?%2C-5\.2|center=10\.5,20(?:\.0)?,-5\.2/);
 
         // Navigating with entity id sets centre
-        await page.goto('/galaxy?center=sol');
+        await page.goto('/neighbourhood?center=sol');
         await expect(page).toHaveURL(/center=sol/);
         const canvas = page.locator('[data-testid="root-canvas-host"] canvas');
         await expect(canvas).toHaveAttribute('data-gl-draw-calls', /^[1-9]\d*$/, {
@@ -157,13 +157,13 @@ test.describe('URL Contract E2E Suite (AUD-009, DEC-R014a–DEC-R014l)', () => {
     );
 
     test(
-      'AUD-091 (DEC-R014b/c): ?select= persists across Galaxy, System, and Planet navigation and marks in-scope entities selected',
+      'AUD-091 (DEC-R014b/c): ?select= persists across Neighbourhood, System, and Planet navigation and marks in-scope entities selected',
       async ({ page }) => {
-        // Cold-load Galaxy with multi-scope selections and layer
-        await page.goto('/galaxy?select=sol,earth,tau-ceti&layer=project-hail-mary');
-        await expect(page.getByTestId('galaxy-view-root')).toBeVisible();
+        // Cold-load Neighbourhood with multi-scope selections and layer
+        await page.goto('/neighbourhood?select=sol,earth,tau-ceti&layer=project-hail-mary');
+        await expect(page.getByTestId('neighbourhood-view-root')).toBeVisible();
 
-        // In Galaxy view: Sol and Tau Ceti are in scope; Earth is out of scope but kept in URL
+        // In Neighbourhood view: Sol and Tau Ceti are in scope; Earth is out of scope but kept in URL
         await expect(page).toHaveURL(/select=sol,earth,tau-ceti/);
         await expect(page).toHaveURL(/layer=project-hail-mary/);
 
@@ -247,8 +247,8 @@ test.describe('URL Contract E2E Suite (AUD-009, DEC-R014a–DEC-R014l)', () => {
       'AUD-091 (DEC-R014g): ?select= strips deprecated tag:, star-type:, planet-type:, collection:, and canon: tokens and Guide benchmarks omit select=',
       async ({ page }) => {
         // Deprecated select tokens are stripped via history.replace
-        await page.goto('/galaxy?select=tag:habitable-candidate,star-type:g,sol');
-        await expect(page.getByTestId('galaxy-view-root')).toBeVisible();
+        await page.goto('/neighbourhood?select=tag:habitable-candidate,star-type:g,sol');
+        await expect(page.getByTestId('neighbourhood-view-root')).toBeVisible();
 
         // URL only retains the valid entity ID 'sol'
         await expect(page).toHaveURL(/[?&]select=sol(?:$|&)/);
@@ -268,7 +268,7 @@ test.describe('URL Contract E2E Suite (AUD-009, DEC-R014a–DEC-R014l)', () => {
       'AUD-091 (DEC-R014h/i): ?route=sol:torchship-1g,tau-ceti opens Stage 2 Option Detail without ?journeyOption= and ?select=route marks route stops selected',
       async ({ page }) => {
         // Compound route with departure mode opens Stage 2 Option Detail directly
-        await page.goto('/galaxy?route=sol:torchship-1g,tau-ceti&select=route');
+        await page.goto('/neighbourhood?route=sol:torchship-1g,tau-ceti&select=route');
         const directionsPanel = page.getByTestId('directions-panel');
         await expect(directionsPanel).toBeVisible();
 
@@ -284,8 +284,8 @@ test.describe('URL Contract E2E Suite (AUD-009, DEC-R014a–DEC-R014l)', () => {
     test(
       'AUD-091 (DEC-R014j): typing a search query on a spatial view sets ?q=<query>&select=search',
       async ({ page }) => {
-        await page.goto('/galaxy');
-        await expect(page.getByTestId('galaxy-view-root')).toBeVisible();
+        await page.goto('/neighbourhood');
+        await expect(page.getByTestId('neighbourhood-view-root')).toBeVisible();
 
         // Focus and type search query in header
         const searchInput = page.locator('#starmap-search-input');

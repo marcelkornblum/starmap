@@ -46,7 +46,7 @@ export function useOptionalRouter(): AppRouterAdapter | undefined {
 
 /**
  * Pure function normalising a raw location pathname against the application's basepath.
- * Strips subpath base prefix (e.g. '/starmap/galaxy' -> '/galaxy', '/starmap/' -> '/').
+ * Strips subpath base prefix (e.g. '/starmap/neighbourhood' -> '/neighbourhood', '/starmap/' -> '/').
  */
 export function resolveSpaLocation(
   rawPathname?: string,
@@ -75,7 +75,7 @@ export function resolveSpaLocation(
 export function useSpaLocation(
   locationPathname?: string,
   locationSearch?: string,
-  fallbackPathname = '/galaxy',
+  fallbackPathname = '/neighbourhood',
   trackSearch = true,
 ): { readonly pathname: string; readonly search: string } {
   const router = useOptionalRouter();

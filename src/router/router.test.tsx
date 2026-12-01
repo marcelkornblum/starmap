@@ -18,7 +18,7 @@ import {
   stringifyStarmapSearch,
   indexRoute,
   mainSearchRoute,
-  mainGalaxyRoute,
+  mainNeighbourhoodRoute,
   mainSystemRoute,
   mainPlanetRoute,
   mainDiscoverRoute,
@@ -35,7 +35,7 @@ import {
   legendGuideRoute,
   resolveSpaLocation,
 } from './index';
-import { GalaxyView } from '../views/GalaxyView';
+import { NeighbourhoodView } from '../views/NeighbourhoodView';
 import { PlanetView } from '../views/PlanetView';
 import { SearchView } from '../views/SearchView';
 import { SystemView } from '../views/SystemView';
@@ -59,8 +59,8 @@ describe('TanStack Router Architecture', () => {
 
     expect(flatRoutes['/']).toBeDefined();
     expect(flatRoutes['/search']).toBeDefined();
-    expect(flatRoutes['/galaxy']).toBeDefined();
-    expect((flatRoutes as Record<string, unknown>)['/galaxy/$systemId']).toBeUndefined();
+    expect(flatRoutes['/neighbourhood']).toBeDefined();
+    expect((flatRoutes as Record<string, unknown>)['/neighbourhood/$systemId']).toBeUndefined();
     expect(flatRoutes['/system/$systemId']).toBeDefined();
     expect(flatRoutes['/planet/$planetId']).toBeDefined();
     expect(flatRoutes['/discover']).toBeDefined();
@@ -77,7 +77,7 @@ describe('TanStack Router Architecture', () => {
     expect(flatRoutes['/guide/legend']).toBeDefined();
     const allRoutes = flatRoutes as Record<string, unknown>;
     expect(allRoutes['/poc']).toBeUndefined();
-    expect(allRoutes['/poc/galaxy']).toBeUndefined();
+    expect(allRoutes['/poc/neighbourhood']).toBeUndefined();
     expect(allRoutes['/poc/system/$systemId']).toBeUndefined();
     expect(allRoutes['/poc/planet/$planetId']).toBeUndefined();
     expect(allRoutes['/poc/reference']).toBeUndefined();
@@ -173,7 +173,7 @@ describe('TanStack Router Architecture', () => {
     const REACT_LAZY_TYPE = Symbol.for('react.lazy');
     const spatialRouteComponents = [
       indexRoute.options.component,
-      mainGalaxyRoute.options.component,
+      mainNeighbourhoodRoute.options.component,
       mainSystemRoute.options.component,
       mainPlanetRoute.options.component,
       mainDiscoverRoute.options.component,
@@ -184,8 +184,8 @@ describe('TanStack Router Architecture', () => {
       expect(comp).toBeDefined();
       expect((comp as unknown as { $$typeof?: symbol }).$$typeof).toBe(REACT_LAZY_TYPE);
     }
-    expect(indexRoute.options.component).toBe(mainGalaxyRoute.options.component);
-    expect(mainDiscoverRoute.options.component).toBe(mainGalaxyRoute.options.component);
+    expect(indexRoute.options.component).toBe(mainNeighbourhoodRoute.options.component);
+    expect(mainDiscoverRoute.options.component).toBe(mainNeighbourhoodRoute.options.component);
     expect(discoverSystemRoute.options.component).toBe(mainSystemRoute.options.component);
     expect(discoverPlanetRoute.options.component).toBe(mainPlanetRoute.options.component);
 
@@ -272,14 +272,14 @@ describe('TanStack Router Architecture', () => {
     }
   });
 
-  it('renders GalaxyView with accessible elements and search controls', () => {
+  it('renders NeighbourhoodView with accessible elements and search controls', () => {
     render(
       <SpatialEntityProvider>
-        <GalaxyView initialCorpus={[]} />
+        <NeighbourhoodView initialCorpus={[]} />
       </SpatialEntityProvider>,
     );
 
-    expect(screen.getByTestId('galaxy-view-root')).toBeInTheDocument();
+    expect(screen.getByTestId('neighbourhood-view-root')).toBeInTheDocument();
     expect(screen.getByTestId('search-panel')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Search' })).toBeInTheDocument();
     expect(screen.getByLabelText('Search query')).toBeInTheDocument();
@@ -329,12 +329,12 @@ describe('TanStack Router Architecture', () => {
     expect(router.basepath).toBeDefined();
 
     // Direct root base
-    const direct = resolveSpaLocation('/galaxy', '?zoom=2', '/');
-    expect(direct).toEqual({ pathname: '/galaxy', search: '?zoom=2' });
+    const direct = resolveSpaLocation('/neighbourhood', '?zoom=2', '/');
+    expect(direct).toEqual({ pathname: '/neighbourhood', search: '?zoom=2' });
 
     // Subpath base under /starmap
-    const subpath = resolveSpaLocation('/starmap/galaxy', '?zoom=2', '/starmap/');
-    expect(subpath).toEqual({ pathname: '/galaxy', search: '?zoom=2' });
+    const subpath = resolveSpaLocation('/starmap/neighbourhood', '?zoom=2', '/starmap/');
+    expect(subpath).toEqual({ pathname: '/neighbourhood', search: '?zoom=2' });
 
     // Root index under /starmap
     const rootSubpath = resolveSpaLocation('/starmap/', '', '/starmap/');

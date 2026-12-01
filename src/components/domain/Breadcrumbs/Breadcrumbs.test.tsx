@@ -10,7 +10,7 @@ describe('<Breadcrumbs />', () => {
 
   it('renders breadcrumb items, marks last item as current page, and does not render a mode menu', () => {
     const items = [
-      { label: 'Galaxy', href: '/galaxy' },
+      { label: 'Neighbourhood', href: '/neighbourhood' },
       { label: 'Sol', href: '/system/sol' },
       { label: 'Earth' },
     ];
@@ -21,7 +21,7 @@ describe('<Breadcrumbs />', () => {
     expect(nav).toBeInTheDocument();
     expect(screen.getByTestId('view-breadcrumbs')).toBe(nav);
     expect(screen.queryByTestId('breadcrumbs-mode-menu')).toBeNull();
-    expect(screen.queryByTestId('breadcrumbs-mode-galaxy')).toBeNull();
+    expect(screen.queryByTestId('breadcrumbs-mode-neighbourhood')).toBeNull();
     expect(screen.queryByTestId('breadcrumbs-mode-guide')).toBeNull();
     expect(screen.queryByTestId('breadcrumbs-companion-link')).toBeNull();
 
@@ -30,7 +30,7 @@ describe('<Breadcrumbs />', () => {
 
     const links = screen.getAllByTestId('breadcrumb-link');
     expect(links).toHaveLength(2);
-    expect(links[0]).toHaveAttribute('href', expect.stringContaining('/galaxy'));
+    expect(links[0]).toHaveAttribute('href', expect.stringContaining('/neighbourhood'));
     expect(links[1]).toHaveAttribute('href', expect.stringContaining('/system/sol'));
 
     const current = screen.getByTestId('breadcrumb-current');
@@ -40,7 +40,7 @@ describe('<Breadcrumbs />', () => {
 
   it('renders explicit reticleType and does not infer from index or label', () => {
     const items = [
-      { label: 'Galaxy', href: '/galaxy' },
+      { label: 'Neighbourhood', href: '/neighbourhood' },
       { label: 'Tau Ceti', href: '/system/tau-ceti', reticleType: 'stellar-system' as const },
       { label: 'Tau Ceti e', reticleType: 'super-earth' as const },
     ];
@@ -54,16 +54,16 @@ describe('<Breadcrumbs />', () => {
     render(
       <Breadcrumbs
         items={[
-          { label: 'Galaxy', href: '/galaxy' },
+          { label: 'Neighbourhood', href: '/neighbourhood' },
           { label: 'Sol', href: '/system/sol', reticleType: 'stellar-system' },
           { label: 'Earth (Terra)', reticleType: 'terrestrial' },
         ]}
       />,
     );
 
-    const galaxyLink = screen.getByRole('link', { name: 'Galaxy' });
+    const neighbourhoodLink = screen.getByRole('link', { name: 'Neighbourhood' });
     const solLink = screen.getByRole('link', { name: /Sol/ });
-    expect(galaxyLink).toBeVisible();
+    expect(neighbourhoodLink).toBeVisible();
     expect(solLink).toBeVisible();
     expect(solLink).toHaveAttribute('href', expect.stringContaining('/system/sol'));
 

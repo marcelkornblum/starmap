@@ -31,8 +31,8 @@ const mockSystemDetails: FocusedSystemEntityDetails = {
   sectorName: 'Sector 01',
   tags: ['SolarNeighborhood10pc', 'HabitableCandidate'],
   systemDetailsHref: '/system/tau-ceti',
-  directionsHref: '/galaxy?focus=tau-ceti&anchor=sol',
-  centerHref: '/galaxy?center=tau-ceti&focus=tau-ceti',
+  directionsHref: '/neighbourhood?focus=tau-ceti&anchor=sol',
+  centerHref: '/neighbourhood?center=tau-ceti&focus=tau-ceti',
   stars: [
     {
       id: 'tau-ceti',
@@ -66,8 +66,8 @@ const mockSystemDetails: FocusedSystemEntityDetails = {
     {
       layerId: 'hard-scifi',
       layerTitle: 'Hard Sci-Fi Canon',
-      layerHref: '/galaxy?select=layer:hard-scifi',
-      href: '/galaxy?focus=tau-ceti&layer=hard-scifi',
+      layerHref: '/neighbourhood?select=layer:hard-scifi',
+      href: '/neighbourhood?focus=tau-ceti&layer=hard-scifi',
       kind: 'fictional-canon',
       targetId: 'tau-ceti',
       targetType: 'system',
@@ -102,7 +102,7 @@ const mockPlanetDetails: FocusedPlanetEntityDetails = {
   sectorName: 'Sector 00',
   tags: ['HomeSystem'],
   systemDetailsHref: '/planet/earth',
-  directionsHref: '/galaxy?focus=sol&anchor=sol',
+  directionsHref: '/neighbourhood?focus=sol&anchor=sol',
   centerHref: '/system/sol?center=earth&focus=earth',
   stars: [],
   planets: [],

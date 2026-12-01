@@ -22,8 +22,8 @@ describe('useSearchUrlSyncEffect', () => {
 
   describe('getSearchRelevantUrlKey', () => {
     it('creates deterministic key from path and relevant search params', () => {
-      const key = getSearchRelevantUrlKey('/galaxy', '?q=Sol&searchCategory=stars&select=layer:phm&unrelated=123');
-      expect(key).toBe('/galaxy?q=Sol&cat=stars&select=layer:phm&layer=');
+      const key = getSearchRelevantUrlKey('/neighbourhood', '?q=Sol&searchCategory=stars&select=layer:phm&unrelated=123');
+      expect(key).toBe('/neighbourhood?q=Sol&cat=stars&select=layer:phm&layer=');
     });
 
     it('handles empty search parameters gracefully', () => {
@@ -45,7 +45,7 @@ describe('useSearchUrlSyncEffect', () => {
       expect(() => {
         renderHook(() =>
           useSearchUrlSyncEffect({
-            activePathname: '/galaxy',
+            activePathname: '/neighbourhood',
             activeSearch: '',
             syncUrl: false,
             initialQuery: '',
@@ -74,13 +74,13 @@ describe('useSearchUrlSyncEffect', () => {
       const updateResultsAndSelection = vi.fn();
       const results = executeCatalogSearch([], { query: '', filter: 'all' });
       const lastSelfWrittenSearchRef = {
-        current: { pathname: '/galaxy', q: 'Tau', cat: 'stars', layer: '' },
+        current: { pathname: '/neighbourhood', q: 'Tau', cat: 'stars', layer: '' },
       };
 
       const { rerender } = renderHook(
         ({ activeSearch }: { activeSearch: string }) =>
           useSearchUrlSyncEffect({
-            activePathname: '/galaxy',
+            activePathname: '/neighbourhood',
             activeSearch,
             syncUrl: true,
             initialQuery: '',

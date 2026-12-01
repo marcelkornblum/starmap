@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import ReactThreeTest from '@react-three/test-renderer';
-import { extractGalaxyBodies } from '../../../services/details/galaxyBodiesExtractor';
+import { extractNeighbourhoodBodies } from '../../../services/details/neighbourhoodBodiesExtractor';
 import { extractUrlSceneCameraState } from '../../../services/details/detailsCamera';
 import { mergeActiveStarsIntoCorpus } from '../../../services/details/activeStarsCorpus';
 import { resolveGalacticInstrumentAperture } from '../../../services/details/galacticAperture';
@@ -96,7 +96,7 @@ describe('ApertureEvaluator & Active Stars Aperture Algorithms', () => {
       expect(aperture.apertureIds.has('gaia-also-inside')).toBe(true);
       expect(aperture.apertureIds.has('gaia-outside')).toBe(false);
 
-      const bodies = extractGalaxyBodies({ corpus, aperture });
+      const bodies = extractNeighbourhoodBodies({ corpus, aperture });
       const listedIds = bodies.systems.map((s) => s.id);
       expect(listedIds).toEqual(expect.arrayContaining(['sol', 'gaia-inside', 'gaia-also-inside']));
       expect(listedIds).not.toContain('gaia-outside');
@@ -205,7 +205,7 @@ describe('ApertureEvaluator & Active Stars Aperture Algorithms', () => {
       });
     });
 
-    it('strictly excludes off-aperture systems in extractGalaxyBodies even if focused or selected', () => {
+    it('strictly excludes off-aperture systems in extractNeighbourhoodBodies even if focused or selected', () => {
       const inside = makeStar('gaia-inside', 3);
       const outside = makeStar('gaia-outside', 50);
       const corpus = mergeActiveStarsIntoCorpus(CORPUS, [inside, outside]);
@@ -216,7 +216,7 @@ describe('ApertureEvaluator & Active Stars Aperture Algorithms', () => {
         liveApertureRadiusPc: 10,
       });
 
-      const bodies = extractGalaxyBodies({
+      const bodies = extractNeighbourhoodBodies({
         corpus,
         aperture,
         focusedEntity: {

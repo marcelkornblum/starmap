@@ -16,7 +16,7 @@ function makeOrientation(
   overrides: Partial<MinimapOrientationSummary> = {},
 ): MinimapOrientationSummary {
   return {
-    scope: 'galaxy',
+    scope: 'neighbourhood',
     anchorId: 'sol',
     anchorName: 'Sol',
     systemId: 'sol',
@@ -143,10 +143,10 @@ describe('minimapHudHelpers', () => {
       expect(extremeZ.observerPlaneFootprint.y).toBeCloseTo(abovePlane.observerPlaneFootprint.y, 4);
     });
 
-    it('applies cumulative cross-scale Galactic tilt across galaxy, system, and planet scopes from orientation metadata', () => {
+    it('applies cumulative cross-scale Galactic tilt across neighbourhood, system, and planet scopes from orientation metadata', () => {
       const basis = buildCameraBasis([0, -30, 18], [0, 0, 0], [0, 0, 1]);
 
-      const galaxy = buildMinimapProjection(makeOrientation({ scope: 'galaxy' }), basis, 35);
+      const neighbourhood = buildMinimapProjection(makeOrientation({ scope: 'neighbourhood' }), basis, 35);
       const system = buildMinimapProjection(
         makeOrientation({ scope: 'system', planeInclinationDeg: 60.19 }),
         basis,
@@ -162,16 +162,16 @@ describe('minimapHudHelpers', () => {
         8,
       );
 
-      expect(system.sectorPolygon).not.toBe(galaxy.sectorPolygon);
+      expect(system.sectorPolygon).not.toBe(neighbourhood.sectorPolygon);
       expect(planet.sectorPolygon).not.toBe(system.sectorPolygon);
-      expect(system.northStalkTip.y).not.toBeCloseTo(galaxy.northStalkTip.y, 1);
+      expect(system.northStalkTip.y).not.toBeCloseTo(neighbourhood.northStalkTip.y, 1);
       expect(planet.northStalkTip.y).not.toBeCloseTo(system.northStalkTip.y, 1);
     });
 
     it('renders 0° tilt for an unmeasured exoplanet system when planeInclinationDeg is omitted', () => {
       const basis = buildCameraBasis([0, -30, 18], [0, 0, 0], [0, 0, 1]);
 
-      const galaxy = buildMinimapProjection(makeOrientation({ scope: 'galaxy' }), basis, 20);
+      const neighbourhood = buildMinimapProjection(makeOrientation({ scope: 'neighbourhood' }), basis, 20);
       const unmeasuredExoplanetSystem = buildMinimapProjection(
         makeOrientation({
           scope: 'system',
@@ -184,15 +184,15 @@ describe('minimapHudHelpers', () => {
         20,
       );
 
-      expect(unmeasuredExoplanetSystem.sectorPolygon).toBe(galaxy.sectorPolygon);
-      expect(unmeasuredExoplanetSystem.northStalkTip.x).toBeCloseTo(galaxy.northStalkTip.x, 6);
-      expect(unmeasuredExoplanetSystem.northStalkTip.y).toBeCloseTo(galaxy.northStalkTip.y, 6);
+      expect(unmeasuredExoplanetSystem.sectorPolygon).toBe(neighbourhood.sectorPolygon);
+      expect(unmeasuredExoplanetSystem.northStalkTip.x).toBeCloseTo(neighbourhood.northStalkTip.x, 6);
+      expect(unmeasuredExoplanetSystem.northStalkTip.y).toBeCloseTo(neighbourhood.northStalkTip.y, 6);
     });
 
     it('couples local footprint ring radius to scope zoom distance', () => {
       const topDownBasis = buildCameraBasis([0, 0, 50], [0, 0, 0], [0, 1, 0]);
-      const zoomedIn = buildMinimapProjection(makeOrientation({ scope: 'galaxy' }), topDownBasis, 5);
-      const zoomedOut = buildMinimapProjection(makeOrientation({ scope: 'galaxy' }), topDownBasis, 500);
+      const zoomedIn = buildMinimapProjection(makeOrientation({ scope: 'neighbourhood' }), topDownBasis, 5);
+      const zoomedOut = buildMinimapProjection(makeOrientation({ scope: 'neighbourhood' }), topDownBasis, 500);
 
       const inVerts = parsePolygonVertices(zoomedIn.localViewportPolygon);
       const outVerts = parsePolygonVertices(zoomedOut.localViewportPolygon);
@@ -224,10 +224,10 @@ describe('minimapHudHelpers', () => {
 
   describe('computeZoomBarFillWidth', () => {
     it('computes logarithmic zoom fill clamped between 5% and 100% of track width', () => {
-      expect(computeZoomBarFillWidth('galaxy', 5)).toBe(ZOOM_TRACK_WIDTH);
-      expect(computeZoomBarFillWidth('galaxy', 1)).toBe(ZOOM_TRACK_WIDTH);
-      expect(computeZoomBarFillWidth('galaxy', 500)).toBe(Number((0.05 * ZOOM_TRACK_WIDTH).toFixed(1)));
-      expect(computeZoomBarFillWidth('galaxy', 5000)).toBe(Number((0.05 * ZOOM_TRACK_WIDTH).toFixed(1)));
+      expect(computeZoomBarFillWidth('neighbourhood', 5)).toBe(ZOOM_TRACK_WIDTH);
+      expect(computeZoomBarFillWidth('neighbourhood', 1)).toBe(ZOOM_TRACK_WIDTH);
+      expect(computeZoomBarFillWidth('neighbourhood', 500)).toBe(Number((0.05 * ZOOM_TRACK_WIDTH).toFixed(1)));
+      expect(computeZoomBarFillWidth('neighbourhood', 5000)).toBe(Number((0.05 * ZOOM_TRACK_WIDTH).toFixed(1)));
 
       const nearSys = computeZoomBarFillWidth('system', 5);
       const farSys = computeZoomBarFillWidth('system', 100);

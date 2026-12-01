@@ -5,7 +5,7 @@ import { Button, Cluster, Heading, Input, Kbd, Slider, Toggle } from '../../inte
 import styles from './ControlBar.module.css';
 
 export interface ControlBarProps {
-  readonly scope: 'galaxy' | 'system' | 'planet';
+  readonly scope: 'neighbourhood' | 'system' | 'planet';
 }
 
 const SHORTCUTS = [

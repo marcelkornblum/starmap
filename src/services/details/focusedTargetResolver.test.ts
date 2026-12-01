@@ -10,7 +10,7 @@ describe('focusedTargetResolver', () => {
       urlPlanetSlug: null,
       urlFocusSlug: null,
       hasExplicitFocus: false,
-      viewScope: 'galaxy',
+      viewScope: 'neighbourhood',
     });
 
     expect(target.systemId).toBe('sol');
@@ -45,7 +45,7 @@ describe('focusedTargetResolver', () => {
       urlPlanetSlug: null,
       urlFocusSlug: null,
       hasExplicitFocus: false,
-      viewScope: 'galaxy',
+      viewScope: 'neighbourhood',
     });
 
     expect(target.systemId).toBe('hip-32349');

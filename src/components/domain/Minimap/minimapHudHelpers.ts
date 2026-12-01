@@ -32,7 +32,7 @@ const OUTER_ARC_RADIUS = 4.78;
 const SECTOR_HALF_SPAN_DEG = 16.5;
 
 function getCumulativeScopeTiltDeg(orientation: MinimapOrientationSummary): number {
-  if (orientation.scope === 'galaxy') return 0;
+  if (orientation.scope === 'neighbourhood') return 0;
   const systemTiltDeg =
     typeof orientation.planeInclinationDeg === 'number' &&
     Number.isFinite(orientation.planeInclinationDeg)

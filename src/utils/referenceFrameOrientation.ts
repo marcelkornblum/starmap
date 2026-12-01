@@ -3,7 +3,7 @@ import { DEG_TO_RADIANS, EARTH_OBLIQUITY_DEG } from './astroCoordinates';
 import { easeOutCubic } from './cameraEasing';
 
 /** Hierarchical spatial reference frame scale. */
-export type SpatialScale = 'galaxy' | 'system' | 'planet';
+export type SpatialScale = 'neighbourhood' | 'system' | 'planet';
 
 /** J2000 inclination between the Galactic Plane and the Solar System Ecliptic, in degrees. */
 export const GALACTIC_TO_ECLIPTIC_TILT_DEG = SYSTEM_FRAME.planeInclinationDeg ?? 60.19;
@@ -90,19 +90,19 @@ export interface ReferencePlaneDescriptor {
 }
 
 const SCALE_RANK: Readonly<Record<SpatialScale, number>> = {
-  galaxy: 0,
+  neighbourhood: 0,
   system: 1,
   planet: 2,
 };
 
 const FRAME_BY_SCALE = {
-  galaxy: GALACTIC_FRAME,
+  neighbourhood: GALACTIC_FRAME,
   system: SYSTEM_FRAME,
   planet: PLANETARY_FRAME,
 } as const;
 
 const CUMULATIVE_TILT_DEG: Readonly<Record<SpatialScale, number>> = {
-  galaxy: GALACTIC_FRAME.planeInclinationDeg ?? 0,
+  neighbourhood: GALACTIC_FRAME.planeInclinationDeg ?? 0,
   system: GALACTIC_TO_ECLIPTIC_TILT_DEG,
   planet: GALACTIC_TO_ECLIPTIC_TILT_DEG + DEFAULT_PLANETARY_OBLIQUITY_DEG,
 };
@@ -128,7 +128,7 @@ export function getReferenceFrameRadius(scope: SpatialScale): number {
 }
 
 /**
- * Returns the hierarchical numeric rank of a spatial scale (`galaxy: 0`, `system: 1`, `planet: 2`).
+ * Returns the hierarchical numeric rank of a spatial scale (`neighbourhood: 0`, `system: 1`, `planet: 2`).
  */
 export function getScaleRank(scope: SpatialScale): number {
   return SCALE_RANK[scope];
@@ -178,7 +178,7 @@ export function resolveTargetReferencePlane(
   }
 
   const overrideDeg = pickNonZeroOverrideDeg(targetMetadata);
-  const galaxyDeg = FRAME_BY_SCALE.galaxy.planeInclinationDeg ?? 0;
+  const neighbourhoodDeg = FRAME_BY_SCALE.neighbourhood.planeInclinationDeg ?? 0;
   let systemStepDeg = FRAME_BY_SCALE.system.planeInclinationDeg ?? GALACTIC_TO_ECLIPTIC_TILT_DEG;
   let planetStepDeg = FRAME_BY_SCALE.planet.planeInclinationDeg ?? DEFAULT_PLANETARY_OBLIQUITY_DEG;
 
@@ -191,9 +191,9 @@ export function resolveTargetReferencePlane(
   }
 
   const cumulativeDeg = (scope: SpatialScale): number => {
-    if (scope === 'galaxy') return galaxyDeg;
-    if (scope === 'system') return galaxyDeg + systemStepDeg;
-    return galaxyDeg + systemStepDeg + planetStepDeg;
+    if (scope === 'neighbourhood') return neighbourhoodDeg;
+    if (scope === 'system') return neighbourhoodDeg + systemStepDeg;
+    return neighbourhoodDeg + systemStepDeg + planetStepDeg;
   };
 
   const childScale = getScaleRank(toScope) > getScaleRank(fromScope) ? toScope : fromScope;

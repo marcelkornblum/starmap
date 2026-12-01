@@ -226,11 +226,11 @@ describe('CrossScaleStageHost', () => {
     setMockReducedMotion(false);
   });
 
-  it('commits same-scale updates on galaxy immediately without cross-scale transition or fade', async () => {
+  it('commits same-scale updates on neighbourhood immediately without cross-scale transition or fade', async () => {
     const preloadSpy = vi.spyOn(scalePreloader, 'preloadTargetScaleEntry');
     const { rerender } = render(
       <CameraTransitionProvider>
-        <CrossScaleStageHost scope="galaxy" centerId="sol" isSpatialSceneMounted />
+        <CrossScaleStageHost scope="neighbourhood" centerId="sol" isSpatialSceneMounted />
       </CameraTransitionProvider>,
     );
 
@@ -239,7 +239,7 @@ describe('CrossScaleStageHost', () => {
 
     rerender(
       <CameraTransitionProvider>
-        <CrossScaleStageHost scope="galaxy" centerId="sirius" isSpatialSceneMounted />
+        <CrossScaleStageHost scope="neighbourhood" centerId="sirius" isSpatialSceneMounted />
       </CameraTransitionProvider>,
     );
 
@@ -250,7 +250,7 @@ describe('CrossScaleStageHost', () => {
     expect(preloadSpy).not.toHaveBeenCalled();
   });
 
-  it('executes 3-beat zoom-in choreography (preview expand -> tilted departure -> minSceneScale swap) on galaxy -> system', async () => {
+  it('executes 3-beat zoom-in choreography (preview expand -> tilted departure -> minSceneScale swap) on neighbourhood -> system', async () => {
     const config = DEFAULT_CROSS_SCALE_CHOREOGRAPHY_CONFIG;
     const durations = computeCrossScaleStageDurations(config);
     const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(1000);
@@ -269,7 +269,7 @@ describe('CrossScaleStageHost', () => {
     const { rerender } = render(
       <SpatialEntityStoreContext.Provider value={outerStore}>
         <CameraTransitionProvider>
-          <CrossScaleStageHost scope="galaxy" centerId="sol" isSpatialSceneMounted />
+          <CrossScaleStageHost scope="neighbourhood" centerId="sol" isSpatialSceneMounted />
         </CameraTransitionProvider>
       </SpatialEntityStoreContext.Provider>,
     );
@@ -301,8 +301,8 @@ describe('CrossScaleStageHost', () => {
     expect(preview.mode).toBe('expanding');
     expect(preview.position).toEqual([1.3, 0.2, -0.1]);
 
-    // Pre-dive galaxy camera pose was snapshotted before Stage 1 tilted/zoomed
-    const saved = useCameraStore.getState().savedGalaxyCamera;
+    // Pre-dive neighbourhood camera pose was snapshotted before Stage 1 tilted/zoomed
+    const saved = useCameraStore.getState().savedNeighbourhoodCamera;
     expect(saved).not.toBeNull();
     expect(saved?.position).toEqual([0, -35, 20]);
     expect(saved?.target).toEqual([0, 0, 0]);
@@ -364,7 +364,7 @@ describe('CrossScaleStageHost', () => {
       Math.acos(Math.min(1, Math.max(-1, upAfterTilt.dot(new THREE.Vector3(0, 0, 1))))),
     ).toBeCloseTo(expectedAngle, 3);
 
-    const plane = resolveTargetReferencePlane('galaxy', 'system');
+    const plane = resolveTargetReferencePlane('neighbourhood', 'system');
     expect(consumePendingCrossScaleArrival('system')).toEqual({
       direction: 'in',
       targetScope: 'system',
@@ -377,7 +377,7 @@ describe('CrossScaleStageHost', () => {
     expect(sysScene.getAttribute('data-system-id')).toBe('alpha-centauri');
   });
 
-  it('executes reverse zoom-out departure (no tilt yet, shrinks sceneScale, passes child plane preview) on system -> galaxy', async () => {
+  it('executes reverse zoom-out departure (no tilt yet, shrinks sceneScale, passes child plane preview) on system -> neighbourhood', async () => {
     const config = DEFAULT_CROSS_SCALE_CHOREOGRAPHY_CONFIG;
     const durations = computeCrossScaleStageDurations(config);
     const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(2000);
@@ -400,7 +400,7 @@ describe('CrossScaleStageHost', () => {
 
     rerender(
       <CameraTransitionProvider>
-        <CrossScaleStageHost scope="galaxy" centerId="sol" isSpatialSceneMounted />
+        <CrossScaleStageHost scope="neighbourhood" centerId="sol" isSpatialSceneMounted />
       </CameraTransitionProvider>,
     );
 
@@ -434,10 +434,10 @@ describe('CrossScaleStageHost', () => {
       Math.hypot(0, -10, 6) * config.departureOutDistanceMultiplier,
       2,
     );
-    const plane = resolveTargetReferencePlane('system', 'galaxy');
-    expect(consumePendingCrossScaleArrival('galaxy')).toEqual({
+    const plane = resolveTargetReferencePlane('system', 'neighbourhood');
+    expect(consumePendingCrossScaleArrival('neighbourhood')).toEqual({
       direction: 'out',
-      targetScope: 'galaxy',
+      targetScope: 'neighbourhood',
       durationSec: durations.arrivalSec,
       frameTiltRad: plane.inclinationRad,
       tiltAxis: plane.tiltAxis,
@@ -489,7 +489,7 @@ describe('CrossScaleStageHost', () => {
     // Subcase 1: Interrupt during Beat 1 (while plane preview expands)
     const { rerender, unmount } = render(
       <CameraTransitionProvider>
-        <CrossScaleStageHost scope="galaxy" centerId="sol" isSpatialSceneMounted />
+        <CrossScaleStageHost scope="neighbourhood" centerId="sol" isSpatialSceneMounted />
       </CameraTransitionProvider>,
     );
     await screen.findByTestId('mock-galactic-scene');
@@ -516,7 +516,7 @@ describe('CrossScaleStageHost', () => {
     // Subcase 2: Interrupt during Beat 2
     const second = render(
       <CameraTransitionProvider>
-        <CrossScaleStageHost scope="galaxy" centerId="sol" isSpatialSceneMounted />
+        <CrossScaleStageHost scope="neighbourhood" centerId="sol" isSpatialSceneMounted />
       </CameraTransitionProvider>,
     );
     await screen.findByTestId('mock-galactic-scene');
@@ -555,7 +555,7 @@ describe('CrossScaleStageHost', () => {
 
     const { rerender } = render(
       <CameraTransitionProvider>
-        <CrossScaleStageHost scope="galaxy" centerId="sol" isSpatialSceneMounted />
+        <CrossScaleStageHost scope="neighbourhood" centerId="sol" isSpatialSceneMounted />
       </CameraTransitionProvider>,
     );
     await screen.findByTestId('mock-galactic-scene');
@@ -582,7 +582,7 @@ describe('CrossScaleStageHost', () => {
 
     const { rerender, unmount } = render(
       <CameraTransitionProvider>
-        <CrossScaleStageHost scope="galaxy" centerId="sol" isSpatialSceneMounted />
+        <CrossScaleStageHost scope="neighbourhood" centerId="sol" isSpatialSceneMounted />
       </CameraTransitionProvider>,
     );
     await screen.findByTestId('mock-galactic-scene');
@@ -615,7 +615,7 @@ describe('CrossScaleStageHost', () => {
       .spyOn(scalePreloader, 'preloadTargetScaleEntry')
       .mockResolvedValue(undefined);
 
-    let currentPathname = '/galaxy';
+    let currentPathname = '/neighbourhood';
     const historyListeners = new Set<() => void>();
     const mockRouter: AppRouterAdapter = {
       get state() {
@@ -632,13 +632,13 @@ describe('CrossScaleStageHost', () => {
     const { rerender } = render(
       <CanvasRouterBridgeContext.Provider value={mockRouter}>
         <CameraTransitionProvider>
-          <CrossScaleStageHost scope="galaxy" centerId="sol" isSpatialSceneMounted />
+          <CrossScaleStageHost scope="neighbourhood" centerId="sol" isSpatialSceneMounted />
         </CameraTransitionProvider>
       </CanvasRouterBridgeContext.Provider>,
     );
     await screen.findByTestId('mock-galactic-scene');
 
-    // Route changes immediately to /system/alpha-centauri while props still have scope="galaxy"
+    // Route changes immediately to /system/alpha-centauri while props still have scope="neighbourhood"
     act(() => {
       currentPathname = '/system/alpha-centauri';
       for (const listener of historyListeners) listener();
@@ -741,7 +741,7 @@ describe('CrossScaleStageHost', () => {
     const { rerender } = render(
       <SpatialEntityStoreContext.Provider value={outerStore}>
         <CameraTransitionProvider>
-          <CrossScaleStageHost scope="galaxy" centerId="sol" isSpatialSceneMounted />
+          <CrossScaleStageHost scope="neighbourhood" centerId="sol" isSpatialSceneMounted />
         </CameraTransitionProvider>
       </SpatialEntityStoreContext.Provider>,
     );
@@ -792,7 +792,7 @@ describe('CrossScaleStageHost', () => {
     expect(viewPreloader).toHaveBeenCalledWith('system');
 
     vi.spyOn(scalePreloader, 'preloadTargetScaleEntry').mockResolvedValue(undefined);
-    let currentPathname = '/galaxy';
+    let currentPathname = '/neighbourhood';
     const historyListeners = new Set<() => void>();
     const mockRouter: AppRouterAdapter = {
       get state() {
@@ -809,13 +809,13 @@ describe('CrossScaleStageHost', () => {
     render(
       <CanvasRouterBridgeContext.Provider value={mockRouter}>
         <CameraTransitionProvider>
-          <CrossScaleStageHost scope="galaxy" centerId="sol" isSpatialSceneMounted />
+          <CrossScaleStageHost scope="neighbourhood" centerId="sol" isSpatialSceneMounted />
         </CameraTransitionProvider>
       </CanvasRouterBridgeContext.Provider>,
     );
     await screen.findByTestId('mock-galactic-scene');
 
-    // Navigation intent fires while router.state.location.pathname is still '/galaxy'
+    // Navigation intent fires while router.state.location.pathname is still '/neighbourhood'
     act(() => {
       setPendingSpatialNavigationHref('/system/alpha-centauri');
     });
@@ -833,7 +833,7 @@ describe('CrossScaleStageHost', () => {
 
   it('starts Stage 1 at t=0ms from router.state.pendingLocation during Back/Forward navigation', async () => {
     vi.spyOn(scalePreloader, 'preloadTargetScaleEntry').mockResolvedValue(undefined);
-    let currentPathname = '/galaxy';
+    let currentPathname = '/neighbourhood';
     let pendingPathname: string | undefined;
     const historyListeners = new Set<() => void>();
     const mockRouter = {
@@ -854,7 +854,7 @@ describe('CrossScaleStageHost', () => {
     render(
       <CanvasRouterBridgeContext.Provider value={mockRouter}>
         <CameraTransitionProvider>
-          <CrossScaleStageHost scope="galaxy" centerId="sol" isSpatialSceneMounted />
+          <CrossScaleStageHost scope="neighbourhood" centerId="sol" isSpatialSceneMounted />
         </CameraTransitionProvider>
       </CanvasRouterBridgeContext.Provider>,
     );
@@ -875,7 +875,7 @@ describe('CrossScaleStageHost', () => {
     const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(8000);
     vi.spyOn(scalePreloader, 'preloadTargetScaleEntry').mockResolvedValue(undefined);
 
-    let currentPathname = '/galaxy';
+    let currentPathname = '/neighbourhood';
     const historyListeners = new Set<() => void>();
     const mockRouter: AppRouterAdapter = {
       get state() {
@@ -892,7 +892,7 @@ describe('CrossScaleStageHost', () => {
     const { rerender, unmount } = render(
       <CanvasRouterBridgeContext.Provider value={mockRouter}>
         <CameraTransitionProvider>
-          <CrossScaleStageHost scope="galaxy" centerId="sol" isSpatialSceneMounted />
+          <CrossScaleStageHost scope="neighbourhood" centerId="sol" isSpatialSceneMounted />
         </CameraTransitionProvider>
       </CanvasRouterBridgeContext.Provider>,
     );
@@ -903,7 +903,7 @@ describe('CrossScaleStageHost', () => {
       for (const listener of historyListeners) listener();
     });
 
-    // Complete Stage 1 initial duration while props still have scope="galaxy": still creeping, not swapped
+    // Complete Stage 1 initial duration while props still have scope="neighbourhood": still creeping, not swapped
     const config = DEFAULT_CROSS_SCALE_CHOREOGRAPHY_CONFIG;
     let t = 8000;
     await act(async () => {
@@ -942,11 +942,11 @@ describe('CrossScaleStageHost', () => {
     unmount();
 
     // Subcase 2: exceeds preloadMaxHoldSec safety ceiling, then falls back after 800ms if matching props never arrive
-    currentPathname = '/galaxy';
+    currentPathname = '/neighbourhood';
     const second = render(
       <CanvasRouterBridgeContext.Provider value={mockRouter}>
         <CameraTransitionProvider>
-          <CrossScaleStageHost scope="galaxy" centerId="sol" isSpatialSceneMounted />
+          <CrossScaleStageHost scope="neighbourhood" centerId="sol" isSpatialSceneMounted />
         </CameraTransitionProvider>
       </CanvasRouterBridgeContext.Provider>,
     );
@@ -994,7 +994,7 @@ describe('CrossScaleStageHost', () => {
 
     const { rerender, unmount } = render(
       <CameraTransitionProvider>
-        <CrossScaleStageHost scope="galaxy" centerId="sol" isSpatialSceneMounted />
+        <CrossScaleStageHost scope="neighbourhood" centerId="sol" isSpatialSceneMounted />
       </CameraTransitionProvider>,
     );
     await screen.findByTestId('mock-galactic-scene');
@@ -1044,7 +1044,7 @@ describe('CrossScaleStageHost', () => {
 
     rerender(
       <CameraTransitionProvider>
-        <CrossScaleStageHost scope="galaxy" centerId="sol" isSpatialSceneMounted />
+        <CrossScaleStageHost scope="neighbourhood" centerId="sol" isSpatialSceneMounted />
       </CameraTransitionProvider>,
     );
 
@@ -1078,7 +1078,7 @@ describe('CrossScaleStageHost', () => {
     const { rerender, unmount } = render(
       <CameraTransitionProvider>
         <CrossScaleStageHost
-          scope="galaxy"
+          scope="neighbourhood"
           centerId="sol"
           centerCoordinates={[0, 0, 0]}
           isSpatialSceneMounted
@@ -1092,7 +1092,7 @@ describe('CrossScaleStageHost', () => {
     rerender(
       <CameraTransitionProvider>
         <CrossScaleStageHost
-          scope="galaxy"
+          scope="neighbourhood"
           centerId="sirius"
           centerCoordinates={[7, 8, 9]}
           isSpatialSceneMounted

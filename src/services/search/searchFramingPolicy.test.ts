@@ -19,7 +19,7 @@ describe('searchFramingPolicy', () => {
           id: 'layer:test-layer',
           category: 'layers',
           entityKind: 'layer',
-          href: '/galaxy?layer=test-layer',
+          href: '/neighbourhood?layer=test-layer',
         },
         {
           id: 'unpositioned-planet',
@@ -31,16 +31,16 @@ describe('searchFramingPolicy', () => {
       expect(resolveSearchFramingAction(nonSpatial)).toEqual({ kind: 'none' });
     });
 
-    it('frames a single non-Solar-System star in galaxy view', () => {
+    it('frames a single non-Solar-System star in neighbourhood view', () => {
       const starMatch: SearchFramingItem = {
         id: 'star-a',
         category: 'stars',
         entityKind: 'star-system',
-        href: '/galaxy?focus=star-a',
+        href: '/neighbourhood?focus=star-a',
         position: [3, -2, 1],
       };
       expect(resolveSearchFramingAction([starMatch])).toEqual({
-        kind: 'frame-galaxy',
+        kind: 'frame-neighbourhood',
         target: [3, -2, 1],
         distance: DEFAULT_SINGLE_RESULT_DISTANCE_PC,
         matchCount: 1,
@@ -81,17 +81,17 @@ describe('searchFramingPolicy', () => {
       });
     });
 
-    it('keeps a single Solar System star-system match in galaxy framing', () => {
+    it('keeps a single Solar System star-system match in neighbourhood framing', () => {
       const solStar: SearchFramingItem = {
         id: SOL_REFERENCE_TARGET.id,
         category: 'stars',
         entityKind: 'star-system',
-        href: `/galaxy?focus=${SOL_REFERENCE_TARGET.id}`,
+        href: `/neighbourhood?focus=${SOL_REFERENCE_TARGET.id}`,
         isSolarSystem: true,
         position: [...SOL_REFERENCE_TARGET.coordinatesPc],
       };
       expect(resolveSearchFramingAction([solStar])).toEqual({
-        kind: 'frame-galaxy',
+        kind: 'frame-neighbourhood',
         target: [0, 0, 0],
         distance: DEFAULT_SINGLE_RESULT_DISTANCE_PC,
         matchCount: 1,
@@ -111,13 +111,13 @@ describe('searchFramingPolicy', () => {
           id: 'star-b',
           category: 'stars',
           entityKind: 'star-system',
-          href: '/galaxy?focus=star-b',
+          href: '/neighbourhood?focus=star-b',
           position: [20, 0, 0],
         },
       ];
       const action = resolveSearchFramingAction(matches);
-      expect(action.kind).toBe('frame-galaxy');
-      if (action.kind === 'frame-galaxy') {
+      expect(action.kind).toBe('frame-neighbourhood');
+      if (action.kind === 'frame-neighbourhood') {
         expect(action.target).toEqual([10, 0, 0]);
         expect(action.matchCount).toBe(2);
         expect(action.distance).toBeGreaterThan(MIN_SEARCH_FRAMING_DISTANCE_PC);
@@ -130,13 +130,13 @@ describe('searchFramingPolicy', () => {
           id: 'layer:canon-1',
           category: 'layers',
           entityKind: 'layer',
-          href: '/galaxy?layer=canon-1',
+          href: '/neighbourhood?layer=canon-1',
         },
         {
           id: 'star-c',
           category: 'stars',
           entityKind: 'star-system',
-          href: '/galaxy?focus=star-c',
+          href: '/neighbourhood?focus=star-c',
           position: [5, 5, 5],
         },
         {
@@ -149,7 +149,7 @@ describe('searchFramingPolicy', () => {
       ];
 
       expect(resolveSearchFramingAction(matches)).toEqual({
-        kind: 'frame-galaxy',
+        kind: 'frame-neighbourhood',
         target: [5, 5, 5],
         distance: DEFAULT_SINGLE_RESULT_DISTANCE_PC,
         matchCount: 1,
@@ -207,7 +207,7 @@ describe('searchFramingPolicy', () => {
         },
       ];
 
-      expect(resolveSearchFramingAction(galileanMatches, { currentScope: 'galaxy' })).toEqual({
+      expect(resolveSearchFramingAction(galileanMatches, { currentScope: 'neighbourhood' })).toEqual({
         kind: 'enter-scale',
         targetScope: 'planet',
         targetId: 'jupiter',
@@ -237,8 +237,8 @@ describe('searchFramingPolicy', () => {
         },
       ];
 
-      expect(resolveSearchFramingAction(exoMoons, { currentScope: 'galaxy' })).toEqual({
-        kind: 'frame-galaxy',
+      expect(resolveSearchFramingAction(exoMoons, { currentScope: 'neighbourhood' })).toEqual({
+        kind: 'frame-neighbourhood',
         target: [15, 0, 0],
         distance: DEFAULT_SINGLE_RESULT_DISTANCE_PC,
         matchCount: 1,
@@ -283,7 +283,7 @@ describe('searchFramingPolicy', () => {
           id: SOL_REFERENCE_TARGET.id,
           category: 'stars',
           entityKind: 'star-system',
-          href: `/galaxy?focus=${SOL_REFERENCE_TARGET.id}`,
+          href: `/neighbourhood?focus=${SOL_REFERENCE_TARGET.id}`,
           isSolarSystem: true,
           position: [...SOL_REFERENCE_TARGET.coordinatesPc],
         },
@@ -291,7 +291,7 @@ describe('searchFramingPolicy', () => {
           id: 'wasp-96',
           category: 'stars',
           entityKind: 'star-system',
-          href: '/galaxy?focus=wasp-96',
+          href: '/neighbourhood?focus=wasp-96',
           position: [200, 250, -145],
         },
       ];
@@ -303,7 +303,7 @@ describe('searchFramingPolicy', () => {
           maxDistance: 122,
         }),
       ).toEqual({
-        kind: 'frame-galaxy',
+        kind: 'frame-neighbourhood',
         target: [0, 0, 0],
         distance: DEFAULT_SINGLE_RESULT_DISTANCE_PC,
         matchCount: 2,

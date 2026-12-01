@@ -700,7 +700,7 @@ describe('Journey 1: Reader Flow - Details Service & Panel Decomposition', () =>
     expect(earthFocusRes!.container.querySelector('a[href="/planet/earth"]')).not.toBeNull();
     earthFocusRes!.unmount();
 
-    // PlanetView at /planet/earth renders Breadcrumbs (Galaxy -> Sol -> Earth), BodiesPanel, and OrbitalSchematicPanel
+    // PlanetView at /planet/earth renders Breadcrumbs (Neighbourhood -> Sol -> Earth), BodiesPanel, and OrbitalSchematicPanel
     expect(buildPlanetDetailsHref('earth')).toBe('/planet/earth');
     expect(buildPlanetDetailsHref('')).toBe('/planet/earth');
     expect(buildPlanetElementFocusHref('jupiter', 'europa')).toBe(
@@ -709,7 +709,7 @@ describe('Journey 1: Reader Flow - Details Service & Panel Decomposition', () =>
     expect(buildPlanetElementFocusHref('jupiter', '')).toBe('/planet/jupiter');
     expect(buildPlanetaryBodiesSummary({ details: null })).toBeNull();
     expect(buildPlanetViewBreadcrumbs(null, null, 'earth', false)).toEqual([
-      { label: 'Galaxy', href: '/galaxy' },
+      { label: 'Neighbourhood', href: '/neighbourhood' },
       { label: 'System', href: '/system/system', reticleType: 'stellar-system' },
       { label: 'Earth', reticleType: 'terrestrial' },
     ]);
@@ -731,7 +731,7 @@ describe('Journey 1: Reader Flow - Details Service & Panel Decomposition', () =>
     });
     expect(planetRes!.container.querySelector('[data-testid="planet-view-root"]')).not.toBeNull();
     expect(planetRes!.container.querySelector('[data-testid="view-breadcrumbs"]')).not.toBeNull();
-    expect(planetRes!.container.querySelector('a[href="/galaxy"]')).not.toBeNull();
+    expect(planetRes!.container.querySelector('a[href="/neighbourhood"]')).not.toBeNull();
     expect(planetRes!.container.querySelector('a[href="/system/sol"]')).not.toBeNull();
     expect(planetRes!.container.querySelector('[data-testid="bodies-panel"]')).not.toBeNull();
     expect(planetRes!.container.querySelector('[data-scope="planet"]')).not.toBeNull();
@@ -746,7 +746,7 @@ describe('Journey 1: Reader Flow - Details Service & Panel Decomposition', () =>
     expect(planetRes!.container.querySelector('[data-testid="bodies-moons-section"]')).toBeNull();
     planetRes!.unmount();
 
-    // PlanetView at /planet/earth?focus=moon focuses Moon (minor-body) and renders Galaxy -> Sol -> Earth breadcrumbs (never Moon)
+    // PlanetView at /planet/earth?focus=moon focuses Moon (minor-body) and renders Neighbourhood -> Sol -> Earth breadcrumbs (never Moon)
     const moonFocusStore = createSpatialEntityStore();
     let moonFocusRes: ReturnType<typeof render>;
     await act(async () => {
@@ -1100,15 +1100,15 @@ describe('Journey 1: Reader Flow - Details Service & Panel Decomposition', () =>
 
     // buildSystemViewBreadcrumbs covers both system root and sub-element focus (never includes focused entity)
     expect(buildSystemViewBreadcrumbs(starDetails, 'tau-ceti', true)).toEqual([
-      { label: 'Galaxy', href: '/galaxy' },
+      { label: 'Neighbourhood', href: '/neighbourhood' },
       { label: 'Tau Ceti', reticleType: 'stellar-system' },
     ]);
     expect(buildSystemViewBreadcrumbs(null, 'tau-ceti', false)).toEqual([
-      { label: 'Galaxy', href: '/galaxy' },
+      { label: 'Neighbourhood', href: '/neighbourhood' },
       { label: 'Tau Ceti', reticleType: 'stellar-system' },
     ]);
     expect(buildPlanetViewBreadcrumbs(null, null, 'earth', false)).toEqual([
-      { label: 'Galaxy', href: '/galaxy' },
+      { label: 'Neighbourhood', href: '/neighbourhood' },
       { label: 'System', href: '/system/system', reticleType: 'stellar-system' },
       { label: 'Earth', reticleType: 'terrestrial' },
     ]);
@@ -1173,8 +1173,8 @@ describe('Journey 1: Reader Flow - Nested Moons, Scoped Star Focus & Contextual 
   });
 
   it('DEC-026: computes contextual systemDetailsHref and conditionally renders Details CTA in DetailsPanel', () => {
-    // 1. System in Galaxy view -> has systemDetailsHref
-    const sysGalaxyDetails = buildFocusedEntityDetails({
+    // 1. System in Neighbourhood view -> has systemDetailsHref
+    const sysNeighbourhoodDetails = buildFocusedEntityDetails({
       focusedEntity: {
         id: 'sol',
         name: 'Sol',
@@ -1183,14 +1183,14 @@ describe('Journey 1: Reader Flow - Nested Moons, Scoped Star Focus & Contextual 
       },
       corpus: SAMPLE_CORPUS,
     });
-    expect(sysGalaxyDetails?.focusedKind).toBe('system');
-    expect(sysGalaxyDetails?.systemDetailsHref).toBe('/system/sol');
-    const { container: sysGalContainer, unmount: unmountSysGal } = render(
-      createElement(DetailsPanel, { details: sysGalaxyDetails }),
+    expect(sysNeighbourhoodDetails?.focusedKind).toBe('system');
+    expect(sysNeighbourhoodDetails?.systemDetailsHref).toBe('/system/sol');
+    const { container: sysNeighbourhoodContainer, unmount: unmountSysNeighbourhood } = render(
+      createElement(DetailsPanel, { details: sysNeighbourhoodDetails }),
     );
-    expect(sysGalContainer.querySelector('[data-testid="details-button-system-details"]')).not.toBeNull();
-    expect(sysGalContainer.querySelector('a[href="/system/sol"]')).not.toBeNull();
-    unmountSysGal();
+    expect(sysNeighbourhoodContainer.querySelector('[data-testid="details-button-system-details"]')).not.toBeNull();
+    expect(sysNeighbourhoodContainer.querySelector('a[href="/system/sol"]')).not.toBeNull();
+    unmountSysNeighbourhood();
 
     // 2. System in System view -> systemDetailsHref is undefined, CTA omitted
     const sysSystemDetails = buildFocusedEntityDetails({
@@ -1210,8 +1210,8 @@ describe('Journey 1: Reader Flow - Nested Moons, Scoped Star Focus & Contextual 
     expect(sysSysContainer.querySelector('[data-testid="details-button-system-details"]')).toBeNull();
     unmountSysSys();
 
-    // 3. Planet in Galaxy view -> has planetDetailsHref
-    const planetGalaxyDetails = buildFocusedEntityDetails({
+    // 3. Planet in Neighbourhood view -> has planetDetailsHref
+    const planetNeighbourhoodDetails = buildFocusedEntityDetails({
       focusedEntity: {
         id: 'earth',
         name: 'Earth',
@@ -1220,14 +1220,14 @@ describe('Journey 1: Reader Flow - Nested Moons, Scoped Star Focus & Contextual 
       },
       corpus: SAMPLE_CORPUS,
     });
-    expect(planetGalaxyDetails?.focusedKind).toBe('planet');
-    expect(planetGalaxyDetails?.systemDetailsHref).toBe('/planet/earth');
-    const { container: pGalContainer, unmount: unmountPGal } = render(
-      createElement(DetailsPanel, { details: planetGalaxyDetails }),
+    expect(planetNeighbourhoodDetails?.focusedKind).toBe('planet');
+    expect(planetNeighbourhoodDetails?.systemDetailsHref).toBe('/planet/earth');
+    const { container: pNeighbourhoodContainer, unmount: unmountPNeighbourhood } = render(
+      createElement(DetailsPanel, { details: planetNeighbourhoodDetails }),
     );
-    expect(pGalContainer.querySelector('[data-testid="details-button-system-details"]')).not.toBeNull();
-    expect(pGalContainer.querySelector('a[href="/planet/earth"]')).not.toBeNull();
-    unmountPGal();
+    expect(pNeighbourhoodContainer.querySelector('[data-testid="details-button-system-details"]')).not.toBeNull();
+    expect(pNeighbourhoodContainer.querySelector('a[href="/planet/earth"]')).not.toBeNull();
+    unmountPNeighbourhood();
 
     // 4. Planet in System view -> has planetDetailsHref
     const planetSystemDetails = buildFocusedEntityDetails({

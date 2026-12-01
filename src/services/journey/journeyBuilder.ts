@@ -79,7 +79,7 @@ export function buildJourneyPlan(input: BuildJourneyPlanInput): JourneyPlan | nu
       ? 'intra-system'
       : 'interstellar');
 
-  const viewScope = input.viewScope ?? (domain === 'intra-system' ? 'system' : 'galaxy');
+  const viewScope = input.viewScope ?? (domain === 'intra-system' ? 'system' : 'neighbourhood');
   const clearOptionHref = buildJourneyClearOptionHref(currentPathname, currentSearch, routeStopIds);
   const closeHref = buildJourneyCloseHref(currentPathname, currentSearch);
 
@@ -93,11 +93,11 @@ export function buildJourneyPlan(input: BuildJourneyPlanInput): JourneyPlan | nu
   if (hasSelfLoop) {
     status = 'coming-soon';
     statusReason = 'Origin and destination are identical.';
-  } else if (viewScope === 'galaxy') {
+  } else if (viewScope === 'neighbourhood') {
     const nonSystemStop = stops.find((s) => s.entityKind !== 'system' && s.entityKind !== 'star');
     if (nonSystemStop) {
       status = 'coming-soon';
-      statusReason = 'Routes at the galaxy level are currently supported between star systems only.';
+      statusReason = 'Routes at the neighbourhood level are currently supported between star systems only.';
     }
   } else if (viewScope === 'system') {
     if (!allSameSystem) {

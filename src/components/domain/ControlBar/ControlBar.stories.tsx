@@ -5,7 +5,7 @@ import { Stack } from '../../interface/layouts/Stack/Stack';
 import storyStyles from '../domainStories.module.css';
 
 interface ControlBarStoryArgs {
-  scope: 'galaxy' | 'system' | 'planet';
+  scope: 'neighbourhood' | 'system' | 'planet';
 }
 
 const meta: Meta<ControlBarStoryArgs> = {
@@ -16,7 +16,7 @@ const meta: Meta<ControlBarStoryArgs> = {
   argTypes: {
     scope: {
       control: 'radio',
-      options: ['galaxy', 'system', 'planet'],
+      options: ['neighbourhood', 'system', 'planet'],
       description: 'Active cartographic view scope controlling camera reset and level actions',
     },
   },
@@ -28,7 +28,7 @@ type Story = StoryObj<ControlBarStoryArgs>;
 export const ControlBarStory: Story = {
   name: 'ControlBar',
   args: {
-    scope: 'galaxy',
+    scope: 'neighbourhood',
   },
   render: (args) => (
     <div className={storyStyles.storyWrapper}>
@@ -50,9 +50,9 @@ export const ControlBarStory: Story = {
         </section>
 
         <section className={storyStyles.section}>
-          <h2 className={storyStyles.sectionTitle}>Galaxy Scope</h2>
+          <h2 className={storyStyles.sectionTitle}>Neighbourhood Scope</h2>
           <div className={storyStyles.previewContainer}>
-            <ControlBar scope="galaxy" />
+            <ControlBar scope="neighbourhood" />
           </div>
         </section>
 

@@ -29,7 +29,7 @@ describe('<DirectionsPanel />', () => {
   it('renders coming soon status for cross-scope unsupported routes', () => {
     const comingSoonJourney = buildJourneyPlan({
       stops: ['sol', 'earth'],
-      viewScope: 'galaxy',
+      viewScope: 'neighbourhood',
       corpus: testCorpus,
     });
 

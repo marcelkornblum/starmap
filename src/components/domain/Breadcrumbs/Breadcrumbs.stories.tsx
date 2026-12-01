@@ -6,29 +6,29 @@ import { Stack } from '../../interface/layouts/Stack/Stack';
 import storyStyles from '../domainStories.module.css';
 
 const PRESETS: Record<string, readonly BreadcrumbItem[]> = {
-  galaxy: [{ label: 'Milky Way', href: '/galaxy' }],
+  neighbourhood: [{ label: 'Milky Way', href: '/neighbourhood' }],
   system: [
-    { label: 'Milky Way', href: '/galaxy' },
+    { label: 'Milky Way', href: '/neighbourhood' },
     { label: 'Sol', href: '/system/sol' },
   ],
   planet: [
-    { label: 'Milky Way', href: '/galaxy' },
+    { label: 'Milky Way', href: '/neighbourhood' },
     { label: 'Sol', href: '/system/sol' },
     { label: 'Earth' },
   ],
   search: [
-    { label: 'Milky Way', href: '/galaxy' },
+    { label: 'Milky Way', href: '/neighbourhood' },
     { label: 'Search Results' },
   ],
   guide: [
-    { label: 'Milky Way', href: '/galaxy' },
+    { label: 'Milky Way', href: '/neighbourhood' },
     { label: 'Guides', href: '/guide' },
     { label: 'Cartographic Conventions' },
   ],
 };
 
 interface BreadcrumbsStoryArgs {
-  preset: 'galaxy' | 'system' | 'planet' | 'search' | 'guide';
+  preset: 'neighbourhood' | 'system' | 'planet' | 'search' | 'guide';
 }
 
 const meta: Meta<BreadcrumbsStoryArgs> = {
@@ -39,7 +39,7 @@ const meta: Meta<BreadcrumbsStoryArgs> = {
   argTypes: {
     preset: {
       control: 'select',
-      options: ['galaxy', 'system', 'planet', 'search', 'guide'],
+      options: ['neighbourhood', 'system', 'planet', 'search', 'guide'],
       description: 'Hierarchy depth preset',
     },
   },
@@ -76,9 +76,9 @@ export const BreadcrumbsStory: Story = {
           </section>
 
           <section className={storyStyles.section}>
-            <h2 className={storyStyles.sectionTitle}>Galaxy Level</h2>
+            <h2 className={storyStyles.sectionTitle}>Neighbourhood Level</h2>
             <div className={storyStyles.previewContainer}>
-              <Breadcrumbs items={PRESETS.galaxy} />
+              <Breadcrumbs items={PRESETS.neighbourhood} />
             </div>
           </section>
 

@@ -128,15 +128,15 @@ export function buildFocusedBaseDetails(
     tags.push('HabitableCandidate');
   }
 
-  const viewScope: 'galaxy' | 'system' | 'planet' =
-    inputViewScope ?? (urlPlanetSlug ? 'planet' : urlSystemSlug ? 'system' : 'galaxy');
+  const viewScope: 'neighbourhood' | 'system' | 'planet' =
+    inputViewScope ?? (urlPlanetSlug ? 'planet' : urlSystemSlug ? 'system' : 'neighbourhood');
   const scopeTargetId = urlPlanetSlug ?? urlSystemSlug ?? resolvedTargetId;
   const centerHref = buildCenterEntityHref(viewScope, scopeTargetId, resolvedTargetId, currentSearch);
 
   let systemDetailsHref: string | undefined;
-  if ((focusedKind === 'system' || focusedKind === 'star') && viewScope === 'galaxy') {
+  if ((focusedKind === 'system' || focusedKind === 'star') && viewScope === 'neighbourhood') {
     systemDetailsHref = buildSystemDetailsHref(systemName || systemId);
-  } else if (focusedKind === 'planet' && (viewScope === 'galaxy' || viewScope === 'system')) {
+  } else if (focusedKind === 'planet' && (viewScope === 'neighbourhood' || viewScope === 'system')) {
     systemDetailsHref = buildPlanetDetailsHref(resolvedName || resolvedTargetId);
   }
 

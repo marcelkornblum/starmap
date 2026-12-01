@@ -61,10 +61,10 @@ describe('galacticCameraHelpers', () => {
     };
 
     persistCameraPoseToStore(baseSnapshot, false, true);
-    expect(useCameraStore.getState().savedGalaxyCamera).toBeNull();
+    expect(useCameraStore.getState().savedNeighbourhoodCamera).toBeNull();
 
     persistCameraPoseToStore(baseSnapshot, true, true);
-    expect(useCameraStore.getState().savedGalaxyCamera?.centerKey).toBe('0,0,0');
+    expect(useCameraStore.getState().savedNeighbourhoodCamera?.centerKey).toBe('0,0,0');
 
     persistCameraPoseToStore(
       { ...baseSnapshot, position: [0.0001, -35, 20] },
@@ -119,7 +119,7 @@ describe('galacticCameraHelpers', () => {
     const navigate = vi.fn();
     const router = {
       navigate,
-      state: { location: { pathname: '/galaxy', search: {} } },
+      state: { location: { pathname: '/neighbourhood', search: {} } },
     };
     const controls = { target: new THREE.Vector3(0.01, 0, 0) };
     const pendingPanTargetRef = { current: null as string | null };
@@ -150,10 +150,10 @@ describe('galacticCameraHelpers', () => {
 
     syncCameraPoseSnapshotToStore(camera, controls, [0, 0, 0]);
     expect(useCameraStore.getState().target).toEqual([4, 5, 6]);
-    expect(useCameraStore.getState().savedGalaxyCamera).toBeNull();
+    expect(useCameraStore.getState().savedNeighbourhoodCamera).toBeNull();
 
     syncAndPersistGalacticPose(camera, controls, [0, 0, 0], true);
-    expect(useCameraStore.getState().savedGalaxyCamera?.target).toEqual([4, 5, 6]);
+    expect(useCameraStore.getState().savedNeighbourhoodCamera?.target).toEqual([4, 5, 6]);
   });
 
   it('binds galactic controls listeners and skips unmount persist when cross-scale arrival is pending', () => {
@@ -167,39 +167,39 @@ describe('galacticCameraHelpers', () => {
         listeners[type] = (listeners[type] ?? []).filter((fn) => fn !== cb);
       }),
     };
-    const saveCurrentGalaxyPose = vi.fn();
+    const saveCurrentNeighbourhoodPose = vi.fn();
     const navigate = vi.fn();
     const cleanup = bindGalacticControlsListeners({
       controls,
-      persistGalaxyPose: true,
-      router: { navigate, state: { location: { pathname: '/galaxy', search: {} } } },
+      persistNeighbourhoodPose: true,
+      router: { navigate, state: { location: { pathname: '/neighbourhood', search: {} } } },
       targetPosRef: { current: { x: 0, y: 0, z: 0 } },
       pendingPanTargetRef: { current: null },
-      saveCurrentGalaxyPose,
+      saveCurrentNeighbourhoodPose,
     });
 
     for (const cb of listeners['change'] ?? []) cb({});
-    expect(saveCurrentGalaxyPose).toHaveBeenCalledWith(false);
+    expect(saveCurrentNeighbourhoodPose).toHaveBeenCalledWith(false);
 
     for (const cb of listeners['end'] ?? []) cb({});
-    expect(saveCurrentGalaxyPose).toHaveBeenCalledWith(true);
+    expect(saveCurrentNeighbourhoodPose).toHaveBeenCalledWith(true);
     expect(navigate).toHaveBeenCalledTimes(1);
 
-    saveCurrentGalaxyPose.mockClear();
+    saveCurrentNeighbourhoodPose.mockClear();
     setPendingCrossScaleArrival({
       direction: 'in',
       targetScope: 'system',
       durationSec: 0.9,
     });
     cleanup?.();
-    expect(saveCurrentGalaxyPose).not.toHaveBeenCalled();
+    expect(saveCurrentNeighbourhoodPose).not.toHaveBeenCalled();
   });
 
   it('dispatches pending search frame and settles store and callbacks on completion', () => {
     const camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 1000);
     camera.position.set(0, -10, 5);
     const controls = { target: new THREE.Vector3(0, 0, 0) };
-    const saveCurrentGalaxyPose = vi.fn();
+    const saveCurrentNeighbourhoodPose = vi.fn();
     const invalidate = vi.fn();
     const onSettled = vi.fn();
     const prevTargetRef = { current: [0, 0, 0] as [number, number, number] };
@@ -216,7 +216,7 @@ describe('galacticCameraHelpers', () => {
       camera,
       controls,
       transitionTo,
-      saveCurrentGalaxyPose,
+      saveCurrentNeighbourhoodPose,
       invalidate,
       onSettled,
       prevTargetRef,
@@ -226,7 +226,7 @@ describe('galacticCameraHelpers', () => {
     expect(prevTargetRef.current).toEqual([8, 9, 10]);
     expect(prevDistanceRef.current).toBe(25);
     expect(onSettled).toHaveBeenCalledTimes(1);
-    expect(saveCurrentGalaxyPose).toHaveBeenCalledWith(true);
+    expect(saveCurrentNeighbourhoodPose).toHaveBeenCalledWith(true);
     expect(invalidate).toHaveBeenCalledTimes(1);
     expect(useCameraStore.getState().target).toEqual([8, 9, 10]);
   });

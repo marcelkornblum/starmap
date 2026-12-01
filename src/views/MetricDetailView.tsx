@@ -76,7 +76,7 @@ export const MetricDetailView: React.FC<MetricDetailViewProps> = ({
   }, [resolvedMetricId]);
 
   const companionMapHref = resolvedFocusId
-    ? `/galaxy?focus=${encodeURIComponent(resolvedFocusId)}`
+    ? `/neighbourhood?focus=${encodeURIComponent(resolvedFocusId)}`
     : undefined;
 
   return (

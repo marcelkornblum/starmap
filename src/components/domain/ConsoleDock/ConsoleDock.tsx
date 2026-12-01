@@ -67,7 +67,7 @@ const GuideIcon = (): ReactNode => (
 
 export const ConsoleDock = React.memo(function ConsoleDock({
   activeItem,
-  mapHref = '/galaxy',
+  mapHref = '/neighbourhood',
   discoverHref = '/discover',
   guideHref = '/guide/star-types',
   suppressActiveNavigation = true,

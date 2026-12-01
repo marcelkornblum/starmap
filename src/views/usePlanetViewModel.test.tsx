@@ -104,11 +104,11 @@ describe('usePlanetViewModel', () => {
     expect(hookResult.result.current.targetId).toBe('earth');
     expect(hookResult.result.current.pathname).toBe('/planet/earth');
     expect(hookResult.result.current.resolvedBreadcrumbs.length).toBeGreaterThan(0);
-    expect(hookResult.result.current.resolvedBreadcrumbs[0]?.label).toBe('Galaxy');
+    expect(hookResult.result.current.resolvedBreadcrumbs[0]?.label).toBe('Neighbourhood');
   });
 
-  it('updates galaxy breadcrumb link when lastGalaxySearch is in camera store', async () => {
-    useCameraStore.setState({ lastGalaxySearch: '?focus=earth' });
+  it('updates neighbourhood breadcrumb link when lastNeighbourhoodSearch is in camera store', async () => {
+    useCameraStore.setState({ lastNeighbourhoodSearch: '?focus=earth' });
     const store = createSpatialEntityStore();
     let hookResult!: ReturnType<typeof renderHook<ReturnType<typeof usePlanetViewModel>, unknown>>;
     await act(async () => {
@@ -123,8 +123,10 @@ describe('usePlanetViewModel', () => {
       );
     });
 
-    const galaxyCrumb = hookResult.result.current.resolvedBreadcrumbs.find((b) => b.label === 'Galaxy');
-    expect(galaxyCrumb?.href).toBe('/galaxy?focus=earth');
+    const neighbourhoodCrumb = hookResult.result.current.resolvedBreadcrumbs.find(
+      (b) => b.label === 'Neighbourhood',
+    );
+    expect(neighbourhoodCrumb?.href).toBe('/neighbourhood?focus=earth');
   });
 
   it('builds activeJourney when route query is present', async () => {

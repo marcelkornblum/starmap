@@ -2,7 +2,7 @@ import { memo, type ReactNode } from 'react';
 import type { CelestialClassification } from '../../../types/spatial';
 import type { SystemSummarySegment } from '../../../services/details/detailsEntityTypes';
 import { buildStarTypeGuideHref } from '../../../content/guide';
-import { buildTagGalaxyHref } from '../../../services/search/searchUrls';
+import { buildTagNeighbourhoodHref } from '../../../services/search/searchUrls';
 import {
   Badge,
   Block,
@@ -79,7 +79,7 @@ export const DetailsIdentityHeader = memo(function DetailsIdentityHeader({
           {isHabitableCandidate ? (
             <CelestialBadge
               type="habitable-zone"
-              href={buildTagGalaxyHref('HabitableCandidate')}
+              href={buildTagNeighbourhoodHref('HabitableCandidate')}
               showLabel
               data-testid="details-planet-habitable-link"
             />

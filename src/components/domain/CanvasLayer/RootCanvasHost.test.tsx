@@ -132,7 +132,7 @@ describe('RootCanvasHost Domain Component', () => {
       <div>
         <RootCanvasHost />
         <CanvasLayer
-          scope="galaxy"
+          scope="neighbourhood"
           centerId="sol"
           onInspect={handleInspect}
           onSelect={handleSelect}
@@ -174,7 +174,7 @@ describe('RootCanvasHost Domain Component', () => {
       <div>
         <RootCanvasHost />
         <CanvasLayer
-          scope="galaxy"
+          scope="neighbourhood"
           centerId="sol"
         />
       </div>,
@@ -185,7 +185,7 @@ describe('RootCanvasHost Domain Component', () => {
 
     expect(host).toBeDefined();
     expect(host.getAttribute('data-stage-inactive')).toBeNull();
-    expect(slot.getAttribute('data-scope')).toBe('galaxy');
+    expect(slot.getAttribute('data-scope')).toBe('neighbourhood');
 
     // Now view transitions to system scope
     rerender(
@@ -220,15 +220,15 @@ describe('RootCanvasHost Domain Component', () => {
     act(() => {
       useCanvasStageStore.getState().mountSlot();
       useCanvasStageStore.getState().setStageProps({
-        scope: 'galaxy',
+        scope: 'neighbourhood',
         centerId: 'sol',
       });
     });
 
     render(<RootCanvasHost />);
 
-    const canvasGalaxy = await screen.findByTestId('mock-canvas');
-    expect(canvasGalaxy).toBeDefined();
+    const canvasNeighbourhood = await screen.findByTestId('mock-canvas');
+    expect(canvasNeighbourhood).toBeDefined();
 
     act(() => {
       useCanvasStageStore.getState().setStageProps({
@@ -239,7 +239,7 @@ describe('RootCanvasHost Domain Component', () => {
     });
 
     const canvasSystem = await screen.findByTestId('mock-canvas');
-    expect(canvasSystem).toBe(canvasGalaxy);
+    expect(canvasSystem).toBe(canvasNeighbourhood);
 
     act(() => {
       useCanvasStageStore.getState().setStageProps({
@@ -249,7 +249,7 @@ describe('RootCanvasHost Domain Component', () => {
     });
 
     const canvasPlanet = await screen.findByTestId('mock-canvas');
-    expect(canvasPlanet).toBe(canvasGalaxy);
+    expect(canvasPlanet).toBe(canvasNeighbourhood);
   });
 
   it('updates data-camera-* DOM attributes imperatively without re-rendering CanvasLayer or child tree', async () => {
@@ -263,7 +263,7 @@ describe('RootCanvasHost Domain Component', () => {
 
     act(() => {
       useCanvasStageStore.getState().mountSlot();
-      useCanvasStageStore.getState().setStageProps({ scope: 'galaxy', centerId: 'sol' });
+      useCanvasStageStore.getState().setStageProps({ scope: 'neighbourhood', centerId: 'sol' });
     });
 
     render(<RootCanvasHost />);
@@ -320,7 +320,7 @@ describe('RootCanvasHost Domain Component', () => {
     rerender(
       <div>
         <RootCanvasHost />
-        <CanvasLayer scope="galaxy" centerId="sol" />
+        <CanvasLayer scope="neighbourhood" centerId="sol" />
       </div>,
     );
 
@@ -348,7 +348,7 @@ describe('RootCanvasHost Domain Component', () => {
     rerender(
       <div>
         <RootCanvasHost />
-        <CanvasLayer scope="galaxy" centerId="sol" />
+        <CanvasLayer scope="neighbourhood" centerId="sol" />
       </div>,
     );
 
@@ -366,7 +366,7 @@ describe('RootCanvasHost Domain Component', () => {
     });
     _resetWebGLSupportedForTesting();
 
-    let currentPathname = '/galaxy';
+    let currentPathname = '/neighbourhood';
     const historyListeners = new Set<() => void>();
     const mockRouter: AppRouterAdapter = {
       get state() {
@@ -383,7 +383,7 @@ describe('RootCanvasHost Domain Component', () => {
     const { rerender } = render(
       <CanvasRouterBridgeContext.Provider value={mockRouter}>
         <RootCanvasHost />
-        <CanvasLayer scope="galaxy" centerId="sol" />
+        <CanvasLayer scope="neighbourhood" centerId="sol" />
       </CanvasRouterBridgeContext.Provider>,
     );
 
@@ -391,7 +391,7 @@ describe('RootCanvasHost Domain Component', () => {
     expect(screen.getByTestId('root-canvas-host').getAttribute('data-stage-inactive')).toBeNull();
     expect(persistentCanvas.getAttribute('data-frameloop')).toBe('demand');
 
-    // Simulate Suspense suspending the outgoing GalaxyView slot while router has moved to /system/sol
+    // Simulate Suspense suspending the outgoing NeighbourhoodView slot while router has moved to /system/sol
     act(() => {
       currentPathname = '/system/sol';
       for (const listener of historyListeners) listener();
@@ -471,7 +471,7 @@ describe('RootCanvasHost Domain Component', () => {
 
     act(() => {
       useCanvasStageStore.getState().mountSlot();
-      useCanvasStageStore.getState().setStageProps({ scope: 'galaxy', centerId: 'sol' });
+      useCanvasStageStore.getState().setStageProps({ scope: 'neighbourhood', centerId: 'sol' });
     });
 
     render(<RootCanvasHost />);
@@ -493,7 +493,7 @@ describe('RootCanvasHost Domain Component', () => {
     expect(host.getAttribute('data-camera-dist')).toBe('9.50');
 
     act(() => {
-      useCanvasStageStore.getState().setStageProps({ scope: 'galaxy', centerId: 'sirius' });
+      useCanvasStageStore.getState().setStageProps({ scope: 'neighbourhood', centerId: 'sirius' });
     });
 
     expect(host.getAttribute('data-camera-pos')).toBe('5.00,6.00,7.00');

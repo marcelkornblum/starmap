@@ -92,7 +92,7 @@ export const useSearchUrlSyncEffect = ({
   const initialPrewarmCompletedRef = useRef<boolean>(false);
   const prewarmedWithEmptyLayerIndexRef = useRef<boolean>(false);
   const prevFocusSlugRef = useRef<string | null>(null);
-  const activeScope = parseSpatialRouteTarget(activePathname)?.scope ?? 'galaxy';
+  const activeScope = parseSpatialRouteTarget(activePathname)?.scope ?? 'neighbourhood';
 
   const resolveCurrentFocusSlug = useCallback(
     (searchStr: string): string | null => {

@@ -91,7 +91,7 @@ export function resolvePreviewPlane(preview: FocusedPreviewSummary): ResolvedPre
       };
     }
     const descriptor = resolveTargetReferencePlane(
-      'galaxy',
+      'neighbourhood',
       'system',
       preview.primaryInclinationDeg !== undefined
         ? { inclinationDeg: preview.primaryInclinationDeg }

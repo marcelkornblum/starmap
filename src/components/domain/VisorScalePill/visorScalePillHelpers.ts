@@ -30,7 +30,7 @@ const ORIGIN_TOLERANCE = 0.05;
 
 function resolveStandardDistanceForScope(scope: MinimapScope): number {
   switch (scope) {
-    case 'galaxy':
+    case 'neighbourhood':
       return STANDARD_CAMERA_DISTANCES.galactic;
     case 'system':
       return STANDARD_CAMERA_DISTANCES.system;
@@ -46,7 +46,7 @@ export function resolveEffectiveTargetCoords(
   if (!isInitialUntouchedPose(livePose.position, livePose.target, livePose.up)) {
     return livePose.target;
   }
-  if (orientation.scope === 'galaxy') {
+  if (orientation.scope === 'neighbourhood') {
     return orientation.coordinatesPc ?? ORIGIN_TUPLE;
   }
   return ORIGIN_TUPLE;

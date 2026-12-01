@@ -52,7 +52,7 @@ describe('<PlanetTypeDetailView />', () => {
     const focusContext = screen.getByTestId('guide-focus-context');
     expect(focusContext).toBeInTheDocument();
     expect(focusContext.textContent).toContain('earth');
-    expect(screen.getByTestId('console-dock-map')).toHaveAttribute('href', '/galaxy?focus=earth');
+    expect(screen.getByTestId('console-dock-map')).toHaveAttribute('href', '/neighbourhood?focus=earth');
   });
 
   it('renders fallback gracefully when planet type is not recognized', () => {

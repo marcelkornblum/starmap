@@ -190,7 +190,7 @@ describe('<SearchRoot />', () => {
           initialCorpus={corpusWithPositions}
           syncUrl={true}
           syncMode={true}
-          locationPathname="/galaxy"
+          locationPathname="/neighbourhood"
           locationSearch=""
         >
           <SearchPanel>
@@ -252,7 +252,7 @@ describe('<SearchRoot />', () => {
           initialCorpus={corpusWithPositions}
           syncUrl={true}
           syncMode={true}
-          locationPathname="/galaxy"
+          locationPathname="/neighbourhood"
           locationSearch=""
         >
           <SearchPanel>
@@ -341,7 +341,7 @@ describe('<SearchRoot />', () => {
           initialCorpus={TEST_CORPUS}
           syncUrl={true}
           syncMode={true}
-          locationPathname="/galaxy"
+          locationPathname="/neighbourhood"
           locationSearch="?q=Earth"
         >
           <SearchPanel>
@@ -363,7 +363,7 @@ describe('<SearchRoot />', () => {
       navigate: navigate as unknown as AppRouterAdapter['navigate'],
       state: {
         location: {
-          pathname: '/galaxy',
+          pathname: '/neighbourhood',
           searchStr: '?q=Sol&select=search',
           search: { q: 'Sol', select: 'search' },
         },
@@ -383,10 +383,10 @@ describe('<SearchRoot />', () => {
             limitPerCategory={1}
             syncUrl={true}
             syncMode={true}
-            locationPathname="/galaxy"
+            locationPathname="/neighbourhood"
             locationSearch="?q=Sol&select=search"
           >
-            <SearchPanel scope="galaxy" />
+            <SearchPanel scope="neighbourhood" />
             <SearchResults searchViewPath="/search" />
           </SearchRoot>
         </SpatialEntityProvider>

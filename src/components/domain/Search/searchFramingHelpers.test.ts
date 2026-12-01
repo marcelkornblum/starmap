@@ -55,8 +55,8 @@ describe('searchFramingHelpers', () => {
               category: 'layers' as const,
               entityKind: 'layer' as const,
               reticleType: 'stellar-cluster' as const,
-              targetView: 'galaxy' as const,
-              href: '/galaxy?select=layer:test',
+              targetView: 'neighbourhood' as const,
+              href: '/neighbourhood?select=layer:test',
               score: 1,
             },
           ],
@@ -74,7 +74,7 @@ describe('searchFramingHelpers', () => {
     expect(isAlreadyAtTarget('/system/sol', '?focus=earth&q=Earth', '/system/sol?focus=earth')).toBe(true);
     expect(isAlreadyAtTarget('/system/sol', 'focus=earth', '/system/sol?focus=earth')).toBe(true);
     expect(isAlreadyAtTarget('/system/sol', '?focus=mars', '/system/sol?focus=earth')).toBe(false);
-    expect(isAlreadyAtTarget('/galaxy', '?focus=earth', '/system/sol?focus=earth')).toBe(false);
+    expect(isAlreadyAtTarget('/neighbourhood', '?focus=earth', '/system/sol?focus=earth')).toBe(false);
     expect(isAlreadyAtTarget('/system/sol', '', '/system/sol')).toBe(true);
   });
 
@@ -88,8 +88,8 @@ describe('searchFramingHelpers', () => {
     expect(appendSearchParamsToHref('/system/sol?focus=earth', '   ', 'all')).toBe(
       '/system/sol?focus=earth',
     );
-    expect(appendSearchParamsToHref('/galaxy', 'Kepler', 'stars')).toBe(
-      '/galaxy?q=Kepler&searchCategory=stars',
+    expect(appendSearchParamsToHref('/neighbourhood', 'Kepler', 'stars')).toBe(
+      '/neighbourhood?q=Kepler&searchCategory=stars',
     );
   });
 

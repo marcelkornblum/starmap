@@ -75,8 +75,8 @@ const structureResultFixture: SearchResultItemModel = {
   category: 'structures',
   entityKind: 'galactic-structure',
   reticleType: 'stellar-cluster',
-  targetView: 'galaxy',
-  href: '/galaxy?focus=orion-nebula',
+  targetView: 'neighbourhood',
+  href: '/neighbourhood?focus=orion-nebula',
   distancePc: 412,
   score: 0.8,
 };

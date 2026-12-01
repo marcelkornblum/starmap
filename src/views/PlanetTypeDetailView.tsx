@@ -52,7 +52,7 @@ export const PlanetTypeDetailView: React.FC<PlanetTypeDetailViewProps> = ({
   );
 
   const companionMapHref = focusedEntityId
-    ? `/galaxy?focus=${encodeURIComponent(focusedEntityId)}`
+    ? `/neighbourhood?focus=${encodeURIComponent(focusedEntityId)}`
     : undefined;
 
   return (

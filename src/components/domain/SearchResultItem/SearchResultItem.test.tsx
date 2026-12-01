@@ -18,8 +18,8 @@ function makeResult(overrides: Partial<SearchResultItemModel>): SearchResultItem
     category: 'stars',
     entityKind: 'star-system',
     reticleType: 'stellar-system',
-    targetView: 'galaxy',
-    href: '/galaxy?focus=sirius',
+    targetView: 'neighbourhood',
+    href: '/neighbourhood?focus=sirius',
     score: 1.0,
     ...overrides,
   };
@@ -95,8 +95,8 @@ describe('<SearchResultItem />', () => {
     category: 'layers',
     entityKind: 'layer',
     reticleType: 'stellar-cluster',
-    targetView: 'galaxy',
-    href: '/galaxy?select=layer:star-trek',
+    targetView: 'neighbourhood',
+    href: '/neighbourhood?select=layer:star-trek',
     canonTitle: 'Star Trek Canon',
     score: 0.9,
   };
@@ -133,7 +133,7 @@ describe('<SearchResultItem />', () => {
   });
 
   it('renders a bare star without spectral badge when spectral type is missing or unknown', () => {
-    render(<SearchResultItem result={makeResult({ id: 'bare-star', name: 'Bare Star', href: '/galaxy?focus=bare-star' })} />);
+    render(<SearchResultItem result={makeResult({ id: 'bare-star', name: 'Bare Star', href: '/neighbourhood?focus=bare-star' })} />);
 
     expect(screen.getByText('Bare Star')).toBeInTheDocument();
     expect(screen.queryByTestId('result-spectral-badge')).toBeNull();
@@ -153,7 +153,7 @@ describe('<SearchResultItem />', () => {
     expect(onSelect).toHaveBeenCalledWith(mockStarResult);
   });
 
-  it('invokes focusFromSearch when clicking a galaxy-targeted result with a focus param', () => {
+  it('invokes focusFromSearch when clicking a neighbourhood-targeted result with a focus param', () => {
     const focusFromSearchSpy = vi.fn();
     vi.spyOn(useCameraStore, 'getState').mockReturnValue({
       focusFromSearch: focusFromSearchSpy,
@@ -199,21 +199,21 @@ describe('<SearchResultItem />', () => {
     });
     spatialStore.getState().setSelectedIds(['sirius']);
 
-    const galaxyResult = makeResult({ position: [-1.61, 2.09, -0.45], spectralType: 'A1V' });
+    const neighbourhoodResult = makeResult({ position: [-1.61, 2.09, -0.45], spectralType: 'A1V' });
     const dismissSearch = vi.fn(() => {
       spatialStore.getState().setSelectedIds([]);
       spatialStore.getState().setFocused(null);
     });
 
     renderWithSearchContext(
-      <SearchResultItem result={galaxyResult} />,
+      <SearchResultItem result={neighbourhoodResult} />,
       { query: 'sirius', dismissSearch },
       spatialStore,
     );
 
     fireEvent.click(screen.getByRole('link', { name: /sirius/i }));
     expect(focusFromSearchSpy).toHaveBeenCalledWith('sirius');
-    expect(dismissSearch).toHaveBeenCalledWith(galaxyResult);
+    expect(dismissSearch).toHaveBeenCalledWith(neighbourhoodResult);
     expect(spatialStore.getState().entities['sirius']?.position).toEqual([-1.61, 2.09, -0.45]);
     expect(spatialStore.getState().focusedId).toBe('sirius');
   });
@@ -226,10 +226,10 @@ describe('<SearchResultItem />', () => {
     const spatialStore = createSpatialEntityStore();
     const dismissSearch = vi.fn();
     const onSelect = vi.fn();
-    const galaxyResult = makeResult({ position: [-1.61, 2.09, -0.45] });
+    const neighbourhoodResult = makeResult({ position: [-1.61, 2.09, -0.45] });
 
     renderWithSearchContext(
-      <SearchResultItem result={galaxyResult} onSelect={onSelect} />,
+      <SearchResultItem result={neighbourhoodResult} onSelect={onSelect} />,
       { query: 'sirius', dismissSearch },
       spatialStore,
     );
@@ -254,7 +254,7 @@ describe('<SearchResultItem />', () => {
 
     renderWithSearchContext(
       <SearchResultItem
-        result={makeResult({ id: 'alpha-centauri', name: 'Alpha Centauri', href: '/galaxy?focus=Alpha%20Centauri' })}
+        result={makeResult({ id: 'alpha-centauri', name: 'Alpha Centauri', href: '/neighbourhood?focus=Alpha%20Centauri' })}
       />,
     );
     fireEvent.click(screen.getByRole('link', { name: /alpha centauri/i }));

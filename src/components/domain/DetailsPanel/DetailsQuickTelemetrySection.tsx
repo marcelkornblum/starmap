@@ -4,7 +4,7 @@ import {
   buildMetricGuideHref,
   buildPlanetTypeGuideHref,
 } from '../../../content/guide';
-import { buildTagGalaxyHref } from '../../../services/search/searchUrls';
+import { buildTagNeighbourhoodHref } from '../../../services/search/searchUrls';
 import { resolveAppHref } from '../../../utils/url';
 import {
   Badge,
@@ -236,7 +236,7 @@ export const DetailsQuickTelemetrySection = memo(function DetailsQuickTelemetryS
             planetCount={planetCount}
             breakdown={planetCompositionBreakdown}
             hasHabitableCandidate={hasHabitableCandidate}
-            habitableHref={buildTagGalaxyHref('HabitableCandidate')}
+            habitableHref={buildTagNeighbourhoodHref('HabitableCandidate')}
             planetTypeHrefBuilder={buildPlanetTypeGuideHref}
             planetTypeTestId="details-summary-planet-type-link"
             habitableTestId="details-habitable-zone-link"

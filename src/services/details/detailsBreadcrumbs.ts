@@ -40,7 +40,7 @@ export const buildSystemViewBreadcrumbs = (
     (urlSystemSlug ? formatSlugFallbackTitle(urlSystemSlug) : 'System');
 
   return [
-    { label: 'Galaxy', href: '/galaxy' },
+    { label: 'Neighbourhood', href: '/neighbourhood' },
     { label: sysName, reticleType: details?.reticleType ?? 'stellar-system' },
   ];
 };
@@ -62,7 +62,7 @@ export const buildPlanetViewBreadcrumbs = (
     (urlPlanetSlug ? formatSlugFallbackTitle(urlPlanetSlug) : 'Planet');
 
   return [
-    { label: 'Galaxy', href: '/galaxy' },
+    { label: 'Neighbourhood', href: '/neighbourhood' },
     { label: sysName, href: sysHref, reticleType: 'stellar-system' },
     {
       label: planetName,

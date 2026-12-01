@@ -136,7 +136,7 @@ describe('CanvasLayer Domain Component', () => {
     it('renders direct canvas layer container with telemetry attributes', () => {
       render(
         <CanvasLayer
-          scope="galaxy"
+          scope="neighbourhood"
           targetId="sol"
           centerId="sol"
           centerCoordinates={[1, 2, 3]}
@@ -150,7 +150,7 @@ describe('CanvasLayer Domain Component', () => {
 
       const layer = screen.getByTestId('canvas-layer');
       expect(layer).toBeDefined();
-      expect(layer.getAttribute('data-scope')).toBe('galaxy');
+      expect(layer.getAttribute('data-scope')).toBe('neighbourhood');
       expect(layer.getAttribute('data-target-id')).toBe('sol');
       expect(layer.getAttribute('data-center-id')).toBe('sol');
       expect(layer.getAttribute('data-center-coords')).toBe('1,2,3');
@@ -159,7 +159,7 @@ describe('CanvasLayer Domain Component', () => {
       expect(layer.getAttribute('data-camera-dist')).toBe('120');
       expect(layer.getAttribute('data-journey-legs-count')).toBe('1');
       expect(layer.getAttribute('data-journey-method')).toBe('direct-subspace');
-      expect(layer.getAttribute('aria-label')).toBe('galaxy 3D canvas layer');
+      expect(layer.getAttribute('aria-label')).toBe('neighbourhood 3D canvas layer');
     });
 
     it('honours custom testId in direct mode', () => {
@@ -234,7 +234,7 @@ describe('CanvasLayer Domain Component', () => {
       expect(loseContext).toHaveBeenCalledTimes(1);
     });
 
-    it('maintains a single persistent <Canvas> element when scope transitions galaxy -> system -> planet in direct mode', async () => {
+    it('maintains a single persistent <Canvas> element when scope transitions neighbourhood -> system -> planet in direct mode', async () => {
       HTMLCanvasElement.prototype.getContext = vi.fn().mockImplementation((contextId: string) => {
         if (contextId === 'webgl2' || contextId === 'webgl') {
           return {} as WebGLRenderingContext;
@@ -245,13 +245,13 @@ describe('CanvasLayer Domain Component', () => {
 
       const { rerender } = render(
         <CanvasLayer
-          scope="galaxy"
+          scope="neighbourhood"
           centerId="sol"
         />,
       );
 
-      const canvasGalaxy = await screen.findByTestId('mock-canvas');
-      expect(canvasGalaxy).toBeDefined();
+      const canvasNeighbourhood = await screen.findByTestId('mock-canvas');
+      expect(canvasNeighbourhood).toBeDefined();
 
       // Transition to system scope
       rerender(
@@ -263,7 +263,7 @@ describe('CanvasLayer Domain Component', () => {
       );
 
       const canvasSystem = await screen.findByTestId('mock-canvas');
-      expect(canvasSystem).toBe(canvasGalaxy);
+      expect(canvasSystem).toBe(canvasNeighbourhood);
 
       // Transition to planet scope
       rerender(
@@ -274,7 +274,7 @@ describe('CanvasLayer Domain Component', () => {
       );
 
       const canvasPlanet = await screen.findByTestId('mock-canvas');
-      expect(canvasPlanet).toBe(canvasGalaxy);
+      expect(canvasPlanet).toBe(canvasNeighbourhood);
     });
   });
 
@@ -318,7 +318,7 @@ describe('CanvasLayer Domain Component', () => {
 
       render(
         <CanvasLayer
-          scope="galaxy"
+          scope="neighbourhood"
           testId="my-custom-slot"
         />,
       );
@@ -330,7 +330,7 @@ describe('CanvasLayer Domain Component', () => {
     it('renders as a metadata slot when wrapped in RootCanvasStageContext.Provider even if isRootCanvasMounted is false', () => {
       render(
         <RootCanvasStageContext.Provider value={true}>
-          <CanvasLayer scope="galaxy" centerId="sol" />
+          <CanvasLayer scope="neighbourhood" centerId="sol" />
         </RootCanvasStageContext.Provider>,
       );
 
@@ -383,7 +383,7 @@ describe('CanvasLayer Domain Component', () => {
       });
       _resetWebGLSupportedForTesting();
 
-      render(<CanvasLayer scope="galaxy" centerId="sol" />);
+      render(<CanvasLayer scope="neighbourhood" centerId="sol" />);
 
       const canvas = await screen.findByTestId('mock-canvas');
       expect(canvas.getAttribute('data-frameloop')).toBe('demand');
@@ -399,7 +399,7 @@ describe('CanvasLayer Domain Component', () => {
       });
       _resetWebGLSupportedForTesting();
 
-      render(<CanvasLayer isRootHost scope="galaxy" centerId="sol" />);
+      render(<CanvasLayer isRootHost scope="neighbourhood" centerId="sol" />);
 
       const canvas = await screen.findByTestId('mock-canvas');
       expect(canvas.getAttribute('data-frameloop')).toBe('never');
@@ -409,7 +409,7 @@ describe('CanvasLayer Domain Component', () => {
       // Activate a slot and set stageProps
       act(() => {
         useCanvasStageStore.getState().mountSlot();
-        useCanvasStageStore.getState().setStageProps({ scope: 'galaxy', centerId: 'sol' });
+        useCanvasStageStore.getState().setStageProps({ scope: 'neighbourhood', centerId: 'sol' });
       });
 
       expect(screen.getByTestId('mock-canvas')).toBe(canvas);
@@ -451,12 +451,12 @@ describe('CanvasLayer Domain Component', () => {
       };
 
       act(() => {
-        useCanvasStageStore.getState().setStageProps({ scope: 'galaxy', centerId: 'sol' });
+        useCanvasStageStore.getState().setStageProps({ scope: 'neighbourhood', centerId: 'sol' });
       });
 
       render(
         <CanvasRouterBridgeContext.Provider value={mockRouter}>
-          <CanvasLayer isRootHost scope="galaxy" centerId="sol" />
+          <CanvasLayer isRootHost scope="neighbourhood" centerId="sol" />
         </CanvasRouterBridgeContext.Provider>,
       );
 

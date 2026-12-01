@@ -7,8 +7,8 @@ test.describe('Journey 2: The Author Flow (Candidate Hunting & Territory Mapping
   }) => {
     test.setTimeout(60_000);
 
-    // 1. User navigates to galaxy with Tau Ceti focused, pans off-centre so FS-013 reveals "Centre", and centres it
-    await page.goto('/galaxy?focus=tau-ceti');
+    // 1. User navigates to neighbourhood with Tau Ceti focused, pans off-centre so FS-013 reveals "Centre", and centres it
+    await page.goto('/neighbourhood?focus=tau-ceti');
 
     const rootHost = page.getByTestId('root-canvas-host');
     await expect(rootHost.locator('canvas')).toBeVisible({ timeout: 15_000 });
@@ -39,7 +39,7 @@ test.describe('Journey 2: The Author Flow (Candidate Hunting & Territory Mapping
     await expect(galacticSystems.getByText(/Distances from Tau Ceti/i)).toBeVisible();
 
     // Verifies Galactic Systems block list region is visible
-    await expect(galacticSystems.getByTestId('bodies-galaxy-systems-list')).toBeVisible();
+    await expect(galacticSystems.getByTestId('bodies-neighbourhood-systems-list')).toBeVisible();
 
     await page.goto('/system/sol');
 

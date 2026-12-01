@@ -22,7 +22,7 @@ describe('capture-views utilities', () => {
 
   it('slugifies routes cleanly for screenshot filenames', () => {
     expect(slugifyRoute('/')).toBe('root');
-    expect(slugifyRoute('/galaxy')).toBe('galaxy');
+    expect(slugifyRoute('/neighbourhood')).toBe('neighbourhood');
     expect(slugifyRoute('/system/sol?zoom=2')).toBe('system-sol-zoom-2');
     expect(slugifyRoute('http://127.0.0.1:6006/iframe.html?id=shell--default')).toBe(
       'iframe-html-id-shell-default',
@@ -30,8 +30,8 @@ describe('capture-views utilities', () => {
   });
 
   it('formats clickable LAN URLs using the configured host and port', () => {
-    expect(formatLanUrl('192.168.1.124', 5173, '/galaxy')).toBe(
-      'http://192.168.1.124:5173/galaxy',
+    expect(formatLanUrl('192.168.1.124', 5173, '/neighbourhood')).toBe(
+      'http://192.168.1.124:5173/neighbourhood',
     );
     expect(formatLanUrl('192.168.1.124', 5173, 'system/sol')).toBe(
       'http://192.168.1.124:5173/system/sol',
@@ -54,7 +54,7 @@ describe('capture-views utilities', () => {
       [
         '--port=6006',
         '--lan-host=10.0.0.5',
-        '--routes=/galaxy,/reference',
+        '--routes=/neighbourhood,/reference',
         '--out-dir=/tmp/shots',
         '--wait-ms=500',
       ],
@@ -63,15 +63,15 @@ describe('capture-views utilities', () => {
     expect(custom.port).toBe(6006);
     expect(custom.lanHost).toBe('10.0.0.5');
     expect(custom.baseUrl).toBe('http://127.0.0.1:6006');
-    expect(custom.routes).toEqual(['/galaxy', '/reference']);
+    expect(custom.routes).toEqual(['/neighbourhood', '/reference']);
     expect(custom.outDir).toBe('/tmp/shots');
     expect(custom.waitMs).toBe(500);
 
     const queryWithCommas = parseCaptureArgs([
-      '--routes=/galaxy?focus=tau-ceti&route=sol,tau-ceti,/system/sol?route=earth,mars',
+      '--routes=/neighbourhood?focus=tau-ceti&route=sol,tau-ceti,/system/sol?route=earth,mars',
     ]);
     expect(queryWithCommas.routes).toEqual([
-      '/galaxy?focus=tau-ceti&route=sol,tau-ceti',
+      '/neighbourhood?focus=tau-ceti&route=sol,tau-ceti',
       '/system/sol?route=earth,mars',
     ]);
   });
@@ -80,18 +80,18 @@ describe('capture-views utilities', () => {
     const md = generateMarkdownGallery(
       [
         {
-          route: '/galaxy',
-          routeSlug: 'galaxy',
-          lanUrl: 'http://192.168.1.124:5173/galaxy',
+          route: '/neighbourhood',
+          routeSlug: 'neighbourhood',
+          lanUrl: 'http://192.168.1.124:5173/neighbourhood',
           viewport: STANDARD_VIEWPORTS[0],
-          filePath: '/abs/path/galaxy__mobile-portrait.png',
+          filePath: '/abs/path/neighbourhood__mobile-portrait.png',
         },
         {
-          route: '/galaxy',
-          routeSlug: 'galaxy',
-          lanUrl: 'http://192.168.1.124:5173/galaxy',
+          route: '/neighbourhood',
+          routeSlug: 'neighbourhood',
+          lanUrl: 'http://192.168.1.124:5173/neighbourhood',
           viewport: STANDARD_VIEWPORTS[3],
-          filePath: '/abs/path/galaxy__desktop-standard.png',
+          filePath: '/abs/path/neighbourhood__desktop-standard.png',
         },
       ],
       '192.168.1.124',
@@ -99,10 +99,10 @@ describe('capture-views utilities', () => {
       6006,
     );
 
-    expect(md).toContain('http://192.168.1.124:5173/galaxy');
+    expect(md).toContain('http://192.168.1.124:5173/neighbourhood');
     expect(md).toContain('````carousel');
     expect(md).toContain('<!-- slide -->');
-    expect(md).toContain('![/galaxy — Mobile Portrait (390×844)](/abs/path/galaxy__mobile-portrait.png)');
-    expect(md).toContain('![/galaxy — Desktop Standard (1440×900)](/abs/path/galaxy__desktop-standard.png)');
+    expect(md).toContain('![/neighbourhood — Mobile Portrait (390×844)](/abs/path/neighbourhood__mobile-portrait.png)');
+    expect(md).toContain('![/neighbourhood — Desktop Standard (1440×900)](/abs/path/neighbourhood__desktop-standard.png)');
   });
 });

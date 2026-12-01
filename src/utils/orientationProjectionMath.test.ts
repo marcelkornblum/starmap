@@ -184,7 +184,7 @@ describe('orientationProjectionMath', () => {
   });
 
   it('exports FRAME_BY_SCOPE, formatDistanceValue, and resolveEffectiveCameraOrientation', () => {
-    expect(FRAME_BY_SCOPE.galaxy.unit).toBe('pc');
+    expect(FRAME_BY_SCOPE.neighbourhood.unit).toBe('pc');
     expect(FRAME_BY_SCOPE.system.unit).toBe('AU');
     expect(FRAME_BY_SCOPE.planet.unit).toBe('km');
 
@@ -206,7 +206,7 @@ describe('orientationProjectionMath', () => {
     ).toBeNull();
 
     const orientation = {
-      scope: 'galaxy' as const,
+      scope: 'neighbourhood' as const,
       anchorId: 'sol',
       anchorName: 'Sol',
       systemId: 'sol',

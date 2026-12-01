@@ -215,7 +215,7 @@ export interface BuildFocusedEntityDetailsInput {
   readonly urlPlanetSlug?: string | null;
   readonly urlFocusSlug?: string | null;
   readonly hasExplicitFocus?: boolean;
-  readonly viewScope?: 'galaxy' | 'system' | 'planet';
+  readonly viewScope?: 'neighbourhood' | 'system' | 'planet';
   readonly currentPathname?: string;
   readonly currentSearch?: string;
 }

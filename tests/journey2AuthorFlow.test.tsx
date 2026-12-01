@@ -15,7 +15,7 @@ import { buildLayerDiscoverHref } from '../src/services/search/searchUrls';
 import { extractUrlLayerId } from '../src/services/search/searchUrlSelection';
 import { resolveSelectedSystemsFromLayer } from '../src/services/search/searchUrlSelectionResolvers';
 import { findCanonLayerById } from '../src/utils/datasetLayerSlugs';
-import { GalaxyView } from '../src/views/GalaxyView';
+import { NeighbourhoodView } from '../src/views/NeighbourhoodView';
 import { SystemView } from '../src/views/SystemView';
 import { LAYER_MANIFESTS } from '../content/layers';
 import {
@@ -26,11 +26,11 @@ import {
 } from './fixtures/layerFixtures';
 import { SAMPLE_CORPUS } from './fixtures/searchFixtures';
 
-describe('Journey 2: Author Flow - Fictional Canon Layers & Galaxy Annotations', () => {
+describe('Journey 2: Author Flow - Fictional Canon Layers & Neighbourhood Annotations', () => {
   beforeAll(seedAllLayerData);
   afterAll(resetLayerRuntime);
 
-  it('links each canon title in DetailsPanel to /discover?select=layer:<layerSlug>&layer=<layerSlug> and selects all annotated systems when GalaxyView loads', async () => {
+  it('links each canon title in DetailsPanel to /discover?select=layer:<layerSlug>&layer=<layerSlug> and selects all annotated systems when NeighbourhoodView loads', async () => {
     expect(buildLayerDiscoverHref('canon-project-hail-mary')).toBe(
       '/discover?select=layer:project-hail-mary&layer=project-hail-mary',
     );
@@ -94,16 +94,16 @@ describe('Journey 2: Author Flow - Fictional Canon Layers & Galaxy Annotations',
       true,
     );
 
-    // MainView loading /galaxy?select=layer:project-hail-mary selects all systems in that canon and focuses nothing
+    // MainView loading /neighbourhood?select=layer:project-hail-mary selects all systems in that canon and focuses nothing
     const store = createSpatialEntityStore();
     await act(async () => {
       render(
         createElement(
           SpatialEntityProvider,
           { store },
-          createElement(GalaxyView, {
+          createElement(NeighbourhoodView, {
             initialCorpus: SAMPLE_CORPUS,
-            locationPathname: '/galaxy',
+            locationPathname: '/neighbourhood',
             locationSearch: '?select=layer:project-hail-mary',
           }),
         ),
@@ -116,16 +116,16 @@ describe('Journey 2: Author Flow - Fictional Canon Layers & Galaxy Annotations',
     expect(screen.queryByTestId('details-panel')).toBeNull();
     expect(screen.queryByTestId('systems-panel')).toBeNull();
 
-    // GalaxyView loading /galaxy?layer=project-hail-mary alone does not select layer systems in store
+    // NeighbourhoodView loading /neighbourhood?layer=project-hail-mary alone does not select layer systems in store
     const layerOnlyStore = createSpatialEntityStore();
     await act(async () => {
       render(
         createElement(
           SpatialEntityProvider,
           { store: layerOnlyStore },
-          createElement(GalaxyView, {
+          createElement(NeighbourhoodView, {
             initialCorpus: SAMPLE_CORPUS,
-            locationPathname: '/galaxy',
+            locationPathname: '/neighbourhood',
             locationSearch: '?layer=project-hail-mary',
           }),
         ),

@@ -2,7 +2,7 @@ import { GALACTIC_FRAME, PLANETARY_FRAME, SYSTEM_FRAME } from '../config/referen
 import { DEG_TO_RADIANS, RADIANS_TO_DEG } from './astroCoordinates';
 
 export interface OrientationCameraInput {
-  readonly scope: 'galaxy' | 'system' | 'planet';
+  readonly scope: 'neighbourhood' | 'system' | 'planet';
   readonly cameraAzimuthDeg?: number;
   readonly cameraElevationDeg?: number;
   readonly cameraDistance?: number;
@@ -234,7 +234,7 @@ export function buildProjectedRing(options: {
   };
 }
 
-export const FRAME_BY_SCOPE = { galaxy: GALACTIC_FRAME, system: SYSTEM_FRAME, planet: PLANETARY_FRAME } as const;
+export const FRAME_BY_SCOPE = { neighbourhood: GALACTIC_FRAME, system: SYSTEM_FRAME, planet: PLANETARY_FRAME } as const;
 
 export function formatDistanceValue(distance: number): string {
   if (!Number.isFinite(distance) || distance <= 0) return '—';

@@ -29,7 +29,7 @@ describe('crossScaleArrivalState', () => {
     expect(hasPendingCrossScaleArrival()).toBe(true);
 
     // Mismatched scope must neither return nor clear the descriptor
-    expect(consumePendingCrossScaleArrival('galaxy')).toBeNull();
+    expect(consumePendingCrossScaleArrival('neighbourhood')).toBeNull();
     expect(consumePendingCrossScaleArrival('planet')).toBeNull();
     expect(hasPendingCrossScaleArrival()).toBe(true);
 
@@ -46,14 +46,14 @@ describe('crossScaleArrivalState', () => {
   it('clears pending arrival via clearPendingCrossScaleArrival', () => {
     setPendingCrossScaleArrival({
       direction: 'out',
-      targetScope: 'galaxy',
+      targetScope: 'neighbourhood',
       durationSec: 0.9,
     });
     expect(hasPendingCrossScaleArrival()).toBe(true);
 
     clearPendingCrossScaleArrival();
     expect(hasPendingCrossScaleArrival()).toBe(false);
-    expect(consumePendingCrossScaleArrival('galaxy')).toBeNull();
+    expect(consumePendingCrossScaleArrival('neighbourhood')).toBeNull();
   });
 
   it('isolates pending arrival descriptors per CrossScaleChoreographyController instance', () => {
@@ -73,7 +73,7 @@ describe('crossScaleArrivalState', () => {
   it('stores and consumes extended CrossScaleArrivalDescriptor plane preview and choreography fields', () => {
     const descriptor = {
       direction: 'out' as const,
-      targetScope: 'galaxy' as const,
+      targetScope: 'neighbourhood' as const,
       durationSec: 1.0,
       frameTiltRad: -1.05,
       tiltAxis: [0.8, 0.6, 0] as const,
@@ -85,7 +85,7 @@ describe('crossScaleArrivalState', () => {
       config: DEFAULT_CROSS_SCALE_CHOREOGRAPHY_CONFIG,
     };
     setPendingCrossScaleArrival(descriptor);
-    expect(consumePendingCrossScaleArrival('galaxy')).toEqual(descriptor);
+    expect(consumePendingCrossScaleArrival('neighbourhood')).toEqual(descriptor);
   });
 
   it('computes tilted arrival entry pose using config distance multipliers and tilt rotation', () => {

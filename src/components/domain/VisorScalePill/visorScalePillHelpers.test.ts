@@ -20,8 +20,8 @@ import {
   resolveVisorPillNextAction,
 } from './visorScalePillHelpers';
 
-const baseGalaxyOrientation: MinimapOrientationSummary = {
-  scope: 'galaxy',
+const baseNeighbourhoodOrientation: MinimapOrientationSummary = {
+  scope: 'neighbourhood',
   anchorId: 'sol',
   anchorName: 'Sol',
   systemId: 'sol',
@@ -123,10 +123,10 @@ describe('visorScalePillHelpers', () => {
   describe('resolveEffectiveTargetCoords', () => {
     it('returns livePose.target when livePose is no longer the untouched initial store pose', () => {
       const livePose = makeLivePose(28, [3.2, -1.4, 0.5]);
-      expect(resolveEffectiveTargetCoords(baseGalaxyOrientation, livePose)).toEqual([3.2, -1.4, 0.5]);
+      expect(resolveEffectiveTargetCoords(baseNeighbourhoodOrientation, livePose)).toEqual([3.2, -1.4, 0.5]);
     });
 
-    it('uses orientation.coordinatesPc on galaxy fallback and [0,0,0] on system/planet fallback', () => {
+    it('uses orientation.coordinatesPc on neighbourhood fallback and [0,0,0] on system/planet fallback', () => {
       const untouched = {
         position: INITIAL_CAMERA_STATE.position,
         target: INITIAL_CAMERA_STATE.target,
@@ -134,7 +134,7 @@ describe('visorScalePillHelpers', () => {
       };
       expect(
         resolveEffectiveTargetCoords(
-          { ...baseGalaxyOrientation, coordinatesPc: [-0.9, 2.4, -2.9] },
+          { ...baseNeighbourhoodOrientation, coordinatesPc: [-0.9, 2.4, -2.9] },
           untouched,
         ),
       ).toEqual([-0.9, 2.4, -2.9]);
@@ -148,17 +148,17 @@ describe('visorScalePillHelpers', () => {
       const untouched = {
         ...INITIAL_CAMERA_STATE,
       };
-      expect(evaluateAction(baseGalaxyOrientation, untouched)).toBe('all-ready');
+      expect(evaluateAction(baseNeighbourhoodOrientation, untouched)).toBe('all-ready');
       expect(evaluateAction(baseSystemOrientation, untouched)).toBe('all-ready');
       expect(evaluateAction(basePlanetOrientation, untouched)).toBe('all-ready');
     });
 
     it('returns reorient when orthographic lock or mode is active', () => {
       const canonicalLive = makeLivePose(STANDARD_CAMERA_DISTANCES.galactic, [0, 0, 0]);
-      expect(evaluateAction(baseGalaxyOrientation, canonicalLive, true, 'orthographic')).toBe(
+      expect(evaluateAction(baseNeighbourhoodOrientation, canonicalLive, true, 'orthographic')).toBe(
         'reorient',
       );
-      expect(evaluateAction(baseGalaxyOrientation, canonicalLive, false, 'orthographic')).toBe(
+      expect(evaluateAction(baseNeighbourhoodOrientation, canonicalLive, false, 'orthographic')).toBe(
         'reorient',
       );
     });
@@ -166,11 +166,11 @@ describe('visorScalePillHelpers', () => {
     it('returns reorient when azimuth, elevation, or up-vector deviates beyond tolerance', () => {
       // Elevation off by > 1.5 deg (e.g. 45 deg)
       const highEl = makeLivePose(28, [0, 0, 0], { position: [0, -20, 20] });
-      expect(evaluateAction(baseGalaxyOrientation, highEl)).toBe('reorient');
+      expect(evaluateAction(baseNeighbourhoodOrientation, highEl)).toBe('reorient');
 
       // Rolled upside down (up = [0, 0, -1])
       const rolled = makeLivePose(28, [0, 0, 0], { up: [0, 0, -1] });
-      expect(evaluateAction(baseGalaxyOrientation, rolled)).toBe('reorient');
+      expect(evaluateAction(baseNeighbourhoodOrientation, rolled)).toBe('reorient');
 
       // Azimuth off by > 2 deg while elevation is 32 deg
       const theta = (32 * Math.PI) / 180;
@@ -181,17 +181,17 @@ describe('visorScalePillHelpers', () => {
         28 * Math.sin(theta),
       ];
       const azOff = makeLivePose(28, [0, 0, 0], { position: azOffPos });
-      expect(evaluateAction(baseGalaxyOrientation, azOff)).toBe('reorient');
+      expect(evaluateAction(baseNeighbourhoodOrientation, azOff)).toBe('reorient');
     });
 
     it('returns reset-zoom when orientation is canonical but distance or zoom deviates', () => {
       const zoomedOut = makeLivePose(60, [0, 0, 0]);
-      expect(evaluateAction(baseGalaxyOrientation, zoomedOut)).toBe('reset-zoom');
+      expect(evaluateAction(baseNeighbourhoodOrientation, zoomedOut)).toBe('reset-zoom');
 
       const zoomChanged = makeLivePose(STANDARD_CAMERA_DISTANCES.galactic, [0, 0, 0], {
         zoom: 1.5,
       });
-      expect(evaluateAction(baseGalaxyOrientation, zoomChanged)).toBe('reset-zoom');
+      expect(evaluateAction(baseNeighbourhoodOrientation, zoomChanged)).toBe('reset-zoom');
 
       // System and planet standard distances
       expect(
@@ -210,25 +210,25 @@ describe('visorScalePillHelpers', () => {
       const basis = buildCameraBasis(panned.position, panned.target, panned.up);
       expect(basis.elevationDeg).toBeCloseTo(32, 3);
       expect(basis.azimuthDeg).toBeCloseTo(14, 3);
-      expect(evaluateAction(baseGalaxyOrientation, panned)).toBe('reset-position');
+      expect(evaluateAction(baseNeighbourhoodOrientation, panned)).toBe('reset-position');
     });
 
     it('returns all-ready when orientation, zoom, and target all match canonical defaults within tolerances', () => {
       const canonical = makeLivePose(STANDARD_CAMERA_DISTANCES.galactic, [0.01, -0.01, 0]);
-      expect(evaluateAction(baseGalaxyOrientation, canonical)).toBe('all-ready');
+      expect(evaluateAction(baseNeighbourhoodOrientation, canonical)).toBe('all-ready');
     });
 
     it('advances through reorient -> reset-zoom -> reset-position -> all-ready when inFlightStep is provided', () => {
       const offEverything = makeLivePose(60, [5, -2, 1], { position: [5, -2, 61], up: [0, 1, 0] });
-      expect(evaluateAction(baseGalaxyOrientation, offEverything)).toBe('reorient');
-      expect(evaluateAction(baseGalaxyOrientation, offEverything, false, 'perspective', 'reorient')).toBe(
+      expect(evaluateAction(baseNeighbourhoodOrientation, offEverything)).toBe('reorient');
+      expect(evaluateAction(baseNeighbourhoodOrientation, offEverything, false, 'perspective', 'reorient')).toBe(
         'reset-zoom',
       );
-      expect(evaluateAction(baseGalaxyOrientation, offEverything, false, 'perspective', 'reset-zoom')).toBe(
+      expect(evaluateAction(baseNeighbourhoodOrientation, offEverything, false, 'perspective', 'reset-zoom')).toBe(
         'reset-position',
       );
       expect(
-        evaluateAction(baseGalaxyOrientation, offEverything, false, 'perspective', 'reset-position'),
+        evaluateAction(baseNeighbourhoodOrientation, offEverything, false, 'perspective', 'reset-position'),
       ).toBe('all-ready');
 
       // When zoom & position are already canonical, inFlightStep: 'reorient' skips straight to 'all-ready'
@@ -237,7 +237,7 @@ describe('visorScalePillHelpers', () => {
         up: [0, 0, 1],
       });
       expect(
-        evaluateAction(baseGalaxyOrientation, onlyOffOrientation, false, 'perspective', 'reorient'),
+        evaluateAction(baseNeighbourhoodOrientation, onlyOffOrientation, false, 'perspective', 'reorient'),
       ).toBe('all-ready');
     });
   });

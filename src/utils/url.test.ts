@@ -46,8 +46,8 @@ describe('url utils', () => {
     });
 
     it('ensures leading slash on internal paths', () => {
-      expect(resolveAppHref('galaxy?focus=sol')).toBe('/galaxy?focus=sol');
-      expect(resolveAppHref('/galaxy')).toBe('/galaxy');
+      expect(resolveAppHref('neighbourhood?focus=sol')).toBe('/neighbourhood?focus=sol');
+      expect(resolveAppHref('/neighbourhood')).toBe('/neighbourhood');
       expect(resolveAppHref('/system/sol?focus=earth')).toBe('/system/sol?focus=earth');
       expect(resolveAppHref('system/sol?focus=earth')).toBe('/system/sol?focus=earth');
     });
@@ -56,9 +56,9 @@ describe('url utils', () => {
       const originalBase = import.meta.env.BASE_URL;
       try {
         import.meta.env.BASE_URL = '/starmap/';
-        expect(resolveAppHref('/galaxy')).toBe('/starmap/galaxy');
-        expect(resolveAppHref('galaxy')).toBe('/starmap/galaxy');
-        expect(resolveAppHref('/starmap/galaxy')).toBe('/starmap/galaxy');
+        expect(resolveAppHref('/neighbourhood')).toBe('/starmap/neighbourhood');
+        expect(resolveAppHref('neighbourhood')).toBe('/starmap/neighbourhood');
+        expect(resolveAppHref('/starmap/neighbourhood')).toBe('/starmap/neighbourhood');
         expect(resolveAppHref('/starmap?focus=sol')).toBe('/starmap?focus=sol');
         expect(resolveAppHref('/starmap')).toBe('/starmap');
       } finally {

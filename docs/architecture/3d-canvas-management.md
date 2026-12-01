@@ -31,9 +31,9 @@ flowchart TD
         CanvasLayerHost --> Canvas
         Canvas --> Bridge
         Canvas --> StageSwitcher
-        StageSwitcher -->|scope = 'galaxy'| GalaxyScene["GalacticSceneContent\n(src/components/canvas/scenes/SpatialScenes.tsx)"]
-        StageSwitcher -->|scope = 'system'| SystemScene["SystemSceneContent\n(src/components/canvas/scenes/SpatialScenes.tsx)"]
-        StageSwitcher -->|scope = 'planet'| PlanetScene["PlanetarySceneContent\n(src/components/canvas/scenes/SpatialScenes.tsx)"]
+        StageSwitcher -->|scope = 'neighbourhood'| NeighbourhoodScene["GalacticSceneContent\n(src/components/canvas/scenes/GalacticSceneEntry.tsx)"]
+        StageSwitcher -->|scope = 'system'| SystemScene["SystemSceneContent\n(src/components/canvas/scenes/SystemSceneEntry.tsx)"]
+        StageSwitcher -->|scope = 'planet'| PlanetScene["PlanetarySceneContent\n(src/components/canvas/scenes/PlanetarySceneEntry.tsx)"]
     end
 
     subgraph ActiveView["Active Route View (<CanvasLayer /> Slot)"]
@@ -67,11 +67,11 @@ Starmap deliberately does **not** use `@react-three/drei <View>` scissor-testing
 Views communicate with the persistent 3D canvas via declarative stage slots powered by `useCanvasStageStore` (`src/stores/useCanvasStageStore.ts`).
 
 ### 2.1 The Slot Registration Pattern
-When a view (such as `GalaxyView`, `SystemView`, or `PlanetView`) requires 3D rendering, it mounts a `<CanvasLayer>` component with its desired props:
+When a view (such as `NeighbourhoodView`, `SystemView`, or `PlanetView`) requires 3D rendering, it mounts a `<CanvasLayer>` component with its desired props:
 
 ```tsx
 <CanvasLayer
-  scope="galaxy"
+  scope="neighbourhood"
   centerId={centerId}
   focusedTargetName={focusedTargetName}
   onInspect={handleInspect}
@@ -88,8 +88,8 @@ When `RootCanvasHost` is mounted in the document:
 5. If no view provides an active stage slot (`activeSlotCount === 0`), `RootCanvasHost` sets `data-stage-inactive="true"`, placing the 3D stage into a dormant, low-overhead state.
 
 ### 2.2 Direct Scene Children & Scope Switching
-Inside `CanvasLayer` mounted by `RootCanvasHost`, active stage props are consumed to switch declaratively between direct scene components defined in `src/components/canvas/scenes/SpatialScenes.tsx`:
-- `scope === 'galaxy'`: Renders `<GalacticSceneContent>` (parsec-scale stellar cartography, travelling fins, galactic datum).
+Inside `CanvasLayer` mounted by `RootCanvasHost`, active stage props are consumed to switch declaratively between direct scene components defined in `src/components/canvas/scenes/GalacticSceneEntry.tsx`, `src/components/canvas/scenes/SystemSceneEntry.tsx`, and `src/components/canvas/scenes/PlanetarySceneEntry.tsx`:
+- `scope === 'neighbourhood'`: Renders `<GalacticSceneContent>` (parsec-scale stellar cartography, travelling fins, galactic datum).
 - `scope === 'system'`: Renders `<SystemSceneContent>` (AU-scale Keplerian planetary orbits, invariant plane, host star).
 - `scope === 'planet'`: Renders `<PlanetarySceneContent>` (kilometre-scale planetary disc, axial tilt, natural satellite orbits).
 

@@ -46,7 +46,7 @@ function resolveFallbackEntityCoordinates(
   ) {
     return [0, 0, 0];
   }
-  if (parsed.scope === 'galaxy' && coordinatesPc) {
+  if (parsed.scope === 'neighbourhood' && coordinatesPc) {
     return coordinatesPc;
   }
   return undefined;

@@ -57,7 +57,7 @@ export interface PlanetaryBodiesSummary {
   readonly canonAnnotations: readonly FocusedCanonAnnotation[];
 }
 
-export interface GalaxyBodySystemItem {
+export interface NeighbourhoodBodySystemItem {
   readonly id: string;
   readonly name: string;
   readonly href: string;
@@ -76,8 +76,8 @@ export interface GalaxyBodySystemItem {
   readonly distanceGuideHref?: string;
 }
 
-export interface GalaxyBodiesSummary {
-  readonly scope: 'galaxy';
+export interface NeighbourhoodBodiesSummary {
+  readonly scope: 'neighbourhood';
   readonly centerId: string;
   readonly centerName: string;
   readonly centerCoordinatesPc: readonly [number, number, number];
@@ -87,11 +87,11 @@ export interface GalaxyBodiesSummary {
   readonly focusedSystemName?: string;
   readonly selectedEntityIds?: readonly string[];
   readonly hoveredEntityId?: string | null;
-  readonly systems: readonly GalaxyBodySystemItem[];
+  readonly systems: readonly NeighbourhoodBodySystemItem[];
 }
 
 export type BodiesPanelSummary =
-  | GalaxyBodiesSummary
+  | NeighbourhoodBodiesSummary
   | SystemBodiesSummary
   | PlanetaryBodiesSummary;
 

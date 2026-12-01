@@ -78,7 +78,7 @@ describe('systemMinimap', () => {
       coordinatesPc: [0, 0, 0],
       sectorId: 'sector_+000_+000_+000',
       tags: [],
-      directionsHref: '/galaxy?route=sol',
+      directionsHref: '/neighbourhood?route=sol',
       stars: [],
       planets: [],
       canonAnnotations: [],

@@ -26,7 +26,7 @@ describe('layerCardNavigation', () => {
         text: 'Host star system',
       };
       const res = resolveLayerItemTargetHref(mockLayer, entry, SAMPLE_CORPUS);
-      expect(res.targetView).toBe('galaxy');
+      expect(res.targetView).toBe('neighbourhood');
       expect(res.href).toBe(
         '/discover?center=tau-ceti&focus=gaia-2452378776434477184&select=layer:recent-discoveries&layer=recent-discoveries:gaia-2452378776434477184',
       );
@@ -72,9 +72,9 @@ describe('layerCardNavigation', () => {
         inUniverseName: 'Europa',
         text: 'Subsurface ocean world',
       };
-      const resGalaxy = resolveLayerItemTargetHref(mockLayer, entry, SAMPLE_CORPUS, '/discover');
-      expect(resGalaxy.targetView).toBe('planet');
-      expect(resGalaxy.href).toBe(
+      const resNeighbourhood = resolveLayerItemTargetHref(mockLayer, entry, SAMPLE_CORPUS, '/discover');
+      expect(resNeighbourhood.targetView).toBe('planet');
+      expect(resNeighbourhood.href).toBe(
         '/discover/planet/jupiter?center=europa&focus=europa&select=layer:recent-discoveries&layer=recent-discoveries:europa',
       );
 
@@ -98,9 +98,9 @@ describe('layerCardNavigation', () => {
         inUniverseName: 'LHS 1140 b',
         text: 'Temperate rocky super-Earth',
       };
-      const resGalaxy = resolveLayerItemTargetHref(mockLayer, entry, SAMPLE_CORPUS, '/discover');
-      expect(resGalaxy.targetView).toBe('system');
-      expect(resGalaxy.href).toBe(
+      const resNeighbourhood = resolveLayerItemTargetHref(mockLayer, entry, SAMPLE_CORPUS, '/discover');
+      expect(resNeighbourhood.targetView).toBe('system');
+      expect(resNeighbourhood.href).toBe(
         '/discover/system/lhs-1140?center=lhs-1140-b&focus=lhs-1140-b&select=layer:recent-discoveries&layer=recent-discoveries:lhs-1140-b',
       );
 
@@ -131,7 +131,7 @@ describe('layerCardNavigation', () => {
         text: 'Host star system',
       };
       const res = resolveLayerItemTargetHref(mockLayer, entry, SAMPLE_CORPUS, '/discover/planet/earth');
-      expect(res.targetView).toBe('galaxy');
+      expect(res.targetView).toBe('neighbourhood');
       expect(res.href).toBe(
         '/discover?center=tau-ceti&focus=gaia-2452378776434477184&select=layer:recent-discoveries&layer=recent-discoveries:gaia-2452378776434477184',
       );

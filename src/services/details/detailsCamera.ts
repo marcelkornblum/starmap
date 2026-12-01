@@ -30,7 +30,7 @@ export const buildPreservedContextSearch = (searchParams: URLSearchParams): stri
 };
 
 export const buildCenterEntityHref = (
-  viewScope: 'galaxy' | 'system' | 'planet',
+  viewScope: 'neighbourhood' | 'system' | 'planet',
   scopeTargetId?: string,
   focusId?: string,
   currentSearch?: string,
@@ -38,12 +38,12 @@ export const buildCenterEntityHref = (
   if (!focusId) {
     return undefined;
   }
-  if (viewScope !== 'galaxy' && !scopeTargetId) {
+  if (viewScope !== 'neighbourhood' && !scopeTargetId) {
     return undefined;
   }
   const basePath =
-    viewScope === 'galaxy'
-      ? '/galaxy'
+    viewScope === 'neighbourhood'
+      ? '/neighbourhood'
       : viewScope === 'system'
         ? `/system/${encodeURIComponent(scopeTargetId ?? '')}`
         : `/planet/${encodeURIComponent(scopeTargetId ?? '')}`;

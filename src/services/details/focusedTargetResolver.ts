@@ -164,7 +164,7 @@ export function resolveFocusedTarget(
           : matchedCorpusEntry && (matchedCorpusEntry.k === 3 || matchedCorpusEntry.k === 4 || matchedCorpusEntry.k === 6)
             ? 'minor-body'
             : (matchedStarDetail || solarBodyRecord?.classification === 'Star') &&
-                ((hasExplicitFocus && Boolean(urlSystemSlug) && inputViewScope !== 'galaxy') || (focusedEntity.id !== systemId && toUrlSlug(focusedEntity.id) !== toUrlSlug(systemName) && toUrlSlug(focusedEntity.name) !== toUrlSlug(systemName)))
+                ((hasExplicitFocus && Boolean(urlSystemSlug) && inputViewScope !== 'neighbourhood') || (focusedEntity.id !== systemId && toUrlSlug(focusedEntity.id) !== toUrlSlug(systemName) && toUrlSlug(focusedEntity.name) !== toUrlSlug(systemName)))
               ? 'star'
               : 'system';
 

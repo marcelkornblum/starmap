@@ -176,7 +176,7 @@ describe('GalacticCameraController Camera Ownership & Choreography', () => {
     expect(mockControls.target.z).toBeCloseTo(2, 4);
     expect(mockControls.update).toHaveBeenCalled();
     expect(useCameraStore.getState().target[0]).toBeCloseTo(10, 4);
-    expect(useCameraStore.getState().savedGalaxyCamera?.target[0]).toBeCloseTo(10, 4);
+    expect(useCameraStore.getState().savedNeighbourhoodCamera?.target[0]).toBeCloseTo(10, 4);
   });
 
   it('settles target updates immediately when prefersReducedMotion is active', () => {
@@ -201,17 +201,17 @@ describe('GalacticCameraController Camera Ownership & Choreography', () => {
     expect(mockControls.target.x).toBeCloseTo(10, 4);
     expect(mockControls.target.y).toBeCloseTo(-5, 4);
     expect(mockControls.target.z).toBeCloseTo(2, 4);
-    expect(useCameraStore.getState().savedGalaxyCamera?.target[0]).toBeCloseTo(10, 4);
+    expect(useCameraStore.getState().savedNeighbourhoodCamera?.target[0]).toBeCloseTo(10, 4);
   });
 
   it('suppresses pose save on change and router center updates on end while isCameraTransitioning is true', () => {
     const navigate = vi.fn();
     mockRouter = {
       navigate,
-      state: { location: { pathname: '/galaxy', search: { focus: 'sol' } } },
+      state: { location: { pathname: '/neighbourhood', search: { focus: 'sol' } } },
     };
     const setCameraPoseSpy = vi.spyOn(useCameraStore.getState(), 'setCameraPose');
-    const setSavedSpy = vi.spyOn(useCameraStore.getState(), 'setSavedGalaxyCamera');
+    const setSavedSpy = vi.spyOn(useCameraStore.getState(), 'setSavedNeighbourhoodCamera');
 
     render(withTransitionProvider(createElement(GalacticCameraController, { target: [0, 0, 0] })));
     setCameraPoseSpy.mockClear();
@@ -231,7 +231,7 @@ describe('GalacticCameraController Camera Ownership & Choreography', () => {
     const navigate = vi.fn();
     mockRouter = {
       navigate,
-      state: { location: { pathname: '/galaxy', search: { focus: 'tau-ceti' } } },
+      state: { location: { pathname: '/neighbourhood', search: { focus: 'tau-ceti' } } },
     };
 
     render(withTransitionProvider(createElement(GalacticCameraController, { target: [0, 0, 0] })));
@@ -253,8 +253,8 @@ describe('GalacticCameraController Camera Ownership & Choreography', () => {
     });
   });
 
-  it('does not imperatively stomp camera pose with duplicate restore when target matches savedGalaxyCamera (AUD-110)', () => {
-    useCameraStore.getState().setSavedGalaxyCamera({
+  it('does not imperatively stomp camera pose with duplicate restore when target matches savedNeighbourhoodCamera (AUD-110)', () => {
+    useCameraStore.getState().setSavedNeighbourhoodCamera({
       position: [5, -30, 20],
       target: [5, 5, 0],
       up: [0, 0, 1],
@@ -332,8 +332,8 @@ describe('GalacticCameraController Camera Ownership & Choreography', () => {
     expect(mockControls.target.toArray()).toEqual([12, 4, -3]);
   });
 
-  it('restricts isTransientZero to !hasExplicitCenter so explicit [0,0,0] navigation is not hijacked by savedGalaxyCamera', () => {
-    useCameraStore.getState().setSavedGalaxyCamera({
+  it('restricts isTransientZero to !hasExplicitCenter so explicit [0,0,0] navigation is not hijacked by savedNeighbourhoodCamera', () => {
+    useCameraStore.getState().setSavedNeighbourhoodCamera({
       position: [10, -25, 15], target: [10, 5, 0], up: [0, 0, 1], zoom: 1.4, focalDistance: 30, centerKey: '10,5,0',
     });
     render(
@@ -344,12 +344,12 @@ describe('GalacticCameraController Camera Ownership & Choreography', () => {
     expect(mockControls.target.toArray()).toEqual([0, 0, 0]);
   });
 
-  it('does not overwrite savedGalaxyCamera on unmount when isCameraTransitioning is true', () => {
+  it('does not overwrite savedNeighbourhoodCamera on unmount when isCameraTransitioning is true', () => {
     const initialSaved = {
       position: [0, -35, 20] as [number, number, number], target: [0, 0, 0] as [number, number, number],
       up: [0, 0, 1] as [number, number, number], zoom: 1, focalDistance: 40, centerKey: '0,0,0',
     };
-    useCameraStore.getState().setSavedGalaxyCamera(initialSaved);
+    useCameraStore.getState().setSavedNeighbourhoodCamera(initialSaved);
     const { unmount } = render(
       withTransitionProvider(
         createElement(GalacticCameraController, { target: [0, 0, 0], hasExplicitCenter: false }),
@@ -358,14 +358,14 @@ describe('GalacticCameraController Camera Ownership & Choreography', () => {
     useUIStore.getState().setCameraTransitioning(true);
     mockControls.target.set(7, 8, 9);
     unmount();
-    expect(useCameraStore.getState().savedGalaxyCamera?.target).toEqual([0, 0, 0]);
+    expect(useCameraStore.getState().savedNeighbourhoodCamera?.target).toEqual([0, 0, 0]);
   });
 
-  it('consumes pending galaxy arrival on initial mount, glides from entryPos to savedGalaxyCamera, and fades in instruments', () => {
+  it('consumes pending neighbourhood arrival on initial mount, glides from entryPos to savedNeighbourhoodCamera, and fades in instruments', () => {
     const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(2000);
     const savedPos: [number, number, number] = [10, -25, 15];
     const savedTarget: [number, number, number] = [10, 5, 0];
-    useCameraStore.getState().setSavedGalaxyCamera({
+    useCameraStore.getState().setSavedNeighbourhoodCamera({
       position: savedPos,
       target: savedTarget,
       up: [0, 0, 1],
@@ -377,7 +377,7 @@ describe('GalacticCameraController Camera Ownership & Choreography', () => {
     mockCamera.fov = 35;
     setPendingCrossScaleArrival({
       direction: 'out',
-      targetScope: 'galaxy',
+      targetScope: 'neighbourhood',
       durationSec: 0.9,
     });
 
@@ -429,7 +429,7 @@ describe('GalacticCameraController Camera Ownership & Choreography', () => {
     expect(updateProjSpy).toHaveBeenCalled();
 
     useCameraStore.getState().reset();
-    useCameraStore.getState().setSavedGalaxyCamera({
+    useCameraStore.getState().setSavedNeighbourhoodCamera({
       position: [0, -35, 20],
       target: [0, 0, 0],
       up: [0, 0, 1],
@@ -442,8 +442,8 @@ describe('GalacticCameraController Camera Ownership & Choreography', () => {
     expect(mockCamera.fov).toBe(GALACTIC_FRAME.camera.baseFov);
   });
 
-  it('does not overwrite savedGalaxyCamera on unmount when a cross-scale arrival is pending', () => {
-    useCameraStore.getState().setSavedGalaxyCamera({
+  it('does not overwrite savedNeighbourhoodCamera on unmount when a cross-scale arrival is pending', () => {
+    useCameraStore.getState().setSavedNeighbourhoodCamera({
       position: [0, -35, 20],
       target: [0, 0, 0],
       up: [0, 0, 1],
@@ -463,7 +463,7 @@ describe('GalacticCameraController Camera Ownership & Choreography', () => {
     });
     mockControls.target.set(7, 8, 9);
     unmount();
-    expect(useCameraStore.getState().savedGalaxyCamera?.target).toEqual([0, 0, 0]);
+    expect(useCameraStore.getState().savedNeighbourhoodCamera?.target).toEqual([0, 0, 0]);
   });
 
   it('applies pre-tilted close entry pose before passive useEffect paint, holds child preview disc from outerStore, tilts last, and contracts preview on complete', () => {
@@ -471,7 +471,7 @@ describe('GalacticCameraController Camera Ownership & Choreography', () => {
     const savedPos: [number, number, number] = [0, -35, 20];
     const savedTarget: [number, number, number] = [0, 0, 0];
     const savedUp: [number, number, number] = [0, 0, 1];
-    useCameraStore.getState().setSavedGalaxyCamera({
+    useCameraStore.getState().setSavedNeighbourhoodCamera({
       position: savedPos,
       target: savedTarget,
       up: savedUp,
@@ -495,7 +495,7 @@ describe('GalacticCameraController Camera Ownership & Choreography', () => {
 
     setPendingCrossScaleArrival({
       direction: 'out',
-      targetScope: 'galaxy',
+      targetScope: 'neighbourhood',
       durationSec: durations.arrivalSec,
       frameTiltRad,
       tiltAxis,
@@ -583,9 +583,9 @@ describe('GalacticCameraController Camera Ownership & Choreography', () => {
     expect(getCrossScalePlanePreviewState().durationSec).toBeCloseTo(durations.previewSec, 6);
   });
 
-  it('clears preview disc when zoom-out galaxy arrival is cancelled via OrbitControls start', () => {
+  it('clears preview disc when zoom-out neighbourhood arrival is cancelled via OrbitControls start', () => {
     const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(7000);
-    useCameraStore.getState().setSavedGalaxyCamera({
+    useCameraStore.getState().setSavedNeighbourhoodCamera({
       position: [0, -35, 20],
       target: [0, 0, 0],
       up: [0, 0, 1],
@@ -596,7 +596,7 @@ describe('GalacticCameraController Camera Ownership & Choreography', () => {
 
     setPendingCrossScaleArrival({
       direction: 'out',
-      targetScope: 'galaxy',
+      targetScope: 'neighbourhood',
       durationSec: 1.0,
       frameTiltRad: -Math.PI / 3,
       tiltAxis: [1, 0, 0],
@@ -626,7 +626,7 @@ describe('GalacticCameraController Camera Ownership & Choreography', () => {
     const transitionToSpy = vi.spyOn(CameraTransitionController.prototype, 'start');
     const savedPos: [number, number, number] = [0, -35, 20];
     const savedTarget: [number, number, number] = [0, 0, 0];
-    useCameraStore.getState().setSavedGalaxyCamera({
+    useCameraStore.getState().setSavedNeighbourhoodCamera({
       position: savedPos,
       target: savedTarget,
       up: [0, 0, 1],
@@ -640,7 +640,7 @@ describe('GalacticCameraController Camera Ownership & Choreography', () => {
     const durations = computeCrossScaleStageDurations(config);
     setPendingCrossScaleArrival({
       direction: 'out',
-      targetScope: 'galaxy',
+      targetScope: 'neighbourhood',
       durationSec: durations.arrivalSec,
       frameTiltRad: -Math.PI / 3,
       tiltAxis: [1, 0, 0],
@@ -690,7 +690,7 @@ describe('GalacticCameraController Camera Ownership & Choreography', () => {
     expect(mockCamera.position.z).toBeCloseTo(savedPos[2], 4);
   });
 
-  it('transitions to pendingSearchFrame target and distance when requested on galaxy view and saves pose on settle', () => {
+  it('transitions to pendingSearchFrame target and distance when requested on neighbourhood view and saves pose on settle', () => {
     const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(9000);
     render(withTransitionProvider(createElement(GalacticCameraController, { target: [0, 0, 0] })));
 
@@ -711,12 +711,12 @@ describe('GalacticCameraController Camera Ownership & Choreography', () => {
     expect(mockControls.target.z).toBeCloseTo(3, 4);
     const settledDist = mockCamera.position.distanceTo(mockControls.target);
     expect(settledDist).toBeCloseTo(32, 3);
-    expect(useCameraStore.getState().savedGalaxyCamera?.target[0]).toBeCloseTo(12, 4);
+    expect(useCameraStore.getState().savedNeighbourhoodCamera?.target[0]).toBeCloseTo(12, 4);
   });
 
   it('lands directly on pendingSearchFrame target and distance during Stage 2 cross-scale arrival from system/planet view', () => {
     const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(11000);
-    useCameraStore.getState().setSavedGalaxyCamera({
+    useCameraStore.getState().setSavedNeighbourhoodCamera({
       position: [1, -35, 20],
       target: [1, 0, 0],
       up: [0, 0, 1],
@@ -728,7 +728,7 @@ describe('GalacticCameraController Camera Ownership & Choreography', () => {
     useCameraStore.getState().requestSearchFrame([14, 8, -2], 48);
     setPendingCrossScaleArrival({
       direction: 'out',
-      targetScope: 'galaxy',
+      targetScope: 'neighbourhood',
       durationSec: 0.9,
     });
 

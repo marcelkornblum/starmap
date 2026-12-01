@@ -220,17 +220,17 @@ describe('useCameraRigStoreSync', () => {
     );
     expect(basis.elevationDeg).toBeCloseTo(32, 1);
     expect(basis.azimuthDeg).toBeCloseTo(14, 1);
-    expect(useCameraStore.getState().savedGalaxyCamera).toBeNull();
+    expect(useCameraStore.getState().savedNeighbourhoodCamera).toBeNull();
     perfSpy.mockRestore();
   });
 
-  it('updates savedGalaxyCamera on radial preset in GALACTIC_FRAME when savedGalaxyCamera is already present', () => {
+  it('updates savedNeighbourhoodCamera on radial preset in GALACTIC_FRAME when savedNeighbourhoodCamera is already present', () => {
     setReducedMotion(true);
     target.set(5, -3, 2);
     persistentTargetRef.current.set(5, -3, 2);
     camera.position.set(5, -3, 22);
     camera.up.set(0, 1, 0);
-    useCameraStore.getState().setSavedGalaxyCamera({
+    useCameraStore.getState().setSavedNeighbourhoodCamera({
       position: [5, -3, 22],
       target: [5, -3, 2],
       up: [0, 1, 0],
@@ -243,7 +243,7 @@ describe('useCameraRigStoreSync', () => {
     act(() => { useCameraStore.getState().applyPreset('radial'); });
 
     const expected = getStandardInitialCamera(20, [5, -3, 2], GALACTIC_FRAME.camera.baseFov);
-    const saved = useCameraStore.getState().savedGalaxyCamera;
+    const saved = useCameraStore.getState().savedNeighbourhoodCamera;
     expect(saved).not.toBeNull();
     expect(saved?.target).toEqual([5, -3, 2]);
     expect(saved?.up).toEqual([0, 0, 1]);
@@ -254,14 +254,14 @@ describe('useCameraRigStoreSync', () => {
     expect(saved?.position[2]).toBeCloseTo(expected.position[2], 2);
   });
 
-  it('handles reset-zoom by preserving target, resetting distance to scope standard, resetting zoom to 1, and updating savedGalaxyCamera if present', () => {
+  it('handles reset-zoom by preserving target, resetting distance to scope standard, resetting zoom to 1, and updating savedNeighbourhoodCamera if present', () => {
     const perfSpy = vi.spyOn(performance, 'now').mockReturnValue(1000);
     target.set(6, -2, 1);
     persistentTargetRef.current.set(6, -2, 1);
     camera.position.set(6, -2, 81);
     camera.zoom = 2.0;
     camera.updateProjectionMatrix();
-    useCameraStore.getState().setSavedGalaxyCamera({
+    useCameraStore.getState().setSavedNeighbourhoodCamera({
       position: [6, -2, 81],
       target: [6, -2, 1],
       up: [0, 0, 1],
@@ -291,14 +291,14 @@ describe('useCameraRigStoreSync', () => {
     expect(camera.position.x).toBeCloseTo(expected.position[0], 2);
     expect(camera.position.y).toBeCloseTo(expected.position[1], 2);
     expect(camera.position.z).toBeCloseTo(expected.position[2], 2);
-    expect(useCameraStore.getState().savedGalaxyCamera).toEqual(
+    expect(useCameraStore.getState().savedNeighbourhoodCamera).toEqual(
       expect.objectContaining({
         target: [6, -2, 1],
         zoom: 1,
         centerKey: '6,-2,1',
       }),
     );
-    expect(useCameraStore.getState().savedGalaxyCamera?.focalDistance).toBeCloseTo(
+    expect(useCameraStore.getState().savedNeighbourhoodCamera?.focalDistance).toBeCloseTo(
       STANDARD_CAMERA_DISTANCES.galactic,
       2,
     );
@@ -349,14 +349,14 @@ describe('useCameraRigStoreSync', () => {
     expect(camera.position.x).toBeCloseTo(expected.position[0], 2);
     expect(camera.position.y).toBeCloseTo(expected.position[1], 2);
     expect(camera.position.z).toBeCloseTo(expected.position[2], 2);
-    expect(useCameraStore.getState().savedGalaxyCamera).toEqual(
+    expect(useCameraStore.getState().savedNeighbourhoodCamera).toEqual(
       expect.objectContaining({
         target: [0, 0, 0],
         zoom: 1,
         centerKey: '0,0,0',
       }),
     );
-    expect(useCameraStore.getState().savedGalaxyCamera?.focalDistance).toBeCloseTo(
+    expect(useCameraStore.getState().savedNeighbourhoodCamera?.focalDistance).toBeCloseTo(
       STANDARD_CAMERA_DISTANCES.galactic,
       2,
     );

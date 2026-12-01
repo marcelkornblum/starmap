@@ -21,7 +21,7 @@ interface DragMetrics {
   readonly domMutationRecords: number;
 }
 
-async function waitForCanvasReady(page: Page, route: string, rootTestId = 'galaxy-view-root') {
+async function waitForCanvasReady(page: Page, route: string, rootTestId = 'neighbourhood-view-root') {
   await page.goto(route);
   await expect(page.getByTestId(rootTestId)).toBeVisible({ timeout: 15_000 });
   const rootHost = page.locator('[data-testid="root-canvas-host"]');
@@ -427,7 +427,7 @@ async function measureFocusedOrbitDrag(page: Page, route: string): Promise<DragM
 test.describe('System Selection Latency & Focused Interaction Performance Guard', () => {
   test.setTimeout(120_000);
 
-  test('selecting systems on /, /galaxy, and direct 3D canvas commits without main-thread lag and maintains smooth focused orbit FPS', async ({
+  test('selecting systems on /, /neighbourhood, and direct 3D canvas commits without main-thread lag and maintains smooth focused orbit FPS', async ({
     page,
   }) => {
     const selectionSamples: SelectionSample[] = [];
@@ -438,21 +438,21 @@ test.describe('System Selection Latency & Focused Interaction Performance Guard'
       await measureSearchResultClick(page, 'Tau Ceti', /Tau Ceti/i, 'root:/ -> Tau Ceti'),
     );
     selectionSamples.push(
-      await measureSearchResultClick(page, 'Sol', /\bSol\b/i, '/galaxy -> Sol'),
+      await measureSearchResultClick(page, 'Sol', /\bSol\b/i, '/neighbourhood -> Sol'),
     );
     selectionSamples.push(
-      await measureSearchResultClick(page, 'Epsilon Eridani', /Epsilon Eridani/i, '/galaxy -> Epsilon Eridani'),
+      await measureSearchResultClick(page, 'Epsilon Eridani', /Epsilon Eridani/i, '/neighbourhood -> Epsilon Eridani'),
     );
     selectionSamples.push(
-      await measureSearchResultClick(page, 'Sirius', /Sirius/i, '/galaxy -> Sirius'),
+      await measureSearchResultClick(page, 'Sirius', /Sirius/i, '/neighbourhood -> Sirius'),
     );
 
-    // 2. Direct 3D canvas raycast clicks on `/galaxy?dist=10` (trusted Playwright mouse clicks matching canvas-interaction-and-fps.spec.ts)
+    // 2. Direct 3D canvas raycast clicks on `/neighbourhood?dist=10` (trusted Playwright mouse clicks matching canvas-interaction-and-fps.spec.ts)
     const { rootHost: hostDist10 } = await waitForCanvasReady(
       page,
-      '/galaxy?dist=10',
+      '/neighbourhood?dist=10',
     );
-    await expect(page.getByTestId('bodies-galaxy-system-item').first()).toBeVisible({
+    await expect(page.getByTestId('bodies-neighbourhood-system-item').first()).toBeVisible({
       timeout: 15_000,
     });
     await page.waitForTimeout(300);
@@ -462,7 +462,7 @@ test.describe('System Selection Latency & Focused Interaction Performance Guard'
     selectionSamples.push(
       await measureCanvasStarClick(page, {
         id: 'sol',
-        label: 'canvas:/galaxy?dist=10 -> Sol',
+        label: 'canvas:/neighbourhood?dist=10 -> Sol',
         x: cx10,
         y: cy10,
       }),
@@ -538,17 +538,17 @@ test.describe('System Selection Latency & Focused Interaction Performance Guard'
 
     expect(nonSolClickedCount).toBeGreaterThanOrEqual(2);
 
-    // 3. Orbit drag frame-time comparison: unselected `/galaxy` vs focused `/galaxy?focus=sol` & `/galaxy?focus=tau-ceti`
-    const dragUnselected = await measureFocusedOrbitDrag(page, '/galaxy');
-    const dragFocusedSol = await measureFocusedOrbitDrag(page, '/galaxy?focus=sol');
-    const dragFocusedTauCeti = await measureFocusedOrbitDrag(page, '/galaxy?focus=tau-ceti');
+    // 3. Orbit drag frame-time comparison: unselected `/neighbourhood` vs focused `/neighbourhood?focus=sol` & `/neighbourhood?focus=tau-ceti`
+    const dragUnselected = await measureFocusedOrbitDrag(page, '/neighbourhood');
+    const dragFocusedSol = await measureFocusedOrbitDrag(page, '/neighbourhood?focus=sol');
+    const dragFocusedTauCeti = await measureFocusedOrbitDrag(page, '/neighbourhood?focus=tau-ceti');
 
     const report = {
       selectionSamples,
       dragMetrics: {
-        '/galaxy': dragUnselected,
-        '/galaxy?focus=sol': dragFocusedSol,
-        '/galaxy?focus=tau-ceti': dragFocusedTauCeti,
+        '/neighbourhood': dragUnselected,
+        '/neighbourhood?focus=sol': dragFocusedSol,
+        '/neighbourhood?focus=tau-ceti': dragFocusedTauCeti,
       },
     };
 

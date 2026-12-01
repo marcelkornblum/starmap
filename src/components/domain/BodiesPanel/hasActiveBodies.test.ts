@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type {
-  GalaxyBodiesSummary,
+  NeighbourhoodBodiesSummary,
   PlanetaryBodiesSummary,
   SystemBodiesSummary,
 } from '../../../services/details/detailsHierarchyTypes';
 import { hasActiveBodiesSummary } from './hasActiveBodies';
 
-function makeGalaxySummary(
-  systems: GalaxyBodiesSummary['systems'] = [],
-): GalaxyBodiesSummary {
+function makeNeighbourhoodSummary(
+  systems: NeighbourhoodBodiesSummary['systems'] = [],
+): NeighbourhoodBodiesSummary {
   return {
-    scope: 'galaxy',
+    scope: 'neighbourhood',
     centerId: 'sol',
     centerName: 'Sol',
     centerCoordinatesPc: [0, 0, 0],
@@ -71,15 +71,15 @@ describe('hasActiveBodiesSummary', () => {
     expect(hasActiveBodiesSummary(undefined)).toBe(false);
   });
 
-  describe('galaxy scope', () => {
+  describe('neighbourhood scope', () => {
     it('returns false when systems list is empty', () => {
-      expect(hasActiveBodiesSummary(makeGalaxySummary([]))).toBe(false);
+      expect(hasActiveBodiesSummary(makeNeighbourhoodSummary([]))).toBe(false);
     });
 
     it('returns true when systems list has at least one system', () => {
       expect(
         hasActiveBodiesSummary(
-          makeGalaxySummary([
+          makeNeighbourhoodSummary([
             {
               id: 'sol',
               name: 'Sol',

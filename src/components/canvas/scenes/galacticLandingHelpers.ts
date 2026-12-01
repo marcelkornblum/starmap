@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 import { GALACTIC_FRAME } from '../../../config/referenceFrames';
-import { useCameraStore, type SavedGalaxyCameraPose } from '../../../stores/useCameraStore';
+import { useCameraStore, type SavedNeighbourhoodCameraPose } from '../../../stores/useCameraStore';
 import {
   getStandardInitialCamera,
   STANDARD_CAMERA_DISTANCES,
@@ -25,7 +25,7 @@ export interface GalacticLandingPose {
  * Resolves the target landing pose for a GalacticCameraController arrival or mount.
  */
 export function resolveGalacticLandingPose(
-  saved: SavedGalaxyCameraPose | null,
+  saved: SavedNeighbourhoodCameraPose | null,
   targetX: number,
   targetY: number,
   targetZ: number,
@@ -102,15 +102,15 @@ export function resolveGalacticLandingPose(
  * Restores a saved galactic camera pose immediately when target matches or during transient zero.
  * Returns `null` when no saved pose applies.
  */
-export function tryRestoreSavedGalaxyPose(params: {
+export function tryRestoreSavedNeighbourhoodPose(params: {
   camera: THREE.Camera;
   controls: OrbitControlsLike | undefined;
-  saved: SavedGalaxyCameraPose;
+  saved: SavedNeighbourhoodCameraPose;
   targetX: number;
   targetY: number;
   targetZ: number;
   hasExplicitCenter: boolean;
-  saveCurrentGalaxyPose: (force?: boolean) => void;
+  saveCurrentNeighbourhoodPose: (force?: boolean) => void;
 }): { appliedControls: boolean; resolvedTarget: [number, number, number] } | null {
   const {
     camera,
@@ -120,7 +120,7 @@ export function tryRestoreSavedGalaxyPose(params: {
     targetY,
     targetZ,
     hasExplicitCenter,
-    saveCurrentGalaxyPose,
+    saveCurrentNeighbourhoodPose,
   } = params;
 
   const isMatch =
@@ -156,7 +156,7 @@ export function tryRestoreSavedGalaxyPose(params: {
     focalDistance: saved.focalDistance,
   });
 
-  if (controls && isMatch) saveCurrentGalaxyPose(true);
+  if (controls && isMatch) saveCurrentNeighbourhoodPose(true);
   return {
     appliedControls,
     resolvedTarget: isTransientZero
@@ -175,9 +175,9 @@ export function applyDefaultInitialGalacticPose(params: {
   targetY: number;
   targetZ: number;
   distance: number | undefined;
-  saveCurrentGalaxyPose: (force?: boolean) => void;
+  saveCurrentNeighbourhoodPose: (force?: boolean) => void;
 }): boolean {
-  const { camera, controls, targetX, targetY, targetZ, distance, saveCurrentGalaxyPose } = params;
+  const { camera, controls, targetX, targetY, targetZ, distance, saveCurrentNeighbourhoodPose } = params;
   const initialDistSetting =
     resolvePositiveFiniteDistance(distance) ?? STANDARD_CAMERA_DISTANCES.galactic;
   const initialCam = getStandardInitialCamera(
@@ -208,6 +208,6 @@ export function applyDefaultInitialGalacticPose(params: {
     focalDistance: initialDist,
   });
 
-  if (controls) saveCurrentGalaxyPose(true);
+  if (controls) saveCurrentNeighbourhoodPose(true);
   return appliedControls;
 }

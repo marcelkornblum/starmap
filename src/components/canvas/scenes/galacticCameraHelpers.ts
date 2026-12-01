@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {
   useCameraStore,
-  type SavedGalaxyCameraPose,
+  type SavedNeighbourhoodCameraPose,
   type SearchFrameRequest,
 } from '../../../stores/useCameraStore';
 import { useUIStore } from '../../../stores/useUIStore';
@@ -47,10 +47,10 @@ export function computeCameraPoseSnapshot(
 
 export function persistCameraPoseToStore(
   snapshot: CameraPoseSnapshot,
-  persistGalaxyPose: boolean,
+  persistNeighbourhoodPose: boolean,
   force: boolean,
 ): void {
-  if (!persistGalaxyPose) return;
+  if (!persistNeighbourhoodPose) return;
   const store = useCameraStore.getState();
   const posDiff = Math.hypot(
     snapshot.position[0] - store.position[0],
@@ -66,7 +66,7 @@ export function persistCameraPoseToStore(
 
   if (force || posDiff > 0.002 || targetDiff > 0.002 || distDiff > 0.002) {
     if (force) {
-      const savedPose: SavedGalaxyCameraPose = {
+      const savedPose: SavedNeighbourhoodCameraPose = {
         position: snapshot.position,
         target: snapshot.target,
         up: snapshot.up,
@@ -74,7 +74,7 @@ export function persistCameraPoseToStore(
         focalDistance: snapshot.focalDistance,
         centerKey: `${snapshot.target[0]},${snapshot.target[1]},${snapshot.target[2]}`,
       };
-      store.setSavedGalaxyCamera(savedPose);
+      store.setSavedNeighbourhoodCamera(savedPose);
     }
     store.setCameraPose({
       position: snapshot.position,
@@ -168,7 +168,7 @@ export function syncAndPersistGalacticPose(
   camera: THREE.Camera,
   controls: OrbitControlsLike | undefined,
   fallbackTarget: readonly [number, number, number],
-  persistGalaxyPose: boolean,
+  persistNeighbourhoodPose: boolean,
 ): void {
   const snapshot = computeCameraPoseSnapshot(camera, controls, fallbackTarget);
   useCameraStore.getState().setCameraPose({
@@ -179,37 +179,37 @@ export function syncAndPersistGalacticPose(
     focalDistance: snapshot.focalDistance,
   });
   if (controls) {
-    persistCameraPoseToStore(snapshot, persistGalaxyPose, true);
+    persistCameraPoseToStore(snapshot, persistNeighbourhoodPose, true);
   }
 }
 
 export function bindGalacticControlsListeners(params: {
   controls: OrbitControlsLike | undefined;
-  persistGalaxyPose: boolean;
+  persistNeighbourhoodPose: boolean;
   router: AppRouterAdapter | undefined;
   targetPosRef: { readonly current: { readonly x: number; readonly y: number; readonly z: number } };
   pendingPanTargetRef: { current: string | null };
-  saveCurrentGalaxyPose: (force?: boolean) => void;
+  saveCurrentNeighbourhoodPose: (force?: boolean) => void;
 }): (() => void) | undefined {
   const {
     controls,
-    persistGalaxyPose,
+    persistNeighbourhoodPose,
     router,
     targetPosRef,
     pendingPanTargetRef,
-    saveCurrentGalaxyPose,
+    saveCurrentNeighbourhoodPose,
   } = params;
-  if (!persistGalaxyPose) return undefined;
+  if (!persistNeighbourhoodPose) return undefined;
   if (!controls?.addEventListener || !controls?.removeEventListener) return undefined;
 
   const handleChange = () => {
     if (useUIStore.getState().isCameraTransitioning) return;
-    saveCurrentGalaxyPose(false);
+    saveCurrentNeighbourhoodPose(false);
   };
 
   const handleEnd = () => {
     if (useUIStore.getState().isCameraTransitioning) return;
-    saveCurrentGalaxyPose(true);
+    saveCurrentNeighbourhoodPose(true);
     navigatePanCenterToRouter(router, controls, targetPosRef.current, pendingPanTargetRef);
   };
 
@@ -220,7 +220,7 @@ export function bindGalacticControlsListeners(params: {
       !useUIStore.getState().isCameraTransitioning &&
       !hasPendingCrossScaleArrival()
     ) {
-      saveCurrentGalaxyPose(true);
+      saveCurrentNeighbourhoodPose(true);
     }
     controls.removeEventListener?.('change', handleChange);
     controls.removeEventListener?.('end', handleEnd);
@@ -232,7 +232,7 @@ export function dispatchPendingSearchFrame(params: {
   camera: THREE.Camera;
   controls: OrbitControlsLike | undefined;
   transitionTo: CameraTransitionApi['transitionTo'];
-  saveCurrentGalaxyPose: (force?: boolean) => void;
+  saveCurrentNeighbourhoodPose: (force?: boolean) => void;
   invalidate?: () => void;
   onSettled: () => void;
   prevTargetRef: { current: [number, number, number] };
@@ -243,7 +243,7 @@ export function dispatchPendingSearchFrame(params: {
     camera,
     controls,
     transitionTo,
-    saveCurrentGalaxyPose,
+    saveCurrentNeighbourhoodPose,
     invalidate,
     onSettled,
     prevTargetRef,
@@ -262,7 +262,7 @@ export function dispatchPendingSearchFrame(params: {
     onComplete: () => {
       onSettled();
       syncCameraPoseSnapshotToStore(camera, controls, frameTarget);
-      saveCurrentGalaxyPose(true);
+      saveCurrentNeighbourhoodPose(true);
       invalidate?.();
     },
   });

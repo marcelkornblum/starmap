@@ -33,7 +33,7 @@ export const useSearchExecution = ({
   lastSelfWrittenSearchRef,
 }: UseSearchExecutionOptions): UseSearchExecutionReturn => {
   const router = useOptionalRouter();
-  const activeScope = parseSpatialRouteTarget(activePathname ?? '')?.scope ?? 'galaxy';
+  const activeScope = parseSpatialRouteTarget(activePathname ?? '')?.scope ?? 'neighbourhood';
   const [query, setQueryState] = useState<string>(initialQuery);
   const [filter, setFilterState] = useState<SearchCategoryFilter>(initialFilter);
 

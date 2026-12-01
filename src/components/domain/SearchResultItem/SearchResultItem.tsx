@@ -165,7 +165,7 @@ export const SearchResultItem = ({ result, onSelect }: SearchResultItemProps) =>
       (targetView === 'system' || targetView === 'planet') &&
       currentPathname === targetPathname;
 
-    if (targetView === 'galaxy') {
+    if (targetView === 'neighbourhood') {
       if (spatialStore && result.position) {
         const state = spatialStore.getState();
         const existing = state.entities[id];
@@ -212,7 +212,7 @@ export const SearchResultItem = ({ result, onSelect }: SearchResultItemProps) =>
       searchCtx.setQuery('');
       searchCtx.setIsFocused?.(false);
     }
-    if ((targetView === 'galaxy' || isIntraViewSystemOrPlanet) && focusSlug && spatialStore) {
+    if ((targetView === 'neighbourhood' || isIntraViewSystemOrPlanet) && focusSlug && spatialStore) {
       const state = spatialStore.getState();
       const focusTargetId =
         state.resolveEntityId(id) ??

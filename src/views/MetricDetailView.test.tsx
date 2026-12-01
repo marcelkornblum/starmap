@@ -105,7 +105,7 @@ describe('<MetricDetailView />', () => {
     const focusContext = screen.getByTestId('guide-focus-context');
     expect(focusContext).toBeInTheDocument();
     expect(focusContext.textContent).toContain('jupiter');
-    expect(screen.getByTestId('console-dock-map')).toHaveAttribute('href', '/galaxy?focus=jupiter');
+    expect(screen.getByTestId('console-dock-map')).toHaveAttribute('href', '/neighbourhood?focus=jupiter');
   });
 
   it('renders cards for all classifications when multi-value metric is provided (AUD-092)', () => {

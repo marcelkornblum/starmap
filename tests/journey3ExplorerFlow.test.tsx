@@ -26,7 +26,7 @@ import type {
   MinimapOrientationSummary,
 } from '../src/services/details/detailsNavigationTypes';
 import type { OrbitalSchematicSummary } from '../src/services/details/detailsHierarchyTypes';
-import { buildTagGalaxyHref } from '../src/services/search/searchUrls';
+import { buildTagNeighbourhoodHref } from '../src/services/search/searchUrls';
 import { doesSystemEntryMatchTag } from '../src/services/search/searchTagTriggers';
 import { executeCatalogSearch } from '../src/services/search/searchExecution';
 import { extractUrlTagFocus } from '../src/services/search/searchUrlSelection';
@@ -34,7 +34,7 @@ import { isCatalogTag } from '../src/services/search/searchTagDefinitions';
 import { resolveSelectedSystemsFromTag } from '../src/services/search/searchUrlSelectionResolvers';
 import { syncSelectedSystemsToStore } from '../src/components/domain/Search/searchStoreSync';
 import { type CompactSearchEntry } from '../src/utils/compactDataTypes';
-import { GalaxyView } from '../src/views/GalaxyView';
+import { NeighbourhoodView } from '../src/views/NeighbourhoodView';
 import { PlanetView } from '../src/views/PlanetView';
 import { SystemView } from '../src/views/SystemView';
 import {
@@ -47,7 +47,7 @@ describe('Journey 3: Explorer Flow - Multi-Entity Selection & Astrometry Tags', 
   beforeAll(seedAllLayerData);
   afterAll(resetLayerRuntime);
 
-  it('synchronizes focused and selected store states in GalaxyView without debug systems panel', async () => {
+  it('synchronizes focused and selected store states in NeighbourhoodView without debug systems panel', async () => {
     const store = createSpatialEntityStore();
     syncSelectedSystemsToStore(
       store,
@@ -66,7 +66,7 @@ describe('Journey 3: Explorer Flow - Multi-Entity Selection & Astrometry Tags', 
         createElement(
           SpatialEntityProvider,
           { store },
-          createElement(GalaxyView, {
+          createElement(NeighbourhoodView, {
             initialCorpus: SAMPLE_CORPUS,
             locationPathname: '/',
             locationSearch: '?q=Adrian',
@@ -75,7 +75,7 @@ describe('Journey 3: Explorer Flow - Multi-Entity Selection & Astrometry Tags', 
       );
     });
 
-    expect(screen.getByTestId('galaxy-view-root')).toBeInTheDocument();
+    expect(screen.getByTestId('neighbourhood-view-root')).toBeInTheDocument();
     expect(screen.queryByTestId('systems-panel')).toBeNull();
     // "Adrian" is a fictional entry in the Tau Ceti system -> Tau Ceti becomes selected
     expect(store.getState().getEntitiesByState('selected').map((e) => e.name)).toEqual([
@@ -86,7 +86,7 @@ describe('Journey 3: Explorer Flow - Multi-Entity Selection & Astrometry Tags', 
     expect(screen.queryByTestId('details-panel')).toBeNull();
     res!.unmount();
 
-    // 2. Clicking through to '/galaxy?focus=tau-ceti-e' clears selected (since ?q= is not in URL), focuses 'tau Ceti e', and renders Details panel
+    // 2. Clicking through to '/neighbourhood?focus=tau-ceti-e' clears selected (since ?q= is not in URL), focuses 'tau Ceti e', and renders Details panel
     cleanup();
     store.getState().setSelectedIds([]);
     await act(async () => {
@@ -94,9 +94,9 @@ describe('Journey 3: Explorer Flow - Multi-Entity Selection & Astrometry Tags', 
         createElement(
           SpatialEntityProvider,
           { store },
-          createElement(GalaxyView, {
+          createElement(NeighbourhoodView, {
             initialCorpus: SAMPLE_CORPUS,
-            locationPathname: '/galaxy',
+            locationPathname: '/neighbourhood',
             locationSearch: '?focus=tau-ceti-e',
           }),
         ),
@@ -119,16 +119,16 @@ describe('Journey 3: Explorer Flow - Multi-Entity Selection & Astrometry Tags', 
     expect(res!.container.textContent).toContain('Adrian');
     res!.unmount();
 
-    // 3. Clicking through to '/galaxy?focus=tau-ceti' focuses 'Tau Ceti' and shows Details panel with Peek, Partial, and Full detents
+    // 3. Clicking through to '/neighbourhood?focus=tau-ceti' focuses 'Tau Ceti' and shows Details panel with Peek, Partial, and Full detents
     cleanup();
     await act(async () => {
       res = render(
         createElement(
           SpatialEntityProvider,
           { store },
-          createElement(GalaxyView, {
+          createElement(NeighbourhoodView, {
             initialCorpus: SAMPLE_CORPUS,
-            locationPathname: '/galaxy',
+            locationPathname: '/neighbourhood',
             locationSearch: '?focus=tau-ceti',
           }),
         ),
@@ -162,16 +162,16 @@ describe('Journey 3: Explorer Flow - Multi-Entity Selection & Astrometry Tags', 
     expect(fullDetent.querySelector('[data-testid="details-astrometry-section"]')).not.toBeNull();
     res!.unmount();
 
-    // 4. Navigating to '/galaxy' (nothing in URL) clears both focused and selected states and hides Details panel
+    // 4. Navigating to '/neighbourhood' (nothing in URL) clears both focused and selected states and hides Details panel
     cleanup();
     await act(async () => {
       res = render(
         createElement(
           SpatialEntityProvider,
           { store },
-          createElement(GalaxyView, {
+          createElement(NeighbourhoodView, {
             initialCorpus: SAMPLE_CORPUS,
-            locationPathname: '/galaxy',
+            locationPathname: '/neighbourhood',
             locationSearch: '',
           }),
         ),
@@ -185,14 +185,14 @@ describe('Journey 3: Explorer Flow - Multi-Entity Selection & Astrometry Tags', 
     res!.unmount();
   });
 
-  it('links Astrometry tags in DetailsPanel to /galaxy?select=tag:<tagSlug> and supports multi-entity ?select= lists alongside ?focus=', async () => {
-    expect(buildTagGalaxyHref('ExoplanetHost')).toBe(
-      '/galaxy?select=tag:exoplanet-host',
+  it('links Astrometry tags in DetailsPanel to /neighbourhood?select=tag:<tagSlug> and supports multi-entity ?select= lists alongside ?focus=', async () => {
+    expect(buildTagNeighbourhoodHref('ExoplanetHost')).toBe(
+      '/neighbourhood?select=tag:exoplanet-host',
     );
-    expect(buildTagGalaxyHref('HabitableCandidate')).toBe(
-      '/galaxy?select=tag:habitable-candidate',
+    expect(buildTagNeighbourhoodHref('HabitableCandidate')).toBe(
+      '/neighbourhood?select=tag:habitable-candidate',
     );
-    expect(buildTagGalaxyHref('   ')).toBe('/galaxy');
+    expect(buildTagNeighbourhoodHref('   ')).toBe('/neighbourhood');
     expect(isCatalogTag('ExoplanetHost')).toBe(true);
     expect(isCatalogTag('exoplanet-host')).toBe(true);
     expect(isCatalogTag('SolarNeighborhood10pc')).toBe(true);
@@ -239,10 +239,10 @@ describe('Journey 3: Explorer Flow - Multi-Entity Selection & Astrometry Tags', 
     expect(detailsContainer.querySelector('[data-testid="details-summary-habitable-link"]')).not.toBeNull();
     expect(detailsContainer.querySelector('[data-testid="details-planet-habitable-link"]')).not.toBeNull();
     expect(detailsContainer.querySelector('[data-testid="details-astrometry-tag-link"]')).not.toBeNull();
-    expect(detailsContainer.querySelector('a[href="/galaxy?select=tag:solar-neighborhood-10pc"]')).not.toBeNull();
-    expect(detailsContainer.querySelector('a[href="/galaxy?select=tag:naked-eye"]')).not.toBeNull();
-    expect(detailsContainer.querySelector('a[href="/galaxy?select=tag:exoplanet-host"]')).not.toBeNull();
-    expect(detailsContainer.querySelector('a[href="/galaxy?select=tag:habitable-candidate"]')).not.toBeNull();
+    expect(detailsContainer.querySelector('a[href="/neighbourhood?select=tag:solar-neighborhood-10pc"]')).not.toBeNull();
+    expect(detailsContainer.querySelector('a[href="/neighbourhood?select=tag:naked-eye"]')).not.toBeNull();
+    expect(detailsContainer.querySelector('a[href="/neighbourhood?select=tag:exoplanet-host"]')).not.toBeNull();
+    expect(detailsContainer.querySelector('a[href="/neighbourhood?select=tag:habitable-candidate"]')).not.toBeNull();
     expect(detailsContainer.querySelector('[data-testid="details-canon-tag-link"]')).toBeNull();
     unmountDetails();
 
@@ -263,7 +263,7 @@ describe('Journey 3: Explorer Flow - Multi-Entity Selection & Astrometry Tags', 
 
     expect(resolveSelectedSystemsFromTag('seti', SAMPLE_CORPUS)).toEqual([]);
 
-    // MainView loading /galaxy?select=tag:habitable-candidate selects all matching systems and focuses nothing
+    // MainView loading /neighbourhood?select=tag:habitable-candidate selects all matching systems and focuses nothing
     const store = createSpatialEntityStore();
     let gal1: ReturnType<typeof render>;
     await act(async () => {
@@ -271,9 +271,9 @@ describe('Journey 3: Explorer Flow - Multi-Entity Selection & Astrometry Tags', 
         createElement(
           SpatialEntityProvider,
           { store },
-          createElement(GalaxyView, {
+          createElement(NeighbourhoodView, {
             initialCorpus: SAMPLE_CORPUS,
-            locationPathname: '/galaxy',
+            locationPathname: '/neighbourhood',
             locationSearch: '?select=tag:habitable-candidate',
           }),
         ),
@@ -286,7 +286,7 @@ describe('Journey 3: Explorer Flow - Multi-Entity Selection & Astrometry Tags', 
     expect(screen.queryByTestId('systems-panel')).toBeNull();
     gal1!.unmount();
 
-    // GalaxyView loading /galaxy?select=sol,keid&focus=tau-ceti selects Sol + Keid and focuses Tau Ceti
+    // NeighbourhoodView loading /neighbourhood?select=sol,keid&focus=tau-ceti selects Sol + Keid and focuses Tau Ceti
     const multiStore = createSpatialEntityStore();
     let gal2: ReturnType<typeof render>;
     await act(async () => {
@@ -294,9 +294,9 @@ describe('Journey 3: Explorer Flow - Multi-Entity Selection & Astrometry Tags', 
         createElement(
           SpatialEntityProvider,
           { store: multiStore },
-          createElement(GalaxyView, {
+          createElement(NeighbourhoodView, {
             initialCorpus: SAMPLE_CORPUS,
-            locationPathname: '/galaxy',
+            locationPathname: '/neighbourhood',
             locationSearch: '?select=sol,keid&focus=tau-ceti',
           }),
         ),
@@ -318,7 +318,7 @@ describe('Journey 3: Explorer Flow - Multi-Entity Selection & Astrometry Tags', 
     gal2!.unmount();
   });
 
-  it('mounts DiscoverPanel on /discover, LayerCard with breadcrumbs on /discover?layer=, and omits LayerCard on /galaxy?layer=', async () => {
+  it('mounts DiscoverPanel on /discover, LayerCard with breadcrumbs on /discover?layer=, and omits LayerCard on /neighbourhood?layer=', async () => {
     const store = createSpatialEntityStore();
     const mockRouterAt = (pathname: string, searchStr: string): void => {
       vi.mocked(useRouter).mockReturnValue({
@@ -336,7 +336,7 @@ describe('Journey 3: Explorer Flow - Multi-Entity Selection & Astrometry Tags', 
           createElement(
             SpatialEntityProvider,
             { store },
-            createElement(GalaxyView, {
+            createElement(NeighbourhoodView, {
               initialCorpus: SAMPLE_CORPUS,
               locationPathname: '/discover',
               locationSearch: '',
@@ -357,7 +357,7 @@ describe('Journey 3: Explorer Flow - Multi-Entity Selection & Astrometry Tags', 
           createElement(
             SpatialEntityProvider,
             { store },
-            createElement(GalaxyView, {
+            createElement(NeighbourhoodView, {
               initialCorpus: SAMPLE_CORPUS,
               locationPathname: '/discover',
               locationSearch: '?select=layer:project-hail-mary&layer=project-hail-mary',
@@ -372,17 +372,17 @@ describe('Journey 3: Explorer Flow - Multi-Entity Selection & Astrometry Tags', 
       expect(screen.queryByTestId('discover-panel')).toBeNull();
       d2!.unmount();
 
-      // 3. /galaxy with ?layer= does not render layer-card
-      mockRouterAt('/galaxy', '?layer=project-hail-mary');
+      // 3. /neighbourhood with ?layer= does not render layer-card
+      mockRouterAt('/neighbourhood', '?layer=project-hail-mary');
       let g1: ReturnType<typeof render>;
       await act(async () => {
         g1 = render(
           createElement(
             SpatialEntityProvider,
             { store },
-            createElement(GalaxyView, {
+            createElement(NeighbourhoodView, {
               initialCorpus: SAMPLE_CORPUS,
-              locationPathname: '/galaxy',
+              locationPathname: '/neighbourhood',
               locationSearch: '?layer=project-hail-mary',
             }),
           ),
@@ -582,7 +582,7 @@ describe('Journey 3: Explorer Flow - Focus Preview Domain and Component Boundary
     unmountPrev();
   });
 
-  it('integrates <PreviewPanel /> across GalaxyView, SystemView, and PlanetView with focus state', async () => {
+  it('integrates <PreviewPanel /> across NeighbourhoodView, SystemView, and PlanetView with focus state', async () => {
     // When visiting SystemView or PlanetView without ?focus=, PreviewPanel is hidden
     const unfocusedStore = createSpatialEntityStore();
     let sys1: ReturnType<typeof render>;
@@ -739,7 +739,7 @@ describe('Journey 3: Explorer Flow - Focus Preview Domain and Component Boundary
     unmountDetents();
   });
 
-  it('GalaxyView resolves center coordinates for corpus systems and host systems of planets', async () => {
+  it('NeighbourhoodView resolves center coordinates for corpus systems and host systems of planets', async () => {
     const store = createSpatialEntityStore();
     const corpusWithDistantSystem: readonly CompactSearchEntry[] = [
       ...SAMPLE_CORPUS,
@@ -765,9 +765,9 @@ describe('Journey 3: Explorer Flow - Focus Preview Domain and Component Boundary
         createElement(
           SpatialEntityProvider,
           { store },
-          createElement(GalaxyView, {
+          createElement(NeighbourhoodView, {
             initialCorpus: corpusWithDistantSystem,
-            locationPathname: '/galaxy',
+            locationPathname: '/neighbourhood',
             locationSearch: '?center=trappist-1',
           }),
         ),
@@ -786,9 +786,9 @@ describe('Journey 3: Explorer Flow - Focus Preview Domain and Component Boundary
         createElement(
           SpatialEntityProvider,
           { store },
-          createElement(GalaxyView, {
+          createElement(NeighbourhoodView, {
             initialCorpus: corpusWithDistantSystem,
-            locationPathname: '/galaxy',
+            locationPathname: '/neighbourhood',
             locationSearch: '?center=trappist-1-e',
           }),
         ),
@@ -991,19 +991,19 @@ describe('Journey 3: Explorer Flow - Minimap Global Spatial Orientation Panel (D
     unmountMap();
   });
 
-  it('renders <Minimap /> unconditionally across GalaxyView, SystemView, and PlanetView even without ?focus=', async () => {
+  it('renders <Minimap /> unconditionally across NeighbourhoodView, SystemView, and PlanetView even without ?focus=', async () => {
     const store = createSpatialEntityStore();
 
-    // 1. GalaxyView without ?focus=
+    // 1. NeighbourhoodView without ?focus=
     let g: ReturnType<typeof render>;
     await act(async () => {
       g = render(
         createElement(
           SpatialEntityProvider,
           { store },
-          createElement(GalaxyView, {
+          createElement(NeighbourhoodView, {
             initialCorpus: SAMPLE_CORPUS,
-            locationPathname: '/galaxy',
+            locationPathname: '/neighbourhood',
             locationSearch: '',
           }),
         ),
@@ -1011,7 +1011,7 @@ describe('Journey 3: Explorer Flow - Minimap Global Spatial Orientation Panel (D
     });
     const gMinimap = g!.container.querySelector('[data-testid="minimap-panel"]');
     expect(gMinimap).not.toBeNull();
-    expect(gMinimap?.getAttribute('data-scope')).toBe('galaxy');
+    expect(gMinimap?.getAttribute('data-scope')).toBe('neighbourhood');
     expect(g!.container.querySelector('[data-testid="details-panel"]')).toBeNull();
     g!.unmount();
 

@@ -121,7 +121,7 @@ export interface BuildJourneyPlanInput {
   readonly routeStopIds?: readonly string[];
   readonly stops?: readonly string[];
   readonly selectedOptionId?: string | null;
-  readonly viewScope?: 'galaxy' | 'system' | 'planet';
+  readonly viewScope?: 'neighbourhood' | 'system' | 'planet';
   readonly domainOverride?: JourneyDomain;
   readonly currentPathname?: string;
   readonly currentSearch?: string;

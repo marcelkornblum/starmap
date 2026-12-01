@@ -17,7 +17,7 @@ export default meta;
 type Story = StoryObj<typeof SpatialShell>;
 
 const MOCK_ORIENTATION: MinimapOrientationSummary = {
-  scope: 'galaxy',
+  scope: 'neighbourhood',
   anchorId: 'origin',
   anchorName: 'Origin',
   systemId: 'origin',
@@ -74,8 +74,8 @@ const MockBodiesList = () => (
 
 export const Default: Story = {
   args: {
-    canvas: <CanvasLayer scope="galaxy" centerId="sol" />,
-    breadcrumbs: <Breadcrumbs items={[{ label: 'Galaxy' }]} />,
+    canvas: <CanvasLayer scope="neighbourhood" centerId="sol" />,
+    breadcrumbs: <Breadcrumbs items={[{ label: 'Neighbourhood' }]} />,
     search: (
       <Button size="sm" variant="subtle">
         Search Universe (/)
@@ -90,7 +90,7 @@ export const Default: Story = {
 export const WithBodiesDrawerOpen: Story = {
   args: {
     canvas: <CanvasLayer scope="system" targetId="tau-ceti" />,
-    breadcrumbs: <Breadcrumbs items={[{ label: 'Galaxy' }, { label: 'System' }]} />,
+    breadcrumbs: <Breadcrumbs items={[{ label: 'Neighbourhood' }, { label: 'System' }]} />,
     detailsPanel: <MockDetailsPanel />,
     minimapOrientation: { ...MOCK_ORIENTATION, scope: 'system', cameraDistance: 18 },
     bodies: <MockBodiesList />,
@@ -100,8 +100,8 @@ export const WithBodiesDrawerOpen: Story = {
 
 export const DualPanelsSimultaneous: Story = {
   args: {
-    canvas: <CanvasLayer scope="galaxy" centerId="sol" />,
-    breadcrumbs: <Breadcrumbs items={[{ label: 'Galaxy' }, { label: 'Route Plan' }]} />,
+    canvas: <CanvasLayer scope="neighbourhood" centerId="sol" />,
+    breadcrumbs: <Breadcrumbs items={[{ label: 'Neighbourhood' }, { label: 'Route Plan' }]} />,
     detailsPanel: <MockDetailsPanel />,
     directionsPanel: <MockDirectionsPanel />,
     minimapOrientation: MOCK_ORIENTATION,
@@ -113,7 +113,7 @@ export const DocumentMode: Story = {
   args: {
     mode: 'document',
     activeWorkspace: 'guide',
-    companionMapHref: '/galaxy',
+    companionMapHref: '/neighbourhood',
     children: (
       <Card padding="loose">
         <Stack gap="default">

@@ -19,7 +19,7 @@ const ABSOLUTE_MAX_MEAN_FRAME_TIME_MS = 40;
 const WARMUP_FRAMES = 3;
 
 const SPATIAL_VIEWS = [
-  { route: '/galaxy', rootTestId: 'galaxy-view-root' },
+  { route: '/neighbourhood', rootTestId: 'neighbourhood-view-root' },
   { route: '/system/sol', rootTestId: 'system-view-root' },
   { route: '/planet/earth', rootTestId: 'planet-view-root' },
 ] as const;

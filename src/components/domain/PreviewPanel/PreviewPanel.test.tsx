@@ -225,7 +225,7 @@ describe('<PreviewPanel />', () => {
     const navigate = vi.fn();
     const mockRouter: AppRouterAdapter = {
       navigate,
-      state: { location: { pathname: '/galaxy', searchStr: '?focus=sol' } },
+      state: { location: { pathname: '/neighbourhood', searchStr: '?focus=sol' } },
     };
 
     render(

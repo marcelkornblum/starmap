@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import * as THREE from 'three';
 import { GALACTIC_FRAME } from '../../../config/referenceFrames';
-import { useCameraStore, type SavedGalaxyCameraPose } from '../../../stores/useCameraStore';
+import { useCameraStore, type SavedNeighbourhoodCameraPose } from '../../../stores/useCameraStore';
 import { STANDARD_CAMERA_DISTANCES } from '../cartography';
 import {
   applyDefaultInitialGalacticPose,
   resolveGalacticLandingPose,
-  tryRestoreSavedGalaxyPose,
+  tryRestoreSavedNeighbourhoodPose,
 } from './galacticLandingHelpers';
 
 describe('galacticLandingHelpers', () => {
@@ -31,8 +31,8 @@ describe('galacticLandingHelpers', () => {
     expect(dist).toBeCloseTo(40, 4);
   });
 
-  it('resolves landing pose from savedGalaxyCamera on target match or transient zero when distance is omitted', () => {
-    const saved: SavedGalaxyCameraPose = {
+  it('resolves landing pose from savedNeighbourhoodCamera on target match or transient zero when distance is omitted', () => {
+    const saved: SavedNeighbourhoodCameraPose = {
       position: [10, -25, 15],
       target: [10, 5, 0],
       up: [0, 0, 1],
@@ -75,11 +75,11 @@ describe('galacticLandingHelpers', () => {
     ).toBeCloseTo(STANDARD_CAMERA_DISTANCES.galactic, 4);
   });
 
-  it('restores saved galaxy pose immediately only when matching or transient zero', () => {
+  it('restores saved neighbourhood pose immediately only when matching or transient zero', () => {
     const camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 1000);
     const controls = { target: new THREE.Vector3(), update: vi.fn() };
-    const saveCurrentGalaxyPose = vi.fn();
-    const saved: SavedGalaxyCameraPose = {
+    const saveCurrentNeighbourhoodPose = vi.fn();
+    const saved: SavedNeighbourhoodCameraPose = {
       position: [5, -20, 10],
       target: [5, 0, 0],
       up: [0, 0, 1],
@@ -88,7 +88,7 @@ describe('galacticLandingHelpers', () => {
       centerKey: '5,0,0',
     };
 
-    const mismatch = tryRestoreSavedGalaxyPose({
+    const mismatch = tryRestoreSavedNeighbourhoodPose({
       camera,
       controls,
       saved,
@@ -96,11 +96,11 @@ describe('galacticLandingHelpers', () => {
       targetY: 0,
       targetZ: 0,
       hasExplicitCenter: true,
-      saveCurrentGalaxyPose,
+      saveCurrentNeighbourhoodPose,
     });
     expect(mismatch).toBeNull();
 
-    const transient = tryRestoreSavedGalaxyPose({
+    const transient = tryRestoreSavedNeighbourhoodPose({
       camera,
       controls,
       saved,
@@ -108,16 +108,16 @@ describe('galacticLandingHelpers', () => {
       targetY: 0,
       targetZ: 0,
       hasExplicitCenter: false,
-      saveCurrentGalaxyPose,
+      saveCurrentNeighbourhoodPose,
     });
     expect(transient).toEqual({
       appliedControls: true,
       resolvedTarget: [5, 0, 0],
     });
     expect(camera.fov).toBe(GALACTIC_FRAME.camera.baseFov);
-    expect(saveCurrentGalaxyPose).not.toHaveBeenCalled();
+    expect(saveCurrentNeighbourhoodPose).not.toHaveBeenCalled();
 
-    const matched = tryRestoreSavedGalaxyPose({
+    const matched = tryRestoreSavedNeighbourhoodPose({
       camera,
       controls,
       saved,
@@ -125,19 +125,19 @@ describe('galacticLandingHelpers', () => {
       targetY: 0,
       targetZ: 0,
       hasExplicitCenter: true,
-      saveCurrentGalaxyPose,
+      saveCurrentNeighbourhoodPose,
     });
     expect(matched).toEqual({
       appliedControls: true,
       resolvedTarget: [5, 0, 0],
     });
-    expect(saveCurrentGalaxyPose).toHaveBeenCalledWith(true);
+    expect(saveCurrentNeighbourhoodPose).toHaveBeenCalledWith(true);
   });
 
   it('applies default initial galactic pose and persists when controls are present', () => {
     const camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.1, 1000);
     const controls = { target: new THREE.Vector3(), update: vi.fn() };
-    const saveCurrentGalaxyPose = vi.fn();
+    const saveCurrentNeighbourhoodPose = vi.fn();
 
     const applied = applyDefaultInitialGalacticPose({
       camera,
@@ -146,7 +146,7 @@ describe('galacticLandingHelpers', () => {
       targetY: 3,
       targetZ: 4,
       distance: 30,
-      saveCurrentGalaxyPose,
+      saveCurrentNeighbourhoodPose,
     });
 
     expect(applied).toBe(true);
@@ -154,6 +154,6 @@ describe('galacticLandingHelpers', () => {
     expect(controls.target.toArray()).toEqual([2, 3, 4]);
     expect(useCameraStore.getState().target).toEqual([2, 3, 4]);
     expect(useCameraStore.getState().focalDistance).toBeCloseTo(30, 4);
-    expect(saveCurrentGalaxyPose).toHaveBeenCalledWith(true);
+    expect(saveCurrentNeighbourhoodPose).toHaveBeenCalledWith(true);
   });
 });

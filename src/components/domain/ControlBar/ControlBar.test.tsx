@@ -17,11 +17,11 @@ describe('ControlBar Domain Component', () => {
   });
 
   it('renders with appropriate scope and accessible heading', () => {
-    const { rerender } = render(<ControlBar scope="galaxy" />);
+    const { rerender } = render(<ControlBar scope="neighbourhood" />);
 
     const bar = screen.getByTestId('control-bar');
     expect(bar.tagName).toBe('SECTION');
-    expect(bar.getAttribute('data-scope')).toBe('galaxy');
+    expect(bar.getAttribute('data-scope')).toBe('neighbourhood');
     expect(bar.getAttribute('data-mobile-expanded')).toBe('false');
 
     const heading = screen.getByRole('heading', { level: 2, name: /controls/i });
@@ -35,7 +35,7 @@ describe('ControlBar Domain Component', () => {
   });
 
   it('toggles mobile expansion state when clicking mobile toggle button', () => {
-    render(<ControlBar scope="galaxy" />);
+    render(<ControlBar scope="neighbourhood" />);
 
     const bar = screen.getByTestId('control-bar');
     const mobileToggle = screen.getByTestId('control-bar-mobile-toggle');
@@ -58,7 +58,7 @@ describe('ControlBar Domain Component', () => {
   });
 
   it('controls play and pause simulation state via click and space key', () => {
-    render(<ControlBar scope="galaxy" />);
+    render(<ControlBar scope="neighbourhood" />);
 
     const playPauseBtn = screen.getByTestId('control-bar-play-pause');
     expect(playPauseBtn.textContent).toContain('Play');
@@ -82,7 +82,7 @@ describe('ControlBar Domain Component', () => {
   });
 
   it('interacts with time speed slider and datetime input', () => {
-    render(<ControlBar scope="galaxy" />);
+    render(<ControlBar scope="neighbourhood" />);
 
     const slider = screen.getByRole('slider', { name: /simulation speed scrubber/i });
     expect(slider).toBeDefined();
@@ -98,7 +98,7 @@ describe('ControlBar Domain Component', () => {
   });
 
   it('switches between 3D and Top-Down projections and syncs with settings store', () => {
-    render(<ControlBar scope="galaxy" />);
+    render(<ControlBar scope="neighbourhood" />);
 
     const btn3D = screen.getByTestId('control-bar-projection-3d');
     const btnTopDown = screen.getByTestId('control-bar-projection-top-down');
@@ -118,7 +118,7 @@ describe('ControlBar Domain Component', () => {
   });
 
   it('toggles Orbits, Grid, and Labels settings', () => {
-    render(<ControlBar scope="galaxy" />);
+    render(<ControlBar scope="neighbourhood" />);
 
     const orbitsToggle = screen.getByTestId('control-bar-toggle-orbits');
     const gridToggle = screen.getByTestId('control-bar-toggle-grid');
@@ -138,7 +138,7 @@ describe('ControlBar Domain Component', () => {
   });
 
   it('renders all keyboard shortcut cheatsheet badges', () => {
-    render(<ControlBar scope="galaxy" />);
+    render(<ControlBar scope="neighbourhood" />);
 
     const list = screen.getByTestId('control-bar-shortcuts-list');
     expect(list).toBeDefined();

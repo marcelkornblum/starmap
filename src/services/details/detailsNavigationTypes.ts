@@ -58,7 +58,7 @@ export interface FocusedPreviewSummary {
   readonly orbitElements: readonly PreviewOrbitElement[];
 }
 
-export type MinimapScope = 'galaxy' | 'system' | 'planet';
+export type MinimapScope = 'neighbourhood' | 'system' | 'planet';
 
 export interface MinimapMarkerItem {
   readonly id: string;
@@ -126,7 +126,7 @@ export interface GalacticInstrumentApertureResult {
   >;
 }
 
-export interface ExtractGalaxyBodiesInput {
+export interface ExtractNeighbourhoodBodiesInput {
   readonly corpus?: readonly CompactSearchEntry[];
   readonly focusedEntity?: SpatialEntityDefinition | null;
   readonly selectedEntities?: readonly SpatialEntityDefinition[];

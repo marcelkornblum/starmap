@@ -77,7 +77,7 @@ test.describe('Camera Choreography Contracts (FS-003, FS-012, FS-013)', () => {
   }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/galaxy?focus=sol', { waitUntil: 'networkidle' });
+    await page.goto('/neighbourhood?focus=sol', { waitUntil: 'networkidle' });
 
     const rootHost = page.locator('[data-testid="root-canvas-host"]');
     const canvas = rootHost.locator('canvas');
@@ -112,7 +112,7 @@ test.describe('Camera Choreography Contracts (FS-003, FS-012, FS-013)', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/galaxy', { waitUntil: 'networkidle' });
+    await page.goto('/neighbourhood', { waitUntil: 'networkidle' });
 
     const rootHost = page.locator('[data-testid="root-canvas-host"]');
     const canvas = rootHost.locator('canvas');

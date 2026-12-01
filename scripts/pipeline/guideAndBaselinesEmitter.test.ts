@@ -167,7 +167,7 @@ describe('guideAndBaselinesEmitter', () => {
       starTypes: {
         g: [
           { entityId: 'sol', scope: 'system', framing: 'Solar System primary' },
-          { entityId: 'gaia-2452378776434477184', scope: 'galaxy', framing: 'Nearby G-type dwarf' },
+          { entityId: 'gaia-2452378776434477184', scope: 'neighbourhood', framing: 'Nearby G-type dwarf' },
         ],
       },
       planetTypes: {
@@ -201,7 +201,7 @@ describe('guideAndBaselinesEmitter', () => {
     expect(result.sections.starTypes.g[0]?.name).toBe('Sol');
     expect(result.sections.starTypes.g[0]?.href).toBe('/system/sol');
     expect(result.sections.starTypes.g[0]?.note).toContain('G2V');
-    expect(result.sections.starTypes.g[1]?.href).toBe('/galaxy?focus=tau-ceti');
+    expect(result.sections.starTypes.g[1]?.href).toBe('/neighbourhood?focus=tau-ceti');
     expect(result.sections.planetTypes.terrestrial[0]?.name).toBe('Earth');
     expect(result.sections.planetTypes.terrestrial[0]?.href).toBe('/system/sol?focus=earth');
     expect(result.sections.metricTypes['semi-major-axis'][0]?.note).toContain('0.538 AU');
@@ -211,7 +211,7 @@ describe('guideAndBaselinesEmitter', () => {
   it('throws loudly when a seed entityId cannot be resolved from the dataset', () => {
     const badSeed: GuideExamplesSeedFile = {
       starTypes: {
-        o: [{ entityId: 'non-existent-star', scope: 'galaxy' }],
+        o: [{ entityId: 'non-existent-star', scope: 'neighbourhood' }],
       },
       planetTypes: {},
       metricTypes: {},

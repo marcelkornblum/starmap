@@ -5,14 +5,14 @@ import {
 } from '../../canvas/entity/SpatialEntityContext';
 import type {
   BodiesPanelSummary,
-  GalaxyBodiesSummary,
+  NeighbourhoodBodiesSummary,
   PlanetaryBodiesSummary,
   SystemBodiesSummary,
   SystemElementBodyItem,
 } from '../../../services/details/detailsHierarchyTypes';
 import { Block, Button, CollapsibleSection, Heading, Stack } from '../../interface';
 import { useBoundedDeferredValue } from '../../../hooks/useBoundedDeferredValue';
-import { BodiesGalaxySystemRow } from './BodiesGalaxySystemRow';
+import { BodiesNeighbourhoodSystemRow } from './BodiesNeighbourhoodSystemRow';
 import { BodiesMinorBodyRow } from './BodiesMinorBodyRow';
 import { BodiesPrimaryRow } from './BodiesPrimaryRow';
 import { buildPrimaryItems } from './bodiesPrimaryItems';
@@ -29,17 +29,17 @@ export interface BodiesPanelProps {
   readonly onHoverEntity?: (entityId: string | null) => void;
 }
 
-interface BodiesGalaxyViewProps {
-  readonly elements: GalaxyBodiesSummary;
+interface BodiesNeighbourhoodViewProps {
+  readonly elements: NeighbourhoodBodiesSummary;
   readonly hoveredEntityId?: string | null;
   readonly onHoverEntity?: (entityId: string | null) => void;
 }
 
-const BodiesGalaxyView = React.memo(function BodiesGalaxyView({
+const BodiesNeighbourhoodView = React.memo(function BodiesNeighbourhoodView({
   elements,
   hoveredEntityId,
   onHoverEntity,
-}: BodiesGalaxyViewProps) {
+}: BodiesNeighbourhoodViewProps) {
   const storeHoveredId = useSpatialEntityStore((state) => state.hoveredId);
   const activeHoveredId = hoveredEntityId !== undefined ? hoveredEntityId : storeHoveredId;
   const selectedEntityIds = elements.selectedEntityIds;
@@ -50,7 +50,7 @@ const BodiesGalaxyView = React.memo(function BodiesGalaxyView({
     <section
       aria-labelledby="bodies-panel-heading"
       data-testid="bodies-panel"
-      data-scope="galaxy"
+      data-scope="neighbourhood"
       data-center-id={centerId}
       data-aperture-radius-pc={apertureRadiusPc}
       className={styles.root}
@@ -65,10 +65,10 @@ const BodiesGalaxyView = React.memo(function BodiesGalaxyView({
         </p>
       ) : null}
 
-      <Stack as="ul" gap="fib-2" data-testid="bodies-galaxy-systems-list">
+      <Stack as="ul" gap="fib-2" data-testid="bodies-neighbourhood-systems-list">
         {systems.length > 0 ? (
           systems.map((sys) => (
-            <BodiesGalaxySystemRow
+            <BodiesNeighbourhoodSystemRow
               key={sys.id}
               sys={sys}
               isItemFocused={sys.tier === 'focused'}
@@ -78,7 +78,7 @@ const BodiesGalaxyView = React.memo(function BodiesGalaxyView({
             />
           ))
         ) : (
-          <Block as="li" padding="tight" data-testid="bodies-galaxy-systems-empty">
+          <Block as="li" padding="tight" data-testid="bodies-neighbourhood-systems-empty">
             Zoom in to inspect nearby systems
           </Block>
         )}
@@ -253,9 +253,9 @@ const BodiesPanelInner = React.memo(function BodiesPanelInner({
 }: BodiesPanelProps) {
   if (!elements) return null;
 
-  if (elements.scope === 'galaxy') {
+  if (elements.scope === 'neighbourhood') {
     return (
-      <BodiesGalaxyView
+      <BodiesNeighbourhoodView
         elements={elements}
         hoveredEntityId={hoveredEntityId}
         onHoverEntity={onHoverEntity}

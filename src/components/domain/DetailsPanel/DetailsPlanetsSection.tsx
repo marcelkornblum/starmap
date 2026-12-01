@@ -4,7 +4,7 @@ import {
   buildMetricGuideHref,
   buildPlanetTypeGuideHref,
 } from '../../../content/guide';
-import { buildTagGalaxyHref } from '../../../services/search/searchUrls';
+import { buildTagNeighbourhoodHref } from '../../../services/search/searchUrls';
 import {
   CelestialBadge,
   CelestialTitle,
@@ -71,7 +71,7 @@ export const DetailsPlanetsSection = ({
                   {planet.isHabitableCandidate ? (
                     <CelestialBadge
                       type="habitable-zone"
-                      href={buildTagGalaxyHref('HabitableCandidate')}
+                      href={buildTagNeighbourhoodHref('HabitableCandidate')}
                       data-testid="details-planet-habitable-link"
                     />
                   ) : null}

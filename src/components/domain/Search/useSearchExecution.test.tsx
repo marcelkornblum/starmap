@@ -166,8 +166,8 @@ describe('useSearchExecution', () => {
       category: 'stars' as const,
       entityKind: 'star-system' as const,
       reticleType: 'stellar-system' as const,
-      targetView: 'galaxy' as const,
-      href: '/galaxy?focus=tau-ceti',
+      targetView: 'neighbourhood' as const,
+      href: '/neighbourhood?focus=tau-ceti',
       score: 1.0,
     };
 
@@ -217,7 +217,7 @@ describe('useSearchExecution', () => {
     const navigateSpy = vi.fn().mockResolvedValue(undefined);
     vi.spyOn(spaLocationModule, 'useOptionalRouter').mockReturnValue({
       navigate: navigateSpy,
-      state: { location: { pathname: '/galaxy', searchStr: '' } },
+      state: { location: { pathname: '/neighbourhood', searchStr: '' } },
     } as never);
 
     const store = createSpatialEntityStore();
@@ -232,7 +232,7 @@ describe('useSearchExecution', () => {
         syncUrl: true,
         isSync: true,
         effectiveDebounceMs: 0,
-        activePathname: '/galaxy',
+        activePathname: '/neighbourhood',
         activeSearch: '',
         store,
         layerIndex: [],
@@ -248,7 +248,7 @@ describe('useSearchExecution', () => {
     });
 
     expect(lastSelfWrittenSearchRef.current).toEqual({
-      pathname: '/galaxy',
+      pathname: '/neighbourhood',
       q: 'Tau',
       cat: '',
       layer: '',
@@ -259,7 +259,7 @@ describe('useSearchExecution', () => {
     });
 
     expect(lastSelfWrittenSearchRef.current).toEqual({
-      pathname: '/galaxy',
+      pathname: '/neighbourhood',
       q: 'Tau',
       cat: 'stars',
       layer: '',

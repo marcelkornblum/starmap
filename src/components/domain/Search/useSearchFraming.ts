@@ -218,10 +218,10 @@ export const useSearchFraming = ({
         return;
       }
 
-      if (action.kind === 'frame-galaxy') {
+      if (action.kind === 'frame-neighbourhood') {
         snapshotPreSearchPose();
         const shouldFrame =
-          currentScope !== 'galaxy' ||
+          currentScope !== 'neighbourhood' ||
           !isWithinFramedBounds(lastFramedBoundsRef.current, action.target, action.distance);
 
         if (shouldFrame) {
@@ -232,11 +232,11 @@ export const useSearchFraming = ({
           useCameraStore.getState().requestSearchFrame(action.target, action.distance);
         }
 
-        if (currentScope !== 'galaxy') {
-          const rawGalaxyHref = appendSearchParamsToHref('/galaxy', query, filter);
-          const resolvedGalaxyHref = resolveAppHref(rawGalaxyHref) ?? rawGalaxyHref;
+        if (currentScope !== 'neighbourhood') {
+          const rawNeighbourhoodHref = appendSearchParamsToHref('/neighbourhood', query, filter);
+          const resolvedNeighbourhoodHref = resolveAppHref(rawNeighbourhoodHref) ?? rawNeighbourhoodHref;
           useCameraStore.getState().markSearchFocusForViewTransition();
-          navigateWithPendingClear(currentRouter, resolvedGalaxyHref);
+          navigateWithPendingClear(currentRouter, resolvedNeighbourhoodHref);
         }
       }
     }, SEARCH_FRAMING_SETTLE_MS);

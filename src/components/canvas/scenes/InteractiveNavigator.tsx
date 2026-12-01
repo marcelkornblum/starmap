@@ -15,7 +15,7 @@ import styles from './SpatialScenes.module.css';
 
 export interface InteractiveNavigatorProps {
   variant?: 'card' | 'fullscreen';
-  initialScale?: 'galaxy' | 'system' | 'planet';
+  initialScale?: 'neighbourhood' | 'system' | 'planet';
   initialSystemId?: string;
   initialPlanetId?: string;
   additionalEntities?: readonly SpatialEntityDefinition[];
@@ -24,13 +24,13 @@ export interface InteractiveNavigatorProps {
 
 export const InteractiveNavigator: React.FC<InteractiveNavigatorProps> = ({
   variant = 'card',
-  initialScale = 'galaxy',
+  initialScale = 'neighbourhood',
   initialSystemId = SOL_REFERENCE_TARGET.id,
   initialPlanetId = EARTH_REFERENCE_TARGET.id,
   additionalEntities,
   className,
 }) => {
-  const [scale, setScale] = useState<'galaxy' | 'system' | 'planet'>(initialScale);
+  const [scale, setScale] = useState<'neighbourhood' | 'system' | 'planet'>(initialScale);
   const [selectedSystemId, setSelectedSystemId] = useState<string>(initialSystemId);
   const [selectedPlanetId, setSelectedPlanetId] = useState<string>(initialPlanetId);
 
@@ -38,7 +38,7 @@ export const InteractiveNavigator: React.FC<InteractiveNavigatorProps> = ({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (scale === 'planet') setScale('system');
-        else if (scale === 'system') setScale('galaxy');
+        else if (scale === 'system') setScale('neighbourhood');
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -59,7 +59,7 @@ export const InteractiveNavigator: React.FC<InteractiveNavigatorProps> = ({
           gl={{ antialias: true, alpha: true }}
         >
           <SceneTokenBridge />
-          {scale === 'galaxy' && (
+          {scale === 'neighbourhood' && (
             <GalacticSceneContent
               additionalEntities={additionalEntities}
               onInspectSystem={(systemId) => {

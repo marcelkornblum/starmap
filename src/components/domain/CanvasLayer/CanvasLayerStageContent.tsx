@@ -18,7 +18,7 @@ import {
   renderCommittedSpatialScene,
   resetAllCrossScaleVisualState,
   resolveStageSwapProps,
-  snapshotPreDiveGalaxyCamera,
+  snapshotPreDiveNeighbourhoodCamera,
   type SpatialStageSceneProps,
 } from './crossScaleStageHelpers';
 
@@ -207,8 +207,8 @@ export const CrossScaleStageHost: React.FC<CrossScaleStageHostProps> = React.mem
     clearPendingReadySwap();
     if (wasDeparting) cancelTransition();
 
-    if (baseProps.scope === 'galaxy' && !wasDeparting) {
-      snapshotPreDiveGalaxyCamera(activeCamera, activeControls, baseProps.centerCoordinates ?? [0, 0, 0]);
+    if (baseProps.scope === 'neighbourhood' && !wasDeparting) {
+      snapshotPreDiveNeighbourhoodCamera(activeCamera, activeControls, baseProps.centerCoordinates ?? [0, 0, 0]);
     }
 
     if (committedProps !== baseProps) setCommittedProps(baseProps);

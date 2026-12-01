@@ -9,8 +9,8 @@ import {
 describe('consoleDockHelpers - isSpatialMapPath', () => {
   it('returns true only for root and map scale routes', () => {
     expect(isSpatialMapPath('/')).toBe(true);
-    expect(isSpatialMapPath('/galaxy')).toBe(true);
-    expect(isSpatialMapPath('/galaxy/')).toBe(true);
+    expect(isSpatialMapPath('/neighbourhood')).toBe(true);
+    expect(isSpatialMapPath('/neighbourhood/')).toBe(true);
     expect(isSpatialMapPath('/system/sol')).toBe(true);
     expect(isSpatialMapPath('/system/sol/')).toBe(true);
     expect(isSpatialMapPath('/planet/earth')).toBe(true);
@@ -30,12 +30,12 @@ describe('consoleDockHelpers - resolveConsoleDockConfig', () => {
     expect(
       resolveConsoleDockConfig({
         mode: 'spatial',
-        lastMapHref: '/galaxy',
-        pathname: '/galaxy',
+        lastMapHref: '/neighbourhood',
+        pathname: '/neighbourhood',
       }),
     ).toEqual({
       activeItem: 'map',
-      mapHref: '/galaxy',
+      mapHref: '/neighbourhood',
       discoverHref: '/discover',
       guideHref: '/guide/star-types',
       suppressActiveNavigation: true,
@@ -44,13 +44,13 @@ describe('consoleDockHelpers - resolveConsoleDockConfig', () => {
     expect(
       resolveConsoleDockConfig({
         mode: 'spatial',
-        lastMapHref: '/galaxy',
-        pathname: '/galaxy/',
+        lastMapHref: '/neighbourhood',
+        pathname: '/neighbourhood/',
         locationSearch: '?focus=sol&layer=foo',
       }),
     ).toEqual({
       activeItem: 'map',
-      mapHref: '/galaxy?focus=sol',
+      mapHref: '/neighbourhood?focus=sol',
       discoverHref: '/discover',
       guideHref: '/guide/star-types',
       suppressActiveNavigation: true,
@@ -59,12 +59,12 @@ describe('consoleDockHelpers - resolveConsoleDockConfig', () => {
     expect(
       resolveConsoleDockConfig({
         mode: 'spatial',
-        lastMapHref: '/galaxy',
-        pathname: '/galaxy/',
+        lastMapHref: '/neighbourhood',
+        pathname: '/neighbourhood/',
       }),
     ).toEqual({
       activeItem: 'map',
-      mapHref: '/galaxy',
+      mapHref: '/neighbourhood',
       discoverHref: '/discover',
       guideHref: '/guide/star-types',
       suppressActiveNavigation: true,
@@ -73,13 +73,13 @@ describe('consoleDockHelpers - resolveConsoleDockConfig', () => {
     expect(
       resolveConsoleDockConfig({
         mode: 'spatial',
-        lastMapHref: '/galaxy',
+        lastMapHref: '/neighbourhood',
         pathname: '/',
         locationSearch: '?focus=sol&layer=foo&select=layer:foo,sol',
       }),
     ).toEqual({
       activeItem: 'map',
-      mapHref: '/galaxy?focus=sol&select=sol',
+      mapHref: '/neighbourhood?focus=sol&select=sol',
       discoverHref: '/discover',
       guideHref: '/guide/star-types',
       suppressActiveNavigation: true,
@@ -103,7 +103,7 @@ describe('consoleDockHelpers - resolveConsoleDockConfig', () => {
     expect(
       resolveConsoleDockConfig({
         mode: 'spatial',
-        lastMapHref: '/galaxy',
+        lastMapHref: '/neighbourhood',
         pathname: '/system/sol',
       }),
     ).toEqual({
@@ -149,13 +149,13 @@ describe('consoleDockHelpers - resolveConsoleDockConfig', () => {
     expect(
       resolveConsoleDockConfig({
         mode: 'spatial',
-        lastMapHref: '/galaxy',
+        lastMapHref: '/neighbourhood',
         lastDiscoverHref: '/discover/system/sol?layer=project-hail-mary',
         pathname: '/discover',
       }),
     ).toEqual({
       activeItem: 'discover',
-      mapHref: '/galaxy',
+      mapHref: '/neighbourhood',
       discoverHref: '/discover',
       guideHref: '/guide/star-types',
       suppressActiveNavigation: true,
@@ -198,13 +198,13 @@ describe('consoleDockHelpers - resolveConsoleDockConfig', () => {
     expect(
       resolveConsoleDockConfig({
         mode: 'spatial',
-        lastMapHref: '/galaxy',
+        lastMapHref: '/neighbourhood',
         lastDiscoverHref: '/discover/planet/earth',
         pathname: '/discover/planet/earth',
       }),
     ).toEqual({
       activeItem: 'discover',
-      mapHref: '/galaxy',
+      mapHref: '/neighbourhood',
       discoverHref: '/discover/planet/earth',
       guideHref: '/guide/star-types',
       suppressActiveNavigation: true,
@@ -213,14 +213,14 @@ describe('consoleDockHelpers - resolveConsoleDockConfig', () => {
     expect(
       resolveConsoleDockConfig({
         mode: 'spatial',
-        lastMapHref: '/galaxy',
+        lastMapHref: '/neighbourhood',
         lastDiscoverHref: '/discover',
         pathname: '/discover/',
         locationSearch: '?layer=project-hail-mary',
       }),
     ).toEqual({
       activeItem: 'discover',
-      mapHref: '/galaxy',
+      mapHref: '/neighbourhood',
       discoverHref: '/discover?layer=project-hail-mary',
       guideHref: '/guide/star-types',
       suppressActiveNavigation: true,
@@ -229,13 +229,13 @@ describe('consoleDockHelpers - resolveConsoleDockConfig', () => {
     expect(
       resolveConsoleDockConfig({
         mode: 'spatial',
-        lastMapHref: '/galaxy',
+        lastMapHref: '/neighbourhood',
         lastDiscoverHref: '/discover',
         pathname: '/discover/',
       }),
     ).toEqual({
       activeItem: 'discover',
-      mapHref: '/galaxy',
+      mapHref: '/neighbourhood',
       discoverHref: '/discover',
       guideHref: '/guide/star-types',
       suppressActiveNavigation: true,
@@ -246,13 +246,13 @@ describe('consoleDockHelpers - resolveConsoleDockConfig', () => {
     expect(
       resolveConsoleDockConfig({
         mode: 'document',
-        companionMapHref: '/galaxy?focus=sol',
-        lastMapHref: '/galaxy',
+        companionMapHref: '/neighbourhood?focus=sol',
+        lastMapHref: '/neighbourhood',
         pathname: '/guide/star-types',
       }),
     ).toEqual({
       activeItem: 'guide',
-      mapHref: '/galaxy?focus=sol',
+      mapHref: '/neighbourhood?focus=sol',
       discoverHref: '/discover',
       guideHref: '/guide/star-types',
       suppressActiveNavigation: true,
@@ -261,7 +261,7 @@ describe('consoleDockHelpers - resolveConsoleDockConfig', () => {
     expect(
       resolveConsoleDockConfig({
         mode: 'document',
-        companionMapHref: '/galaxy?focus=sol',
+        companionMapHref: '/neighbourhood?focus=sol',
         lastMapHref: '/system/alpha?focus=alpha-b',
         lastDiscoverHref: '/discover/planet/earth',
         pathname: '/guide/star-types',
@@ -278,13 +278,13 @@ describe('consoleDockHelpers - resolveConsoleDockConfig', () => {
     expect(
       resolveConsoleDockConfig({
         mode: 'document',
-        companionMapHref: '/galaxy?focus=sol',
-        lastMapHref: '/galaxy',
+        companionMapHref: '/neighbourhood?focus=sol',
+        lastMapHref: '/neighbourhood',
         pathname: '/guide/star-types/',
       }),
     ).toEqual({
       activeItem: 'guide',
-      mapHref: '/galaxy?focus=sol',
+      mapHref: '/neighbourhood?focus=sol',
       discoverHref: '/discover',
       guideHref: '/guide/star-types',
       suppressActiveNavigation: true,
@@ -312,12 +312,12 @@ describe('consoleDockHelpers - resolveConsoleDockConfig', () => {
       resolveConsoleDockConfig({
         mode: 'document',
         activeWorkspace: 'map',
-        lastMapHref: '/galaxy',
+        lastMapHref: '/neighbourhood',
         pathname: '/search',
       }),
     ).toEqual({
       activeItem: 'map',
-      mapHref: '/galaxy',
+      mapHref: '/neighbourhood',
       discoverHref: '/discover',
       guideHref: '/guide/star-types',
       suppressActiveNavigation: false,
@@ -326,24 +326,24 @@ describe('consoleDockHelpers - resolveConsoleDockConfig', () => {
 });
 
 describe('consoleDockHelpers - sanitizeLastMapHref & sanitizeLastDiscoverHref', () => {
-  it('sanitizeLastMapHref normalises / to /galaxy and strips layer param and layer:* select tokens', () => {
+  it('sanitizeLastMapHref normalises / to /neighbourhood and strips layer param and layer:* select tokens', () => {
     expect(
       sanitizeLastMapHref('/', '?focus=sol&layer=foo&select=layer:foo,sol'),
-    ).toBe('/galaxy?focus=sol&select=sol');
+    ).toBe('/neighbourhood?focus=sol&select=sol');
 
-    expect(sanitizeLastMapHref('/', '')).toBe('/galaxy');
+    expect(sanitizeLastMapHref('/', '')).toBe('/neighbourhood');
 
     expect(
       sanitizeLastMapHref('/system/sol', '?focus=earth&layer=project-hail-mary&select=layer:project-hail-mary,tag:habitable,earth'),
     ).toBe('/system/sol?focus=earth&select=tag:habitable,earth');
 
     expect(
-      sanitizeLastMapHref('/galaxy', '?layer=recent-discoveries&select=layer:recent-discoveries'),
-    ).toBe('/galaxy');
+      sanitizeLastMapHref('/neighbourhood', '?layer=recent-discoveries&select=layer:recent-discoveries'),
+    ).toBe('/neighbourhood');
 
     expect(sanitizeLastMapHref('/planet/mars', '')).toBe('/planet/mars');
 
-    expect(sanitizeLastMapHref('/galaxy/', '?focus=sol')).toBe('/galaxy?focus=sol');
+    expect(sanitizeLastMapHref('/neighbourhood/', '?focus=sol')).toBe('/neighbourhood?focus=sol');
     expect(sanitizeLastMapHref('/system/sol/', '?focus=earth')).toBe('/system/sol?focus=earth');
   });
 

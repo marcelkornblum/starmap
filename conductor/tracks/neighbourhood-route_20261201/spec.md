@@ -35,9 +35,9 @@ Replaces the `/galaxy` route, user-facing `Galaxy` navigation labels, and intern
 - All modified/renamed non-test `src/` files remain `<= 300` lines; zero `lint`, `typecheck`, `audit:guards`, `audit:ui`, or `audit:r3f` violations.
 
 ## Acceptance Criteria
-- [ ] `/neighbourhood` is registered in `src/router/index.ts` (`mainNeighbourhoodRoute`) and replaces `/galaxy` across all routes, URL builders, stores, views, scripts, and emitted data with zero `/galaxy` route aliases.
-- [ ] Top-of-view breadcrumbs and macro-scale route copy display `Neighbourhood` while astronomical and canon terms (`Galactic Frame`, `Galactic Plane`, `Milky Way`, etc.) remain unchanged.
-- [ ] All 15 `src/` `galaxy*`/`Galaxy*` modules, colocated tests/stories, `e2e/neighbourhood-ui-sync.spec.ts`, `'neighbourhood'` scope literals, store fields, and `neighbourhood-*` `data-testid`/`data-scope` attributes are cleanly renamed with zero legacy aliases.
-- [ ] `data/seed/guide-examples.json`, `scripts/pipeline/guideAndBaselinesEmitter.ts`, and `scripts/guards/frame-time-baseline.json` use `neighbourhood` / `/neighbourhood`, and regenerated `public/data/` contains zero `/galaxy` URLs.
-- [ ] Active `docs/` (`routing-and-state.md`, `view-requirements.md`, etc.) and `CHANGELOG.md` are synchronised.
-- [ ] `npm run lint`, `npm run typecheck`, `npm run audit:guards`, `npm run audit:ui`, `npm run audit:r3f`, `npm run build`, `npm run test:coverage`, Playwright E2E, and 5-viewport `npm run capture:views` pass cleanly.
+- [x] `/neighbourhood` is registered in `src/router/index.ts` (`mainNeighbourhoodRoute`) and replaces `/galaxy` across all routes, URL builders, stores, views, scripts, and emitted data with zero `/galaxy` route aliases.
+- [x] Top-of-view breadcrumbs and macro-scale route copy display `Neighbourhood` while astronomical and canon terms (`Galactic Frame`, `Galactic Plane`, `Milky Way`, etc.) remain unchanged.
+- [x] All 15 `src/` `galaxy*`/`Galaxy*` modules, colocated tests/stories, `e2e/neighbourhood-ui-sync.spec.ts`, `'neighbourhood'` scope literals, store fields, and `neighbourhood-*` `data-testid`/`data-scope` attributes are cleanly renamed with zero legacy aliases.
+- [x] `data/seed/guide-examples.json`, `scripts/pipeline/guideAndBaselinesEmitter.ts`, and `scripts/guards/frame-time-baseline.json` use `neighbourhood` / `/neighbourhood`, and regenerated `public/data/` contains zero `/galaxy` URLs.
+- [x] Active `docs/` (`routing-and-state.md`, `view-requirements.md`, etc.) and `CHANGELOG.md` are synchronised.
+- [x] `npm run lint`, `npm run typecheck`, `npm run audit:guards`, `npm run audit:ui`, `npm run audit:r3f`, `npm run build`, `npm run test:coverage`, Playwright E2E, and 5-viewport `npm run capture:views` pass cleanly.

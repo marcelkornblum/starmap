@@ -1,6 +1,6 @@
 # Scene Requirements & View Architecture Specification
 
-This document defines the cartographic rules, rendering requirements, UX goals, and interaction controls for Starmap's three primary spatial views (**Galaxy Macro View**, **Stellar System View**, and **Planetary Inspection View**), as well as cross-scale transitions, breadcrumbs, and contextual controls.
+This document defines the cartographic rules, rendering requirements, UX goals, and interaction controls for Starmap's three primary spatial views (**Neighbourhood Macro View**, **Stellar System View**, and **Planetary Inspection View**), as well as cross-scale transitions, breadcrumbs, and contextual controls.
 
 > [!IMPORTANT]
 > **Architectural Precedence:**
@@ -19,7 +19,7 @@ Starmap structures spatial exploration across three strictly decoupled visual sc
 
 | Scale Tier | Typical Dimension | Primary Datum & Framing | Units | Key Focus |
 | :--- | :--- | :--- | :--- | :--- |
-| **1. Galaxy View** | $1\text{ to }100\text{ pc}$ | Galactic Equator ($XY, Z=0$), travelling fins | Parsecs ($\text{pc}$) / Light-years ($\text{ly}$) | Stellar distribution, clustering, interstellar routes, light-speed comms delay |
+| **1. Neighbourhood View** | $1\text{ to }100\text{ pc}$ | Galactic Equator ($XY, Z=0$), travelling fins | Parsecs ($\text{pc}$) / Light-years ($\text{ly}$) | Stellar distribution, clustering, interstellar routes, light-speed comms delay |
 | **2. System View** | $0.1\text{ to }100\text{ AU}$ | Stellar barycentre, system invariant plane | Astronomical Units ($\text{AU}$) / Light-minutes | Keplerian orbital rings, Habitable Zone band, planetary alignments, transfer windows |
 | **3. Planet View** | $10^3\text{ to }10^6\text{ km}$ | Planetary centre of mass, rotational axis | Kilometres ($\text{km}$) / Earth radii ($\text{R}_\oplus$) | Atmospheric limb, axial tilt, satellite system, physical parameters |
 
@@ -36,7 +36,7 @@ All entities, reticles, list items, and interactive surfaces across all spatial 
 
 ### 2.2 Universal Secondary Objects Pane
 A unified companion panel pattern deployed across all views to list child or in-scope entities:
-- **Galaxy View:** Lists candidate systems and stars in the active volume.
+- **Neighbourhood View:** Lists candidate systems and stars in the active volume.
 - **System View:** Lists planets, dwarf planets, and minor bodies orbiting the central star.
 - **Planet View:** Lists moons and natural satellites orbiting the planet.
 - **Encyclopedia / Reference:** Lists category variants or exemplar subtype members.
@@ -45,7 +45,7 @@ A unified companion panel pattern deployed across all views to list child or in-
 
 ---
 
-## 3. Galaxy Macro View (Parsec Scale)
+## 3. Neighbourhood Macro View (Parsec Scale)
 
 ### 3.1 UX Goals & Primary Archetypes
 - **The Sci-Fi Reader:** Instantly locate stars from literature (e.g. *Tau Ceti*, *Alpha Centauri*, *Epsilon Eridani*), benchmark travel times under realistic and speculative propulsion models, and understand spatial relationships without tumbling.
@@ -60,7 +60,7 @@ A unified companion panel pattern deployed across all views to list child or in-
 - **Interstellar Route Chords:** 3D vector lines connecting selected multi-point route nodes, annotated with spatial distance ($\text{pc}/\text{ly}$), one-way radio delay, and transit durations.
 
 ### 3.3 Cull & Clutter Prevention Rules
-- **Hide Planetary Details:** Exoplanets, individual planetary orbits, and moons are strictly culled in Galaxy View.
+- **Hide Planetary Details:** Exoplanets, individual planetary orbits, and moons are strictly culled in Neighbourhood View.
 - **Cluster Occlusion:** Dense stellar clusters resolve via visual reticle grouping; overlapping labels collapse to priority anchors.
 - **Background Filtering:** During route planning or candidate filter mode, non-matching stars dim to low-opacity background points to eliminate visual noise.
 
@@ -78,9 +78,9 @@ A unified companion panel pattern deployed across all views to list child or in-
 - **System Invariant Plane:** The flat orbital plane through the central star/barycentre ($Z=0$) serves as the primary datum floor.
 
 ### 4.2 Reference Markings & Cartography
-- **Travelling Datum Circle:** Projected circle on the invariant plane directly beneath camera focus, identical to Galaxy View.
+- **Travelling Datum Circle:** Projected circle on the invariant plane directly beneath camera focus, identical to Neighbourhood View.
 - **Hierarchical Range Rings:** Concentric logarithmic distance rings scaling in Astronomical Units (e.g. $0.5, 1, 2, 5, 10, 20, 50\text{ AU}$).
-- **Travelling Coordinate Fins:** Three mobile orthogonal quarter-circle fins ($XY$, $XZ$, $YZ$) with curved perimeter degree tick marks, identical to Galaxy View.
+- **Travelling Coordinate Fins:** Three mobile orthogonal quarter-circle fins ($XY$, $XZ$, $YZ$) with curved perimeter degree tick marks, identical to Neighbourhood View.
 - **Vertical Drop Stalks:** Rendered from inclined bodies and asteroids down to the invariant plane ($Z=0$), with visibility governed by entity interaction state ([`3d-spatial-architecture.md` §2.4](./3d-spatial-architecture.md)).
 
 ### 4.3 Bearing Vectors
@@ -105,7 +105,7 @@ A unified companion panel pattern deployed across all views to list child or in-
 - **Moons / Natural Satellites:** Strictly culled at AU scale; only appear when a planet is selected, focused, or inspected.
 
 ### 4.8 Camera Controls
-- **Navigation Dynamics:** Identical to Galaxy View (unconfined 3D orbital navigation around the active focal origin, screen-constant instrument footprint, metric volume zoom scaling, and attitude gimbal tracking).
+- **Navigation Dynamics:** Identical to Neighbourhood View (unconfined 3D orbital navigation around the active focal origin, screen-constant instrument footprint, metric volume zoom scaling, and attitude gimbal tracking).
 
 ---
 
@@ -162,10 +162,10 @@ Major moons and natural satellites are hosted in the **Universal Secondary Objec
 Breadcrumbs maintain persistent orientation across all scales and dynamically reflect the currently selected item as their terminal segment:
 
 ```
-[Galaxy View - Unselected]
+[Neighbourhood View - Unselected]
 Local Volume
 
-[Galaxy View - Star Selected]
+[Neighbourhood View - Star Selected]
 Local Volume  →  Tau Ceti
 
 [System View - System Barycentre]
@@ -186,12 +186,12 @@ Encyclopedia  →  Star Types  →  Red Supergiant
 
 ### 6.2 Contextual Search Scoping
 Search behaviour adapts automatically to the active view level with a GitHub-style context switcher chip:
-- **Galaxy View:** Default scope: `All Systems`. Searches across the 100pc volume.
+- **Neighbourhood View:** Default scope: `All Systems`. Searches across the 100pc volume.
 - **System View:** Default scope: `In this System` (matches planets, moons, asteroid belts, lagrange points). The context switcher allows instant broadening to `All Systems`.
 - **Planet View:** Default scope: `In this Body` (matches moons, planetary surface features, atmospheric strata).
 
 ### 6.3 Scale Transitions
-Scale transitions between view tiers (Galaxy $\rightarrow$ System $\rightarrow$ Planet) must maintain spatial context and prevent disorientation. The exact camera mechanics, easing curves, and interpolation dynamics are deferred to dedicated interaction design and the `camera-choreography` track ([`3d-engine-implementation`](../../conductor/archive/tracks/3d-engine-implementation_20260929/index.md) shipped the underlying engine).
+Scale transitions between view tiers (Neighbourhood $\rightarrow$ System $\rightarrow$ Planet) must maintain spatial context and prevent disorientation. The exact camera mechanics, easing curves, and interpolation dynamics are deferred to dedicated interaction design and the `camera-choreography` track ([`3d-engine-implementation`](../../conductor/archive/tracks/3d-engine-implementation_20260929/index.md) shipped the underlying engine).
 
 ---
 

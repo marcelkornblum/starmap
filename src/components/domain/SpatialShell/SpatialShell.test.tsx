@@ -13,7 +13,7 @@ vi.mock('@tanstack/react-router', () => ({
 }));
 
 const MOCK_ORIENTATION: MinimapOrientationSummary = {
-  scope: 'galaxy',
+  scope: 'neighbourhood',
   anchorId: 'anchor-a',
   anchorName: 'Anchor A',
   systemId: 'sys-a',
@@ -366,7 +366,7 @@ describe('SpatialShell Domain Component', () => {
       vi.mocked(useRouter).mockReturnValue(mockRouter as never);
 
       const { unmount } = render(
-        <SpatialShell mode="document" companionMapHref="/galaxy?focus=vega">
+        <SpatialShell mode="document" companionMapHref="/neighbourhood?focus=vega">
           <article data-testid="doc-content">Guide Content</article>
         </SpatialShell>,
       );
@@ -388,16 +388,16 @@ describe('SpatialShell Domain Component', () => {
       );
       unmount();
 
-      // Cold load (lastMapHref === '/galaxy'): uses companionMapHref
+      // Cold load (lastMapHref === '/neighbourhood'): uses companionMapHref
       act(() => {
         useUIStore.getState().resetUI();
       });
       render(
-        <SpatialShell mode="document" companionMapHref="/galaxy?focus=sol">
+        <SpatialShell mode="document" companionMapHref="/neighbourhood?focus=sol">
           <article data-testid="doc-content">Guide Content</article>
         </SpatialShell>,
       );
-      expect(screen.getByTestId('console-dock-map')).toHaveAttribute('href', '/galaxy?focus=sol');
+      expect(screen.getByTestId('console-dock-map')).toHaveAttribute('href', '/neighbourhood?focus=sol');
       expect(screen.getByTestId('console-dock-discover')).toHaveAttribute('href', '/discover');
     });
 

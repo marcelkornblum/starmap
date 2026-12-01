@@ -46,7 +46,7 @@ describe('<ConsoleDock />', () => {
 
     const mapItem = screen.getByTestId('console-dock-map');
     expect(mapItem.tagName.toLowerCase()).toBe('a');
-    expect(mapItem).toHaveAttribute('href', '/galaxy');
+    expect(mapItem).toHaveAttribute('href', '/neighbourhood');
     expect(mapItem).toHaveAttribute('aria-current', 'page');
     expect(mapItem).toHaveAttribute('data-variant', 'subtle');
     expect(mapItem).toHaveAttribute('data-selected', 'true');
@@ -91,7 +91,7 @@ describe('<ConsoleDock />', () => {
     render(
       <ConsoleDock
         activeItem="discover"
-        mapHref="/galaxy?center=sol"
+        mapHref="/neighbourhood?center=sol"
         discoverHref="/discover"
         guideHref="/guide/planet-types"
         onNavigateItem={onNavigateItem}
@@ -101,7 +101,7 @@ describe('<ConsoleDock />', () => {
     const mapLink = screen.getByTestId('console-dock-map');
     const discoverLink = screen.getByTestId('console-dock-discover');
     const guideLink = screen.getByTestId('console-dock-guide');
-    expect(mapLink).toHaveAttribute('href', '/galaxy?center=sol');
+    expect(mapLink).toHaveAttribute('href', '/neighbourhood?center=sol');
     expect(discoverLink).toHaveAttribute('href', '/discover');
     expect(guideLink).toHaveAttribute('href', '/guide/planet-types');
 
@@ -120,7 +120,7 @@ describe('<ConsoleDock />', () => {
     render(
       <ConsoleDock
         activeItem="discover"
-        mapHref="/galaxy"
+        mapHref="/neighbourhood"
         discoverHref="/discover"
         guideHref="/guide/star-types"
         onNavigateItem={onNavigateItem}
@@ -180,7 +180,7 @@ describe('<ConsoleDock />', () => {
     render(
       <ConsoleDock
         activeItem="discover"
-        mapHref="/galaxy"
+        mapHref="/neighbourhood"
         onNavigateItem={onNavigateItem}
       />,
     );
@@ -198,7 +198,7 @@ describe('<ConsoleDock />', () => {
     render(
       <ConsoleDock
         activeItem="map"
-        mapHref="/galaxy"
+        mapHref="/neighbourhood"
         onNavigateItem={onNavigateItem}
       />,
     );

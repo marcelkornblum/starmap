@@ -4,12 +4,12 @@ import { toTagSlug } from './searchTagDefinitions';
 import { isSearchCategoryFilter } from './searchTypes';
 
 /**
- * Pure unit function building the URL to the Galaxy View with a tag shortcut in `?select=`
- * (`/galaxy?select=tag:<tagSlug>`, e.g. `/galaxy?select=tag:habitable-candidate`).
+ * Pure unit function building the URL to the Neighbourhood View with a tag shortcut in `?select=`
+ * (`/neighbourhood?select=tag:<tagSlug>`, e.g. `/neighbourhood?select=tag:habitable-candidate`).
  */
-export const buildTagGalaxyHref = (tag: string): string => {
+export const buildTagNeighbourhoodHref = (tag: string): string => {
   const slug = toTagSlug(tag);
-  return slug ? `/galaxy?select=tag:${slug}` : '/galaxy';
+  return slug ? `/neighbourhood?select=tag:${slug}` : '/neighbourhood';
 };
 
 /**

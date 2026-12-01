@@ -6,7 +6,7 @@ test.describe('Details Pane Implementation Contracts', () => {
   });
 
   test('verifies star system details contract for Sol', async ({ page }) => {
-    await page.goto('/galaxy?focus=sol');
+    await page.goto('/neighbourhood?focus=sol');
 
     const detailsPane = page.getByRole('complementary', { name: 'Details' });
     await expect(detailsPane).toBeVisible();
@@ -74,7 +74,7 @@ test.describe('Details Pane Implementation Contracts', () => {
   });
 
   test('verifies hazardous star system contract for 40 Eridani', async ({ page }) => {
-    await page.goto('/galaxy?focus=40-eridani');
+    await page.goto('/neighbourhood?focus=40-eridani');
 
     const detailsPane = page.getByRole('complementary', { name: 'Details' });
     await expect(detailsPane).toBeVisible();

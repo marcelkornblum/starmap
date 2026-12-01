@@ -11,7 +11,7 @@ import styles from './SearchPanel.module.css';
 export interface SearchPanelProps {
   readonly heading?: string;
   readonly children?: ReactNode;
-  readonly scope?: 'galaxy' | 'system' | 'planet' | 'search';
+  readonly scope?: 'neighbourhood' | 'system' | 'planet' | 'search';
 }
 
 export const SearchPanel = ({

@@ -26,7 +26,7 @@ import { CanvasClampGlow } from './CanvasClampGlow';
 import styles from './CanvasLayer.module.css';
 
 export interface CanvasWebGLHostProps {
-  readonly scope: 'galaxy' | 'system' | 'planet';
+  readonly scope: 'neighbourhood' | 'system' | 'planet';
   readonly targetId?: string;
   readonly centerId?: string;
   readonly centerCoordinates?: readonly [number, number, number];

@@ -20,13 +20,13 @@ import {
 import { RootLayout } from './RootLayout';
 
 registerSpatialViewPreloader((scope) => {
-  if (scope === 'galaxy') return import('../views/GalaxyView');
+  if (scope === 'neighbourhood') return import('../views/NeighbourhoodView');
   if (scope === 'system') return import('../views/SystemView');
   return import('../views/PlanetView');
 });
 
-const GalaxyView = lazy(() =>
-  import('../views/GalaxyView').then((m) => ({ default: m.GalaxyView })),
+const NeighbourhoodView = lazy(() =>
+  import('../views/NeighbourhoodView').then((m) => ({ default: m.NeighbourhoodView })),
 );
 const HazardDetailView = lazyRouteComponent(
   () => import('../views/HazardDetailView'),
@@ -147,7 +147,7 @@ export const rootRoute = createRootRoute({
 export const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
-  component: GalaxyView,
+  component: NeighbourhoodView,
 });
 
 export const mainSearchRoute = createRoute({
@@ -156,10 +156,10 @@ export const mainSearchRoute = createRoute({
   component: SearchView,
 });
 
-export const mainGalaxyRoute = createRoute({
+export const mainNeighbourhoodRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: '/galaxy',
-  component: GalaxyView,
+  path: '/neighbourhood',
+  component: NeighbourhoodView,
 });
 
 export const mainSystemRoute = createRoute({
@@ -177,7 +177,7 @@ export const mainPlanetRoute = createRoute({
 export const mainDiscoverRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/discover',
-  component: GalaxyView,
+  component: NeighbourhoodView,
 });
 
 export const discoverSystemRoute = createRoute({
@@ -249,7 +249,7 @@ export const legendGuideRoute = createRoute({
 export const routeTree = rootRoute.addChildren([
   indexRoute,
   mainSearchRoute,
-  mainGalaxyRoute,
+  mainNeighbourhoodRoute,
   mainSystemRoute,
   mainPlanetRoute,
   mainDiscoverRoute,

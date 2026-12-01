@@ -3,48 +3,48 @@
     "o": [
       {
         "entityId": "hip-25930",
-        "scope": "galaxy",
+        "scope": "neighbourhood",
         "framing": "Luminous O-type bright giant in Orion's Belt"
       },
       {
         "entityId": "gaia-2210120493272273920",
-        "scope": "galaxy",
+        "scope": "neighbourhood",
         "framing": "O-type main-sequence dwarf in Cepheus"
       }
     ],
     "b": [
       {
         "entityId": "hip-24436",
-        "scope": "galaxy",
+        "scope": "neighbourhood",
         "framing": "Blue supergiant in Orion"
       },
       {
         "entityId": "hip-49669",
-        "scope": "galaxy",
+        "scope": "neighbourhood",
         "framing": "Rapidly rotating primary in Leo"
       }
     ],
     "a": [
       {
         "entityId": "hip-32349",
-        "scope": "galaxy",
+        "scope": "neighbourhood",
         "framing": "Primary of the nearby Sirius binary system"
       },
       {
         "entityId": "hip-91262",
-        "scope": "galaxy",
+        "scope": "neighbourhood",
         "framing": "Standard optical photometric calibration baseline"
       }
     ],
     "f": [
       {
         "entityId": "hip-37279",
-        "scope": "galaxy",
+        "scope": "neighbourhood",
         "framing": "Subgiant primary in Canis Minor"
       },
       {
         "entityId": "hip-61941",
-        "scope": "galaxy",
+        "scope": "neighbourhood",
         "framing": "Binary F0V stellar pair in Virgo"
       }
     ],
@@ -56,7 +56,7 @@
       },
       {
         "entityId": "gaia-2452378776434477184",
-        "scope": "galaxy",
+        "scope": "neighbourhood",
         "framing": "Nearby single G-type dwarf hosting a debris disk and planetary system"
       },
       {
@@ -75,7 +75,7 @@
       },
       {
         "entityId": "gaia-5164707970261890560",
-        "scope": "galaxy",
+        "scope": "neighbourhood",
         "framing": "Young K-type dwarf with confirmed debris ring and exoplanet"
       }
     ],
@@ -88,14 +88,14 @@
       },
       {
         "entityId": "gaia-4472832130942575872",
-        "scope": "galaxy",
+        "scope": "neighbourhood",
         "framing": "High proper motion red dwarf in Ophiuchus"
       }
     ],
     "l": [
       {
         "entityId": "luhman-16",
-        "scope": "galaxy",
+        "scope": "neighbourhood",
         "framing": "Nearest known brown dwarf binary system"
       }
     ],
@@ -118,7 +118,7 @@
       },
       {
         "entityId": "proxima-centauri-b",
-        "scope": "galaxy",
+        "scope": "neighbourhood",
         "systemId": "hip-71683",
         "framing": "Terrestrial exoplanet orbiting within the conservative habitable zone"
       }
@@ -126,13 +126,13 @@
     "super-earth": [
       {
         "entityId": "tau-ceti-e",
-        "scope": "galaxy",
+        "scope": "neighbourhood",
         "systemId": "gaia-2452378776434477184",
         "framing": "Potentially rocky super-Earth orbiting near the inner habitable zone"
       },
       {
         "entityId": "tau-ceti-f",
-        "scope": "galaxy",
+        "scope": "neighbourhood",
         "systemId": "gaia-2452378776434477184",
         "framing": "Outer super-Earth candidate in the habitable zone"
       }
@@ -152,7 +152,7 @@
       },
       {
         "entityId": "k2-18-b",
-        "scope": "galaxy",
+        "scope": "neighbourhood",
         "systemId": "gaia-3910747531814692736",
         "framing": "Temperate sub-Neptune / ice-giant Hycean candidate characterised by JWST"
       }

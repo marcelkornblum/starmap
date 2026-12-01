@@ -27,21 +27,21 @@ import { startCrossScaleArrivalGlide } from './crossScaleArrivalHelpers';
 import {
   applyDefaultInitialGalacticPose,
   resolveGalacticLandingPose,
-  tryRestoreSavedGalaxyPose,
+  tryRestoreSavedNeighbourhoodPose,
 } from './galacticLandingHelpers';
 
 export interface GalacticCameraControllerProps {
   readonly target: [number, number, number];
   readonly distance?: number;
   readonly hasExplicitCenter?: boolean;
-  readonly persistGalaxyPose?: boolean;
+  readonly persistNeighbourhoodPose?: boolean;
 }
 
 export const GalacticCameraController: React.FC<GalacticCameraControllerProps> = ({
   target,
   distance,
   hasExplicitCenter = true,
-  persistGalaxyPose = true,
+  persistNeighbourhoodPose = true,
 }) => {
   const camera = useThree((s) => s.camera);
   const invalidate = useThree((s) => s.invalidate);
@@ -67,28 +67,28 @@ export const GalacticCameraController: React.FC<GalacticCameraControllerProps> =
     targetPosRef.current = { x: targetX, y: targetY, z: targetZ };
   }, [targetX, targetY, targetZ]);
 
-  const saveCurrentGalaxyPose = useCallback(
+  const saveCurrentNeighbourhoodPose = useCallback(
     (force = false) => {
       const snapshot = computeCameraPoseSnapshot(camera, controls, [
         targetPosRef.current.x,
         targetPosRef.current.y,
         targetPosRef.current.z,
       ]);
-      persistCameraPoseToStore(snapshot, persistGalaxyPose, force);
+      persistCameraPoseToStore(snapshot, persistNeighbourhoodPose, force);
     },
-    [camera, controls, persistGalaxyPose],
+    [camera, controls, persistNeighbourhoodPose],
   );
 
   useEffect(() => {
     return bindGalacticControlsListeners({
       controls,
-      persistGalaxyPose,
+      persistNeighbourhoodPose,
       router,
       targetPosRef,
       pendingPanTargetRef,
-      saveCurrentGalaxyPose,
+      saveCurrentNeighbourhoodPose,
     });
-  }, [controls, persistGalaxyPose, router, saveCurrentGalaxyPose]);
+  }, [controls, persistNeighbourhoodPose, router, saveCurrentNeighbourhoodPose]);
 
   useEffect(() => {
     if (!pendingSearchFrame || isArrivalInFlightRef.current) return;
@@ -100,7 +100,7 @@ export const GalacticCameraController: React.FC<GalacticCameraControllerProps> =
       camera,
       controls,
       transitionTo,
-      saveCurrentGalaxyPose,
+      saveCurrentNeighbourhoodPose,
       invalidate,
       onSettled: () => {
         hasRestoredRef.current = true;
@@ -108,7 +108,7 @@ export const GalacticCameraController: React.FC<GalacticCameraControllerProps> =
       prevTargetRef,
       prevDistanceRef,
     });
-  }, [pendingSearchFrame, camera, controls, invalidate, saveCurrentGalaxyPose, transitionTo]);
+  }, [pendingSearchFrame, camera, controls, invalidate, saveCurrentNeighbourhoodPose, transitionTo]);
 
   useIsomorphicLayoutEffect(() => {
     const prev = prevTargetRef.current;
@@ -163,8 +163,8 @@ export const GalacticCameraController: React.FC<GalacticCameraControllerProps> =
       return;
     }
 
-    const saved = persistGalaxyPose ? useCameraStore.getState().savedGalaxyCamera : null;
-    const arrival = isInitialMount ? consumePendingCrossScaleArrival('galaxy') : null;
+    const saved = persistNeighbourhoodPose ? useCameraStore.getState().savedNeighbourhoodCamera : null;
+    const arrival = isInitialMount ? consumePendingCrossScaleArrival('neighbourhood') : null;
 
     if (arrival) {
       isArrivalInFlightRef.current = true;
@@ -192,7 +192,7 @@ export const GalacticCameraController: React.FC<GalacticCameraControllerProps> =
           const liveControls = prevControlsRef.current ?? controls;
           isArrivalInFlightRef.current = false;
           hasRestoredRef.current = Boolean(liveControls);
-          syncAndPersistGalacticPose(camera, liveControls, landing.target, persistGalaxyPose);
+          syncAndPersistGalacticPose(camera, liveControls, landing.target, persistNeighbourhoodPose);
         },
         onCancel: () => {
           isArrivalInFlightRef.current = false;
@@ -214,7 +214,7 @@ export const GalacticCameraController: React.FC<GalacticCameraControllerProps> =
       saved &&
       distance === undefined
     ) {
-      const restored = tryRestoreSavedGalaxyPose({
+      const restored = tryRestoreSavedNeighbourhoodPose({
         camera,
         controls,
         saved,
@@ -222,7 +222,7 @@ export const GalacticCameraController: React.FC<GalacticCameraControllerProps> =
         targetY,
         targetZ,
         hasExplicitCenter,
-        saveCurrentGalaxyPose,
+        saveCurrentNeighbourhoodPose,
       });
       if (restored) {
         if (restored.appliedControls) hasRestoredRef.current = true;
@@ -243,7 +243,7 @@ export const GalacticCameraController: React.FC<GalacticCameraControllerProps> =
         targetY,
         targetZ,
         distance,
-        saveCurrentGalaxyPose,
+        saveCurrentNeighbourhoodPose,
       });
       if (appliedControls) hasRestoredRef.current = true;
       prevTargetRef.current = [targetX, targetY, targetZ];
@@ -274,7 +274,7 @@ export const GalacticCameraController: React.FC<GalacticCameraControllerProps> =
           useCameraStore.getState().setPendingCenterSlug(null);
         }
         syncCameraPoseSnapshotToStore(camera, controls, [targetX, targetY, targetZ]);
-        saveCurrentGalaxyPose(true);
+        saveCurrentNeighbourhoodPose(true);
         invalidate?.();
       },
     });
@@ -284,9 +284,9 @@ export const GalacticCameraController: React.FC<GalacticCameraControllerProps> =
     prevRecenterTickRef.current = recenterTick;
     prevControlsRef.current = controls;
   }, [
-    targetX, targetY, targetZ, distance, hasExplicitCenter, persistGalaxyPose,
+    targetX, targetY, targetZ, distance, hasExplicitCenter, persistNeighbourhoodPose,
     recenterTick, camera, controls, outerStore, invalidate,
-    saveCurrentGalaxyPose, transitionTo, transitionToPose,
+    saveCurrentNeighbourhoodPose, transitionTo, transitionToPose,
   ]);
 
   return null;

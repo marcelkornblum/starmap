@@ -28,8 +28,8 @@ const overviewFixture: ActiveLayerOverviewCardModel = {
     url: 'https://en.wikipedia.org/wiki/Hard_science_fiction',
   },
   firstItemTitle: 'Sol (Earth / Mars / Belt)',
-  startHref: '/galaxy?select=layer:hard-scifi&layer=hard-scifi:sol',
-  closeHref: '/galaxy',
+  startHref: '/neighbourhood?select=layer:hard-scifi&layer=hard-scifi:sol',
+  closeHref: '/neighbourhood',
 };
 
 const itemFixture: ActiveLayerItemCardModel = {
@@ -39,7 +39,7 @@ const itemFixture: ActiveLayerItemCardModel = {
   layerTitle: 'Hard Sci-Fi Canon',
   kind: 'fictional-canon',
   kindLabel: 'Fictional Canon',
-  overviewHref: '/galaxy?select=layer:hard-scifi',
+  overviewHref: '/neighbourhood?select=layer:hard-scifi',
   stepIndex: 3,
   totalItems: 14,
   itemSlug: 'tau-ceti',
@@ -47,11 +47,11 @@ const itemFixture: ActiveLayerItemCardModel = {
   text:
     'Destination G-type star system of the Hail Mary interstellar mission to harvest Taumoeba and counter Petrova line stellar dimming.',
   confidence: 'confirmed',
-  prevHref: '/galaxy?select=layer:hard-scifi&layer=hard-scifi:alpha-centauri',
+  prevHref: '/neighbourhood?select=layer:hard-scifi&layer=hard-scifi:alpha-centauri',
   prevLabel: 'Alpha Centauri',
-  nextHref: '/galaxy?select=layer:hard-scifi&layer=hard-scifi:40-eridani',
+  nextHref: '/neighbourhood?select=layer:hard-scifi&layer=hard-scifi:40-eridani',
   nextLabel: '40 Eridani',
-  closeHref: '/galaxy',
+  closeHref: '/neighbourhood',
 };
 
 const meta: Meta<LayerCardStoryArgs> = {
