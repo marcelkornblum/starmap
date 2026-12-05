@@ -5,7 +5,6 @@ import { filterSelectParamValue, serializeStarmapSearchParams } from '../../../u
 export function isSpatialMapPath(pathname: string): boolean {
   const normalizedPathname = normalizeRoutePathname(pathname);
   return (
-    normalizedPathname === '/' ||
     normalizedPathname === '/neighbourhood' ||
     normalizedPathname.startsWith('/system/') ||
     normalizedPathname.startsWith('/planet/')
@@ -54,8 +53,7 @@ const DISCOVER_STRIPPED_PARAMS = new Set(['q', 'searchCategory']);
  */
 export function sanitizeLastMapHref(pathname: string, rawSearch: string): string {
   const normalizedPathname = normalizeRoutePathname(pathname);
-  const canonicalPath = normalizedPathname === '/' ? '/neighbourhood' : normalizedPathname;
-  return sanitizeHrefSearch(canonicalPath, rawSearch, MAP_STRIPPED_PARAMS, filterNonLayerSelectValue);
+  return sanitizeHrefSearch(normalizedPathname, rawSearch, MAP_STRIPPED_PARAMS, filterNonLayerSelectValue);
 }
 
 /**
@@ -122,14 +120,13 @@ export function resolveConsoleDockConfig({
 
   let mapHref: string;
   if (isMapRoute) {
-    const canonicalPath = normalizedPathname === '/' ? '/neighbourhood' : normalizedPathname;
     if (locationSearch !== undefined) {
-      mapHref = sanitizeLastMapHref(canonicalPath, locationSearch);
+      mapHref = sanitizeLastMapHref(normalizedPathname, locationSearch);
     } else {
       mapHref =
-        lastMapHref && extractHrefPathname(lastMapHref) === canonicalPath
+        lastMapHref && extractHrefPathname(lastMapHref) === normalizedPathname
           ? lastMapHref
-          : canonicalPath;
+          : normalizedPathname;
     }
   } else if (activeItem === 'guide') {
     mapHref =

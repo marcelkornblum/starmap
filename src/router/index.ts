@@ -5,6 +5,7 @@ import {
   createRootRoute,
   defaultStringifySearch,
   lazyRouteComponent,
+  redirect,
 } from '@tanstack/react-router';
 import {
   useSpaLocation,
@@ -143,11 +144,13 @@ export const rootRoute = createRootRoute({
   },
 });
 
-// Root index route — progressively scaffolded during Stage 1 Journeys
+// Root index route — redirects cleanly to /discover without forwarding query params
 export const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
-  component: NeighbourhoodView,
+  beforeLoad: () => {
+    throw redirect({ to: '/discover', search: {}, replace: true });
+  },
 });
 
 export const mainSearchRoute = createRoute({

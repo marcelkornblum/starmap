@@ -93,10 +93,14 @@ export function parseSpatialRouteTarget(pathname: string): SpatialRouteTarget | 
 }
 
 /**
- * Returns the workspace (`'discover'` or `'map'`) associated with `pathname`
- * via `isDiscoverPathname`.
+ * Returns the workspace (`'discover'` or `'map'`) associated with `pathname`.
+ * Empty-segment root `'/'` and `/discover*` routes resolve to `'discover'`; other paths resolve to `'map'`.
  */
 export function parseSpatialWorkspace(pathname: string): SpatialWorkspace {
+  const segments = extractPathSegments(pathname);
+  if (segments !== null && segments.length === 0) {
+    return 'discover';
+  }
   return isDiscoverPathname(pathname) ? 'discover' : 'map';
 }
 

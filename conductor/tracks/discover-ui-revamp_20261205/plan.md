@@ -1,14 +1,16 @@
 # Implementation Plan: Discover Front-Door Intro, Overview Framing & Coplanar Tour Bar
 
+Review mode: **Phase-by-Phase Review**. Complete each phase, commit its checkpoint on the active feature branch, and halt for review before starting the next phase.
+
 ## Phase 1: Route Cutover, Layer Card Models & Pure Overview Framing Helpers
 
-- [ ] **Task 1.1: Redirect `/` cleanly to `/discover` (`replace: true`) and update spatial dock helpers**
+- [x] **Task 1.1: Redirect `/` cleanly to `/discover` (`replace: true`) and update spatial dock helpers** — Redirected `indexRoute` to `/discover` (`replace: true`, empty search) with zero shims, removed `/` branches from `RootLayout.tsx`, `consoleDockHelpers.ts`, and `useNeighbourhoodFocusNavigation.ts`, updated `parseSpatialWorkspace('/')` to `'discover'`, and verified 6/6 workspace test files (`50/50` tests), `typecheck`, and `lint`.
   - **Red:** Update expectations in `src/router/router.test.tsx`, `src/App.test.tsx`, `src/bootstrap.test.tsx`, `src/utils/spatialRoute.test.ts`, and `src/components/domain/SpatialShell/consoleDockHelpers.test.ts` so bare `/` redirects to `/discover` with `replace: true`, zero query-parameter shims remain on `/`, and `isSpatialMapPath` / `sanitizeLastMapHref` classify `/neighbourhood*`, `/system/*`, and `/planet/*` cleanly.
   - **Green:** Update `indexRoute` in `src/router/index.ts` to redirect (`replace: true`) to `/discover`, align persistent canvas path checks in `src/router/RootLayout.tsx`, and update `src/components/domain/SpatialShell/consoleDockHelpers.ts`.
   - **Refactor:** Verify zero fallback query aliases or unused `/` `NeighbourhoodView` bindings remain.
 
 - [ ] **Task 1.2: Extend pure `LayerCard` card models & service builders (`src/services/layerCardNavigation.ts`, `src/services/layerCardService.ts`)**
-  - **Red:** Add failing tests in `src/services/layerCardService.test.ts` (and `layerCardNavigation` tests) for `steps` (`LayerCardStepLink[]` ordered step destinations), `prevTargetTitle` / `nextTargetTitle` subtitles, and mobile `item`-mode `inspectMapHref` pointing cleanly to `/neighbourhood`, `/neighbourhood/system/$id`, or `/neighbourhood/planet/$id` (without carrying `layer` or `select=layer:...`), while keeping `DEC-039` stop-`N` → stop-`1` wrap.
+  - **Red:** Add failing tests in `src/services/layerCardService.test.ts` (and `layerCardNavigation` tests) for `steps` (`LayerCardStepLink[]` ordered step destinations), `prevTargetTitle` / `nextTargetTitle` subtitles, and mobile `item`-mode `inspectMapHref` pointing cleanly to `/neighbourhood`, `/system/$id`, or `/planet/$id` (without carrying `layer` or `select=layer:...`), while keeping `DEC-039` stop-`N` → stop-`1` wrap.
   - **Green:** Extend `ActiveLayerOverviewCardModel` and `ActiveLayerItemCardModel` in `src/services/layerCardNavigation.ts` and populate the new fields in `buildLayerOverviewCard` / `buildLayerItemCard` (`src/services/layerCardService.ts`).
   - **Refactor:** Share clean URL/slug resolution helpers between tour step links and `inspectMapHref` without duplicating formatting logic.
 

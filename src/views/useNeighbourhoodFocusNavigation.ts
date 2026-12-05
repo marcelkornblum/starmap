@@ -38,8 +38,7 @@ export function useNeighbourhoodFocusNavigation(
       if (router && typeof router.navigate === 'function') {
         const currentPathname = router.state?.location?.pathname ?? pathname;
         const isDiscoverPath = isDiscoverPathname(currentPathname);
-        const mapRoute = currentPathname === '/' ? '/' : '/neighbourhood';
-        const targetTo = !id && isDiscoverPath ? '/discover' : mapRoute;
+        const targetTo = !id && isDiscoverPath ? '/discover' : '/neighbourhood';
         const navPromise = router.navigate({
           to: targetTo,
           search: (prev: StarmapSearchParams = {}) =>

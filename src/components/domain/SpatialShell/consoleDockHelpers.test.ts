@@ -7,8 +7,7 @@ import {
 } from './consoleDockHelpers';
 
 describe('consoleDockHelpers - isSpatialMapPath', () => {
-  it('returns true only for root and map scale routes', () => {
-    expect(isSpatialMapPath('/')).toBe(true);
+  it('returns true only for map scale routes', () => {
     expect(isSpatialMapPath('/neighbourhood')).toBe(true);
     expect(isSpatialMapPath('/neighbourhood/')).toBe(true);
     expect(isSpatialMapPath('/system/sol')).toBe(true);
@@ -16,7 +15,8 @@ describe('consoleDockHelpers - isSpatialMapPath', () => {
     expect(isSpatialMapPath('/planet/earth')).toBe(true);
   });
 
-  it('returns false for discover, guide, and search routes', () => {
+  it('returns false for root, discover, guide, and search routes', () => {
+    expect(isSpatialMapPath('/')).toBe(false);
     expect(isSpatialMapPath('/discover')).toBe(false);
     expect(isSpatialMapPath('/discover/system/tau-ceti')).toBe(false);
     expect(isSpatialMapPath('/discover/planet/earth')).toBe(false);
@@ -74,7 +74,7 @@ describe('consoleDockHelpers - resolveConsoleDockConfig', () => {
       resolveConsoleDockConfig({
         mode: 'spatial',
         lastMapHref: '/neighbourhood',
-        pathname: '/',
+        pathname: '/neighbourhood',
         locationSearch: '?focus=sol&layer=foo&select=layer:foo,sol',
       }),
     ).toEqual({
@@ -326,12 +326,12 @@ describe('consoleDockHelpers - resolveConsoleDockConfig', () => {
 });
 
 describe('consoleDockHelpers - sanitizeLastMapHref & sanitizeLastDiscoverHref', () => {
-  it('sanitizeLastMapHref normalises / to /neighbourhood and strips layer param and layer:* select tokens', () => {
+  it('sanitizeLastMapHref strips layer param and layer:* select tokens', () => {
     expect(
-      sanitizeLastMapHref('/', '?focus=sol&layer=foo&select=layer:foo,sol'),
+      sanitizeLastMapHref('/neighbourhood', '?focus=sol&layer=foo&select=layer:foo,sol'),
     ).toBe('/neighbourhood?focus=sol&select=sol');
 
-    expect(sanitizeLastMapHref('/', '')).toBe('/neighbourhood');
+    expect(sanitizeLastMapHref('/neighbourhood', '')).toBe('/neighbourhood');
 
     expect(
       sanitizeLastMapHref('/system/sol', '?focus=earth&layer=project-hail-mary&select=layer:project-hail-mary,tag:habitable,earth'),

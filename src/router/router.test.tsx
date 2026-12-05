@@ -172,7 +172,6 @@ describe('TanStack Router Architecture', () => {
   it('maps route definitions to lazy-loaded view components correctly', () => {
     const REACT_LAZY_TYPE = Symbol.for('react.lazy');
     const spatialRouteComponents = [
-      indexRoute.options.component,
       mainNeighbourhoodRoute.options.component,
       mainSystemRoute.options.component,
       mainPlanetRoute.options.component,
@@ -184,7 +183,8 @@ describe('TanStack Router Architecture', () => {
       expect(comp).toBeDefined();
       expect((comp as unknown as { $$typeof?: symbol }).$$typeof).toBe(REACT_LAZY_TYPE);
     }
-    expect(indexRoute.options.component).toBe(mainNeighbourhoodRoute.options.component);
+    expect(indexRoute.options.component).toBeUndefined();
+    expect(typeof indexRoute.options.beforeLoad).toBe('function');
     expect(mainDiscoverRoute.options.component).toBe(mainNeighbourhoodRoute.options.component);
     expect(discoverSystemRoute.options.component).toBe(mainSystemRoute.options.component);
     expect(discoverPlanetRoute.options.component).toBe(mainPlanetRoute.options.component);
@@ -342,5 +342,20 @@ describe('TanStack Router Architecture', () => {
 
     const bareSubpath = resolveSpaLocation('/starmap', '', '/starmap/');
     expect(bareSubpath).toEqual({ pathname: '/', search: '' });
+  });
+
+  it('redirects "/" to "/discover" with replace and drops query parameters', async () => {
+    const history = createMemoryHistory({ initialEntries: ['/?focus=sol'] });
+    const testRouter = createRouter({
+      routeTree,
+      history,
+      stringifySearch: stringifyStarmapSearch,
+    });
+
+    await testRouter.load();
+
+    expect(testRouter.state.location.pathname).toBe('/discover');
+    expect(testRouter.state.location.searchStr).toBe('');
+    expect(history.length).toBe(1);
   });
 });

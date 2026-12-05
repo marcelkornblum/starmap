@@ -9,7 +9,7 @@ Starmap's front door shifts from dropping directly into an unguided canvas with 
 ### 1. Root Redirect & Route Surface Continuity
 - Redirect bare `/` cleanly with `replace: true` to `/discover` in `indexRoute` (`src/router/index.ts`).
 - Keep zero backwards-compatible query-parameter shims or fallback redirects on `/`.
-- Preserve `/neighbourhood` as the free-roam `Map` workspace and keep `RootLayout.tsx` (`/` | `/neighbourhood` | `/discover`) and `isSpatialMapPath` (`src/components/domain/SpatialShell/consoleDockHelpers.ts`) aligned with the updated entry route.
+- Preserve `/neighbourhood` as the free-roam `Map` workspace and keep `RootLayout.tsx` (`/neighbourhood` | `/discover`) and `isSpatialMapPath` (`src/components/domain/SpatialShell/consoleDockHelpers.ts`) aligned with the updated entry route.
 - Preserve `ConsoleDock` workspace tab switching between `Discover` (`lastDiscoverHref`) and `Map` (`/neighbourhood`).
 
 ### 2. Full-Stage Focal Introductory Browser (`/discover` without `?layer=`)
@@ -38,7 +38,7 @@ Starmap's front door shifts from dropping directly into an unguided canvas with 
 ### 5. Mobile `DetailsPanel` Exclusion & Stop-Level `Inspect on Map` Action
 - Omit `DetailsPanel` inside `/discover*` on `< 768px`; never merge telemetry tables into `LayerCard`.
 - Omit any `"Return to Tour"` CTA inside `/neighbourhood` (`Map`); users return via the persistent `ConsoleDock` `Discover` tab (`lastDiscoverHref`).
-- Provide an explicit `"Inspect on Map"` `<Button href={inspectMapHref}>` (`data-testid="layer-card-inspect-map"`) strictly on mobile tour stops (`< 768px` `item` mode) so users can inspect stop telemetry directly in `Map` (`/neighbourhood`, `/neighbourhood/system/$systemId`, or `/neighbourhood/planet/$planetId`).
+- Provide an explicit `"Inspect on Map"` `<Button href={inspectMapHref}>` (`data-testid="layer-card-inspect-map"`) strictly on mobile tour stops (`< 768px` `item` mode) so users can inspect stop telemetry directly in `Map` (`/neighbourhood`, `/system/$systemId`, or `/planet/$planetId`).
 
 ### 6. Documentation, Clean Cutover & Verification
 - Update affected router, unit, and Playwright E2E specs for the `/` -> `/discover` front door, focal intro browser, overview framing, coplanar shelf geometry, and mobile `"Inspect on Map"` flow (`src/router/router.test.tsx`, `src/App.test.tsx`, `src/bootstrap.test.tsx`, `src/utils/spatialRoute.test.ts`, `src/components/domain/SpatialShell/consoleDockHelpers.test.ts`, `e2e/neighbourhood-ui-sync.spec.ts`, `e2e/journey-1-reader-flow.spec.ts`, `e2e/journey-3-explorer-flow.spec.ts`).
@@ -60,6 +60,6 @@ Starmap's front door shifts from dropping directly into an unguided canvas with 
 1. Navigating to `/` redirects (`replace: true`) cleanly to `/discover`, showing the full-stage focal `Intro` browser over the veiled 3D backdrop with working search filtering, `Random Tour` selection, and multi-column responsive layer cards, with no `"Open Free-Roam Map"` CTA inside the list.
 2. Selecting a layer opens `/discover?layer=<id>` in `Overview` state first, automatically zooming and framing all stops of that tour using Bio-Jade reticles inside the camera safe rect above the bottom tour shelf.
 3. On viewports `>= 768px`, `<LayerCard />` renders as a coplanar bottom shelf across `.stage` with bookend `prev` / `next` paddles while keeping `DetailsPanel` (stop mode), `Minimap`, and docked `BodiesPanel` clear and legible.
-4. On viewports `< 768px`, `<LayerCard />` renders flush atop `ConsoleDock` with no drag handle, a fixed-height prose body, step progress links, the `55px` asymmetric Thumb CTA row, no `DetailsPanel` in `/discover*`, and an `"Inspect on Map"` button in `item` mode leading to the stop's `/neighbourhood*` target without adding any `"Return to Tour"` CTA inside `Map`.
+4. On viewports `< 768px`, `<LayerCard />` renders flush atop `ConsoleDock` with no drag handle, a fixed-height prose body, step progress links, the `55px` asymmetric Thumb CTA row, no `DetailsPanel` in `/discover*`, and an `"Inspect on Map"` button in `item` mode leading to the stop's `/neighbourhood`, `/system/$systemId`, or `/planet/$planetId` target without adding any `"Return to Tour"` CTA inside `Map`.
 5. Returning to `Discover` via `ConsoleDock` restores `lastDiscoverHref` directly to the prior tour stop.
 6. All unit, router, integration, Playwright E2E tests, style/guard audits, bundle budgets, and 5-viewport visual checks pass with zero regressions.

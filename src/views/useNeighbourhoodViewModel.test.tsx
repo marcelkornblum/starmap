@@ -168,7 +168,7 @@ describe('useNeighbourhoodViewModel', () => {
     expect(hookResult.result.current.canvasEntities.map((e) => e.id)).toEqual(['epsilon-indi']);
   });
 
-  it('preserves root path "/" when router.state.location.pathname is "/" during focus change', async () => {
+  it('navigates to "/neighbourhood" during focus change even if router.state.location.pathname is "/"', async () => {
     vi.mocked(useRouter).mockReturnValue({
       navigate: navigateSpy,
       state: { location: { pathname: '/' } },
@@ -193,7 +193,7 @@ describe('useNeighbourhoodViewModel', () => {
 
     expect(navigateSpy).toHaveBeenCalledWith(
       expect.objectContaining({
-        to: '/',
+        to: '/neighbourhood',
       }),
     );
   });
