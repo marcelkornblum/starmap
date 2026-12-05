@@ -46,6 +46,21 @@ describe('detailsBreadcrumbs', () => {
         description: 'Project Hail Mary canon layer.',
         itemCount: 3,
         startHref: '/discover/system/tau-ceti?layer=project-hail-mary:tau-ceti',
+        prevHref: '/discover',
+        prevLabel: 'All Tours',
+        prevSubtitle: 'Discover',
+        nextHref: '/discover/system/tau-ceti?layer=project-hail-mary:tau-ceti',
+        nextLabel: 'Begin Tour',
+        nextSubtitle: 'Tau Ceti',
+        steps: [
+          {
+            index: 1,
+            itemSlug: 'tau-ceti',
+            title: 'Tau Ceti',
+            href: '/discover/system/tau-ceti?layer=project-hail-mary:tau-ceti',
+            isActive: false,
+          },
+        ],
         closeHref: '/discover',
       };
 
@@ -71,8 +86,20 @@ describe('detailsBreadcrumbs', () => {
         text: 'Destination star system.',
         prevHref: '/discover?select=layer:project-hail-mary&layer=project-hail-mary',
         prevLabel: 'Overview',
+        prevSubtitle: 'Hail Mary',
         nextHref: '/discover/system/keid?layer=project-hail-mary:keid',
         nextLabel: 'Next',
+        nextSubtitle: 'Keid',
+        steps: [
+          {
+            index: 1,
+            itemSlug: 'tau-ceti',
+            title: 'Tau Ceti',
+            href: '/discover/system/tau-ceti?layer=project-hail-mary:tau-ceti',
+            isActive: true,
+          },
+        ],
+        inspectMapHref: '/system/tau-ceti?center=tau-ceti&focus=tau-ceti',
         closeHref: '/discover',
       };
 

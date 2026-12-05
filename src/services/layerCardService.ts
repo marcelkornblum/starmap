@@ -1,7 +1,9 @@
 import type {
+  DatasetLayerEntry,
   DatasetLayerIndexEntry,
   DatasetLayerManifest,
 } from '../types/datasetLayers';
+import type { CompactSearchEntry } from '../utils/compactDataTypes';
 import { getOrderedLayerEntries } from '../utils/datasetLayerCodec';
 import {
   findCanonLayerById,
@@ -12,9 +14,11 @@ import {
 import { parseLayerQueryParam } from '../utils/url';
 import {
   buildLayerCloseHref,
+  resolveLayerItemMapHref,
   resolveLayerItemTargetHref,
   type ActiveLayerCardModel,
   type ActiveLayerOverviewCardModel,
+  type LayerCardStepLink,
   type ResolveActiveLayerCardInput,
 } from './layerCardNavigation';
 import {
@@ -50,6 +54,38 @@ export function pickRandomLayerOverviewHref(
   return `/discover?select=layer:${chosenSlug}&layer=${chosenSlug}`;
 }
 
+function resolveLayerEntryTitle(entry: DatasetLayerEntry): string {
+  return (
+    entry.inUniverseName ||
+    entry.resolvedName ||
+    formatSlugFallbackTitle(entry.targetId)
+  );
+}
+
+function buildLayerStepLinks(
+  layer: DatasetLayerManifest,
+  orderedEntries: readonly DatasetLayerEntry[],
+  corpus: readonly CompactSearchEntry[] | undefined,
+  currentPathname: string,
+  activeIndex: number,
+): LayerCardStepLink[] {
+  return orderedEntries.map((entry, i) => {
+    const target = resolveLayerItemTargetHref(
+      layer,
+      entry,
+      corpus,
+      currentPathname,
+    );
+    return {
+      index: i + 1,
+      itemSlug: target.itemSlug,
+      title: resolveLayerEntryTitle(entry),
+      href: target.href,
+      isActive: i === activeIndex,
+    };
+  });
+}
+
 export function buildLayerOverviewCard(
   layer: DatasetLayerManifest,
   layerSlug: string,
@@ -60,7 +96,7 @@ export function buildLayerOverviewCard(
   const orderedEntries = getOrderedLayerEntries(layer);
   const firstEntry = orderedEntries[0];
   const firstItemTitle = firstEntry
-    ? firstEntry.inUniverseName || firstEntry.resolvedName || formatSlugFallbackTitle(firstEntry.targetId)
+    ? resolveLayerEntryTitle(firstEntry)
     : undefined;
   const startHref = firstEntry
     ? resolveLayerItemTargetHref(layer, firstEntry, input.corpus, input.currentPathname).href
@@ -77,8 +113,20 @@ export function buildLayerOverviewCard(
     description: layer.description,
     itemCount: orderedEntries.length,
     ...(layer.source ? { source: layer.source } : {}),
-    ...(firstItemTitle ? { firstItemTitle } : {}),
+    ...(firstItemTitle ? { firstItemTitle, nextSubtitle: firstItemTitle } : {}),
     startHref,
+    prevHref: closeHref,
+    prevLabel: 'All Tours',
+    prevSubtitle: 'Discover',
+    nextHref: startHref,
+    nextLabel: 'Begin Tour',
+    steps: buildLayerStepLinks(
+      layer,
+      orderedEntries,
+      input.corpus,
+      input.currentPathname,
+      -1,
+    ),
     closeHref,
   };
 }
@@ -138,12 +186,13 @@ export function buildLayerItemCard(
   const prevHref = prevEntry
     ? resolveLayerItemTargetHref(layer, prevEntry, input.corpus, input.currentPathname).href
     : overviewHref;
+  const prevSubtitle = prevEntry ? resolveLayerEntryTitle(prevEntry) : layer.title;
 
   const nextEntry = (effectiveIndex === totalItems - 1 ? orderedEntries[0] : orderedEntries[effectiveIndex + 1]) ?? activeEntry;
   const nextHref = resolveLayerItemTargetHref(layer, nextEntry, input.corpus, input.currentPathname).href;
+  const nextSubtitle = resolveLayerEntryTitle(nextEntry);
 
-  const itemTitle =
-    activeEntry.inUniverseName || activeEntry.resolvedName || formatSlugFallbackTitle(activeEntry.targetId);
+  const itemTitle = resolveLayerEntryTitle(activeEntry);
 
   return {
     mode: 'item',
@@ -162,8 +211,22 @@ export function buildLayerItemCard(
     ...(activeEntry.confidence ? { confidence: activeEntry.confidence } : {}),
     prevHref,
     prevLabel: effectiveIndex === 0 ? 'Overview' : 'Previous',
+    prevSubtitle,
     nextHref,
     nextLabel: 'Next',
+    nextSubtitle,
+    steps: buildLayerStepLinks(
+      layer,
+      orderedEntries,
+      input.corpus,
+      input.currentPathname,
+      effectiveIndex,
+    ),
+    inspectMapHref: resolveLayerItemMapHref(
+      activeEntry,
+      input.corpus,
+      input.currentPathname,
+    ),
     closeHref,
   };
 }

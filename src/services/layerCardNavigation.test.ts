@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildLayerCloseHref,
+  resolveLayerItemMapHref,
   resolveLayerItemTargetHref,
 } from './layerCardNavigation';
 import { SAMPLE_CORPUS } from '../../tests/fixtures/searchFixtures';
@@ -151,6 +152,95 @@ describe('layerCardNavigation', () => {
       expect(res.href).toBe(
         '/discover/planet/earth?center=gateway-station&focus=gateway-station&select=layer:recent-discoveries&layer=recent-discoveries:gateway-station',
       );
+    });
+  });
+
+  describe('resolveLayerItemMapHref', () => {
+    const expectOnlyCenterAndFocus = (href: string) => {
+      const qs = href.split('?')[1] ?? '';
+      const params = new URLSearchParams(qs);
+      expect(params.has('center')).toBe(true);
+      expect(params.has('focus')).toBe(true);
+      expect(params.has('layer')).toBe(false);
+      expect(params.has('select')).toBe(false);
+      expect([...params.keys()].sort()).toEqual(['center', 'focus']);
+    };
+
+    it('resolves system/structure targets to /neighbourhood with only center and focus params when outside system view', () => {
+      const entry: DatasetLayerEntry = {
+        targetId: 'gaia-2452378776434477184',
+        targetType: 'system',
+        systemId: 'gaia-2452378776434477184',
+        inUniverseName: 'Tau Ceti',
+        text: 'Host star system',
+      };
+      const href = resolveLayerItemMapHref(entry, SAMPLE_CORPUS, '/discover');
+      expect(href).toBe('/neighbourhood?center=tau-ceti&focus=gaia-2452378776434477184');
+      expectOnlyCenterAndFocus(href);
+    });
+
+    it('resolves system targets in-place to /system/<sysSlug> when currentPathname is a system route', () => {
+      const entry: DatasetLayerEntry = {
+        targetId: 'gaia-2452378776434477184',
+        targetType: 'system',
+        systemId: 'gaia-2452378776434477184',
+        inUniverseName: 'Tau Ceti',
+        text: 'Host star system',
+      };
+      const hrefFromSystem = resolveLayerItemMapHref(entry, SAMPLE_CORPUS, '/system/tau-ceti');
+      expect(hrefFromSystem).toBe(
+        '/system/tau-ceti?center=gaia-2452378776434477184&focus=gaia-2452378776434477184',
+      );
+      expectOnlyCenterAndFocus(hrefFromSystem);
+
+      const hrefFromDiscoverSystem = resolveLayerItemMapHref(
+        entry,
+        SAMPLE_CORPUS,
+        '/discover/system/tau-ceti',
+      );
+      expect(hrefFromDiscoverSystem).toBe(
+        '/system/tau-ceti?center=gaia-2452378776434477184&focus=gaia-2452378776434477184',
+      );
+      expectOnlyCenterAndFocus(hrefFromDiscoverSystem);
+    });
+
+    it('resolves planet targets to /system/<sysSlug> with zero layer or select params', () => {
+      const planetEntry: DatasetLayerEntry = {
+        targetId: 'lhs-1140-b',
+        targetType: 'planet',
+        systemId: 'lhs-1140',
+        inUniverseName: 'LHS 1140 b',
+        text: 'Temperate rocky super-Earth',
+      };
+      const planetHref = resolveLayerItemMapHref(planetEntry, SAMPLE_CORPUS, '/discover');
+      expect(planetHref).toBe('/system/lhs-1140?center=lhs-1140-b&focus=lhs-1140-b');
+      expectOnlyCenterAndFocus(planetHref);
+    });
+
+    it('resolves moon targets and parentBodyId-scoped entries to /planet/<parentPlanetSlug>', () => {
+      const moonEntry: DatasetLayerEntry = {
+        targetId: 'europa',
+        targetType: 'moon',
+        systemId: 'sol',
+        parentBodyId: 'jupiter',
+        inUniverseName: 'Europa',
+        text: 'Subsurface ocean world',
+      };
+      const moonHref = resolveLayerItemMapHref(moonEntry, SAMPLE_CORPUS, '/discover');
+      expect(moonHref).toBe('/planet/jupiter?center=europa&focus=europa');
+      expectOnlyCenterAndFocus(moonHref);
+
+      const stationEntry: DatasetLayerEntry = {
+        targetId: 'gateway-station',
+        targetType: 'structure',
+        systemId: 'sol',
+        parentBodyId: 'earth',
+        inUniverseName: 'Gateway Station',
+        text: 'Orbital station',
+      };
+      const stationHref = resolveLayerItemMapHref(stationEntry, SAMPLE_CORPUS, '/discover');
+      expect(stationHref).toBe('/planet/earth?center=gateway-station&focus=gateway-station');
+      expectOnlyCenterAndFocus(stationHref);
     });
   });
 

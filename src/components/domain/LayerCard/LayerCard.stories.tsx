@@ -28,8 +28,37 @@ const overviewFixture: ActiveLayerOverviewCardModel = {
     url: 'https://en.wikipedia.org/wiki/Hard_science_fiction',
   },
   firstItemTitle: 'Sol (Earth / Mars / Belt)',
-  startHref: '/neighbourhood?select=layer:hard-scifi&layer=hard-scifi:sol',
-  closeHref: '/neighbourhood',
+  startHref: '/discover?select=layer:hard-scifi&layer=hard-scifi:sol',
+  prevHref: '/discover',
+  prevLabel: 'All Tours',
+  prevSubtitle: 'Discover',
+  nextHref: '/discover?select=layer:hard-scifi&layer=hard-scifi:sol',
+  nextLabel: 'Begin Tour',
+  nextSubtitle: 'Sol (Earth / Mars / Belt)',
+  steps: [
+    {
+      index: 1,
+      itemSlug: 'sol',
+      title: 'Sol (Earth / Mars / Belt)',
+      href: '/discover?select=layer:hard-scifi&layer=hard-scifi:sol',
+      isActive: false,
+    },
+    {
+      index: 2,
+      itemSlug: 'alpha-centauri',
+      title: 'Alpha Centauri',
+      href: '/discover?select=layer:hard-scifi&layer=hard-scifi:alpha-centauri',
+      isActive: false,
+    },
+    {
+      index: 3,
+      itemSlug: 'tau-ceti',
+      title: 'Tau Ceti (Hail Mary Mission)',
+      href: '/discover?select=layer:hard-scifi&layer=hard-scifi:tau-ceti',
+      isActive: false,
+    },
+  ],
+  closeHref: '/discover',
 };
 
 const itemFixture: ActiveLayerItemCardModel = {
@@ -39,7 +68,7 @@ const itemFixture: ActiveLayerItemCardModel = {
   layerTitle: 'Hard Sci-Fi Canon',
   kind: 'fictional-canon',
   kindLabel: 'Fictional Canon',
-  overviewHref: '/neighbourhood?select=layer:hard-scifi',
+  overviewHref: '/discover?select=layer:hard-scifi',
   stepIndex: 3,
   totalItems: 14,
   itemSlug: 'tau-ceti',
@@ -47,11 +76,37 @@ const itemFixture: ActiveLayerItemCardModel = {
   text:
     'Destination G-type star system of the Hail Mary interstellar mission to harvest Taumoeba and counter Petrova line stellar dimming.',
   confidence: 'confirmed',
-  prevHref: '/neighbourhood?select=layer:hard-scifi&layer=hard-scifi:alpha-centauri',
+  prevHref: '/discover?select=layer:hard-scifi&layer=hard-scifi:alpha-centauri',
   prevLabel: 'Alpha Centauri',
-  nextHref: '/neighbourhood?select=layer:hard-scifi&layer=hard-scifi:40-eridani',
+  prevSubtitle: 'Alpha Centauri',
+  nextHref: '/discover?select=layer:hard-scifi&layer=hard-scifi:40-eridani',
   nextLabel: '40 Eridani',
-  closeHref: '/neighbourhood',
+  nextSubtitle: '40 Eridani',
+  steps: [
+    {
+      index: 1,
+      itemSlug: 'sol',
+      title: 'Sol (Earth / Mars / Belt)',
+      href: '/discover?select=layer:hard-scifi&layer=hard-scifi:sol',
+      isActive: false,
+    },
+    {
+      index: 2,
+      itemSlug: 'alpha-centauri',
+      title: 'Alpha Centauri',
+      href: '/discover?select=layer:hard-scifi&layer=hard-scifi:alpha-centauri',
+      isActive: false,
+    },
+    {
+      index: 3,
+      itemSlug: 'tau-ceti',
+      title: 'Tau Ceti (Hail Mary Mission)',
+      href: '/discover?select=layer:hard-scifi&layer=hard-scifi:tau-ceti',
+      isActive: true,
+    },
+  ],
+  inspectMapHref: '/neighbourhood?center=tau-ceti&focus=tau-ceti',
+  closeHref: '/discover',
 };
 
 const meta: Meta<LayerCardStoryArgs> = {

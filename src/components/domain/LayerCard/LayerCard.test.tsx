@@ -21,9 +21,24 @@ const mockOverviewCard: ActiveLayerOverviewCardModel = {
     summary: 'Project Source',
     url: 'https://example.com/source',
   },
-  closeHref: '/neighbourhood',
-  startHref: '/neighbourhood?focus=tau-ceti&layer=hard-scifi:tau-ceti',
+  closeHref: '/discover',
+  startHref: '/discover?focus=tau-ceti&layer=hard-scifi:tau-ceti',
   firstItemTitle: 'Tau Ceti',
+  prevHref: '/discover',
+  prevLabel: 'All Tours',
+  prevSubtitle: 'Discover',
+  nextHref: '/discover?focus=tau-ceti&layer=hard-scifi:tau-ceti',
+  nextLabel: 'Begin Tour',
+  nextSubtitle: 'Tau Ceti',
+  steps: [
+    {
+      index: 1,
+      itemSlug: 'tau-ceti',
+      title: 'Tau Ceti',
+      href: '/discover?focus=tau-ceti&layer=hard-scifi:tau-ceti',
+      isActive: false,
+    },
+  ],
 };
 
 const mockItemCard: ActiveLayerItemCardModel = {
@@ -40,12 +55,31 @@ const mockItemCard: ActiveLayerItemCardModel = {
   stepIndex: 1,
   totalItems: 12,
   confidence: 'confirmed',
-  closeHref: '/neighbourhood',
-  overviewHref: '/neighbourhood?layer=hard-scifi',
-  prevHref: '/neighbourhood?layer=hard-scifi:sol',
+  closeHref: '/discover',
+  overviewHref: '/discover?layer=hard-scifi',
+  prevHref: '/discover?layer=hard-scifi:sol',
   prevLabel: 'Sol',
-  nextHref: '/neighbourhood?layer=hard-scifi:alpha-centauri',
+  prevSubtitle: 'Hard Sci-Fi Canon',
+  nextHref: '/discover?layer=hard-scifi:alpha-centauri',
   nextLabel: 'Alpha Centauri',
+  nextSubtitle: 'Alpha Centauri',
+  steps: [
+    {
+      index: 1,
+      itemSlug: 'tau-ceti',
+      title: 'Tau Ceti',
+      href: '/discover?focus=tau-ceti&layer=hard-scifi:tau-ceti',
+      isActive: true,
+    },
+    {
+      index: 2,
+      itemSlug: 'alpha-centauri',
+      title: 'Alpha Centauri',
+      href: '/discover?focus=alpha-centauri&layer=hard-scifi:alpha-centauri',
+      isActive: false,
+    },
+  ],
+  inspectMapHref: '/neighbourhood?center=tau-ceti&focus=tau-ceti',
 };
 
 describe('<LayerCard />', () => {
