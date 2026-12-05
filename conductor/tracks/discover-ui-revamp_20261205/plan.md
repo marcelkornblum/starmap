@@ -19,7 +19,7 @@ Review mode: **Phase-by-Phase Review**. Complete each phase, commit its checkpoi
   - **Green:** Implement `buildLayerOverviewFramingItems` and `/discover`-scoped `enter-scale` href resolution helper using existing `resolveSearchFramingAction`.
   - **Refactor:** Keep functions cohesive, pure, and strictly Node-testable (`.test.ts`).
 
-- [ ] **Task 1.4: Phase 1 Checkpoint**
+- [x] **Task 1.4: Phase 1 Checkpoint** — Applied `standards` DRY cleanups (`systemEntry` reuse in `layerOverviewFraming.ts`, `steps` href reuse in `layerCardService.ts`) and updated `src/router/RootLayout.test.tsx` (`9/9` passing). Verified `npm run lint` (`0 warnings, 0 errors`), `npm run typecheck`, `npm run audit:guards`, and `npm run audit:ui` (`0` violations); `npm run test:coverage` passed `834/835` files (`5862/5863` tests) with zero workspace failures (`1` pre-existing failure solely in `.worktrees/galaxy-poc/src/router/router.test.tsx` because `vite.config.ts` does not exclude `**/.worktrees/**`, so Vitest did not print the coverage summary).
   - Run `standards` cleanup across touched Phase 1 files; verify `npm run lint`, `npm run typecheck`, `npm run audit:guards`, and `npm run test:coverage` pass with zero errors.
 
 ## Phase 2: Full-Stage `DiscoverPanel` Intro & Coplanar Bottom `<LayerCard />` Quad

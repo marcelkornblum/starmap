@@ -94,13 +94,16 @@ export function buildLayerOverviewCard(
   closeHref: string,
 ): ActiveLayerOverviewCardModel {
   const orderedEntries = getOrderedLayerEntries(layer);
-  const firstEntry = orderedEntries[0];
-  const firstItemTitle = firstEntry
-    ? resolveLayerEntryTitle(firstEntry)
-    : undefined;
-  const startHref = firstEntry
-    ? resolveLayerItemTargetHref(layer, firstEntry, input.corpus, input.currentPathname).href
-    : input.currentPathname;
+  const steps = buildLayerStepLinks(
+    layer,
+    orderedEntries,
+    input.corpus,
+    input.currentPathname,
+    -1,
+  );
+  const firstStep = steps[0];
+  const firstItemTitle = firstStep?.title;
+  const startHref = firstStep?.href ?? input.currentPathname;
 
   return {
     mode: 'overview',
@@ -120,13 +123,7 @@ export function buildLayerOverviewCard(
     prevSubtitle: 'Discover',
     nextHref: startHref,
     nextLabel: 'Begin Tour',
-    steps: buildLayerStepLinks(
-      layer,
-      orderedEntries,
-      input.corpus,
-      input.currentPathname,
-      -1,
-    ),
+    steps,
     closeHref,
   };
 }
@@ -181,18 +178,24 @@ export function buildLayerItemCard(
   }
   const totalItems = orderedEntries.length;
   const stepIndex = effectiveIndex + 1;
+  const steps = buildLayerStepLinks(
+    layer,
+    orderedEntries,
+    input.corpus,
+    input.currentPathname,
+    effectiveIndex,
+  );
 
-  const prevEntry = effectiveIndex > 0 ? orderedEntries[effectiveIndex - 1] : undefined;
-  const prevHref = prevEntry
-    ? resolveLayerItemTargetHref(layer, prevEntry, input.corpus, input.currentPathname).href
-    : overviewHref;
-  const prevSubtitle = prevEntry ? resolveLayerEntryTitle(prevEntry) : layer.title;
+  const prevStep = effectiveIndex > 0 ? steps[effectiveIndex - 1] : undefined;
+  const prevHref = prevStep ? prevStep.href : overviewHref;
+  const prevSubtitle = prevStep ? prevStep.title : layer.title;
 
-  const nextEntry = (effectiveIndex === totalItems - 1 ? orderedEntries[0] : orderedEntries[effectiveIndex + 1]) ?? activeEntry;
-  const nextHref = resolveLayerItemTargetHref(layer, nextEntry, input.corpus, input.currentPathname).href;
-  const nextSubtitle = resolveLayerEntryTitle(nextEntry);
+  const nextStepIndex = effectiveIndex === totalItems - 1 ? 0 : effectiveIndex + 1;
+  const nextStep = steps[nextStepIndex] ?? steps[effectiveIndex];
+  const nextHref = nextStep ? nextStep.href : overviewHref;
+  const nextSubtitle = nextStep ? nextStep.title : resolveLayerEntryTitle(activeEntry);
 
-  const itemTitle = resolveLayerEntryTitle(activeEntry);
+  const itemTitle = steps[effectiveIndex]?.title ?? resolveLayerEntryTitle(activeEntry);
 
   return {
     mode: 'item',
@@ -215,13 +218,7 @@ export function buildLayerItemCard(
     nextHref,
     nextLabel: 'Next',
     nextSubtitle,
-    steps: buildLayerStepLinks(
-      layer,
-      orderedEntries,
-      input.corpus,
-      input.currentPathname,
-      effectiveIndex,
-    ),
+    steps,
     inspectMapHref: resolveLayerItemMapHref(
       activeEntry,
       input.corpus,

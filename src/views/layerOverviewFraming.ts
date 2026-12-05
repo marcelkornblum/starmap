@@ -54,23 +54,23 @@ export function buildLayerOverviewFramingItems(
     const itemSlug = toUrlSlug(cleanId);
     const systemSlug = entry.systemId ? toUrlSlug(entry.systemId) : '';
 
+    const systemEntry = entry.systemId
+      ? findFocusedEntryInCorpus(entry.systemId, corpus)
+      : undefined;
+
     const matchedEntry =
       findFocusedEntryInCorpus(entry.targetId, corpus) ??
       (cleanId !== entry.targetId
         ? findFocusedEntryInCorpus(cleanId, corpus)
         : undefined) ??
-      (entry.systemId
-        ? findFocusedEntryInCorpus(entry.systemId, corpus)
-        : undefined);
+      systemEntry;
 
     const isSolarSystem =
       matchedEntry?.z === 1 || systemSlug === solSlug || itemSlug === solSlug;
 
     const position =
       matchedEntry?.p ??
-      (entry.systemId
-        ? findFocusedEntryInCorpus(entry.systemId, corpus)?.p
-        : undefined) ??
+      systemEntry?.p ??
       (isSolarSystem ? SOL_REFERENCE_TARGET.coordinatesPc : undefined);
 
     const category = matchedEntry

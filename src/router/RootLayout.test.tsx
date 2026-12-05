@@ -103,10 +103,10 @@ describe('<RootLayout />', () => {
     expect(handleSpaNavSpy).not.toHaveBeenCalled();
   });
 
-  it('keeps NeighbourhoodView mounted without remounting when router transitions between /, /neighbourhood, and /discover', async () => {
+  it('keeps NeighbourhoodView mounted without remounting when router transitions between /discover and /neighbourhood', async () => {
     let resolvedCallback: (() => void) | undefined;
     let routerState = {
-      matches: [{ routeId: '/' }],
+      matches: [{ routeId: '/discover' }],
     };
 
     vi.mocked(useRouter).mockReturnValue({
@@ -121,7 +121,10 @@ describe('<RootLayout />', () => {
       },
     } as never);
 
-    window.history.pushState({}, '', '/');
+    neighbourhoodViewMountSpy.mockClear();
+    neighbourhoodViewUnmountSpy.mockClear();
+
+    window.history.pushState({}, '', '/discover?layer=project-hail-mary');
     render(<RootLayout />);
 
     expect(await screen.findByTestId('mock-neighbourhood-view')).toBeInTheDocument();
@@ -141,9 +144,9 @@ describe('<RootLayout />', () => {
     expect(neighbourhoodViewMountSpy).toHaveBeenCalledTimes(1);
     expect(neighbourhoodViewUnmountSpy).not.toHaveBeenCalled();
 
-    // Transition to /discover
+    // Transition back to /discover
     act(() => {
-      window.history.pushState({}, '', '/discover?layer=project-hail-mary');
+      window.history.pushState({}, '', '/discover');
       routerState = {
         matches: [{ routeId: '/discover' }],
       };
@@ -167,6 +170,27 @@ describe('<RootLayout />', () => {
     expect(neighbourhoodViewUnmountSpy).toHaveBeenCalledTimes(1);
   });
 
+  it('renders router-outlet rather than NeighbourhoodView on /', () => {
+    const routerState = {
+      matches: [{ routeId: '/' }],
+    };
+
+    vi.mocked(useRouter).mockReturnValue({
+      get state() {
+        return routerState;
+      },
+      subscribe: () => () => {},
+    } as never);
+
+    neighbourhoodViewMountSpy.mockClear();
+    window.history.pushState({}, '', '/');
+    render(<RootLayout />);
+
+    expect(screen.getByTestId('router-outlet')).toBeInTheDocument();
+    expect(screen.queryByTestId('mock-neighbourhood-view')).toBeNull();
+    expect(neighbourhoodViewMountSpy).not.toHaveBeenCalled();
+  });
+
   it('mounts NeighbourhoodView from Render 1 when routerState.matches starts empty []', async () => {
     const routerState = {
       matches: [],
@@ -186,7 +210,7 @@ describe('<RootLayout />', () => {
     expect(neighbourhoodViewMountSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('normalises trailing slashes for /, /neighbourhood/, and /discover/ persistent NeighbourhoodView routes', async () => {
+  it('normalises trailing slashes for /neighbourhood/ and /discover/ persistent NeighbourhoodView routes', async () => {
     let resolvedCallback: (() => void) | undefined;
     let routerState = {
       matches: [{ routeId: '/neighbourhood' }],
