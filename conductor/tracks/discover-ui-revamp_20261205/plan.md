@@ -14,7 +14,7 @@ Review mode: **Phase-by-Phase Review**. Complete each phase, commit its checkpoi
   - **Green:** Extend `ActiveLayerOverviewCardModel` and `ActiveLayerItemCardModel` in `src/services/layerCardNavigation.ts` and populate the new fields in `buildLayerOverviewCard` / `buildLayerItemCard` (`src/services/layerCardService.ts`).
   - **Refactor:** Share clean URL/slug resolution helpers between tour step links and `inspectMapHref` without duplicating formatting logic.
 
-- [ ] **Task 1.3: Build pure tour overview framing helper (`src/views/layerOverviewFraming.ts`)**
+- [x] **Task 1.3: Build pure tour overview framing helper (`src/views/layerOverviewFraming.ts`)** — Added `buildLayerOverviewFramingItems`, `toDiscoverOverviewScaleHref`, and `resolveLayerOverviewFramingAction` (`src/views/layerOverviewFraming.ts`, 139 lines) delegating to `resolveSearchFramingAction` with zero entity literals; verified `8/8` tests in `src/views/layerOverviewFraming.test.ts`, `typecheck`, `lint`, and `audit:guards`.
   - **Red:** Write unit tests covering multi-stop bounding-sphere framing projection into `SearchFramingItem[]` for `resolveSearchFramingAction` (`src/services/search/searchFramingPolicy.ts`) and translating `enter-scale` `/system/...` or `/planet/...` targets to `/discover/system/...` or `/discover/planet/...` with `select=layer:<slug>&layer=<slug>` preserved.
   - **Green:** Implement `buildLayerOverviewFramingItems` and `/discover`-scoped `enter-scale` href resolution helper using existing `resolveSearchFramingAction`.
   - **Refactor:** Keep functions cohesive, pure, and strictly Node-testable (`.test.ts`).
