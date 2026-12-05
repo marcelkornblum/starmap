@@ -8,6 +8,7 @@
 - [ ] **Track: Interaction Controls** *Link: [conductor/tracks/interaction-controls_20261010/index.md](./tracks/interaction-controls_20261010/index.md)* *(Input-capability detection, shortcut registry + keyboard help modal, navigation modes)*
 - [x] **Track: Dedicated Discover Route & Spatial Tour Workspace** *Link: [conductor/tracks/discover-route_20261130/index.md](./tracks/discover-route_20261130/index.md)* *(Scale-mirrored `/discover`, `/discover/system/$systemId`, `/discover/planet/$planetId` routes, `LayerCard` exclusive to Discover, independent `Map`/`Discover` workspace memory, active-tab no-ops, and global `Directions` button disablement)*
 - [x] **Track: Rename `/galaxy` to `/neighbourhood` Across Site & Codebase** *Link: [conductor/tracks/neighbourhood-route_20261201/index.md](./tracks/neighbourhood-route_20261201/index.md)* *(Full cutover of `/galaxy` routes, `Galaxy` navigation labels, and internal `galaxy`/`Galaxy` modules, scopes, stores, and `data-testid`s to British English `/neighbourhood`)*
+- [ ] **Track: Discover Front-Door Intro, Overview Framing & Coplanar Tour Bar** *Link: [conductor/tracks/discover-ui-revamp_20261205/index.md](./tracks/discover-ui-revamp_20261205/index.md)* *(Root `/` → `/discover` redirect, full-stage focal layer browser, multi-stop Overview camera framing, coplanar bottom `<LayerCard />` with mobile Thumb CTA, and mobile `Inspect on Map` flow without mobile `DetailsPanel`)*
 
 ## Backlog
 Single backlog list: see [conductor/backlog.md](./backlog.md).
