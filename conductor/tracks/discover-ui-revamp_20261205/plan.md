@@ -34,7 +34,7 @@ Review mode: **Phase-by-Phase Review**. Complete each phase, commit its checkpoi
   - **Green:** Decompose `LayerCard.tsx` cleanly using `isSubComponentHelper`-compliant files (`LayerCardHeader.tsx`, `LayerCardFooter.tsx` under `src/components/domain/LayerCard/`), author `LayerCard.module.css` using a single DOM grid rearranged between `>= 768px` (`"prev body next"` full-width coplanar shelf) and `< 768px` (`"body body" / "prev next"` top-rounded flush coplanar surface with no drag handle, fixed-height prose body, and `--space-fib-7` / `55px` asymmetric Thumb CTA row wired via `--button-min-height`), hiding `"Inspect on Map"` above `767px`.
   - **Refactor:** Verify `DEC-R050` compliance (no `className`/`style` passed to Tier 1 primitives), semantic colour tokens, and `<= 300` lines per component module.
 
-- [ ] **Task 2.3: Phase 2 Checkpoint**
+- [x] **Task 2.3: Phase 2 Checkpoint** — Verified `lint` (`0` warnings/errors), `typecheck`, `audit:guards`, `audit:ui` (`0` violations), and `build-storybook` (`exit 0`, output in `/tmp/starmap-storybook-static`); `npm run test:coverage` passed `835/836` files (`5864/5865` tests) with zero workspace failures across `src/`, `tests/`, and `scripts/` (`1` pre-existing failure solely in `.worktrees/galaxy-poc/src/router/router.test.tsx`).
   - Run `standards` cleanup; verify `npm run lint`, `npm run typecheck`, `npm run audit:guards`, `npm run audit:ui`, `npm run test:coverage`, and Storybook build (`npm run build-storybook`).
 
 ## Phase 3: `SpatialShell` Choreography, Mobile `DetailsPanel` Exclusion & `Overview` Framing Integration
