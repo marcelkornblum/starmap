@@ -13,6 +13,7 @@ import { mergeActiveStarsIntoCorpus } from '../services/details/activeStarsCorpu
 import { useSearch } from '@tanstack/react-router';
 import { resolveFocusedEntityFromCorpus } from '../services/search/searchSelection';
 import { toUrlSlug } from '../utils/datasetLayerSlugs';
+import { isDiscoverPathname } from '../utils/spatialRoute';
 import {
   parseCenterCoordinatesString,
   preserveStarmapSearchDelimiters,
@@ -31,6 +32,7 @@ import { useNeighbourhoodFocusNavigation } from './useNeighbourhoodFocusNavigati
 import { useNeighbourhoodPanels } from './useNeighbourhoodPanels';
 import { useNeighbourhoodStoreSync } from './useNeighbourhoodStoreSync';
 import { useScaleCenterResolution } from './useColdLoadCenterId';
+import { useLayerOverviewFraming } from './useLayerOverviewFraming';
 import {
   collectUnresolvedUrlSlugs,
   mergeFallbackEntriesIntoCorpus,
@@ -240,6 +242,16 @@ export function useNeighbourhoodViewModel({
     focusedEntity, apertureCorpus, targetSystemId, urlFocusSlug: optimisticFocusSlug, hasExplicitFocus: effectiveHasExplicitFocus,
     pathname, search: effectiveSearch, activeCorpus, loadedLayers, layerParam: layer ?? searchParams.get('layer'),
     cameraState, centerEntity, selectedEntities, instrumentAperture, route,
+  });
+
+  useLayerOverviewFraming({
+    isDiscover: isDiscoverPathname(pathname),
+    activeLayerCard,
+    loadedLayers,
+    corpus: apertureCorpus,
+    pathname,
+    search,
+    router,
   });
 
   const resolvedCenterCoordinates = useMemo(() => {

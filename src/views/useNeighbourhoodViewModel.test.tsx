@@ -18,6 +18,10 @@ import {
   clearSearchRepositoryCache,
   fetchSearchShard,
 } from '../data/searchRepository';
+import {
+  resetLayerRuntime,
+  seedLayerRuntime,
+} from '../../tests/fixtures/layerFixtures';
 
 describe('useNeighbourhoodViewModel', () => {
   let navigateSpy: ReturnType<typeof vi.fn>;
@@ -461,5 +465,45 @@ describe('useNeighbourhoodViewModel', () => {
       layer: 'project-hail-mary',
       select: 'layer:project-hail-mary',
     });
+  });
+
+  it('queues pendingSearchFrame when opening /discover?select=layer:project-hail-mary&layer=project-hail-mary', async () => {
+    useCameraStore.getState().reset();
+    useUIStore.getState().resetUI();
+    await seedLayerRuntime({ manifestIds: ['canon-project-hail-mary'] });
+    const store = createSpatialEntityStore();
+    try {
+      await act(async () => {
+        renderHook(
+          () =>
+            useNeighbourhoodViewModel({
+              initialCorpus: [
+                {
+                  i: 'gaia-2452378776434477184',
+                  k: 1,
+                  n: 'Tau Ceti',
+                  p: [3.65, -0.5, 0.2],
+                },
+                {
+                  i: 'gaia-3195919528989223040',
+                  k: 1,
+                  n: '40 Eridani',
+                  p: [3.85, -2.1, -2.5],
+                },
+              ],
+              locationPathname: '/discover',
+              locationSearch: '?select=layer:project-hail-mary&layer=project-hail-mary',
+            }),
+          { wrapper: createWrapper(store) },
+        );
+      });
+
+      const pendingFrame = useCameraStore.getState().pendingSearchFrame;
+      expect(pendingFrame).not.toBeNull();
+      expect(pendingFrame?.target.every(Number.isFinite)).toBe(true);
+      expect(pendingFrame?.distance).toBeGreaterThan(0);
+    } finally {
+      resetLayerRuntime();
+    }
   });
 });
