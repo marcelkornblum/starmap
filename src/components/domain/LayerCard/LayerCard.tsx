@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { type ReactNode } from 'react';
 import type { ActiveLayerCardModel } from '../../../services/layerCardNavigation';
 import { Button, CelestialTitle, Heading, Icon } from '../../interface';
 import { LayerCardFooter } from './LayerCardFooter';
@@ -14,7 +14,9 @@ export interface LayerCardProps {
  * Non-modal bottom shelf HUD displaying layer tour context in Overview and Item modes
  * with coplanar previous/next paddles, step progress bar, and responsive mobile controls.
  */
-export const LayerCard: React.FC<LayerCardProps> = React.memo(({ card }) => {
+export const LayerCard = React.memo(function LayerCard({
+  card,
+}: LayerCardProps): ReactNode {
   if (!card) {
     return null;
   }
@@ -110,3 +112,5 @@ export const LayerCard: React.FC<LayerCardProps> = React.memo(({ card }) => {
     </aside>
   );
 });
+
+LayerCard.displayName = 'LayerCard';

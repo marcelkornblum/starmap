@@ -68,7 +68,7 @@ const itemFixture: ActiveLayerItemCardModel = {
   layerTitle: 'Hard Sci-Fi Canon',
   kind: 'fictional-canon',
   kindLabel: 'Fictional Canon',
-  overviewHref: '/discover?select=layer:hard-scifi',
+  overviewHref: '/discover?select=layer:hard-scifi&layer=hard-scifi',
   stepIndex: 3,
   totalItems: 14,
   itemSlug: 'tau-ceti',
@@ -77,10 +77,10 @@ const itemFixture: ActiveLayerItemCardModel = {
     'Destination G-type star system of the Hail Mary interstellar mission to harvest Taumoeba and counter Petrova line stellar dimming.',
   confidence: 'confirmed',
   prevHref: '/discover?select=layer:hard-scifi&layer=hard-scifi:alpha-centauri',
-  prevLabel: 'Alpha Centauri',
+  prevLabel: 'Previous',
   prevSubtitle: 'Alpha Centauri',
   nextHref: '/discover?select=layer:hard-scifi&layer=hard-scifi:40-eridani',
-  nextLabel: '40 Eridani',
+  nextLabel: 'Next',
   nextSubtitle: '40 Eridani',
   steps: [
     {

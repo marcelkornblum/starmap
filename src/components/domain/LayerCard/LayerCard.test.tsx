@@ -56,12 +56,12 @@ const mockItemCard: ActiveLayerItemCardModel = {
   totalItems: 12,
   confidence: 'confirmed',
   closeHref: '/discover',
-  overviewHref: '/discover?layer=hard-scifi',
+  overviewHref: '/discover?select=layer:hard-scifi&layer=hard-scifi',
   prevHref: '/discover?layer=hard-scifi:sol',
-  prevLabel: 'Sol',
+  prevLabel: 'Overview',
   prevSubtitle: 'Hard Sci-Fi Canon',
   nextHref: '/discover?layer=hard-scifi:alpha-centauri',
-  nextLabel: 'Alpha Centauri',
+  nextLabel: 'Next',
   nextSubtitle: 'Alpha Centauri',
   steps: [
     {

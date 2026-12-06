@@ -144,7 +144,7 @@ export const rootRoute = createRootRoute({
   },
 });
 
-// Root index route — redirects cleanly to /discover without forwarding query params
+/** Root index route redirecting cleanly to `/discover` without forwarding query params. */
 export const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',

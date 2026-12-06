@@ -1,4 +1,4 @@
-import React from 'react';
+import type { ReactNode } from 'react';
 import { useSpaLinkClick } from '../../../hooks/spaNavigation';
 import type { LayerCardStepLink } from '../../../services/layerCardNavigation';
 import { resolveAppHref } from '../../../utils/url';
@@ -9,7 +9,7 @@ export interface LayerCardFooterProps {
   readonly steps: readonly LayerCardStepLink[];
 }
 
-export const LayerCardFooter: React.FC<LayerCardFooterProps> = ({ steps }) => {
+export const LayerCardFooter = ({ steps }: LayerCardFooterProps): ReactNode => {
   const handleSpaLinkClick = useSpaLinkClick();
 
   if (steps.length === 0) {

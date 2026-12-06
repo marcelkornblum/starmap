@@ -1,4 +1,4 @@
-import React from 'react';
+import type { ReactNode } from 'react';
 import { useSpaLinkClick } from '../../../hooks/spaNavigation';
 import type { ActiveLayerCardModel } from '../../../services/layerCardNavigation';
 import { resolveAppHref } from '../../../utils/url';
@@ -16,7 +16,7 @@ export interface LayerCardHeaderProps {
   readonly card: ActiveLayerCardModel;
 }
 
-const CloseIcon: React.FC = () => (
+const CloseIcon = (): ReactNode => (
   <Icon size="sm">
     <svg
       viewBox="0 0 12 12"
@@ -30,7 +30,7 @@ const CloseIcon: React.FC = () => (
   </Icon>
 );
 
-export const LayerCardHeader: React.FC<LayerCardHeaderProps> = ({ card }) => {
+export const LayerCardHeader = ({ card }: LayerCardHeaderProps): ReactNode => {
   const handleSpaLinkClick = useSpaLinkClick();
   const kindStatus = card.kind === 'scientific-overlay' ? 'info' : 'neutral';
 

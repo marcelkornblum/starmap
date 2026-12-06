@@ -1,5 +1,13 @@
 @layer blocks {
   .root {
+    --layer-card-bg: var(--surface-panel-sheen), var(--surface-panel-bg);
+    --layer-card-border-width: var(--surface-panel-border-width);
+    --layer-card-border-style: var(--surface-panel-border-style);
+    --layer-card-border-color: var(--surface-panel-border-color);
+    --layer-card-shadow: var(--surface-panel-shadow);
+    --layer-card-top-radius: var(--radius-none);
+    --layer-card-step-bg: var(--ui-control-subtle);
+
     display: grid;
     grid-template-columns: minmax(var(--size-measure-xs), auto) minmax(0, 1fr) minmax(var(--size-measure-xs), auto);
     grid-template-areas: 'prev body next';
@@ -7,12 +15,15 @@
     inline-size: 100%;
     box-sizing: border-box;
     overflow: hidden;
-    background: var(--surface-panel-sheen), var(--surface-panel-bg);
+    background: var(--layer-card-bg);
     -webkit-backdrop-filter: var(--surface-panel-backdrop-filter);
     backdrop-filter: var(--surface-panel-backdrop-filter);
-    border-block-start: var(--surface-panel-border-width) var(--surface-panel-border-style) var(--surface-panel-border-color);
-    box-shadow: var(--surface-panel-shadow);
-    border-radius: var(--radius-none);
+    border-block-start: var(--layer-card-border-width) var(--layer-card-border-style) var(--layer-card-border-color);
+    box-shadow: var(--layer-card-shadow);
+    border-start-start-radius: var(--layer-card-top-radius);
+    border-start-end-radius: var(--layer-card-top-radius);
+    border-end-start-radius: var(--radius-none);
+    border-end-end-radius: var(--radius-none);
     color: var(--content-prominent);
     margin: 0;
   }
@@ -94,6 +105,7 @@
 
   .step {
     font-family: var(--font-data);
+    font-variant-numeric: tabular-nums;
     font-size: var(--type-scale-neg-1);
     color: var(--content-muted);
     white-space: nowrap;
@@ -181,12 +193,12 @@
     inline-size: 100%;
     block-size: var(--stroke-width-3);
     border-radius: var(--radius-full);
-    background: var(--ui-control-subtle);
+    background: var(--layer-card-step-bg);
     transition: background var(--motion-duration-feedback) var(--motion-ease-default);
   }
 
-  .stepSegment:hover::after {
-    background: var(--content-muted);
+  .stepSegment:hover {
+    --layer-card-step-bg: var(--content-muted);
   }
 
   .stepSegment:focus-visible {
@@ -197,11 +209,11 @@
 
 @layer exceptions {
   .root[data-layer-kind='scientific-overlay'] {
-    border-color: var(--status-info-border);
+    --layer-card-border-color: var(--status-info-border);
   }
 
-  .stepSegment[data-active='true']::after {
-    background: var(--state-focus);
+  .stepSegment[data-active='true'] {
+    --layer-card-step-bg: var(--state-focus);
   }
 
   @media (min-width: 768px) {
@@ -237,15 +249,13 @@
 
   @media (max-width: 767px) {
     .root {
+      --layer-card-top-radius: var(--radius-container);
+
       grid-template-columns: var(--space-fib-7) minmax(0, 1fr);
       grid-template-rows: auto auto;
       grid-template-areas: 'body body' 'prev next';
       gap: var(--space-fib-2) var(--space-fib-3);
       padding: var(--space-fib-3) var(--space-fib-3) var(--space-fib-2) var(--space-fib-3);
-      border-start-start-radius: var(--radius-container);
-      border-start-end-radius: var(--radius-container);
-      border-end-start-radius: var(--radius-none);
-      border-end-end-radius: var(--radius-none);
       border-inline: none;
       border-block-end: none;
     }
