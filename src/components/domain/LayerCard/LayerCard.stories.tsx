@@ -146,21 +146,21 @@ export const LayerCardStory: Story = {
         <Stack gap="loose">
           <section className={storyStyles.section}>
             <h2 className={storyStyles.sectionTitle}>Interactive Preview</h2>
-            <div className={storyStyles.panelContainer}>
+            <div className={storyStyles.previewContainer}>
               <LayerCard card={card} />
             </div>
           </section>
 
           <section className={storyStyles.section}>
             <h2 className={storyStyles.sectionTitle}>Overview Mode</h2>
-            <div className={storyStyles.panelContainer}>
+            <div className={storyStyles.previewContainer}>
               <LayerCard card={overviewFixture} />
             </div>
           </section>
 
           <section className={storyStyles.section}>
             <h2 className={storyStyles.sectionTitle}>Item Mode</h2>
-            <div className={storyStyles.panelContainer}>
+            <div className={storyStyles.previewContainer}>
               <LayerCard card={itemFixture} />
             </div>
           </section>
