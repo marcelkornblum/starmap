@@ -1160,7 +1160,7 @@ describe('SpatialShell Domain Component', () => {
       });
     });
 
-    it('accounts for open top-anchored DiscoverPanel left occlusion on /discover at >= 768px and sets data-camera-retracted during camera flight', () => {
+    it('keeps viewportSafeRect.left at 0 for full-stage veiled DiscoverPanel on /discover at >= 768px, sets data-discover-browser="true", and sets data-camera-retracted during camera flight', () => {
       mockReducedMotion(false);
       Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1024 });
       Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 768 });
@@ -1180,12 +1180,13 @@ describe('SpatialShell Domain Component', () => {
       render(<SpatialShell />);
 
       const root = screen.getByTestId('spatial-shell-root');
+      expect(root).toHaveAttribute('data-discover-browser', 'true');
       setRect(root, { left: 0, top: 0, width: 1024, height: 768 });
 
       const discoverRegion = root.querySelector('[data-spatial-region="discover"]');
       expect(discoverRegion).not.toBeNull();
       expect(discoverRegion?.getAttribute('data-camera-retracted')).toBe('false');
-      setRect(discoverRegion, { left: 8, top: 72, width: 377, height: 420 });
+      setRect(discoverRegion, { left: 73, top: 0, width: 951, height: 768 });
 
       vi.useFakeTimers();
       try {
@@ -1197,7 +1198,7 @@ describe('SpatialShell Domain Component', () => {
         vi.useRealTimers();
       }
 
-      expect(useUIStore.getState().viewportSafeRect?.left).toBe(385);
+      expect(useUIStore.getState().viewportSafeRect?.left).toBe(0);
 
       act(() => {
         useUIStore.getState().setCameraTransitioning(true);
@@ -1208,6 +1209,118 @@ describe('SpatialShell Domain Component', () => {
         useUIStore.getState().setCameraTransitioning(false);
       });
       expect(discoverRegion?.getAttribute('data-camera-retracted')).toBe('false');
+    });
+
+    it('renders layerCard outside top-bar in bottom controls region and includes it in viewportSafeRect.bottom', () => {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1440 });
+      Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 900 });
+
+      render(
+        <SpatialShell
+          layerCard={<div data-testid="bottom-layer-card">Layer Card</div>}
+        />,
+      );
+
+      const root = screen.getByTestId('spatial-shell-root');
+      const topBar = root.querySelector('[data-spatial-region="top-bar"]');
+      const layerCardRegion = root.querySelector('[data-spatial-region="layer-card"]');
+      expect(layerCardRegion).not.toBeNull();
+      expect(topBar?.contains(layerCardRegion)).toBe(false);
+      expect(layerCardRegion).toContainElement(screen.getByTestId('bottom-layer-card'));
+
+      setRect(root, { left: 0, top: 0, width: 1440, height: 900 });
+      setRect(layerCardRegion, { left: 73, top: 820, width: 1367, height: 80 });
+
+      vi.useFakeTimers();
+      try {
+        act(() => {
+          window.dispatchEvent(new Event('resize'));
+          vi.runAllTimers();
+        });
+      } finally {
+        vi.useRealTimers();
+      }
+
+      expect(useUIStore.getState().viewportSafeRect?.bottom).toBe(80);
+    });
+
+    it('omits DetailsPanel on mobile in /discover?layer=... while retaining it on desktop and on mobile /neighbourhood', () => {
+      act(() => {
+        useUIStore.getState().setDetailsOpen(true);
+        useLayerStore.setState({
+          index: [
+            ...useLayerStore.getState().index,
+            {
+              layerId: 'canon-project-hail-mary',
+              title: 'Hail Mary',
+              kind: 'fictional-canon',
+              description: 'Project Hail Mary canon layer.',
+              entryCount: 3,
+              path: '/data/overlays/layers/canon-project-hail-mary.json',
+            },
+          ],
+        });
+      });
+
+      const mockMedia = (isMobile: boolean) => {
+        Object.defineProperty(window, 'matchMedia', {
+          configurable: true,
+          writable: true,
+          value: vi.fn((query: string) => ({
+            matches: query === '(max-width: 767px)' ? isMobile : false,
+            media: query,
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
+            addListener: vi.fn(),
+            removeListener: vi.fn(),
+            onchange: null,
+            dispatchEvent: vi.fn(),
+          })),
+        });
+      };
+
+      const setLocation = (pathname: string, searchStr: string) => {
+        const mockRouter = {
+          state: {
+            location: {
+              pathname,
+              searchStr,
+            },
+          },
+          navigate: vi.fn(),
+          subscribe: vi.fn(() => () => {}),
+        };
+        vi.mocked(useRouter).mockReturnValue(mockRouter as never);
+      };
+
+      mockMedia(true);
+      setLocation('/discover', '?layer=project-hail-mary');
+      const { unmount: unmountMobileDiscover } = render(
+        <SpatialShell
+          detailsPanel={<div data-testid="slot-details">Details Slot</div>}
+        />,
+      );
+      expect(screen.queryByTestId('slot-details')).toBeNull();
+      unmountMobileDiscover();
+
+      mockMedia(false);
+      setLocation('/discover', '?layer=project-hail-mary');
+      const { unmount: unmountDesktopDiscover } = render(
+        <SpatialShell
+          detailsPanel={<div data-testid="slot-details">Details Slot</div>}
+        />,
+      );
+      expect(screen.getByTestId('slot-details')).toBeInTheDocument();
+      unmountDesktopDiscover();
+
+      mockMedia(true);
+      setLocation('/neighbourhood', '?focus=sol');
+      render(
+        <SpatialShell
+          detailsPanel={<div data-testid="slot-details">Details Slot</div>}
+        />,
+      );
+      expect(screen.getByTestId('slot-details')).toBeInTheDocument();
     });
   });
 
@@ -1234,7 +1347,7 @@ describe('SpatialShell Domain Component', () => {
       expect(dockSurface).toContainElement(screen.getByTestId('console-dock'));
 
       const discoverRegion = document.querySelector('[data-spatial-region="discover"]');
-      const discoverPanelSurface = discoverRegion?.querySelector('[data-padding="tight"]');
+      const discoverPanelSurface = discoverRegion?.querySelector('[data-padding="none"]');
       expect(discoverPanelSurface).not.toBeNull();
       expect(discoverPanelSurface).toContainElement(screen.getByTestId('discover-panel'));
 
