@@ -39,7 +39,7 @@ Review mode: **Phase-by-Phase Review**. Complete each phase, commit its checkpoi
 
 ## Phase 3: `SpatialShell` Choreography, Mobile `DetailsPanel` Exclusion & `Overview` Framing Integration
 
-- [ ] **Task 3.1: Relocate `<LayerCard />` to bottom of `SpatialShell`, add unveiled/veiled full-stage `Intro`, and omit mobile `DetailsPanel`**
+- [x] **Task 3.1: Relocate `<LayerCard />` to bottom of `SpatialShell`, add unveiled/veiled full-stage `Intro`, and omit mobile `DetailsPanel`** — Extracted `useIsMobileViewport` + `resolveSpatialShellDiscoverState` (`spatialShellHelpers.ts`), added synchronous `controlsRegionRef` measurement (`useViewportSafeRectObserver.ts`), relocated `{layerCard}` into `.bottomControlsRegion` (`Row 2` of `.stage`), expanded `.discoverRegion` full-stage over `--surface-scrim-bg`, and suppressed mobile `/discover*` `detailsPanel` (`SpatialShell.tsx` 297 lines; 8 test files passed, `audit:ui` `0` violations).
   - **Red:** Add tests in `SpatialShell` test specs covering `useIsMobileViewport()` (`max-width: 767px`), omission of `<DetailsPanel />` inside `/discover*` on `< 768px` while keeping `DetailsPanel` on `>= 768px`, bottom `.controlsRegion` ref wiring into `useViewportSafeRectObserver`, and `showDiscoverBrowser` full-stage veiled `<Panel>` expansion across `.stage`.
   - **Green:** Add `useIsMobileViewport` to `src/components/domain/SpatialShell/spatialShellHelpers.ts` (distinct from `useIsWideViewport`); update `SpatialShell.tsx`, `SpatialShell.module.css`, and `viewportSafeRectDomHelpers.ts` so:
     1. When `showDiscoverBrowser` is `true`, `.discoverRegion` fills `.stage` over the softly blurred, veiled `<RootCanvasHost />` across all viewports.
@@ -47,12 +47,12 @@ Review mode: **Phase-by-Phase Review**. Complete each phase, commit its checkpoi
     3. `isDiscoverWorkspace && isMobileViewport` suppresses `detailsPanel` cleanly without touching `Map` (`/neighbourhood*`).
   - **Refactor:** Keep `SpatialShell.tsx` under `300` lines and avoid any duplicated viewport media-query state.
 
-- [ ] **Task 3.2: Wire `useLayerOverviewFraming` across `NeighbourhoodView`, `SystemView` & `PlanetView`**
+- [x] **Task 3.2: Wire `useLayerOverviewFraming` across `NeighbourhoodView`, `SystemView` & `PlanetView`** — Added `src/views/useLayerOverviewFraming.ts` and `useLayerOverviewFraming.test.tsx` (`6/6` tests), wired into `useNeighbourhoodViewModel.ts`, `useSystemViewModel.ts`, and `usePlanetViewModel.ts` with `isCameraTransitioning` deferral and `enter-scale` navigation, and added integration test coverage in `useNeighbourhoodViewModel.test.tsx`.
   - **Red:** Write hook and view tests verifying that entering or returning to `Overview` (`/discover?layer=<slug>`, `activeLayerCard?.mode === 'overview'`) invokes `resolveSearchFramingAction` with current `viewportSafeRect` and dispatches `useCameraStore.getState().requestSearchFrame(target, distance)` (or navigates to `/discover/system/$id` / `/discover/planet/$id` for `enter-scale`) with existing Bio-Jade reticles and zero 3D polylines/pins.
   - **Green:** Implement `src/views/useLayerOverviewFraming.ts` and invoke it cleanly from `useNeighbourhoodViewModel.ts`, `useSystemViewModel.ts`, and `usePlanetViewModel.ts` (strictly when `isDiscover` and `activeLayerCard?.mode === 'overview'`).
   - **Refactor:** Ensure camera framing only triggers on `layerSlug`/`mode === 'overview'` entry without fighting user pan/zoom gestures or `item`-mode focus flights.
 
-- [ ] **Task 3.3: Phase 3 Checkpoint & 5-Viewport Visual Verification**
+- [x] **Task 3.3: Phase 3 Checkpoint & 5-Viewport Visual Verification** — Fixed `resolveConsoleDockConfig` `activeWorkspace` precedence on `/` (`consoleDockHelpers.ts`); verified `npm run lint` (`0` warnings/errors), `npm run typecheck`, `npm run audit:guards`, `npm run audit:ui` (`0` violations), and `npm run audit:r3f` (`0` violations); `npm run test:coverage` passed `417/417` primary workspace test files (`2964/2964` tests across `src/`, `tests/`, `scripts/`, with `1` pre-existing failure solely in `.worktrees/galaxy-poc/src/router/router.test.tsx`); captured and inspected 5-viewport screenshots for `Intro`, `Overview`, `Stop`, and `Map Inspect`.
   - Run `standards` cleanup; verify `npm run lint`, `npm run typecheck`, `npm run audit:guards`, `npm run audit:ui`, `npm run audit:r3f`, and `npm run test:coverage`; run `npm run capture:views` across `390x844`, `768x1024`, `1024x768`, `1440x900`, and `2560x1440` for `Intro` (`/discover`), `Overview` (`/discover?select=layer:...&layer=...`), `Stop`, and mobile `Inspect on Map` targets.
 
 ## Phase 4: E2E Suite Cutover, Docs Sync, Dual Review, Changelog & PR Delivery

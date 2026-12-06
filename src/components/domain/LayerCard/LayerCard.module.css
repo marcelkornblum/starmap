@@ -91,6 +91,26 @@
     min-inline-size: 0;
   }
 
+  .headerRow {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-fib-2);
+    min-inline-size: 0;
+  }
+
+  .headerMeta {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+  }
+
+  .headerActions {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: var(--space-fib-2);
+  }
+
   .metaLabel {
     font-family: var(--font-interface);
     font-size: var(--type-scale-neg-1);

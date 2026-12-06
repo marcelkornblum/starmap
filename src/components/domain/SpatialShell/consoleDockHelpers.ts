@@ -115,9 +115,14 @@ export function resolveConsoleDockConfig({
     normalizedPathname === '/guide' || normalizedPathname.startsWith('/guide/');
 
   const activeItem: 'map' | 'discover' | 'guide' =
-    isDiscoverWorkspaceRoute || activeWorkspace === 'discover'
+    isDiscoverRoute || activeWorkspace === 'discover'
       ? 'discover'
-      : (activeWorkspace ?? (mode === 'document' && isGuideRoute ? 'guide' : 'map'));
+      : (activeWorkspace ??
+        (isDiscoverWorkspaceRoute
+          ? 'discover'
+          : mode === 'document' && isGuideRoute
+            ? 'guide'
+            : 'map'));
 
   const suppressActiveNavigation =
     activeItem === 'discover'

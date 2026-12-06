@@ -328,11 +328,29 @@ describe('consoleDockHelpers - resolveConsoleDockConfig', () => {
     expect(
       resolveConsoleDockConfig({
         mode: 'spatial',
+        activeWorkspace: undefined,
         lastMapHref: '/neighbourhood',
         pathname: '/',
       }),
     ).toEqual({
       activeItem: 'discover',
+      mapHref: '/neighbourhood',
+      discoverHref: '/discover',
+      guideHref: '/guide/star-types',
+      suppressActiveNavigation: false,
+    });
+  });
+
+  it('respects explicit activeWorkspace on bare root / in spatial mode', () => {
+    expect(
+      resolveConsoleDockConfig({
+        mode: 'spatial',
+        activeWorkspace: 'map',
+        lastMapHref: '/neighbourhood',
+        pathname: '/',
+      }),
+    ).toEqual({
+      activeItem: 'map',
       mapHref: '/neighbourhood',
       discoverHref: '/discover',
       guideHref: '/guide/star-types',

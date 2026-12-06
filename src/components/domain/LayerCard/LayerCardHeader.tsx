@@ -37,20 +37,22 @@ export const LayerCardHeader = ({ card }: LayerCardHeaderProps): ReactNode => {
   if (card.mode === 'overview') {
     return (
       <header className={styles.header}>
-        <Cluster justify="between" align="center" gap="tight">
-          <Cluster gap="tight" align="center">
-            <Badge status={kindStatus} data-testid="layer-card-kind">
-              {card.kindLabel}
-            </Badge>
-            <span className={styles.metaLabel}>Overview</span>
-            <span className={styles.divider}>·</span>
-            <Quantity
-              data-testid="layer-card-count"
-              value={card.itemCount}
-              unit={card.itemCount === 1 ? 'stop' : 'stops'}
-            />
-          </Cluster>
-          <Cluster gap="tight" align="center">
+        <div className={styles.headerRow}>
+          <div className={styles.headerMeta}>
+            <Cluster gap="tight" align="center">
+              <Badge status={kindStatus} data-testid="layer-card-kind">
+                {card.kindLabel}
+              </Badge>
+              <span className={styles.metaLabel}>Overview</span>
+              <span className={styles.divider}>·</span>
+              <Quantity
+                data-testid="layer-card-count"
+                value={card.itemCount}
+                unit={card.itemCount === 1 ? 'stop' : 'stops'}
+              />
+            </Cluster>
+          </div>
+          <div className={styles.headerActions}>
             {card.source?.url ? (
               <a
                 href={card.source.url}
@@ -71,53 +73,55 @@ export const LayerCardHeader = ({ card }: LayerCardHeaderProps): ReactNode => {
             >
               <CloseIcon />
             </Button>
-          </Cluster>
-        </Cluster>
+          </div>
+        </div>
       </header>
     );
   }
 
   return (
     <header className={styles.header}>
-      <Cluster justify="between" align="center" gap="tight">
-        <Cluster gap="tight" align="center">
-          <Badge status={kindStatus} data-testid="layer-card-kind">
-            {card.kindLabel}
-          </Badge>
-          {card.confidence ? (
-            <Cluster gap="dense" align="center" data-testid="layer-card-confidence">
-              <ConfidencePip confidence={card.confidence} size="sm" />
-              <Badge
-                confidence={
-                  card.confidence === 'confirmed'
-                    ? 'confirmed'
-                    : card.confidence === 'candidate'
-                      ? 'candidate'
-                      : card.confidence === 'theoretical'
-                        ? 'projected'
-                        : 'unverified'
-                }
-              >
-                {card.confidence}
-              </Badge>
-            </Cluster>
-          ) : null}
-          <a
-            href={resolveAppHref(card.overviewHref)}
-            onClick={(e) => {
-              handleSpaLinkClick(e, card.overviewHref);
-            }}
-            data-testid="layer-card-overview-link"
-            className={styles.overviewLink}
-          >
-            {card.layerTitle}
-          </a>
-          <span className={styles.divider}>/</span>
-          <span data-testid="layer-card-step" className={styles.step}>
-            {card.stepIndex} of {card.totalItems}
-          </span>
-        </Cluster>
-        <Cluster gap="tight" align="center">
+      <div className={styles.headerRow}>
+        <div className={styles.headerMeta}>
+          <Cluster gap="tight" align="center">
+            <Badge status={kindStatus} data-testid="layer-card-kind">
+              {card.kindLabel}
+            </Badge>
+            {card.confidence ? (
+              <Cluster gap="dense" align="center" data-testid="layer-card-confidence">
+                <ConfidencePip confidence={card.confidence} size="sm" />
+                <Badge
+                  confidence={
+                    card.confidence === 'confirmed'
+                      ? 'confirmed'
+                      : card.confidence === 'candidate'
+                        ? 'candidate'
+                        : card.confidence === 'theoretical'
+                          ? 'projected'
+                          : 'unverified'
+                  }
+                >
+                  {card.confidence}
+                </Badge>
+              </Cluster>
+            ) : null}
+            <a
+              href={resolveAppHref(card.overviewHref)}
+              onClick={(e) => {
+                handleSpaLinkClick(e, card.overviewHref);
+              }}
+              data-testid="layer-card-overview-link"
+              className={styles.overviewLink}
+            >
+              {card.layerTitle}
+            </a>
+            <span className={styles.divider}>/</span>
+            <span data-testid="layer-card-step" className={styles.step}>
+              {card.stepIndex} of {card.totalItems}
+            </span>
+          </Cluster>
+        </div>
+        <div className={styles.headerActions}>
           <span className={styles.inspectMapAction}>
             <Button
               href={card.inspectMapHref}
@@ -137,8 +141,8 @@ export const LayerCardHeader = ({ card }: LayerCardHeaderProps): ReactNode => {
           >
             <CloseIcon />
           </Button>
-        </Cluster>
-      </Cluster>
+        </div>
+      </div>
     </header>
   );
 };
