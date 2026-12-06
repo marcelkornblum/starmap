@@ -75,7 +75,7 @@ export const DiscoverPanelStory: Story = {
       <Stack gap="loose">
         <section className={storyStyles.section}>
           <h2 className={storyStyles.sectionTitle}>Active Universe Highlighted</h2>
-          <div className={storyStyles.panelContainer}>
+          <div className={storyStyles.previewContainer}>
             <DiscoverPanel
               layers={STORY_LAYERS}
               activeLayerSlug="project-hail-mary"
