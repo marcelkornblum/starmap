@@ -1,5 +1,9 @@
 import { filterNonLayerSelectValue } from '../../../services/details/detailsCamera';
-import { isDiscoverPathname, normalizeRoutePathname } from '../../../utils/spatialRoute';
+import {
+  isDiscoverPathname,
+  normalizeRoutePathname,
+  parseSpatialNavigationTarget,
+} from '../../../utils/spatialRoute';
 import { filterSelectParamValue, serializeStarmapSearchParams } from '../../../utils/url';
 
 export function isSpatialMapPath(pathname: string): boolean {
@@ -102,12 +106,16 @@ export function resolveConsoleDockConfig({
 } {
   const normalizedPathname = normalizeRoutePathname(pathname);
   const isDiscoverRoute = isDiscoverPathname(normalizedPathname);
+  const isDiscoverWorkspaceRoute =
+    isDiscoverRoute ||
+    (mode === 'spatial' &&
+      parseSpatialNavigationTarget(normalizedPathname)?.workspace === 'discover');
   const isMapRoute = mode === 'spatial' && isSpatialMapPath(normalizedPathname);
   const isGuideRoute =
     normalizedPathname === '/guide' || normalizedPathname.startsWith('/guide/');
 
   const activeItem: 'map' | 'discover' | 'guide' =
-    isDiscoverRoute || activeWorkspace === 'discover'
+    isDiscoverWorkspaceRoute || activeWorkspace === 'discover'
       ? 'discover'
       : (activeWorkspace ?? (mode === 'document' && isGuideRoute ? 'guide' : 'map'));
 

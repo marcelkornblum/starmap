@@ -6,7 +6,10 @@ import {
   useOptionalRouter,
   type StarmapSearchParams,
 } from '../../../hooks/useSpaLocation';
-import { pickRandomLayerOverviewHref } from '../../../services/layerCardService';
+import {
+  pickRandomLayerOverviewHref,
+} from '../../../services/layerCardService';
+import { resolveLayerKindLabel } from '../../../services/layerCardNavigation';
 import { parseLayerQueryParam, resolveAppHref } from '../../../utils/url';
 import {
   Badge,
@@ -26,7 +29,6 @@ import {
   buildDiscoverLayerHref,
   filterAndGroupDiscoverLayers,
   isDiscoverLayerActive,
-  resolveDiscoverKindLabel,
 } from './discoverPanelHelpers';
 import styles from './DiscoverPanel.module.css';
 
@@ -104,7 +106,7 @@ const DiscoverGroup = React.memo(function DiscoverGroup({
                 <Stack gap="dense">
                   <Cluster justify="between" align="center" gap="tight">
                     <Badge status={entry.kind === 'scientific-overlay' ? 'info' : 'neutral'}>
-                      {resolveDiscoverKindLabel(entry.kind)}
+                      {resolveLayerKindLabel(entry.kind)}
                     </Badge>
                     <Quantity
                       value={entry.entryCount}

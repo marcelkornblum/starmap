@@ -323,6 +323,22 @@ describe('consoleDockHelpers - resolveConsoleDockConfig', () => {
       suppressActiveNavigation: false,
     });
   });
+
+  it('classifies bare root / in spatial mode as discover workspace without suppressing active navigation', () => {
+    expect(
+      resolveConsoleDockConfig({
+        mode: 'spatial',
+        lastMapHref: '/neighbourhood',
+        pathname: '/',
+      }),
+    ).toEqual({
+      activeItem: 'discover',
+      mapHref: '/neighbourhood',
+      discoverHref: '/discover',
+      guideHref: '/guide/star-types',
+      suppressActiveNavigation: false,
+    });
+  });
 });
 
 describe('consoleDockHelpers - sanitizeLastMapHref & sanitizeLastDiscoverHref', () => {

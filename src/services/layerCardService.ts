@@ -8,6 +8,7 @@ import { getOrderedLayerEntries } from '../utils/datasetLayerCodec';
 import {
   findCanonLayerById,
   splitAliases,
+  stripLayerTargetPrefix,
   toCanonicalLayerSlug,
   toUrlSlug,
 } from '../utils/datasetLayerSlugs';
@@ -16,6 +17,7 @@ import {
   buildLayerCloseHref,
   resolveLayerItemMapHref,
   resolveLayerItemTargetHref,
+  resolveLayerKindLabel,
   type ActiveLayerCardModel,
   type ActiveLayerOverviewCardModel,
   type LayerCardStepLink,
@@ -141,7 +143,7 @@ export function buildLayerItemCard(
 
   const entryIndex = orderedEntries.findIndex((entry) => {
     const rawTargetSlug = toUrlSlug(entry.targetId);
-    const cleanId = entry.targetId.includes(':') ? entry.targetId.split(':').slice(1).join(':') : entry.targetId;
+    const cleanId = stripLayerTargetPrefix(entry.targetId);
     const cleanTargetSlug = toUrlSlug(cleanId);
     const systemSlug = entry.systemId ? toUrlSlug(entry.systemId) : '';
     const nameSlug = entry.inUniverseName ? toUrlSlug(entry.inUniverseName) : '';
@@ -241,12 +243,7 @@ export function resolveActiveLayerCard(
   if (!layer) return null;
 
   const layerSlug = toCanonicalLayerSlug(layer.layerId);
-  const kindLabel =
-    layer.kind === 'scientific-overlay'
-      ? 'Scientific Layer'
-      : layer.kind === 'custom-user'
-        ? 'Custom Layer'
-        : 'Fictional Canon';
+  const kindLabel = resolveLayerKindLabel(layer.kind);
 
   const closeHref = buildLayerCloseHref();
 

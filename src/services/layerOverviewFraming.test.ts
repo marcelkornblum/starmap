@@ -351,7 +351,7 @@ describe('layerOverviewFraming', () => {
       expect(items).toEqual([
         {
           id: 'tau-ceti-e-base',
-          category: 'stars',
+          category: 'planets',
           entityKind: 'planet',
           href: '/system/tau-ceti?center=tau-ceti-e-base&focus=tau-ceti-e-base',
           position: [3.65, -0.5, 0.2],
@@ -367,6 +367,82 @@ describe('layerOverviewFraming', () => {
           position: undefined,
           isSolarSystem: false,
           systemId: 'unknown-structure',
+          parentBodyId: undefined,
+        },
+      ]);
+    });
+
+    it('preserves planets category and host star position for an unindexed moon entry with an indexed host star', () => {
+      const layer: DatasetLayerManifest = {
+        layerId: 'canon-moon',
+        title: 'Exomoon Outpost',
+        kind: 'fictional-canon',
+        description: 'Unindexed moon orbiting an indexed host star',
+        version: 1,
+        entries: {
+          'fictional:pandora': {
+            targetId: 'fictional:pandora',
+            targetType: 'moon',
+            systemId: 'gaia-5853498713190525696',
+            parentBodyId: 'polyphemus',
+            text: 'Forested exomoon',
+            order: 1,
+          },
+        },
+      };
+
+      const items = buildLayerOverviewFramingItems(layer, TEST_CORPUS);
+      expect(items).toEqual([
+        {
+          id: 'pandora',
+          category: 'planets',
+          entityKind: 'moon',
+          href: '/planet/polyphemus?center=pandora&focus=pandora',
+          position: [-0.45, -1.1, -0.7],
+          isSolarSystem: false,
+          systemId: 'gaia-5853498713190525696',
+          parentBodyId: 'polyphemus',
+        },
+      ]);
+    });
+
+    it('marks an unindexed Sol child as isSolarSystem when its host systemEntry has z === 1', () => {
+      const localCorpus: readonly CompactSearchEntry[] = [
+        {
+          i: 'sol-barycentre',
+          k: 1,
+          n: 'Sol Barycentre',
+          p: [0, 0, 0],
+          z: 1,
+        },
+      ];
+      const layer: DatasetLayerManifest = {
+        layerId: 'custom-sol-child',
+        title: 'Unindexed Sol Child',
+        kind: 'custom-user',
+        description: 'Child body under a z === 1 host system entry',
+        version: 1,
+        entries: {
+          'unindexed-sol-station': {
+            targetId: 'unindexed-sol-station',
+            targetType: 'planet',
+            systemId: 'sol-barycentre',
+            text: 'Unindexed Solar System child',
+            order: 1,
+          },
+        },
+      };
+
+      const items = buildLayerOverviewFramingItems(layer, localCorpus);
+      expect(items).toEqual([
+        {
+          id: 'unindexed-sol-station',
+          category: 'planets',
+          entityKind: 'planet',
+          href: '/system/sol-barycentre?center=unindexed-sol-station&focus=unindexed-sol-station',
+          position: [0, 0, 0],
+          isSolarSystem: true,
+          systemId: 'sol-barycentre',
           parentBodyId: undefined,
         },
       ]);

@@ -1,15 +1,15 @@
 import { SOL_REFERENCE_TARGET } from '../config/referenceTargets';
-import { resolveLayerItemMapHref } from '../services/layerCardNavigation';
+import { resolveLayerItemMapHref } from './layerCardNavigation';
 import {
   findFocusedEntryInCorpus,
   resolveEntryCategory,
-} from '../services/search/searchCorpusHelpers';
+} from './search/searchCorpusHelpers';
 import {
   resolveSearchFramingAction,
   type SearchFramingAction,
   type SearchFramingItem,
   type SearchFramingPolicyOptions,
-} from '../services/search/searchFramingPolicy';
+} from './search/searchFramingPolicy';
 import type {
   DatasetLayerEntry,
   DatasetLayerManifest,
@@ -17,7 +17,11 @@ import type {
 import type { SearchCategoryKey } from '../types/search';
 import type { CompactSearchEntry } from '../utils/compactDataTypes';
 import { getOrderedLayerEntries } from '../utils/datasetLayerCodec';
-import { toCanonicalLayerSlug, toUrlSlug } from '../utils/datasetLayerSlugs';
+import {
+  stripLayerTargetPrefix,
+  toCanonicalLayerSlug,
+  toUrlSlug,
+} from '../utils/datasetLayerSlugs';
 import { serializeStarmapSearchParams } from '../utils/url';
 
 function deriveFallbackCategory(
@@ -32,12 +36,6 @@ function deriveFallbackCategory(
   return 'stars';
 }
 
-function stripNamespacePrefix(targetId: string): string {
-  return targetId.includes(':')
-    ? targetId.split(':').slice(1).join(':')
-    : targetId;
-}
-
 /**
  * Maps an ordered dataset layer manifest and search corpus into spatial framing items
  * compatible with the unified search framing policy.
@@ -50,7 +48,7 @@ export function buildLayerOverviewFramingItems(
   const orderedEntries = getOrderedLayerEntries(layer);
 
   return orderedEntries.map((entry) => {
-    const cleanId = stripNamespacePrefix(entry.targetId);
+    const cleanId = stripLayerTargetPrefix(entry.targetId);
     const itemSlug = toUrlSlug(cleanId);
     const systemSlug = entry.systemId ? toUrlSlug(entry.systemId) : '';
 
@@ -58,23 +56,25 @@ export function buildLayerOverviewFramingItems(
       ? findFocusedEntryInCorpus(entry.systemId, corpus)
       : undefined;
 
-    const matchedEntry =
+    const directEntry =
       findFocusedEntryInCorpus(entry.targetId, corpus) ??
       (cleanId !== entry.targetId
         ? findFocusedEntryInCorpus(cleanId, corpus)
-        : undefined) ??
-      systemEntry;
+        : undefined);
 
     const isSolarSystem =
-      matchedEntry?.z === 1 || systemSlug === solSlug || itemSlug === solSlug;
+      directEntry?.z === 1 ||
+      systemEntry?.z === 1 ||
+      systemSlug === solSlug ||
+      itemSlug === solSlug;
 
     const position =
-      matchedEntry?.p ??
+      directEntry?.p ??
       systemEntry?.p ??
       (isSolarSystem ? SOL_REFERENCE_TARGET.coordinatesPc : undefined);
 
-    const category = matchedEntry
-      ? resolveEntryCategory(matchedEntry)
+    const category = directEntry
+      ? resolveEntryCategory(directEntry)
       : deriveFallbackCategory(entry.targetType);
 
     const entityKind =

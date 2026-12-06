@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   findCanonLayerById,
   splitAliases,
+  stripLayerTargetPrefix,
   toAnnotationLookupKey,
   toCanonicalLayerSlug,
   toUrlSlug,
@@ -37,6 +38,12 @@ describe('datasetLayerSlugs', () => {
   it('toAnnotationLookupKey strips prefix before colon', () => {
     expect(toAnnotationLookupKey('canon-sample:alpha-cen')).toBe('alpha-cen');
     expect(toAnnotationLookupKey('sol')).toBe('sol');
+  });
+
+  it('stripLayerTargetPrefix strips only the leading namespace prefix and preserves remaining colons', () => {
+    expect(stripLayerTargetPrefix('sol')).toBe('sol');
+    expect(stripLayerTargetPrefix('fictional:tau-ceti-e-base')).toBe('tau-ceti-e-base');
+    expect(stripLayerTargetPrefix('ns:sub:id')).toBe('sub:id');
   });
 
   it('findCanonLayerById finds layer by ID, slug, or canonical slug', () => {

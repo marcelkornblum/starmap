@@ -34,6 +34,10 @@ export function toAnnotationLookupKey(targetId: string): string {
   return targetId.includes(':') ? (targetId.split(':')[1] ?? targetId) : targetId;
 }
 
+export function stripLayerTargetPrefix(targetId: string): string {
+  return targetId.includes(':') ? targetId.split(':').slice(1).join(':') : targetId;
+}
+
 export function findCanonLayerById<T extends { readonly layerId: string }>(
   candidateId: string,
   activeLayers: readonly T[],

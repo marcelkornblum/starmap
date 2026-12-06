@@ -3,6 +3,7 @@ import {
   buildLayerCloseHref,
   resolveLayerItemMapHref,
   resolveLayerItemTargetHref,
+  resolveLayerKindLabel,
 } from './layerCardNavigation';
 import { SAMPLE_CORPUS } from '../../tests/fixtures/searchFixtures';
 import type { DatasetLayerEntry, DatasetLayerManifest } from '../types/datasetLayers';
@@ -247,6 +248,14 @@ describe('layerCardNavigation', () => {
   describe('buildLayerCloseHref', () => {
     it('returns /discover cleanly with zero parameters', () => {
       expect(buildLayerCloseHref()).toBe('/discover');
+    });
+  });
+
+  describe('resolveLayerKindLabel', () => {
+    it('returns canonical display labels for every DatasetLayerKind', () => {
+      expect(resolveLayerKindLabel('scientific-overlay')).toBe('Scientific Layer');
+      expect(resolveLayerKindLabel('fictional-canon')).toBe('Fictional Canon');
+      expect(resolveLayerKindLabel('custom-user')).toBe('Custom Layer');
     });
   });
 });

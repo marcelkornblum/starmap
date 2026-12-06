@@ -1,20 +1,6 @@
-import type {
-  DatasetLayerIndexEntry,
-  DatasetLayerKind,
-} from '../../../types/datasetLayers';
+import type { DatasetLayerIndexEntry } from '../../../types/datasetLayers';
 import { buildLayerDiscoverHref } from '../../../services/search/searchUrls';
 import { toCanonicalLayerSlug } from '../../../utils/datasetLayerSlugs';
-
-export function resolveDiscoverKindLabel(kind: DatasetLayerKind): string {
-  switch (kind) {
-    case 'scientific-overlay':
-      return 'Scientific Layer';
-    case 'fictional-canon':
-      return 'Fictional Canon';
-    case 'custom-user':
-      return 'Custom Layer';
-  }
-}
 
 export interface GroupedDiscoverLayers {
   readonly scientific: readonly DatasetLayerIndexEntry[];

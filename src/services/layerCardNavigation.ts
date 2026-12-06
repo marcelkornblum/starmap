@@ -7,7 +7,11 @@ import type {
   DatasetLayerSourceMeta,
 } from '../types/datasetLayers';
 import type { CompactSearchEntry } from '../utils/compactDataTypes';
-import { toCanonicalLayerSlug, toUrlSlug } from '../utils/datasetLayerSlugs';
+import {
+  stripLayerTargetPrefix,
+  toCanonicalLayerSlug,
+  toUrlSlug,
+} from '../utils/datasetLayerSlugs';
 import { serializeStarmapSearchParams } from '../utils/url';
 import type { OrbitTargetView } from './details/detailsNavigation';
 import {
@@ -126,9 +130,7 @@ function resolveLayerItemTargetContext(
   corpus?: readonly CompactSearchEntry[],
   currentPathname?: string,
 ): LayerItemTargetContext {
-  const cleanId = entry.targetId.includes(':')
-    ? entry.targetId.split(':').slice(1).join(':')
-    : entry.targetId;
+  const cleanId = stripLayerTargetPrefix(entry.targetId);
   const itemSlug = toUrlSlug(cleanId);
 
   let systemName: string | undefined;
@@ -243,4 +245,15 @@ export function resolveLayerItemMapHref(
  */
 export function buildLayerCloseHref(): string {
   return '/discover';
+}
+
+export function resolveLayerKindLabel(kind: DatasetLayerKind): string {
+  switch (kind) {
+    case 'scientific-overlay':
+      return 'Scientific Layer';
+    case 'fictional-canon':
+      return 'Fictional Canon';
+    case 'custom-user':
+      return 'Custom Layer';
+  }
 }
