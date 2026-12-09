@@ -51,7 +51,7 @@
     "@react-three/test-renderer": "^9.1.1",
     "@storybook/addon-a11y": "^10.6.9",
     "@storybook/addon-docs": "^10.6.10",
-    "@storybook/addon-mcp": "^10.6.8",
+    "@storybook/addon-mcp": "^11.0.2",
     "@storybook/addon-vitest": "^10.6.6",
     "@storybook/react-vite": "^10.6.10",
     "@testing-library/jest-dom": "^8.0.0",
