@@ -57,15 +57,15 @@ Review mode: **Phase-by-Phase Review**. Complete each phase, commit its checkpoi
 
 ## Phase 4: E2E Suite Cutover, Docs Sync, Dual Review, Changelog & PR Delivery
 
-- [ ] **Task 4.1: Update Playwright E2E specs for `/discover` entry, overview framing, coplanar shelf & mobile Map inspect**
+- [x] **Task 4.1: Update Playwright E2E specs for `/discover` entry, overview framing, coplanar shelf & mobile Map inspect** — Updated `e2e/neighbourhood-ui-sync.spec.ts`, `e2e/journey-1-reader-flow.spec.ts`, `e2e/journey-3-explorer-flow.spec.ts`, and `e2e/url-contracts.spec.ts` (including mobile `390×844` tray + `Inspect on Map` + `ConsoleDock` restore coverage) and verified `20 passed, 1 skipped` (`0` failures).
   - Update `e2e/neighbourhood-ui-sync.spec.ts`, `e2e/journey-1-reader-flow.spec.ts`, `e2e/journey-3-explorer-flow.spec.ts`, and `e2e/url-contracts.spec.ts`; verify full targeted E2E pass.
 
-- [ ] **Task 4.2: Synchronise architectural & view requirement documentation**
+- [x] **Task 4.2: Synchronise architectural & view requirement documentation** — Updated `docs/architecture/routing-and-state.md` and `docs/design/view-requirements.md`, and logged curated tour starting camera viewpoints in `conductor/backlog.md`.
   - Update `docs/architecture/routing-and-state.md` and `docs/design/view-requirements.md` with the `/` -> `/discover` redirect, full-stage focal `Intro`, multi-stop `Overview` framing, coplanar bottom `<LayerCard />`, and mobile `DetailsPanel` / `"Inspect on Map"` boundaries.
 
-- [ ] **Task 4.3: Run Dual Review (`code-review` & `architecture-review`) and resolve any findings**
+- [x] **Task 4.3: Run Dual Review (`code-review` & `architecture-review`) and resolve any findings** — Completed full-diff code & architecture review across `main..HEAD` with zero remaining layering, comment, or guardrail findings; landed live-tested fixes for unified `<LayerCard />` header/prose/tray IA, mobile edge-to-edge bevel removal, Overview multi-star selection preservation, and consolidated multi-star `resolvedName` fallback.
   - Inspect full diff via both review skills and land any fixes cleanly under TDD.
 
-- [ ] **Task 4.4: Final QA Gate, `CHANGELOG.md`, Registry & PR Delivery**
+- [x] **Task 4.4: Final QA Gate, `CHANGELOG.md`, Registry & PR Delivery** — Verified `lint`, `typecheck`, `audit:guards`, `audit:ui`, `audit:r3f`, `audit:budgets`, `build`, `audit:bundle`, primary workspace Vitest suite, and Playwright E2E; updated `CHANGELOG.md`, `conductor/tracks.md`, and `metadata.json`; pushing `feat/discover-ui-revamp` and opening PR against `main`.
   - Verify `npm run check` (`lint`, `typecheck`, `audit:guards`, `audit:ui`, `audit:r3f`, `audit:budgets`), `npm run build`, `npm run test:coverage`, Playwright E2E specs, and 5-viewport screenshots.
   - Append entry to `CHANGELOG.md`, update `conductor/tracks.md` and `metadata.json` (`status: "completed"`), push `feat/discover-ui-revamp`, open PR against `main` via `gh pr create`, monitor CI checks, and iterate Gemini `/review` until clean.
