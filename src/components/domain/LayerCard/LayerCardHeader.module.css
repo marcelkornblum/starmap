@@ -99,9 +99,7 @@
     line-height: var(--leading-heading);
     color: var(--content-muted);
   }
-}
 
-@layer exceptions {
   @media (min-width: 768px) {
     .mobileBackChevron {
       display: none;

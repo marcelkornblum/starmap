@@ -135,12 +135,6 @@
     line-height: var(--leading-body);
     color: var(--content-default);
   }
-}
-
-@layer exceptions {
-  .root[data-layer-kind='scientific-overlay'] {
-    --layer-card-border-color: var(--status-info-border);
-  }
 
   @media (min-width: 768px) {
     .trayHandleBar {
@@ -211,12 +205,6 @@
       transition: max-block-size var(--motion-duration-interactive) var(--motion-ease-default);
     }
 
-    .root[data-tray-open='true'] .proseViewport {
-      max-block-size: var(--space-fib-11);
-      mask-image: none;
-      -webkit-mask-image: none;
-    }
-
     .prevRegion > a,
     .nextRegion > a {
       --button-min-height: var(--space-fib-7);
@@ -248,6 +236,20 @@
     .nextCopy {
       align-items: flex-start;
       text-align: start;
+    }
+  }
+}
+
+@layer exceptions {
+  .root[data-layer-kind='scientific-overlay'] {
+    --layer-card-border-color: var(--status-info-border);
+  }
+
+  @media (max-width: 767px) {
+    .root[data-tray-open='true'] .proseViewport {
+      max-block-size: var(--space-fib-11);
+      mask-image: none;
+      -webkit-mask-image: none;
     }
   }
 

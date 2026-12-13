@@ -29,6 +29,12 @@
     min-inline-size: 0;
     justify-content: center;
   }
+
+  @media (min-width: 768px) {
+    .trayRegion {
+      display: none;
+    }
+  }
 }
 
 @layer exceptions {
@@ -44,12 +50,6 @@
   @media (prefers-reduced-motion: reduce) {
     .trayRegion {
       transition: none;
-    }
-  }
-
-  @media (min-width: 768px) {
-    .trayRegion {
-      display: none;
     }
   }
 }

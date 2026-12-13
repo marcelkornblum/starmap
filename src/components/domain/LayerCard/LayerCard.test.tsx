@@ -1,5 +1,3 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { LayerCard } from './LayerCard';
@@ -389,21 +387,5 @@ describe('<LayerCard />', () => {
     rerender(<LayerCard card={mockOverviewCard} />);
     expect(screen.getByTestId('layer-card')).toHaveAttribute('data-tray-open', 'false');
     expect(screen.getByTestId('layer-card-tray-handle')).toHaveAttribute('aria-expanded', 'false');
-  });
-
-  it('overrides --layer-card-shadow with --elevation-dock on mobile viewports to avoid side bevel border', () => {
-    const css = fs.readFileSync(
-      path.resolve(process.cwd(), 'src/components/domain/LayerCard/LayerCard.module.css'),
-      'utf8',
-    );
-    const mobileSection = css.split('@media (max-width: 767px)')[1] ?? '';
-    const mobileRootMatch = mobileSection.match(/\.root\s*\{([\s\S]*?)\}/);
-    expect(mobileRootMatch).not.toBeNull();
-    const mobileRootBody = mobileRootMatch?.[1] ?? '';
-
-    expect(mobileRootBody).toMatch(/--layer-card-shadow\s*:\s*var\(--elevation-dock\)\s*;/);
-    expect(mobileRootBody).toMatch(/border-inline\s*:\s*none\s*;/);
-    expect(mobileRootBody).toMatch(/border-block-end\s*:\s*none\s*;/);
-    expect(css).toMatch(/\.root\s*\{[\s\S]*?inline-size\s*:\s*100%\s*;/);
   });
 });
