@@ -447,5 +447,47 @@ describe('layerOverviewFraming', () => {
         },
       ]);
     });
+
+    it('falls back to resolvedName when resolving consolidated multi-star system positions and hrefs', () => {
+      const consolidatedCorpus: readonly CompactSearchEntry[] = [
+        {
+          i: 'hip-71683',
+          k: 1,
+          n: 'Alpha Centauri',
+          p: [-0.495, -0.414, -1.157],
+        },
+      ];
+      const layer: DatasetLayerManifest = {
+        layerId: 'overlay-seti-landmarks',
+        title: 'SETI Landmarks',
+        kind: 'scientific-overlay',
+        description: 'Landmark systems',
+        version: 1,
+        entries: {
+          'alpha-centauri': {
+            targetId: 'gaia-5853498713190525696',
+            targetType: 'system',
+            systemId: 'gaia-5853498713190525696',
+            resolvedName: 'Alpha Centauri',
+            text: 'Nearest stellar system',
+            order: 1,
+          },
+        },
+      };
+
+      const items = buildLayerOverviewFramingItems(layer, consolidatedCorpus);
+      expect(items).toEqual([
+        {
+          id: 'gaia-5853498713190525696',
+          category: 'stars',
+          entityKind: 'star-system',
+          href: '/neighbourhood?center=alpha-centauri&focus=hip-71683',
+          position: [-0.495, -0.414, -1.157],
+          isSolarSystem: false,
+          systemId: 'gaia-5853498713190525696',
+          parentBodyId: undefined,
+        },
+      ]);
+    });
   });
 });

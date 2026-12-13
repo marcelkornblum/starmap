@@ -27,6 +27,7 @@ const registerLayerEntrySystem = (
     readonly targetId: string;
     readonly targetType: string;
     readonly inUniverseName?: string;
+    readonly resolvedName?: string;
   },
   corpus: readonly CompactSearchEntry[],
 ): void => {
@@ -35,7 +36,11 @@ const registerLayerEntrySystem = (
     return;
   }
 
-  const matched = findFocusedEntryInCorpus(systemId, corpus);
+  const matched =
+    findFocusedEntryInCorpus(systemId, corpus) ??
+    (entry.resolvedName
+      ? findFocusedEntryInCorpus(entry.resolvedName, corpus)
+      : undefined);
   if (matched) {
     systemsById.set(matched.i, {
       id: matched.i,

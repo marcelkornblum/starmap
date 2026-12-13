@@ -6,6 +6,7 @@ import {
 import { resolveSelectedSystemsFromLayer } from './search/searchUrlSelectionResolvers';
 import { LAYER_MANIFESTS } from '../../content/layers';
 import type { DatasetLayerManifest } from '../types/datasetLayers';
+import type { CompactSearchEntry } from '../utils/compactDataTypes';
 import { LAYER_INDEX_ENTRIES } from '../../tests/fixtures/layerFixtures';
 import { SAMPLE_CORPUS } from '../../tests/fixtures/searchFixtures';
 
@@ -250,6 +251,53 @@ describe('layerCardService (DEC-039)', () => {
       expect(moonCard?.mode).toBe('item');
       if (moonCard?.mode === 'item') {
         expect(moonCard.inspectMapHref).toBe('/planet/jupiter?center=europa&focus=europa');
+      }
+    });
+
+    it('resolves consolidated multi-star companion target hrefs and inspectMapHref via resolvedName fallback', () => {
+      const consolidatedCorpus: readonly CompactSearchEntry[] = [
+        {
+          i: 'hip-71683',
+          k: 1,
+          n: 'Alpha Centauri',
+          p: [-0.495, -0.414, -1.157],
+        },
+      ];
+      const layer: DatasetLayerManifest = {
+        layerId: 'overlay-seti-landmarks',
+        title: 'SETI Landmarks',
+        kind: 'scientific-overlay',
+        description: 'Landmark systems',
+        version: 1,
+        entries: {
+          'alpha-centauri': {
+            order: 1,
+            targetId: 'gaia-5853498713190525696',
+            targetType: 'system',
+            systemId: 'gaia-5853498713190525696',
+            resolvedName: 'Alpha Centauri',
+            text: 'Nearest stellar system',
+          },
+        },
+      };
+
+      const itemCard = resolveActiveLayerCard({
+        layerParam: 'seti-landmarks:gaia-5853498713190525696',
+        currentPathname: '/discover',
+        currentSearch:
+          '?center=alpha-centauri&focus=hip-71683&select=layer:seti-landmarks&layer=seti-landmarks:gaia-5853498713190525696',
+        corpus: consolidatedCorpus,
+        layers: [layer],
+      });
+
+      expect(itemCard?.mode).toBe('item');
+      if (itemCard?.mode === 'item') {
+        expect(itemCard.steps[0]?.href).toBe(
+          '/discover?center=alpha-centauri&focus=hip-71683&select=layer:seti-landmarks&layer=seti-landmarks:gaia-5853498713190525696',
+        );
+        expect(itemCard.inspectMapHref).toBe(
+          '/neighbourhood?center=alpha-centauri&focus=hip-71683',
+        );
       }
     });
   });

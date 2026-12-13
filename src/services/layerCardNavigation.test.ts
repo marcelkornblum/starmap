@@ -6,6 +6,7 @@ import {
   resolveLayerKindLabel,
 } from './layerCardNavigation';
 import { SAMPLE_CORPUS } from '../../tests/fixtures/searchFixtures';
+import type { CompactSearchEntry } from '../utils/compactDataTypes';
 import type { DatasetLayerEntry, DatasetLayerManifest } from '../types/datasetLayers';
 
 describe('layerCardNavigation', () => {
@@ -154,6 +155,35 @@ describe('layerCardNavigation', () => {
         '/discover/planet/earth?center=gateway-station&focus=gateway-station&select=layer:recent-discoveries&layer=recent-discoveries:gateway-station',
       );
     });
+
+    it('resolves consolidated multi-star companion IDs via resolvedName fallback while preserving manifest itemSlug in layer param', () => {
+      const consolidatedCorpus: readonly CompactSearchEntry[] = [
+        {
+          i: 'hip-71683',
+          k: 1,
+          n: 'Alpha Centauri',
+          p: [-0.495, -0.414, -1.157],
+        },
+      ];
+      const entry: DatasetLayerEntry = {
+        targetId: 'gaia-5853498713190525696',
+        targetType: 'system',
+        systemId: 'gaia-5853498713190525696',
+        resolvedName: 'Alpha Centauri',
+        text: 'Nearest stellar system',
+      };
+      const res = resolveLayerItemTargetHref(
+        mockLayer,
+        entry,
+        consolidatedCorpus,
+        '/discover',
+      );
+      expect(res.targetView).toBe('neighbourhood');
+      expect(res.itemSlug).toBe('gaia-5853498713190525696');
+      expect(res.href).toBe(
+        '/discover?center=alpha-centauri&focus=hip-71683&select=layer:recent-discoveries&layer=recent-discoveries:gaia-5853498713190525696',
+      );
+    });
   });
 
   describe('resolveLayerItemMapHref', () => {
@@ -242,6 +272,27 @@ describe('layerCardNavigation', () => {
       const stationHref = resolveLayerItemMapHref(stationEntry, SAMPLE_CORPUS, '/discover');
       expect(stationHref).toBe('/planet/earth?center=gateway-station&focus=gateway-station');
       expectOnlyCenterAndFocus(stationHref);
+    });
+
+    it('resolves consolidated multi-star companion IDs via resolvedName fallback to canonical center and focus', () => {
+      const consolidatedCorpus: readonly CompactSearchEntry[] = [
+        {
+          i: 'hip-71683',
+          k: 1,
+          n: 'Alpha Centauri',
+          p: [-0.495, -0.414, -1.157],
+        },
+      ];
+      const entry: DatasetLayerEntry = {
+        targetId: 'gaia-5853498713190525696',
+        targetType: 'system',
+        systemId: 'gaia-5853498713190525696',
+        resolvedName: 'Alpha Centauri',
+        text: 'Nearest stellar system',
+      };
+      const href = resolveLayerItemMapHref(entry, consolidatedCorpus, '/discover');
+      expect(href).toBe('/neighbourhood?center=alpha-centauri&focus=hip-71683');
+      expectOnlyCenterAndFocus(href);
     });
   });
 

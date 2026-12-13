@@ -5,6 +5,7 @@ import {
   resolveSelectedSystemsFromUrlSelect,
 } from './searchUrlSelectionResolvers';
 import type { CompactSearchEntry } from '../../utils/compactDataTypes';
+import type { DatasetLayerManifest } from '../../types/datasetLayers';
 import { SYSTEM_TAG_BITS } from '../../utils/compactDataConstants';
 import { LAYER_MANIFESTS } from '../../../content/layers';
 import { LAYER_INDEX_ENTRIES } from '../../../tests/fixtures/layerFixtures';
@@ -48,6 +49,50 @@ describe('searchUrlSelectionResolvers', () => {
     expect(extreme.some((s) => s.id === 'sol')).toBe(true);
 
     expect(resolveSelectedSystemsFromLayer('non-existent-layer', corpus, LAYER_MANIFESTS)).toEqual([]);
+  });
+
+  it('resolves consolidated multi-star companion IDs via resolvedName fallback in resolveSelectedSystemsFromLayer', () => {
+    const consolidatedCorpus: readonly CompactSearchEntry[] = [
+      {
+        i: 'hip-71683',
+        n: 'Alpha Centauri',
+        k: 1,
+        p: [-0.495, -0.414, -1.157],
+      },
+    ];
+    const manifests: readonly DatasetLayerManifest[] = [
+      {
+        layerId: 'overlay-seti-landmarks',
+        title: 'SETI Landmarks',
+        kind: 'scientific-overlay',
+        description: 'Landmark systems',
+        version: 1,
+        entries: {
+          'alpha-centauri': {
+            targetId: 'gaia-5853498713190525696',
+            targetType: 'system',
+            systemId: 'gaia-5853498713190525696',
+            resolvedName: 'Alpha Centauri',
+            text: 'Nearest stellar system',
+            order: 1,
+          },
+        },
+      },
+    ];
+
+    const resolved = resolveSelectedSystemsFromLayer(
+      'overlay-seti-landmarks',
+      consolidatedCorpus,
+      manifests,
+    );
+    expect(resolved).toEqual([
+      {
+        id: 'hip-71683',
+        name: 'Alpha Centauri',
+        position: [-0.495, -0.414, -1.157],
+        classification: 'stellar-system',
+      },
+    ]);
   });
 
   it('resolves selected systems from compound url select parameters', () => {

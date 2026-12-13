@@ -119,6 +119,7 @@ const SYSTEM_SCOPED_TARGET_TYPES: ReadonlySet<string> = new Set(['planet', 'star
 
 interface LayerItemTargetContext {
   readonly itemSlug: string;
+  readonly focusSlug: string;
   readonly centerSlug: string;
   readonly targetView: OrbitTargetView;
   readonly discoverPathname: string;
@@ -133,13 +134,18 @@ function resolveLayerItemTargetContext(
   const cleanId = stripLayerTargetPrefix(entry.targetId);
   const itemSlug = toUrlSlug(cleanId);
 
-  let systemName: string | undefined;
-  if (entry.systemId && corpus) {
-    const sysEntry = findFocusedEntryInCorpus(entry.systemId, corpus);
-    if (sysEntry) {
-      systemName = resolveResultDisplayTitle(sysEntry);
-    }
-  }
+  const resolvedSystemEntry = corpus
+    ? (entry.systemId
+        ? findFocusedEntryInCorpus(entry.systemId, corpus)
+        : undefined) ??
+      (entry.resolvedName
+        ? findFocusedEntryInCorpus(entry.resolvedName, corpus)
+        : undefined)
+    : undefined;
+
+  const systemName = resolvedSystemEntry
+    ? resolveResultDisplayTitle(resolvedSystemEntry)
+    : undefined;
 
   const sysSlug = toUrlSlug(systemName || entry.systemId || cleanId);
 
@@ -161,6 +167,7 @@ function resolveLayerItemTargetContext(
     const encodedParent = encodeURIComponent(parentPlanetSlug);
     return {
       itemSlug,
+      focusSlug: itemSlug,
       centerSlug: itemSlug,
       targetView: 'planet',
       discoverPathname: `/discover/planet/${encodedParent}`,
@@ -172,6 +179,7 @@ function resolveLayerItemTargetContext(
     const encodedSys = encodeURIComponent(sysSlug);
     return {
       itemSlug,
+      focusSlug: itemSlug,
       centerSlug: itemSlug,
       targetView: 'system',
       discoverPathname: `/discover/system/${encodedSys}`,
@@ -179,8 +187,19 @@ function resolveLayerItemTargetContext(
     };
   }
 
+  const isSystemTarget =
+    entry.targetType === 'system' || entry.targetId === entry.systemId;
+  const focusSlug =
+    corpus &&
+    resolvedSystemEntry &&
+    isSystemTarget &&
+    !findFocusedEntryInCorpus(cleanId, corpus)
+      ? toUrlSlug(resolvedSystemEntry.i)
+      : itemSlug;
+
   return {
     itemSlug,
+    focusSlug,
     centerSlug: sysSlug,
     targetView: 'neighbourhood',
     discoverPathname: '/discover',
@@ -198,12 +217,12 @@ export function resolveLayerItemTargetHref(
   currentPathname?: string,
 ): LayerItemTargetResult {
   const layerSlug = toCanonicalLayerSlug(layer.layerId);
-  const { itemSlug, centerSlug, targetView, discoverPathname } =
+  const { itemSlug, focusSlug, centerSlug, targetView, discoverPathname } =
     resolveLayerItemTargetContext(entry, corpus, currentPathname);
 
   const params = new URLSearchParams();
   params.set('center', centerSlug);
-  params.set('focus', itemSlug);
+  params.set('focus', focusSlug);
   params.set('select', `layer:${layerSlug}`);
   params.set('layer', `${layerSlug}:${itemSlug}`);
 
@@ -226,7 +245,7 @@ export function resolveLayerItemMapHref(
   corpus?: readonly CompactSearchEntry[],
   currentPathname?: string,
 ): string {
-  const { itemSlug, centerSlug, mapPathname } = resolveLayerItemTargetContext(
+  const { focusSlug, centerSlug, mapPathname } = resolveLayerItemTargetContext(
     entry,
     corpus,
     currentPathname,
@@ -234,7 +253,7 @@ export function resolveLayerItemMapHref(
 
   const params = new URLSearchParams();
   params.set('center', centerSlug);
-  params.set('focus', itemSlug);
+  params.set('focus', focusSlug);
 
   const qs = serializeStarmapSearchParams(params);
   return `${mapPathname}?${qs}`;

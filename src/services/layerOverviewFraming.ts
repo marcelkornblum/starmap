@@ -52,9 +52,13 @@ export function buildLayerOverviewFramingItems(
     const itemSlug = toUrlSlug(cleanId);
     const systemSlug = entry.systemId ? toUrlSlug(entry.systemId) : '';
 
-    const systemEntry = entry.systemId
-      ? findFocusedEntryInCorpus(entry.systemId, corpus)
-      : undefined;
+    const systemEntry =
+      (entry.systemId
+        ? findFocusedEntryInCorpus(entry.systemId, corpus)
+        : undefined) ??
+      (entry.resolvedName
+        ? findFocusedEntryInCorpus(entry.resolvedName, corpus)
+        : undefined);
 
     const directEntry =
       findFocusedEntryInCorpus(entry.targetId, corpus) ??
