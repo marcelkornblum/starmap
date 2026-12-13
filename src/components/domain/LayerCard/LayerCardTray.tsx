@@ -25,7 +25,7 @@ export const LayerCardTray = ({
     data-testid="layer-card-tray"
     data-tray-open={isTrayOpen ? 'true' : 'false'}
     aria-hidden={!isTrayOpen}
-    inert={!isTrayOpen || undefined}
+    inert={!isTrayOpen}
     className={styles.trayRegion}
   >
     <div className={styles.trayInner}>
