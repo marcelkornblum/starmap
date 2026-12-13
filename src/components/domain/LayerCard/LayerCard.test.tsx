@@ -112,13 +112,13 @@ describe('<LayerCard />', () => {
     expect(screen.queryByTestId('layer-card-count')).toBeNull();
     expect(screen.queryByTestId('layer-card-confidence')).toBeNull();
     expect(screen.queryByTestId('layer-card-close')).toBeNull();
+    expect(screen.queryByTestId('layer-card-step')).toBeNull();
+    expect(screen.queryByText('Overview')).toBeNull();
 
     const backLink = screen.getByTestId('layer-card-back-tours');
     expect(backLink).toHaveTextContent('All Tours');
     expect(backLink).toHaveAttribute('href', '/discover');
     expect(backLink.querySelector('[data-size="sm"] svg')).not.toBeNull();
-
-    expect(screen.getByText('Overview')).toBeInTheDocument();
 
     const sourceButton = screen.getByTestId('layer-card-source');
     expect(sourceButton).toHaveTextContent('Source');
@@ -129,11 +129,22 @@ describe('<LayerCard />', () => {
     expect(sourceButton).toHaveAttribute('data-size', 'sm');
     expect(sourceButton.querySelector('[data-size="sm"] svg')).not.toBeNull();
 
-    expect(screen.getByTestId('layer-card-title')).toHaveTextContent('Hard Sci-Fi Canon');
-    expect(screen.getByTestId('layer-card-subtitle')).toHaveTextContent(
-      'Hard science fiction celestial references',
-    );
-    expect(screen.getByTestId('layer-card-description')).toHaveTextContent(
+    const title = screen.getByTestId('layer-card-title');
+    const subtitle = screen.getByTestId('layer-card-subtitle');
+    expect(title).toHaveTextContent('Hard Sci-Fi Canon');
+    expect(subtitle).toHaveTextContent('Hard science fiction celestial references');
+
+    const header = title.closest('header');
+    expect(header).not.toBeNull();
+    expect(header).toContainElement(backLink);
+    expect(header).toContainElement(sourceButton);
+    expect(header).toContainElement(title);
+    expect(header).toContainElement(subtitle);
+
+    const proseViewport = screen.getByTestId('layer-card-prose-viewport');
+    const description = screen.getByTestId('layer-card-description');
+    expect(proseViewport).toContainElement(description);
+    expect(description).toHaveTextContent(
       'A curated overlay of worlds and systems from hard science fiction works.',
     );
 
@@ -160,7 +171,7 @@ describe('<LayerCard />', () => {
     expect(handle).toHaveAttribute('tabindex', '0');
     expect(handle).toHaveAttribute('aria-expanded', 'false');
     expect(handle).toHaveAttribute('aria-controls', tray.id);
-    expect(handle).toHaveAttribute('aria-label', 'Show tour actions');
+    expect(handle).toHaveAttribute('aria-label', 'Expand tour panel');
     expect(tray).toHaveAttribute('aria-hidden', 'true');
     expect(tray).toHaveAttribute('inert');
 
@@ -189,7 +200,7 @@ describe('<LayerCard />', () => {
     expect(screen.getByTestId('layer-card-tray-all-tours')).toBeInTheDocument();
   });
 
-  it('renders item mode without metadata clutter, with tour breadcrumb header, step counter, and tray inspect map action', () => {
+  it('renders item mode without metadata clutter, with unified tour breadcrumb header and tray inspect map action', () => {
     render(<LayerCard card={mockItemCard} />);
 
     const card = screen.getByTestId('layer-card');
@@ -200,6 +211,7 @@ describe('<LayerCard />', () => {
     expect(screen.queryByTestId('layer-card-count')).toBeNull();
     expect(screen.queryByTestId('layer-card-confidence')).toBeNull();
     expect(screen.queryByTestId('layer-card-close')).toBeNull();
+    expect(screen.queryByTestId('layer-card-step')).toBeNull();
 
     const tourNav = screen.getByRole('navigation', { name: 'Tour navigation' });
     const backLink = screen.getByTestId('layer-card-back-tours');
@@ -211,12 +223,22 @@ describe('<LayerCard />', () => {
     expect(overviewLink).toHaveTextContent('Hard Sci-Fi Canon');
     expect(overviewLink).toHaveAttribute('href', mockItemCard.overviewHref);
 
-    expect(screen.getByTestId('layer-card-step')).toHaveTextContent('1 of 12');
-    expect(screen.getByTestId('layer-card-title')).toHaveTextContent('Tau Ceti');
-    expect(screen.getByTestId('layer-card-subtitle')).toHaveTextContent(
-      'Project Hail Mary (Andy Weir)',
-    );
-    expect(screen.getByTestId('layer-card-text')).toHaveTextContent(
+    const title = screen.getByTestId('layer-card-title');
+    const subtitle = screen.getByTestId('layer-card-subtitle');
+    expect(title).toHaveTextContent('Tau Ceti');
+    expect(subtitle).toHaveTextContent('Project Hail Mary (Andy Weir)');
+
+    const header = title.closest('header');
+    expect(header).not.toBeNull();
+    expect(header).toContainElement(backLink);
+    expect(header).toContainElement(overviewLink);
+    expect(header).toContainElement(title);
+    expect(header).toContainElement(subtitle);
+
+    const proseViewport = screen.getByTestId('layer-card-prose-viewport');
+    const prose = screen.getByTestId('layer-card-text');
+    expect(proseViewport).toContainElement(prose);
+    expect(prose).toHaveTextContent(
       'Destination star system of the Hail Mary mission to synthesize Taumoeba.',
     );
 
@@ -265,19 +287,20 @@ describe('<LayerCard />', () => {
 
     expect(card).toHaveAttribute('data-tray-open', 'false');
     expect(handle).toHaveAttribute('aria-expanded', 'false');
-    expect(handle).toHaveAttribute('aria-label', 'Show tour actions');
+    expect(handle).toHaveAttribute('aria-label', 'Expand tour panel');
     expect(tray).toHaveAttribute('aria-hidden', 'true');
     expect(tray).toHaveAttribute('inert');
 
     fireEvent.click(handle);
     expect(card).toHaveAttribute('data-tray-open', 'true');
     expect(handle).toHaveAttribute('aria-expanded', 'true');
-    expect(handle).toHaveAttribute('aria-label', 'Hide tour actions');
+    expect(handle).toHaveAttribute('aria-label', 'Collapse tour panel');
     expect(tray).toHaveAttribute('aria-hidden', 'false');
     expect(tray).not.toHaveAttribute('inert');
 
     fireEvent.click(handle);
     expect(card).toHaveAttribute('data-tray-open', 'false');
+    expect(handle).toHaveAttribute('aria-label', 'Expand tour panel');
 
     fireEvent.keyDown(handle, { key: 'Enter' });
     expect(card).toHaveAttribute('data-tray-open', 'true');
@@ -303,7 +326,8 @@ describe('<LayerCard />', () => {
 
     const card = screen.getByTestId('layer-card');
     const handle = screen.getByTestId('layer-card-tray-handle');
-    const prose = screen.getByTestId('layer-card-text');
+    const title = screen.getByTestId('layer-card-title');
+    const proseViewport = screen.getByTestId('layer-card-prose-viewport');
     const prevLink = screen.getByTestId('layer-card-prev');
 
     fireEvent.pointerDown(handle, { pointerId: 1, clientX: 100, clientY: 300, button: 0 });
@@ -320,18 +344,30 @@ describe('<LayerCard />', () => {
     fireEvent.pointerMove(window, { pointerId: 3, clientX: 104, clientY: 270 });
     fireEvent.pointerUp(window, { pointerId: 3, clientX: 104, clientY: 270 });
     expect(card).toHaveAttribute('data-tray-open', 'true');
+    expect(handle).toHaveAttribute('aria-label', 'Collapse tour panel');
 
     fireEvent.click(handle);
     expect(card).toHaveAttribute('data-tray-open', 'true');
 
-    fireEvent.pointerDown(prose, { pointerId: 4, clientX: 100, clientY: 300, button: 0 });
+    fireEvent.pointerDown(proseViewport, { pointerId: 4, clientX: 100, clientY: 300, button: 0 });
     fireEvent.pointerMove(window, { pointerId: 4, clientX: 100, clientY: 326 });
     fireEvent.pointerUp(window, { pointerId: 4, clientX: 100, clientY: 326 });
     expect(card).toHaveAttribute('data-tray-open', 'false');
+    expect(handle).toHaveAttribute('aria-label', 'Expand tour panel');
 
-    fireEvent.pointerDown(prevLink, { pointerId: 5, clientX: 50, clientY: 300, button: 0 });
-    fireEvent.pointerMove(window, { pointerId: 5, clientX: 50, clientY: 250 });
-    fireEvent.pointerUp(window, { pointerId: 5, clientX: 50, clientY: 250 });
+    fireEvent.pointerDown(title, { pointerId: 5, clientX: 100, clientY: 300, button: 0 });
+    fireEvent.pointerMove(window, { pointerId: 5, clientX: 100, clientY: 270 });
+    fireEvent.pointerUp(window, { pointerId: 5, clientX: 100, clientY: 270 });
+    expect(card).toHaveAttribute('data-tray-open', 'true');
+
+    fireEvent.pointerDown(proseViewport, { pointerId: 6, clientX: 100, clientY: 300, button: 0 });
+    fireEvent.pointerMove(window, { pointerId: 6, clientX: 100, clientY: 330 });
+    fireEvent.pointerUp(window, { pointerId: 6, clientX: 100, clientY: 330 });
+    expect(card).toHaveAttribute('data-tray-open', 'false');
+
+    fireEvent.pointerDown(prevLink, { pointerId: 7, clientX: 50, clientY: 300, button: 0 });
+    fireEvent.pointerMove(window, { pointerId: 7, clientX: 50, clientY: 250 });
+    fireEvent.pointerUp(window, { pointerId: 7, clientX: 50, clientY: 250 });
     expect(card).toHaveAttribute('data-tray-open', 'false');
   });
 

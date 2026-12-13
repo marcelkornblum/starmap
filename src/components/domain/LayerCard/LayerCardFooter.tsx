@@ -3,7 +3,7 @@ import { useSpaLinkClick } from '../../../hooks/spaNavigation';
 import type { LayerCardStepLink } from '../../../services/layerCardNavigation';
 import { resolveAppHref } from '../../../utils/url';
 import { Cluster } from '../../interface';
-import styles from './LayerCard.module.css';
+import styles from './LayerCardFooter.module.css';
 
 export interface LayerCardFooterProps {
   readonly steps: readonly LayerCardStepLink[];

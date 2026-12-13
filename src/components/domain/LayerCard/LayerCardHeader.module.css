@@ -1,8 +1,11 @@
 @layer blocks {
   .header {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-fib-1);
     min-inline-size: 0;
     border-block-end: var(--rule-hairline);
-    padding: var(--space-fib-2) var(--space-fib-4) var(--space-fib-2) var(--space-fib-3);
+    padding: var(--space-fib-2) var(--space-fib-4) var(--space-fib-3) var(--space-fib-3);
   }
 
   .headerRow {
@@ -11,13 +14,6 @@
     justify-content: space-between;
     gap: var(--space-fib-2);
     min-inline-size: 0;
-  }
-
-  .headerActions {
-    flex: 0 0 auto;
-    display: flex;
-    align-items: center;
-    gap: var(--space-fib-2);
   }
 
   .breadcrumbNav {
@@ -34,23 +30,6 @@
     flex: 0 0 auto;
   }
 
-  .contextLabel {
-    font-family: var(--font-interface);
-    font-size: var(--type-scale-neg-1);
-    font-weight: var(--font-weight-medium);
-    color: var(--content-muted);
-    white-space: nowrap;
-  }
-
-  .step {
-    font-family: var(--font-data);
-    font-variant-numeric: tabular-nums;
-    font-size: var(--type-scale-neg-1);
-    color: var(--content-muted);
-    white-space: nowrap;
-    flex: 0 0 auto;
-  }
-
   .backLink,
   .breadcrumbRootLink,
   .overviewLink {
@@ -61,18 +40,14 @@
     padding-block: var(--space-fib-1);
     padding-inline: var(--space-fib-2);
     border-radius: var(--radius-control);
-    color: var(--content-prominent);
+    color: var(--content-muted);
     text-decoration: none;
     font-family: var(--font-interface);
     font-size: var(--type-scale-neg-1);
-    font-weight: var(--font-weight-medium);
+    font-weight: var(--font-weight-regular);
     line-height: var(--leading-control);
     transition: background var(--motion-duration-feedback) var(--motion-ease-default),
       color var(--motion-duration-feedback) var(--motion-ease-default);
-  }
-
-  .breadcrumbRootLink {
-    color: var(--content-muted);
   }
 
   .backLink:hover,
@@ -105,6 +80,24 @@
   .desktopOnlyAction {
     display: inline-flex;
     align-items: center;
+    flex: 0 0 auto;
+  }
+
+  .titleRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-fib-1) var(--space-fib-3);
+    min-inline-size: 0;
+    padding-inline: var(--space-fib-2) 0;
+  }
+
+  .subtitle {
+    margin: 0;
+    font-family: var(--font-interface);
+    font-size: var(--type-scale-neg-1);
+    line-height: var(--leading-heading);
+    color: var(--content-muted);
   }
 }
 
@@ -114,15 +107,18 @@
       display: none;
     }
 
+    .backLink,
+    .breadcrumbRootLink,
     .overviewLink {
       padding-block: var(--space-fib-2);
-      padding-inline: var(--space-fib-3);
+      padding-inline: var(--space-fib-2);
     }
   }
 
   @media (max-width: 767px) {
     .header {
-      padding: 0 0 var(--space-fib-1);
+      gap: 0;
+      padding: 0 0 var(--space-fib-2);
     }
 
     .backLink {
@@ -141,6 +137,10 @@
       flex: 1 1 auto;
       min-block-size: var(--size-touch-target-min);
       padding-inline: 0 var(--space-fib-3);
+    }
+
+    .titleRow {
+      padding-inline: 0;
     }
   }
 }

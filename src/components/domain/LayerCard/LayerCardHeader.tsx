@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { useSpaLinkClick } from '../../../hooks/spaNavigation';
 import type { ActiveLayerCardModel } from '../../../services/layerCardNavigation';
 import { resolveAppHref } from '../../../utils/url';
-import { Button, Icon } from '../../interface';
+import { Button, CelestialTitle, Heading, Icon } from '../../interface';
 import styles from './LayerCardHeader.module.css';
 
 export interface LayerCardHeaderProps {
@@ -27,30 +27,30 @@ export const ExternalLinkIcon = (): ReactNode => (
 );
 
 /**
- * Zone 1 top navigation header strip for `<LayerCard />`.
- * Renders an All Tours back link and Overview/Source actions in overview mode,
- * or a tour breadcrumb trail and step counter in item mode.
+ * Zone 1 unified top header for `<LayerCard />`.
+ * Renders the de-emphasised parent/back eyebrow navigation (with desktop-only Source link
+ * in overview mode) above the focal title and optional subtitle.
  */
 export const LayerCardHeader = ({ card }: LayerCardHeaderProps): ReactNode => {
   const handleSpaLinkClick = useSpaLinkClick();
+  const isOverview = card.mode === 'overview';
 
-  if (card.mode === 'overview') {
-    return (
-      <header className={styles.header}>
-        <div className={styles.headerRow}>
-          <a
-            href={resolveAppHref(card.closeHref)}
-            onClick={(e) => {
-              handleSpaLinkClick(e, card.closeHref);
-            }}
-            data-testid="layer-card-back-tours"
-            className={styles.backLink}
-          >
-            <Icon direction="left" size="sm" />
-            <span>All Tours</span>
-          </a>
-          <div className={styles.headerActions}>
-            <span className={styles.contextLabel}>Overview</span>
+  return (
+    <header className={styles.header}>
+      <div className={styles.headerRow}>
+        {isOverview ? (
+          <>
+            <a
+              href={resolveAppHref(card.closeHref)}
+              onClick={(e) => {
+                handleSpaLinkClick(e, card.closeHref);
+              }}
+              data-testid="layer-card-back-tours"
+              className={styles.backLink}
+            >
+              <Icon direction="left" size="sm" />
+              <span>All Tours</span>
+            </a>
             {card.source?.url ? (
               <span className={styles.desktopOnlyAction}>
                 <Button
@@ -66,46 +66,57 @@ export const LayerCardHeader = ({ card }: LayerCardHeaderProps): ReactNode => {
                 </Button>
               </span>
             ) : null}
-          </div>
-        </div>
-      </header>
-    );
-  }
-
-  return (
-    <header className={styles.header}>
-      <div className={styles.headerRow}>
-        <nav aria-label="Tour navigation" className={styles.breadcrumbNav}>
-          <a
-            href={resolveAppHref(card.closeHref)}
-            onClick={(e) => {
-              handleSpaLinkClick(e, card.closeHref);
-            }}
-            data-testid="layer-card-back-tours"
-            className={styles.breadcrumbRootLink}
-          >
-            All Tours
-          </a>
-          <span className={styles.breadcrumbDivider} aria-hidden="true">
-            /
-          </span>
-          <a
-            href={resolveAppHref(card.overviewHref)}
-            onClick={(e) => {
-              handleSpaLinkClick(e, card.overviewHref);
-            }}
-            data-testid="layer-card-overview-link"
-            className={styles.overviewLink}
-          >
-            <span className={styles.mobileBackChevron}>
-              <Icon direction="left" size="sm" />
+          </>
+        ) : (
+          <nav aria-label="Tour navigation" className={styles.breadcrumbNav}>
+            <a
+              href={resolveAppHref(card.closeHref)}
+              onClick={(e) => {
+                handleSpaLinkClick(e, card.closeHref);
+              }}
+              data-testid="layer-card-back-tours"
+              className={styles.breadcrumbRootLink}
+            >
+              All Tours
+            </a>
+            <span className={styles.breadcrumbDivider} aria-hidden="true">
+              /
             </span>
-            <span className={styles.overviewLinkText}>{card.layerTitle}</span>
-          </a>
-        </nav>
-        <span data-testid="layer-card-step" className={styles.step}>
-          {card.stepIndex} of {card.totalItems}
-        </span>
+            <a
+              href={resolveAppHref(card.overviewHref)}
+              onClick={(e) => {
+                handleSpaLinkClick(e, card.overviewHref);
+              }}
+              data-testid="layer-card-overview-link"
+              className={styles.overviewLink}
+            >
+              <span className={styles.mobileBackChevron}>
+                <Icon direction="left" size="sm" />
+              </span>
+              <span className={styles.overviewLinkText}>{card.layerTitle}</span>
+            </a>
+          </nav>
+        )}
+      </div>
+
+      <div className={styles.titleRow}>
+        <Heading as="h3" size="lead" data-testid="layer-card-title">
+          {isOverview ? (
+            card.title
+          ) : (
+            <CelestialTitle
+              type="stellar-system"
+              title={card.itemTitle}
+              size="sm"
+              showTooltip={false}
+            />
+          )}
+        </Heading>
+        {card.subtitle ? (
+          <p data-testid="layer-card-subtitle" className={styles.subtitle}>
+            {card.subtitle}
+          </p>
+        ) : null}
       </div>
     </header>
   );

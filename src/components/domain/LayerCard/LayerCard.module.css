@@ -6,7 +6,6 @@
     --layer-card-border-color: var(--surface-panel-border-color);
     --layer-card-shadow: var(--surface-panel-shadow);
     --layer-card-top-radius: var(--radius-none);
-    --layer-card-step-bg: var(--ui-control-subtle);
 
     display: grid;
     grid-template-columns: minmax(var(--size-measure-xs), auto) minmax(0, 1fr) minmax(var(--size-measure-xs), auto);
@@ -20,12 +19,8 @@
     backdrop-filter: var(--surface-panel-backdrop-filter);
     border-block-start: var(--layer-card-border-width) var(--layer-card-border-style) var(--layer-card-border-color);
     box-shadow: var(--layer-card-shadow);
-    border-start-start-radius: var(--layer-card-top-radius);
-    border-start-end-radius: var(--layer-card-top-radius);
-    border-end-start-radius: var(--radius-none);
-    border-end-end-radius: var(--radius-none);
+    border-radius: var(--layer-card-top-radius) var(--layer-card-top-radius) var(--radius-none) var(--radius-none);
     color: var(--content-prominent);
-    margin: 0;
   }
 
   .trayHandleBar {
@@ -63,18 +58,19 @@
     border-radius: var(--radius-control);
   }
 
-  .prevRegion {
-    grid-area: prev;
+  .prevRegion,
+  .nextRegion {
     display: flex;
     align-items: stretch;
     min-inline-size: 0;
   }
 
+  .prevRegion {
+    grid-area: prev;
+  }
+
   .nextRegion {
     grid-area: next;
-    display: flex;
-    align-items: stretch;
-    min-inline-size: 0;
   }
 
   .paddleCopy,
@@ -109,7 +105,6 @@
     grid-area: body;
     display: grid;
     min-inline-size: 0;
-    padding: 0;
   }
 
   .bodyInner {
@@ -119,7 +114,6 @@
     min-inline-size: 0;
     display: flex;
     flex-direction: column;
-    gap: 0;
   }
 
   .subjectSection {
@@ -130,20 +124,8 @@
     padding: var(--space-fib-3) var(--space-fib-4);
   }
 
-  .titleRow {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-fib-1) var(--space-fib-3);
+  .proseViewport {
     min-inline-size: 0;
-  }
-
-  .subtitle {
-    margin: 0;
-    font-family: var(--font-interface);
-    font-size: var(--type-scale-neg-1);
-    line-height: var(--leading-heading);
-    color: var(--content-muted);
   }
 
   .proseSlot {
@@ -153,52 +135,6 @@
     line-height: var(--leading-body);
     color: var(--content-default);
   }
-
-  .stepsNav {
-    inline-size: 100%;
-    margin: 0;
-  }
-
-  .stepsNav > ol {
-    flex-wrap: nowrap;
-    inline-size: 100%;
-  }
-
-  .stepItem {
-    flex: 1 1 0;
-    min-inline-size: var(--space-fib-2);
-    display: flex;
-    list-style: none;
-    margin: 0;
-  }
-
-  .stepSegment {
-    display: flex;
-    align-items: center;
-    inline-size: 100%;
-    block-size: var(--space-fib-4);
-    outline: none;
-    border-radius: var(--radius-badge);
-  }
-
-  .stepSegment::after {
-    content: '';
-    display: block;
-    inline-size: 100%;
-    block-size: var(--stroke-width-3);
-    border-radius: var(--radius-full);
-    background: var(--layer-card-step-bg);
-    transition: background var(--motion-duration-feedback) var(--motion-ease-default);
-  }
-
-  .stepSegment:hover {
-    --layer-card-step-bg: var(--content-muted);
-  }
-
-  .stepSegment:focus-visible {
-    outline: var(--state-focus-ring-width) var(--state-focus-ring-style) var(--state-focus-ring-color);
-    outline-offset: var(--state-focus-ring-offset);
-  }
 }
 
 @layer exceptions {
@@ -206,13 +142,13 @@
     --layer-card-border-color: var(--status-info-border);
   }
 
-  .stepSegment[data-active='true'] {
-    --layer-card-step-bg: var(--state-focus);
-  }
-
   @media (min-width: 768px) {
     .trayHandleBar {
       display: none;
+    }
+
+    .proseViewport {
+      min-block-size: var(--space-fib-6);
     }
 
     .prevRegion {
@@ -261,15 +197,34 @@
     }
 
     .subjectSection {
-      padding: var(--space-fib-2) 0 var(--space-fib-2);
+      padding: var(--space-fib-2) 0;
+    }
+
+    .proseViewport {
+      min-block-size: var(--space-fib-8);
+      max-block-size: var(--space-fib-8);
+      overflow: hidden;
+      mask-image: linear-gradient(to bottom, currentColor 78%, transparent 100%);
+      -webkit-mask-image: linear-gradient(to bottom, currentColor 78%, transparent 100%);
+      transition: max-block-size var(--motion-duration-interactive) var(--motion-ease-default);
+    }
+
+    .root[data-tray-open='true'] .proseViewport {
+      max-block-size: var(--space-fib-11);
+      mask-image: none;
+      -webkit-mask-image: none;
+    }
+
+    .prevRegion > a,
+    .nextRegion > a {
+      --button-min-height: var(--space-fib-7);
+      --button-padding-block: var(--space-fib-2);
+      --button-radius: var(--radius-container);
     }
 
     .prevRegion > a {
-      --button-min-height: var(--space-fib-7);
       --button-min-width: var(--space-fib-7);
       --button-padding-inline: var(--space-fib-2);
-      --button-padding-block: var(--space-fib-2);
-      --button-radius: var(--radius-container);
 
       inline-size: var(--space-fib-7);
       block-size: var(--space-fib-7);
@@ -281,10 +236,7 @@
     }
 
     .nextRegion > a {
-      --button-min-height: var(--space-fib-7);
       --button-padding-inline: var(--space-fib-4);
-      --button-padding-block: var(--space-fib-2);
-      --button-radius: var(--radius-container);
 
       inline-size: 100%;
       min-block-size: var(--space-fib-7);
@@ -294,6 +246,12 @@
     .nextCopy {
       align-items: flex-start;
       text-align: start;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .proseViewport {
+      transition: none;
     }
   }
 }

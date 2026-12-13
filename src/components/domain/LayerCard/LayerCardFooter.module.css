@@ -1,0 +1,60 @@
+@layer blocks {
+  .stepsNav {
+    --layer-card-step-bg: var(--ui-control-subtle);
+
+    inline-size: 100%;
+  }
+
+  .stepsNav > ol {
+    flex-wrap: nowrap;
+    inline-size: 100%;
+  }
+
+  .stepItem {
+    flex: 1 1 0;
+    min-inline-size: var(--space-fib-2);
+    display: flex;
+    list-style: none;
+    margin: 0;
+  }
+
+  .stepSegment {
+    display: flex;
+    align-items: center;
+    inline-size: 100%;
+    block-size: var(--space-fib-4);
+    outline: none;
+    border-radius: var(--radius-badge);
+  }
+
+  .stepSegment::after {
+    content: '';
+    display: block;
+    inline-size: 100%;
+    block-size: var(--stroke-width-3);
+    border-radius: var(--radius-full);
+    background: var(--layer-card-step-bg);
+    transition: background var(--motion-duration-feedback) var(--motion-ease-default);
+  }
+
+  .stepSegment:hover {
+    --layer-card-step-bg: var(--content-muted);
+  }
+
+  .stepSegment:focus-visible {
+    outline: var(--state-focus-ring-width) var(--state-focus-ring-style) var(--state-focus-ring-color);
+    outline-offset: var(--state-focus-ring-offset);
+  }
+}
+
+@layer exceptions {
+  .stepSegment[data-active='true'] {
+    --layer-card-step-bg: var(--state-focus);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .stepSegment::after {
+      transition: none;
+    }
+  }
+}

@@ -1,6 +1,6 @@
 import React, { type ReactNode } from 'react';
 import type { ActiveLayerCardModel } from '../../../services/layerCardNavigation';
-import { Button, CelestialTitle, Heading, Icon } from '../../interface';
+import { Button, Icon } from '../../interface';
 import { LayerCardFooter } from './LayerCardFooter';
 import { LayerCardHeader } from './LayerCardHeader';
 import { LayerCardTray } from './LayerCardTray';
@@ -55,7 +55,7 @@ const LayerCardSurface = ({ card }: LayerCardSurfaceProps): ReactNode => {
         tabIndex={0}
         aria-expanded={isTrayOpen}
         aria-controls={trayId}
-        aria-label={isTrayOpen ? 'Hide tour actions' : 'Show tour actions'}
+        aria-label={isTrayOpen ? 'Collapse tour panel' : 'Expand tour panel'}
         className={styles.trayHandleBar}
         onClick={handleHandleClick}
         onKeyDown={handleHandleKeyDown}
@@ -85,31 +85,17 @@ const LayerCardSurface = ({ card }: LayerCardSurfaceProps): ReactNode => {
         <div className={styles.bodyInner}>
           <LayerCardHeader card={card} />
           <div className={styles.subjectSection}>
-            <div className={styles.titleRow}>
-              <Heading as="h3" size="lead" data-testid="layer-card-title">
-                {isOverview ? (
-                  card.title
-                ) : (
-                  <CelestialTitle
-                    type="stellar-system"
-                    title={card.itemTitle}
-                    size="sm"
-                    showTooltip={false}
-                  />
-                )}
-              </Heading>
-              {card.subtitle ? (
-                <p data-testid="layer-card-subtitle" className={styles.subtitle}>
-                  {card.subtitle}
-                </p>
-              ) : null}
-            </div>
-            <p
-              data-testid={isOverview ? 'layer-card-description' : 'layer-card-text'}
-              className={styles.proseSlot}
+            <div
+              className={styles.proseViewport}
+              data-testid="layer-card-prose-viewport"
             >
-              {isOverview ? card.description : card.text}
-            </p>
+              <p
+                data-testid={isOverview ? 'layer-card-description' : 'layer-card-text'}
+                className={styles.proseSlot}
+              >
+                {isOverview ? card.description : card.text}
+              </p>
+            </div>
             <LayerCardFooter steps={card.steps} />
           </div>
         </div>
