@@ -199,7 +199,7 @@ export function useNeighbourhoodViewModel({
   const {
     focusedEntity, urlSelectedEntities, selectedEntities, canvasEntities, targetSystemId,
   } = useNeighbourhoodFocusAndSelection({
-    urlFocusSlug: optimisticFocusSlug, storeFocusedEntity, apertureCorpus, activeCorpus, storeSelected, layerIndex, loadedLayers, selectQuery,
+    urlFocusSlug: optimisticFocusSlug, storeFocusedEntity, apertureCorpus, storeSelected, layerIndex, loadedLayers, selectQuery,
   });
 
   const isSearchSelectionSentinel =

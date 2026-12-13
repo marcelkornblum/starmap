@@ -13,6 +13,7 @@ import { createSpatialEntityStore } from '../components/canvas/entity/SpatialEnt
 import { SpatialEntityStoreContext } from '../components/canvas/entity/SpatialEntityContext';
 import { useCameraStore } from '../stores/useCameraStore';
 import { useUIStore } from '../stores/useUIStore';
+import { useActiveStarsStore } from '../stores/useActiveStarsStore';
 import type { StarmapSearchParams } from '../hooks/useSpaLocation';
 import {
   clearSearchRepositoryCache,
@@ -571,6 +572,167 @@ describe('useNeighbourhoodViewModel', () => {
         new Set(['gaia-2452378776434477184', 'gaia-3195919528989223040']),
       );
     } finally {
+      resetLayerRuntime();
+    }
+  });
+
+  it('retains all 5 habitable-worlds layer entities in canvasEntities and registers them when outerStore initially has only 1 registered star', async () => {
+    useCameraStore.getState().reset();
+    useUIStore.getState().resetUI();
+    await seedLayerRuntime({ manifestIds: ['overlay-habitable-worlds'] });
+    const store = createSpatialEntityStore();
+    store.getState().registerEntity({
+      id: 'gaia-2452378776434477184',
+      name: 'Tau Ceti',
+      classification: 'star',
+      position: [3.15, 1.54, -1.0],
+      spectralType: 'G8V',
+    });
+    store.getState().setSelectedIds([
+      'gaia-2452378776434477184',
+      'gaia-5164707970261890560',
+      'gaia-6427464123776727168',
+      'gaia-4847957293278177024',
+      'gaia-3195919528989223040',
+    ]);
+    const corpus = [
+      { i: 'gaia-2452378776434477184', k: 1, n: 'Tau Ceti', p: [3.15, 1.54, -1.0] as [number, number, number] },
+      { i: 'gaia-5164707970261890560', k: 1, n: 'Epsilon Eridani', p: [1.9, -2.5, -0.7] as [number, number, number] },
+      { i: 'gaia-6427464123776727168', k: 1, n: 'Delta Pavonis', p: [2.1, -3.5, -4.4] as [number, number, number] },
+      { i: 'gaia-4847957293278177024', k: 1, n: '82 G. Eridani', p: [1.2, -4.8, -3.5] as [number, number, number] },
+      { i: 'gaia-3195919528989223040', k: 1, n: '40 Eridani', p: [3.85, -2.1, -2.5] as [number, number, number] },
+    ];
+    try {
+      let hookResult!: ReturnType<typeof renderHook<ReturnType<typeof useNeighbourhoodViewModel>, unknown>>;
+      await act(async () => {
+        hookResult = renderHook(
+          () =>
+            useNeighbourhoodViewModel({
+              initialCorpus: corpus,
+              locationPathname: '/discover',
+              locationSearch: '?select=layer:habitable-worlds&layer=habitable-worlds',
+            }),
+          { wrapper: createWrapper(store) },
+        );
+      });
+
+      expect(hookResult.result.current.canvasEntities.map((e) => e.id)).toEqual([
+        'gaia-2452378776434477184',
+        'gaia-5164707970261890560',
+        'gaia-6427464123776727168',
+        'gaia-4847957293278177024',
+        'gaia-3195919528989223040',
+      ]);
+      expect(Object.keys(store.getState().entities)).toHaveLength(5);
+    } finally {
+      resetLayerRuntime();
+    }
+  });
+
+  it('resolves urlSelectedEntities from apertureCorpus including streamed activeStars when activeCorpus is empty', async () => {
+    useCameraStore.getState().reset();
+    useUIStore.getState().resetUI();
+    useActiveStarsStore.getState().setSummaries([
+      {
+        id: 'gaia-2452378776434477184',
+        name: 'Tau Ceti',
+        x: 3.15,
+        y: 1.54,
+        z: -1.0,
+        dist: 3.65,
+        mag: 3.5,
+        absmag: 5.68,
+        spect: 'G8V',
+        starCount: 1,
+        planetCount: 4,
+        hasHabitableCandidate: true,
+        sectorId: 'sector_+000_+000_-025',
+      },
+      {
+        id: 'gaia-5164707970261890560',
+        name: 'Epsilon Eridani',
+        x: 1.9,
+        y: -2.5,
+        z: -0.7,
+        dist: 3.22,
+        mag: 3.7,
+        absmag: 6.19,
+        spect: 'K2V',
+        starCount: 1,
+        planetCount: 1,
+        hasHabitableCandidate: false,
+        sectorId: 'sector_+000_-025_-025',
+      },
+      {
+        id: 'gaia-6427464123776727168',
+        name: 'Delta Pavonis',
+        x: 2.1,
+        y: -3.5,
+        z: -4.4,
+        dist: 6.1,
+        mag: 3.6,
+        absmag: 4.6,
+        spect: 'G8IV',
+        starCount: 1,
+        planetCount: 0,
+        hasHabitableCandidate: false,
+        sectorId: 'sector_+000_-025_-025',
+      },
+      {
+        id: 'gaia-4847957293278177024',
+        name: '82 G. Eridani',
+        x: 1.2,
+        y: -4.8,
+        z: -3.5,
+        dist: 6.0,
+        mag: 4.3,
+        absmag: 5.3,
+        spect: 'G8V',
+        starCount: 1,
+        planetCount: 4,
+        hasHabitableCandidate: false,
+        sectorId: 'sector_+000_-025_-025',
+      },
+      {
+        id: 'gaia-3195919528989223040',
+        name: '40 Eridani',
+        x: 3.85,
+        y: -2.1,
+        z: -2.5,
+        dist: 5.0,
+        mag: 4.4,
+        absmag: 5.9,
+        spect: 'K1V',
+        starCount: 3,
+        planetCount: 1,
+        hasHabitableCandidate: false,
+        sectorId: 'sector_+000_-025_-025',
+      },
+    ]);
+    await seedLayerRuntime({ manifestIds: ['overlay-habitable-worlds'] });
+    const store = createSpatialEntityStore();
+    try {
+      let hookResult!: ReturnType<typeof renderHook<ReturnType<typeof useNeighbourhoodViewModel>, unknown>>;
+      await act(async () => {
+        hookResult = renderHook(
+          () =>
+            useNeighbourhoodViewModel({
+              initialCorpus: [],
+              locationPathname: '/discover',
+              locationSearch: '?select=layer:habitable-worlds&layer=habitable-worlds',
+            }),
+          { wrapper: createWrapper(store) },
+        );
+      });
+
+      const deltaPavonis = hookResult.result.current.canvasEntities.find(
+        (e) => e.id === 'gaia-6427464123776727168',
+      );
+      expect(hookResult.result.current.canvasEntities).toHaveLength(5);
+      expect(deltaPavonis?.name).toBe('Delta Pavonis');
+      expect(deltaPavonis?.position).toEqual([2.1, -3.5, -4.4]);
+    } finally {
+      useActiveStarsStore.getState().clear();
       resetLayerRuntime();
     }
   });

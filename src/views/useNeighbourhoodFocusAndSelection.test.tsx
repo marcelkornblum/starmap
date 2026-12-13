@@ -3,6 +3,10 @@ import { renderHook } from '@testing-library/react';
 import { useNeighbourhoodFocusAndSelection } from './useNeighbourhoodFocusAndSelection';
 import type { SpatialEntityDefinition } from '../types/spatial';
 import type { CompactSearchEntry } from '../utils/compactDataTypes';
+import {
+  LAYER_INDEX_ENTRIES,
+  RESOLVED_LAYER_MANIFESTS,
+} from '../../tests/fixtures/layerFixtures';
 
 describe('useNeighbourhoodFocusAndSelection', () => {
   const corpus: CompactSearchEntry[] = [
@@ -39,7 +43,6 @@ describe('useNeighbourhoodFocusAndSelection', () => {
         urlFocusSlug: null,
         storeFocusedEntity: storeEntity,
         apertureCorpus: corpus,
-        activeCorpus: corpus,
         storeSelected: [],
         layerIndex: [],
         loadedLayers: [],
@@ -58,7 +61,6 @@ describe('useNeighbourhoodFocusAndSelection', () => {
         urlFocusSlug: 'tau-ceti',
         storeFocusedEntity: null,
         apertureCorpus: corpus,
-        activeCorpus: corpus,
         storeSelected: [],
         layerIndex: [],
         loadedLayers: [],
@@ -76,7 +78,6 @@ describe('useNeighbourhoodFocusAndSelection', () => {
         urlFocusSlug: 'earth',
         storeFocusedEntity: null,
         apertureCorpus: corpus,
-        activeCorpus: corpus,
         storeSelected: [],
         layerIndex: [],
         loadedLayers: [],
@@ -98,7 +99,6 @@ describe('useNeighbourhoodFocusAndSelection', () => {
         urlFocusSlug: null,
         storeFocusedEntity: null,
         apertureCorpus: corpus,
-        activeCorpus: corpus,
         storeSelected,
         layerIndex: [],
         loadedLayers: [],
@@ -123,7 +123,6 @@ describe('useNeighbourhoodFocusAndSelection', () => {
         urlFocusSlug: 'sol',
         storeFocusedEntity: entity,
         apertureCorpus: corpus,
-        activeCorpus: corpus,
         storeSelected: [entity],
         layerIndex: [],
         loadedLayers: [],
@@ -142,7 +141,6 @@ describe('useNeighbourhoodFocusAndSelection', () => {
           urlFocusSlug: null,
           storeFocusedEntity: null,
           apertureCorpus: corpus,
-          activeCorpus: corpus,
           storeSelected: [],
           layerIndex: [],
           loadedLayers: [],
@@ -172,7 +170,6 @@ describe('useNeighbourhoodFocusAndSelection', () => {
           urlFocusSlug: 'hip-27989',
           storeFocusedEntity: placeholderEntity,
           apertureCorpus: activeAperture,
-          activeCorpus: activeAperture,
           storeSelected: [],
           layerIndex: [],
           loadedLayers: [],
@@ -210,7 +207,6 @@ describe('useNeighbourhoodFocusAndSelection', () => {
         urlFocusSlug: 'sol',
         storeFocusedEntity: solPlaceholder,
         apertureCorpus: corpus,
-        activeCorpus: corpus,
         storeSelected: [],
         layerIndex: [],
         loadedLayers: [],
@@ -219,5 +215,53 @@ describe('useNeighbourhoodFocusAndSelection', () => {
     );
 
     expect(result.current.focusedEntity?.position).toEqual([0, 0, 0]);
+  });
+
+  it('retains all 5 urlSelectedEntities and enriches matching entries with storeSelected when storeSelected only has 1 registered entity', () => {
+    const habitableManifest = RESOLVED_LAYER_MANIFESTS.find(
+      (layer) => layer.layerId === 'overlay-habitable-worlds',
+    )!;
+    const habitableCorpus: CompactSearchEntry[] = [
+      { i: 'gaia-2452378776434477184', n: 'Tau Ceti', p: [3.15, 1.54, -1.0], m: [3.5, 'G8V', 4, 1] },
+      { i: 'gaia-5164707970261890560', n: 'Epsilon Eridani', p: [1.9, -2.5, -0.7], m: [3.7, 'K2V', 1, 1] },
+      { i: 'gaia-6427464123776727168', n: 'Delta Pavonis', p: [2.1, -3.5, -4.4], m: [3.6, 'G8IV', 0, 1] },
+      { i: 'gaia-4847957293278177024', n: '82 G. Eridani', p: [1.2, -4.8, -3.5], m: [4.3, 'G8V', 4, 1] },
+      { i: 'gaia-3195919528989223040', n: '40 Eridani', p: [3.85, -2.1, -2.5], m: [4.4, 'K1V', 1] },
+    ];
+    const partialStoreSelected: SpatialEntityDefinition[] = [
+      {
+        id: 'gaia-2452378776434477184',
+        name: 'Tau Ceti',
+        classification: 'star',
+        position: [3.15, 1.54, -1.0],
+        spectralType: 'G8V',
+        multiplicity: 1,
+        planets: [{ id: 'tau-ceti-e', name: 'Tau Ceti e', classification: 'super-earth' }],
+      },
+    ];
+
+    const { result } = renderHook(() =>
+      useNeighbourhoodFocusAndSelection({
+        urlFocusSlug: null,
+        storeFocusedEntity: null,
+        apertureCorpus: habitableCorpus,
+        storeSelected: partialStoreSelected,
+        layerIndex: LAYER_INDEX_ENTRIES,
+        loadedLayers: [habitableManifest],
+        selectQuery: '?select=layer:habitable-worlds',
+      }),
+    );
+
+    expect(result.current.urlSelectedEntities).toHaveLength(5);
+    expect(result.current.selectedEntities).toHaveLength(5);
+    expect(result.current.canvasEntities).toHaveLength(5);
+    expect(result.current.selectedEntities.map((e) => e.id)).toEqual([
+      'gaia-2452378776434477184',
+      'gaia-5164707970261890560',
+      'gaia-6427464123776727168',
+      'gaia-4847957293278177024',
+      'gaia-3195919528989223040',
+    ]);
+    expect(result.current.selectedEntities[0]).toEqual(partialStoreSelected[0]);
   });
 });
