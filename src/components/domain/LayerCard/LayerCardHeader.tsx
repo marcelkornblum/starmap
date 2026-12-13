@@ -2,21 +2,14 @@ import type { ReactNode } from 'react';
 import { useSpaLinkClick } from '../../../hooks/spaNavigation';
 import type { ActiveLayerCardModel } from '../../../services/layerCardNavigation';
 import { resolveAppHref } from '../../../utils/url';
-import {
-  Badge,
-  Button,
-  Cluster,
-  ConfidencePip,
-  Icon,
-  Quantity,
-} from '../../interface';
-import styles from './LayerCard.module.css';
+import { Button, Icon } from '../../interface';
+import styles from './LayerCardHeader.module.css';
 
 export interface LayerCardHeaderProps {
   readonly card: ActiveLayerCardModel;
 }
 
-const CloseIcon = (): ReactNode => (
+export const ExternalLinkIcon = (): ReactNode => (
   <Icon size="sm">
     <svg
       viewBox="0 0 12 12"
@@ -24,55 +17,55 @@ const CloseIcon = (): ReactNode => (
       stroke="currentColor"
       strokeWidth="1.5"
       strokeLinecap="round"
+      strokeLinejoin="round"
     >
-      <path d="M3 3L9 9M9 3L3 9" />
+      <path d="M5 2.5H2.5V9.5H9.5V7" />
+      <path d="M7 2.5H9.5V5" />
+      <path d="M5.5 6.5L9.5 2.5" />
     </svg>
   </Icon>
 );
 
+/**
+ * Zone 1 top navigation header strip for `<LayerCard />`.
+ * Renders an All Tours back link and Overview/Source actions in overview mode,
+ * or a tour breadcrumb trail and step counter in item mode.
+ */
 export const LayerCardHeader = ({ card }: LayerCardHeaderProps): ReactNode => {
   const handleSpaLinkClick = useSpaLinkClick();
-  const kindStatus = card.kind === 'scientific-overlay' ? 'info' : 'neutral';
 
   if (card.mode === 'overview') {
     return (
       <header className={styles.header}>
         <div className={styles.headerRow}>
-          <div className={styles.headerMeta}>
-            <Cluster gap="tight" align="center">
-              <Badge status={kindStatus} data-testid="layer-card-kind">
-                {card.kindLabel}
-              </Badge>
-              <span className={styles.metaLabel}>Overview</span>
-              <span className={styles.divider}>·</span>
-              <Quantity
-                data-testid="layer-card-count"
-                value={card.itemCount}
-                unit={card.itemCount === 1 ? 'stop' : 'stops'}
-              />
-            </Cluster>
-          </div>
+          <a
+            href={resolveAppHref(card.closeHref)}
+            onClick={(e) => {
+              handleSpaLinkClick(e, card.closeHref);
+            }}
+            data-testid="layer-card-back-tours"
+            className={styles.backLink}
+          >
+            <Icon direction="left" size="sm" />
+            <span>All Tours</span>
+          </a>
           <div className={styles.headerActions}>
+            <span className={styles.contextLabel}>Overview</span>
             {card.source?.url ? (
-              <a
-                href={card.source.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                data-testid="layer-card-source"
-                className={styles.sourceLink}
-              >
-                Source
-              </a>
+              <span className={styles.desktopOnlyAction}>
+                <Button
+                  href={card.source.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  variant="subtle"
+                  size="sm"
+                  data-testid="layer-card-source"
+                >
+                  Source
+                  <ExternalLinkIcon />
+                </Button>
+              </span>
             ) : null}
-            <Button
-              href={card.closeHref}
-              data-testid="layer-card-close"
-              aria-label="Close layer card"
-              size="sm"
-              variant="subtle"
-            >
-              <CloseIcon />
-            </Button>
           </div>
         </div>
       </header>
@@ -82,66 +75,37 @@ export const LayerCardHeader = ({ card }: LayerCardHeaderProps): ReactNode => {
   return (
     <header className={styles.header}>
       <div className={styles.headerRow}>
-        <div className={styles.headerMeta}>
-          <Cluster gap="tight" align="center">
-            <Badge status={kindStatus} data-testid="layer-card-kind">
-              {card.kindLabel}
-            </Badge>
-            {card.confidence ? (
-              <Cluster gap="dense" align="center" data-testid="layer-card-confidence">
-                <ConfidencePip confidence={card.confidence} size="sm" />
-                <Badge
-                  confidence={
-                    card.confidence === 'confirmed'
-                      ? 'confirmed'
-                      : card.confidence === 'candidate'
-                        ? 'candidate'
-                        : card.confidence === 'theoretical'
-                          ? 'projected'
-                          : 'unverified'
-                  }
-                >
-                  {card.confidence}
-                </Badge>
-              </Cluster>
-            ) : null}
-            <a
-              href={resolveAppHref(card.overviewHref)}
-              onClick={(e) => {
-                handleSpaLinkClick(e, card.overviewHref);
-              }}
-              data-testid="layer-card-overview-link"
-              className={styles.overviewLink}
-            >
-              {card.layerTitle}
-            </a>
-            <span className={styles.divider}>/</span>
-            <span data-testid="layer-card-step" className={styles.step}>
-              {card.stepIndex} of {card.totalItems}
-            </span>
-          </Cluster>
-        </div>
-        <div className={styles.headerActions}>
-          <span className={styles.inspectMapAction}>
-            <Button
-              href={card.inspectMapHref}
-              data-testid="layer-card-inspect-map"
-              size="sm"
-              variant="default"
-            >
-              Inspect on Map <Icon direction="right" size="sm" />
-            </Button>
-          </span>
-          <Button
-            href={card.closeHref}
-            data-testid="layer-card-close"
-            aria-label="Close layer card"
-            size="sm"
-            variant="subtle"
+        <nav aria-label="Tour navigation" className={styles.breadcrumbNav}>
+          <a
+            href={resolveAppHref(card.closeHref)}
+            onClick={(e) => {
+              handleSpaLinkClick(e, card.closeHref);
+            }}
+            data-testid="layer-card-back-tours"
+            className={styles.breadcrumbRootLink}
           >
-            <CloseIcon />
-          </Button>
-        </div>
+            All Tours
+          </a>
+          <span className={styles.breadcrumbDivider} aria-hidden="true">
+            /
+          </span>
+          <a
+            href={resolveAppHref(card.overviewHref)}
+            onClick={(e) => {
+              handleSpaLinkClick(e, card.overviewHref);
+            }}
+            data-testid="layer-card-overview-link"
+            className={styles.overviewLink}
+          >
+            <span className={styles.mobileBackChevron}>
+              <Icon direction="left" size="sm" />
+            </span>
+            <span className={styles.overviewLinkText}>{card.layerTitle}</span>
+          </a>
+        </nav>
+        <span data-testid="layer-card-step" className={styles.step}>
+          {card.stepIndex} of {card.totalItems}
+        </span>
       </div>
     </header>
   );

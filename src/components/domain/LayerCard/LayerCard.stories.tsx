@@ -73,6 +73,7 @@ const itemFixture: ActiveLayerItemCardModel = {
   totalItems: 14,
   itemSlug: 'tau-ceti',
   itemTitle: 'Tau Ceti (Hail Mary Mission)',
+  subtitle: 'Project Hail Mary (Andy Weir)',
   text:
     'Destination G-type star system of the Hail Mary interstellar mission to harvest Taumoeba and counter Petrova line stellar dimming.',
   confidence: 'confirmed',
@@ -139,7 +140,7 @@ export const LayerCardStory: Story = {
         <header className={storyStyles.header}>
           <h1 className={storyStyles.title}>LayerCard</h1>
           <p className={storyStyles.description}>
-            Non-modal HUD overlay displaying layer context in Overview and Item modes with step navigation.
+            Non-modal bottom shelf HUD with Zone 1 tour navigation header, Zone 2/3 subject content and step progress, coplanar paddles, and a mobile pull-up secondary action tray.
           </p>
         </header>
 

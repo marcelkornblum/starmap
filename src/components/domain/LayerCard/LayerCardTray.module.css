@@ -1,0 +1,55 @@
+@layer blocks {
+  .trayRegion {
+    grid-area: tray;
+    display: grid;
+    grid-template-rows: 0fr;
+    padding-block-start: 0;
+    transition:
+      grid-template-rows var(--motion-duration-interactive) var(--motion-ease-default),
+      padding-block-start var(--motion-duration-interactive) var(--motion-ease-default);
+  }
+
+  .trayInner {
+    min-block-size: 0;
+    overflow: hidden;
+    visibility: hidden;
+  }
+
+  .trayContent {
+    display: flex;
+    align-items: stretch;
+    gap: var(--space-fib-2);
+    border-block-start: var(--rule-hairline);
+    padding-block: var(--space-fib-2) 0;
+  }
+
+  .trayContent > a,
+  .trayContent > button {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    justify-content: center;
+  }
+}
+
+@layer exceptions {
+  .trayRegion[data-tray-open='true'] {
+    grid-template-rows: 1fr;
+    padding-block-start: var(--space-fib-2);
+  }
+
+  .trayRegion[data-tray-open='true'] .trayInner {
+    visibility: visible;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .trayRegion {
+      transition: none;
+    }
+  }
+
+  @media (min-width: 768px) {
+    .trayRegion {
+      display: none;
+    }
+  }
+}
