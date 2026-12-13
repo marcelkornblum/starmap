@@ -79,10 +79,12 @@ export function useViewportStoreSync({
   );
 
   useEffect(() => {
-    if (initialSelectedId) {
-      storeApi.getState().setSelected(initialSelectedId);
+    if (!initialSelectedId) return;
+    if (outerStore && outerStore !== storeApi && outerStore.getState().selectedIds.size > 0) {
+      return;
     }
-  }, [initialSelectedId, storeApi]);
+    storeApi.getState().setSelected(initialSelectedId);
+  }, [initialSelectedId, outerStore, storeApi]);
 
   useEffect(() => {
     if (!outerStore || outerStore === storeApi) return;

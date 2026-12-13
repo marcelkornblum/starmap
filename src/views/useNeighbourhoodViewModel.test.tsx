@@ -506,4 +506,72 @@ describe('useNeighbourhoodViewModel', () => {
       resetLayerRuntime();
     }
   });
+
+  it('reconciles store selectedIds with urlSelectedEntities when returning from a tour stop to overview', async () => {
+    useCameraStore.getState().reset();
+    useUIStore.getState().resetUI();
+    await seedLayerRuntime({ manifestIds: ['canon-project-hail-mary'] });
+    const store = createSpatialEntityStore();
+    const corpus = [
+      {
+        i: 'gaia-2452378776434477184',
+        k: 1,
+        n: 'Tau Ceti',
+        p: [3.65, -0.5, 0.2] as [number, number, number],
+      },
+      {
+        i: 'gaia-3195919528989223040',
+        k: 1,
+        n: '40 Eridani',
+        p: [3.85, -2.1, -2.5] as [number, number, number],
+      },
+    ];
+    try {
+      let hookResult!: ReturnType<typeof renderHook<ReturnType<typeof useNeighbourhoodViewModel>, { search: string }>>;
+      await act(async () => {
+        hookResult = renderHook(
+          ({ search }) =>
+            useNeighbourhoodViewModel({
+              initialCorpus: corpus,
+              locationPathname: '/discover',
+              locationSearch: search,
+            }),
+          {
+            wrapper: createWrapper(store),
+            initialProps: {
+              search: '?select=layer:project-hail-mary&layer=project-hail-mary',
+            },
+          },
+        );
+      });
+
+      expect(store.getState().selectedIds).toEqual(
+        new Set(['gaia-2452378776434477184', 'gaia-3195919528989223040']),
+      );
+
+      await act(async () => {
+        hookResult.rerender({
+          search:
+            '?center=tau-ceti&focus=tau-ceti&select=layer:project-hail-mary&layer=project-hail-mary',
+        });
+      });
+
+      await act(async () => {
+        store.getState().setSelectedIds(['gaia-2452378776434477184']);
+      });
+      expect(store.getState().selectedIds).toEqual(new Set(['gaia-2452378776434477184']));
+
+      await act(async () => {
+        hookResult.rerender({
+          search: '?select=layer:project-hail-mary&layer=project-hail-mary',
+        });
+      });
+
+      expect(store.getState().selectedIds).toEqual(
+        new Set(['gaia-2452378776434477184', 'gaia-3195919528989223040']),
+      );
+    } finally {
+      resetLayerRuntime();
+    }
+  });
 });

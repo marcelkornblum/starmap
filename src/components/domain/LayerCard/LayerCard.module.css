@@ -184,7 +184,9 @@
   @media (max-width: 767px) {
     .root {
       --layer-card-top-radius: var(--radius-container);
+      --layer-card-shadow: var(--elevation-dock);
 
+      inline-size: 100%;
       grid-template-columns: var(--space-fib-7) minmax(0, 1fr);
       grid-template-rows: auto auto auto auto;
       grid-template-areas: 'handle handle' 'body body' 'prev next' 'tray tray';

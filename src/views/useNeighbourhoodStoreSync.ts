@@ -92,7 +92,7 @@ export function useNeighbourhoodStoreSync({
         storeApi.getState().setSelectedIds(nextIds);
       }
     }
-  }, [urlSelectedEntities, hasExplicitSelection, storeApi]);
+  }, [urlSelectedEntities, hasExplicitSelection, storeApi, search]);
 
   useEffect(() => {
     if (liveApertureRadius === null) {
