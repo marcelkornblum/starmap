@@ -10,7 +10,7 @@ test.describe('3D Canvas <-> DOM UI Synchronization & Mobile DetentSheet', () =>
     page.on('pageerror', (err) => errors.push(err.message));
 
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/');
+    await page.goto('/neighbourhood');
     await expect(page.getByTestId('neighbourhood-view-root')).toBeVisible({ timeout: 15_000 });
     const rootHost = page.getByTestId('root-canvas-host');
     await expect(rootHost.locator('canvas')).toBeVisible({ timeout: 15_000 });
@@ -138,7 +138,7 @@ test.describe('3D Canvas <-> DOM UI Synchronization & Mobile DetentSheet', () =>
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/?dist=4');
+    await page.goto('/neighbourhood?dist=4');
     await expect(page.getByTestId('neighbourhood-view-root')).toBeVisible({ timeout: 15_000 });
 
     // Wait until GalacticScene settles optical view-offset and mounts Sol's 3D hit-area at safe centre
@@ -242,7 +242,7 @@ test.describe('3D Canvas <-> DOM UI Synchronization & Mobile DetentSheet', () =>
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/');
+    await page.goto('/neighbourhood');
     await expect(page.getByTestId('neighbourhood-view-root')).toBeVisible({ timeout: 15_000 });
     await page.waitForTimeout(1500);
 

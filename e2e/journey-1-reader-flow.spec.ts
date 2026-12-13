@@ -7,8 +7,7 @@ test.describe('Journey 1: The Reader Flow (Target Acquisition & Travel Planning)
     test.fixme(true, 'Directions button globally disabled until routing initiative lands');
     test.setTimeout(60_000);
 
-    // 1. User starts on `/`
-    await page.goto('/');
+    await page.goto('/neighbourhood');
 
     // 2. Types "Tau Ceti" into searchbox
     const searchbox = page.getByRole('searchbox', { name: 'Search query' });
