@@ -1,0 +1,17 @@
+# Plan: Curated Tour Starting Camera Viewpoints & Earth-Sky Constellation Framing
+
+## Phase 1: Manifest Schema, Codec & Constellation Data
+- [ ] **Task 1.1 (TDD):** Add `DatasetLayerOverviewCamera` (`{ mode: 'earth-sky' }`) to `src/types/datasetLayers.ts`, compact wire representation to `src/utils/datasetLayerTypes.ts`, encoding in `scripts/pipeline/datasetLayerEncoder.ts`, and decoding in `src/utils/datasetLayerCodec.ts`, with round-trip unit tests.
+- [ ] **Task 1.2:** Add `overviewCamera: { mode: 'earth-sky' }` to all 25 constellation manifests in `content/layers/overlay-constellations.ts` and rebuild compiled data shards (`npm run build:data`).
+- [ ] **Phase 1 Checkpoint:** Run `standards` cleanup, `npm run lint`, `npm run typecheck`, `npm run audit:guards`, `npm run test:coverage`.
+
+## Phase 2: Earth-Sky Framing Solver & Camera Controller Wiring
+- [ ] **Task 2.1 (TDD):** Implement `computeEarthSkyFraming` (angular mean direction from Sol, Celestial North up with polar fallback, `safeRect` pull-back behind Sol, and `maxDistance`-safe `target` depth) with unit tests covering narrow, wide, nearby-star (Centaurus/Canis Major), deep (Orion/Cygnus), near-polar, and degenerate inputs.
+- [ ] **Task 2.2 (TDD):** Extend `SearchFramingAction`, `resolveLayerOverviewFramingAction`, `useLayerOverviewFraming`, and `useCameraStore` (`SearchFrameRequest`) to carry optional `direction`, `up`, and `unlockOrthographic`.
+- [ ] **Task 2.3 (TDD):** Wire `dispatchPendingSearchFrame`, `GalacticCameraController`, and `resolveGalacticLandingPose` to unlock Orthographic mode (`setProjection('3d')` + `setLocked(false)`) and transition via `transitionToPose` using `direction` and `up`.
+- [ ] **Phase 2 Checkpoint:** Run `standards` cleanup, `npm run lint`, `npm run typecheck`, `npm run audit:guards`, `npm run audit:r3f`, `npm run test:coverage`.
+
+## Phase 3: Visual Verification, Dual Review & Changelog
+- [ ] **Task 3.1 (Visual Review):** Start/verify dev server and run `npm run capture:views` across all 5 viewports on representative constellation Discover overviews (`overlay-constellation-orion`, `overlay-constellation-ursa-major`, `overlay-constellation-crux`) to confirm recognisable Earth-sky framing and `safeRect` fit.
+- [ ] **Task 3.2 (Dual Review):** Run `code-review` and `architecture-review` across the track diff; resolve any findings.
+- [ ] **Task 3.3 (Changelog & Track Closure):** Update `CHANGELOG.md`, mark track `[x]` and archive standalone track per Conductor workflow.

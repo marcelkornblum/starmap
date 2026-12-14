@@ -8,6 +8,7 @@
 - [ ] **Track: Interaction Controls** *Link: [conductor/tracks/interaction-controls_20261010/index.md](./tracks/interaction-controls_20261010/index.md)* *(Input-capability detection, shortcut registry + keyboard help modal, navigation modes)*
 - [x] **Track: Dedicated Discover Route & Spatial Tour Workspace** *Link: [conductor/tracks/discover-route_20261130/index.md](./tracks/discover-route_20261130/index.md)* *(Scale-mirrored `/discover`, `/discover/system/$systemId`, `/discover/planet/$planetId` routes, `LayerCard` exclusive to Discover, independent `Map`/`Discover` workspace memory, active-tab no-ops, and global `Directions` button disablement)*
 - [x] **Track: Rename `/galaxy` to `/neighbourhood` Across Site & Codebase** *Link: [conductor/tracks/neighbourhood-route_20261201/index.md](./tracks/neighbourhood-route_20261201/index.md)* *(Full cutover of `/galaxy` routes, `Galaxy` navigation labels, and internal `galaxy`/`Galaxy` modules, scopes, stores, and `data-testid`s to British English `/neighbourhood`)*
+- [ ] **Track: Curated Tour Starting Camera Viewpoints & Earth-Sky Constellation Framing** *Link: [conductor/tracks/layer-overview-camera-viewpoints_20261214/index.md](./tracks/layer-overview-camera-viewpoints_20261214/index.md)* *(Extensible `overviewCamera` manifest contract, `{ mode: 'earth-sky' }` across all 25 constellation layers, `safeRect`-aware behind-Sol framing solver, and Orthographic unlock on Discover Overview entry)*
 
 ## Backlog
 Single backlog list: see [conductor/backlog.md](./backlog.md).
