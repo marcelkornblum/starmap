@@ -10,6 +10,8 @@ const CONSTELLATION_SOURCE = {
   url: 'https://www.iau.org/public/themes/constellations/',
 } as const;
 
+const EARTH_SKY_OVERVIEW_CAMERA = { mode: 'earth-sky' } as const;
+
 export const CONSTELLATION_LAYER_MANIFESTS: readonly DatasetLayerManifest[] = [
   // 1. Orion
   {
@@ -22,6 +24,7 @@ export const CONSTELLATION_LAYER_MANIFESTS: readonly DatasetLayerManifest[] = [
       'Prominent celestial hunter asterism featuring the iconic Orion Belt, Betelgeuse, and Rigel.',
     version: 1,
     source: CONSTELLATION_SOURCE,
+    overviewCamera: EARTH_SKY_OVERVIEW_CAMERA,
     entries: {
       'hip-27989': {
         order: 1,
@@ -136,6 +139,7 @@ export const CONSTELLATION_LAYER_MANIFESTS: readonly DatasetLayerManifest[] = [
       'Northern navigational constellation containing the Big Dipper asterism and nearby benchmark systems.',
     version: 1,
     source: CONSTELLATION_SOURCE,
+    overviewCamera: EARTH_SKY_OVERVIEW_CAMERA,
     entries: {
       'hip-54061': {
         order: 1,
@@ -262,6 +266,7 @@ export const CONSTELLATION_LAYER_MANIFESTS: readonly DatasetLayerManifest[] = [
       'Distinctive northern circumpolar constellation shaped like a W, marking the autumn and winter sky.',
     version: 1,
     source: CONSTELLATION_SOURCE,
+    overviewCamera: EARTH_SKY_OVERVIEW_CAMERA,
     entries: {
       'gaia-418551920284673408': {
         order: 1,
@@ -343,6 +348,7 @@ export const CONSTELLATION_LAYER_MANIFESTS: readonly DatasetLayerManifest[] = [
       'Expansive southern constellation containing the Alpha Centauri triple system and bright southern markers.',
     version: 1,
     source: CONSTELLATION_SOURCE,
+    overviewCamera: EARTH_SKY_OVERVIEW_CAMERA,
     entries: {
       'hip-71683': {
         order: 1,
@@ -415,6 +421,7 @@ export const CONSTELLATION_LAYER_MANIFESTS: readonly DatasetLayerManifest[] = [
       'Smallest official constellation and premier navigational marker pointing toward the South Celestial Pole.',
     version: 1,
     source: CONSTELLATION_SOURCE,
+    overviewCamera: EARTH_SKY_OVERVIEW_CAMERA,
     entries: {
       'hip-60718': {
         order: 1,
@@ -485,6 +492,7 @@ export const CONSTELLATION_LAYER_MANIFESTS: readonly DatasetLayerManifest[] = [
       'Southern winter constellation containing Sirius, the brightest star in Earth’s night sky.',
     version: 1,
     source: CONSTELLATION_SOURCE,
+    overviewCamera: EARTH_SKY_OVERVIEW_CAMERA,
     entries: {
       'hip-32349': {
         order: 1,
@@ -555,6 +563,7 @@ export const CONSTELLATION_LAYER_MANIFESTS: readonly DatasetLayerManifest[] = [
       'Striking cross-shaped asterism flying along the Milky Way galactic plane, anchoring the Summer Triangle.',
     version: 1,
     source: CONSTELLATION_SOURCE,
+    overviewCamera: EARTH_SKY_OVERVIEW_CAMERA,
     entries: {
       'hip-102098': {
         order: 1,
@@ -637,6 +646,7 @@ export const CONSTELLATION_LAYER_MANIFESTS: readonly DatasetLayerManifest[] = [
       'Compact northern constellation hosting Vega, the brightest vertex of the Summer Triangle.',
     version: 1,
     source: CONSTELLATION_SOURCE,
+    overviewCamera: EARTH_SKY_OVERVIEW_CAMERA,
     entries: {
       'hip-91262': {
         order: 1,
@@ -708,6 +718,7 @@ export const CONSTELLATION_LAYER_MANIFESTS: readonly DatasetLayerManifest[] = [
       'Equatorial constellation representing the celestial eagle, home to the rapidly rotating star Altair.',
     version: 1,
     source: CONSTELLATION_SOURCE,
+    overviewCamera: EARTH_SKY_OVERVIEW_CAMERA,
     entries: {
       'hip-97649': {
         order: 1,
@@ -778,6 +789,7 @@ export const CONSTELLATION_LAYER_MANIFESTS: readonly DatasetLayerManifest[] = [
       'Brilliant southern zodiacal constellation curving toward the galactic bulge, punctuated by ruby supergiant Antares.',
     version: 1,
     source: CONSTELLATION_SOURCE,
+    overviewCamera: EARTH_SKY_OVERVIEW_CAMERA,
     entries: {
       'hip-80763': {
         order: 1,
@@ -871,6 +883,7 @@ export const CONSTELLATION_LAYER_MANIFESTS: readonly DatasetLayerManifest[] = [
       'Ancient zodiacal constellation home to Aldebaran, the V-shaped Hyades cluster, and open cluster fields.',
     version: 1,
     source: CONSTELLATION_SOURCE,
+    overviewCamera: EARTH_SKY_OVERVIEW_CAMERA,
     entries: {
       'hip-21421': {
         order: 1,
@@ -941,6 +954,7 @@ export const CONSTELLATION_LAYER_MANIFESTS: readonly DatasetLayerManifest[] = [
       'Prominent northern zodiacal constellation crowned by the twin stars Pollux and sextuple-system Castor.',
     version: 1,
     source: CONSTELLATION_SOURCE,
+    overviewCamera: EARTH_SKY_OVERVIEW_CAMERA,
     entries: {
       'hip-37826': {
         order: 1,
@@ -1011,6 +1025,7 @@ export const CONSTELLATION_LAYER_MANIFESTS: readonly DatasetLayerManifest[] = [
       'Majestic zodiacal lion traced by the Sickle asterism and anchored by blue-white rapid rotator Regulus.',
     version: 1,
     source: CONSTELLATION_SOURCE,
+    overviewCamera: EARTH_SKY_OVERVIEW_CAMERA,
     entries: {
       'hip-49669': {
         order: 1,
@@ -1081,6 +1096,7 @@ export const CONSTELLATION_LAYER_MANIFESTS: readonly DatasetLayerManifest[] = [
       'Largest zodiacal constellation, marked by brilliant blue Spica and neighboring nearby stellar systems.',
     version: 1,
     source: CONSTELLATION_SOURCE,
+    overviewCamera: EARTH_SKY_OVERVIEW_CAMERA,
     entries: {
       'hip-65474': {
         order: 1,
@@ -1151,6 +1167,7 @@ export const CONSTELLATION_LAYER_MANIFESTS: readonly DatasetLayerManifest[] = [
       'Rich zodiacal constellation delineating the Teapot asterism in the direction of the Milky Way galactic core.',
     version: 1,
     source: CONSTELLATION_SOURCE,
+    overviewCamera: EARTH_SKY_OVERVIEW_CAMERA,
     entries: {
       'hip-90185': {
         order: 1,
@@ -1232,6 +1249,7 @@ export const CONSTELLATION_LAYER_MANIFESTS: readonly DatasetLayerManifest[] = [
       'Prominent northern spring constellation shaped like a kite, anchored by brilliant orange giant Arcturus.',
     version: 1,
     source: CONSTELLATION_SOURCE,
+    overviewCamera: EARTH_SKY_OVERVIEW_CAMERA,
     entries: {
       'hip-69673': {
         order: 1,
@@ -1302,6 +1320,7 @@ export const CONSTELLATION_LAYER_MANIFESTS: readonly DatasetLayerManifest[] = [
       'Northern pentagon-shaped constellation featuring quadruple golden giant Capella and bright cluster fields.',
     version: 1,
     source: CONSTELLATION_SOURCE,
+    overviewCamera: EARTH_SKY_OVERVIEW_CAMERA,
     entries: {
       'hip-24608': {
         order: 1,
@@ -1350,6 +1369,7 @@ export const CONSTELLATION_LAYER_MANIFESTS: readonly DatasetLayerManifest[] = [
       'Expansive river constellation meandering from near Orion to far southern star Achernar, rich in nearby exoplanet hosts.',
     version: 1,
     source: CONSTELLATION_SOURCE,
+    overviewCamera: EARTH_SKY_OVERVIEW_CAMERA,
     entries: {
       'hip-7588': {
         order: 1,
@@ -1431,6 +1451,7 @@ export const CONSTELLATION_LAYER_MANIFESTS: readonly DatasetLayerManifest[] = [
       'Southern nautical constellation formerly part of Argo Navis, featuring luminous Canopus and deep-sky treasures.',
     version: 1,
     source: CONSTELLATION_SOURCE,
+    overviewCamera: EARTH_SKY_OVERVIEW_CAMERA,
     entries: {
       'hip-30438': {
         order: 1,
@@ -1490,6 +1511,7 @@ export const CONSTELLATION_LAYER_MANIFESTS: readonly DatasetLayerManifest[] = [
       'Northern autumn constellation dominating the sky with the Great Square of Pegasus and landmark exoplanet 51 Pegasi.',
     version: 1,
     source: CONSTELLATION_SOURCE,
+    overviewCamera: EARTH_SKY_OVERVIEW_CAMERA,
     entries: {
       'hip-113963': {
         order: 1,
@@ -1582,6 +1604,7 @@ export const CONSTELLATION_LAYER_MANIFESTS: readonly DatasetLayerManifest[] = [
       'Northern constellation extending from the Great Square toward the Andromeda Galaxy (M31).',
     version: 1,
     source: CONSTELLATION_SOURCE,
+    overviewCamera: EARTH_SKY_OVERVIEW_CAMERA,
     entries: {
       'hip-677': {
         order: 1,
@@ -1652,6 +1675,7 @@ export const CONSTELLATION_LAYER_MANIFESTS: readonly DatasetLayerManifest[] = [
       'Ancient southern constellation marked by brilliant solitary Fomalhaut and its surrounding dust belt.',
     version: 1,
     source: CONSTELLATION_SOURCE,
+    overviewCamera: EARTH_SKY_OVERVIEW_CAMERA,
     entries: {
       'hip-113368': {
         order: 1,
@@ -1701,6 +1725,7 @@ export const CONSTELLATION_LAYER_MANIFESTS: readonly DatasetLayerManifest[] = [
       'Compact winter constellation consisting of Procyon and Gomeisa rising just ahead of the Greater Dog.',
     version: 1,
     source: CONSTELLATION_SOURCE,
+    overviewCamera: EARTH_SKY_OVERVIEW_CAMERA,
     entries: {
       'hip-37279': {
         order: 1,
@@ -1750,6 +1775,7 @@ export const CONSTELLATION_LAYER_MANIFESTS: readonly DatasetLayerManifest[] = [
       'Sprawling equatorial constellation home to prototype variable Mira, nearby solar analogue Tau Ceti, and M-dwarf benchmarks.',
     version: 1,
     source: CONSTELLATION_SOURCE,
+    overviewCamera: EARTH_SKY_OVERVIEW_CAMERA,
     entries: {
       'gaia-2452378776434477184': {
         order: 1,
@@ -1865,6 +1891,7 @@ export const CONSTELLATION_LAYER_MANIFESTS: readonly DatasetLayerManifest[] = [
       'Grand equatorial constellation dividing Serpens, home to Barnard’s Star and major nearby binary systems.',
     version: 1,
     source: CONSTELLATION_SOURCE,
+    overviewCamera: EARTH_SKY_OVERVIEW_CAMERA,
     entries: {
       'hip-86032': {
         order: 1,

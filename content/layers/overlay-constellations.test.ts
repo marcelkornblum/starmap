@@ -21,6 +21,7 @@ describe('Scientific Overlay Constellation Layers', () => {
       expect(manifest.description).toBeTruthy();
       expect(manifest.aliases).toBeTruthy();
       expect(manifest.source).toBeDefined();
+      expect(manifest.overviewCamera).toEqual({ mode: 'earth-sky' });
       expect(Object.keys(manifest.entries).length).toBeGreaterThanOrEqual(3);
 
       for (const [key, entry] of Object.entries(manifest.entries)) {
