@@ -37,6 +37,7 @@ export interface UseLayerOverviewFramingParams {
   readonly activeLayerCard: ActiveLayerCardModel | null;
   readonly loadedLayers: readonly DatasetLayerManifest[];
   readonly corpus: readonly CompactSearchEntry[];
+  readonly isCorpusLoading?: boolean;
   readonly pathname: string;
   readonly search: string;
   readonly router: AppRouterAdapter | undefined;
@@ -50,6 +51,7 @@ export function useLayerOverviewFraming({
   activeLayerCard,
   loadedLayers,
   corpus,
+  isCorpusLoading,
   pathname,
   search,
   router,
@@ -68,6 +70,10 @@ export function useLayerOverviewFraming({
   useEffect(() => {
     if (!isDiscover || activeMode !== 'overview' || !activeLayerId) {
       lastFramedRef.current = null;
+      return;
+    }
+
+    if (isCorpusLoading) {
       return;
     }
 
@@ -212,6 +218,7 @@ export function useLayerOverviewFraming({
     activeLayerSlug,
     loadedLayers,
     corpus,
+    isCorpusLoading,
     pathname,
   ]);
 }

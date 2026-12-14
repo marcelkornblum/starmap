@@ -264,4 +264,42 @@ describe('useNeighbourhoodFocusAndSelection', () => {
     ]);
     expect(result.current.selectedEntities[0]).toEqual(partialStoreSelected[0]);
   });
+
+  it('prefers urlSelectedEntities with real coordinates over stale [0, 0, 0] storeSelected placeholder (except sol)', () => {
+    const staleStoreSelected: SpatialEntityDefinition[] = [
+      {
+        id: 'hip-24436',
+        name: 'Rigel',
+        classification: 'stellar-system',
+        position: [0, 0, 0],
+      },
+      {
+        id: 'sol',
+        name: 'Sol',
+        classification: 'star',
+        position: [0, 0, 0],
+      },
+    ];
+    const hydratedCorpus: CompactSearchEntry[] = [
+      { i: 'sol', n: 'Sol', p: [0, 0, 0], m: [-26.74, 'G2V', 8, 1] },
+      { i: 'hip-24436', n: 'Rigel', p: [220, -110, -80], m: [0.13, 'B8Ia', 0, 1] },
+    ];
+
+    const { result } = renderHook(() =>
+      useNeighbourhoodFocusAndSelection({
+        urlFocusSlug: null,
+        storeFocusedEntity: null,
+        apertureCorpus: hydratedCorpus,
+        storeSelected: staleStoreSelected,
+        layerIndex: [],
+        loadedLayers: [],
+        selectQuery: '?select=hip-24436,sol',
+      }),
+    );
+
+    expect(result.current.selectedEntities).toHaveLength(2);
+    expect(result.current.selectedEntities[0]?.id).toBe('hip-24436');
+    expect(result.current.selectedEntities[0]?.position).toEqual([220, -110, -80]);
+    expect(result.current.selectedEntities[1]).toBe(staleStoreSelected[1]);
+  });
 });

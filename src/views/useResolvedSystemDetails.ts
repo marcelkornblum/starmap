@@ -49,6 +49,7 @@ export interface ResolvedSystemDetailsResult {
   readonly detailsVersion?: number;
   readonly isFocusInThisSystem: boolean;
   readonly targetSystemId: string;
+  readonly isStartupLoading: boolean;
 }
 
 const EMPTY_CORPUS: readonly CompactSearchEntry[] = [];
@@ -87,7 +88,7 @@ export function useResolvedSystemDetails(
   const urlFocusSlug = focusParam ? toUrlSlug(focusParam) || null : null;
   const hasExplicitFocus = Boolean(focusParam && urlFocusSlug && urlFocusSlug.length > 0);
 
-  const { corpus } = useSearchCorpus('startup', initialCorpus);
+  const { corpus, isLoading: isStartupLoading } = useSearchCorpus('startup', initialCorpus);
   const activeCorpus = corpus ?? EMPTY_CORPUS;
 
   const urlSystemEntry = useMemo(
@@ -275,5 +276,6 @@ export function useResolvedSystemDetails(
     detailsVersion,
     isFocusInThisSystem,
     targetSystemId,
+    isStartupLoading,
   };
 }
