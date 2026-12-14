@@ -232,6 +232,7 @@ export function dispatchPendingSearchFrame(params: {
   camera: THREE.Camera;
   controls: OrbitControlsLike | undefined;
   transitionTo: CameraTransitionApi['transitionTo'];
+  transitionToPose: CameraTransitionApi['transitionToPose'];
   saveCurrentNeighbourhoodPose: (force?: boolean) => void;
   invalidate?: () => void;
   onSettled: () => void;
@@ -243,6 +244,7 @@ export function dispatchPendingSearchFrame(params: {
     camera,
     controls,
     transitionTo,
+    transitionToPose,
     saveCurrentNeighbourhoodPose,
     invalidate,
     onSettled,
@@ -257,13 +259,28 @@ export function dispatchPendingSearchFrame(params: {
   prevTargetRef.current = frameTarget;
   prevDistanceRef.current = request.distance;
 
+  const onComplete = () => {
+    onSettled();
+    syncCameraPoseSnapshotToStore(camera, controls, frameTarget);
+    saveCurrentNeighbourhoodPose(true);
+    invalidate?.();
+  };
+
+  if (request.direction || request.up) {
+    transitionToPose(
+      {
+        target: frameTarget,
+        distance: request.distance,
+        ...(request.direction ? { direction: request.direction } : {}),
+        ...(request.up ? { up: request.up } : {}),
+      },
+      { onComplete },
+    );
+    return;
+  }
+
   transitionTo(frameTarget, {
     targetDistance: request.distance,
-    onComplete: () => {
-      onSettled();
-      syncCameraPoseSnapshotToStore(camera, controls, frameTarget);
-      saveCurrentNeighbourhoodPose(true);
-      invalidate?.();
-    },
+    onComplete,
   });
 }

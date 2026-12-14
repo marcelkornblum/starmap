@@ -211,11 +211,14 @@ describe('galacticCameraHelpers', () => {
       },
     );
 
+    const transitionToPose = vi.fn();
+
     dispatchPendingSearchFrame({
       request: { target: [8, 9, 10], distance: 25, tick: 1 },
       camera,
       controls,
       transitionTo,
+      transitionToPose,
       saveCurrentNeighbourhoodPose,
       invalidate,
       onSettled,
@@ -223,11 +226,92 @@ describe('galacticCameraHelpers', () => {
       prevDistanceRef,
     });
 
+    expect(transitionToPose).not.toHaveBeenCalled();
     expect(prevTargetRef.current).toEqual([8, 9, 10]);
     expect(prevDistanceRef.current).toBe(25);
     expect(onSettled).toHaveBeenCalledTimes(1);
     expect(saveCurrentNeighbourhoodPose).toHaveBeenCalledWith(true);
     expect(invalidate).toHaveBeenCalledTimes(1);
     expect(useCameraStore.getState().target).toEqual([8, 9, 10]);
+  });
+
+  it('dispatches transitionToPose when pending search frame includes direction or up', () => {
+    const camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 1000);
+    camera.position.set(0, -10, 5);
+    const controls = { target: new THREE.Vector3(0, 0, 0) };
+    const saveCurrentNeighbourhoodPose = vi.fn();
+    const invalidate = vi.fn();
+    const onSettled = vi.fn();
+    const prevTargetRef = { current: [0, 0, 0] as [number, number, number] };
+    const prevDistanceRef = { current: 10 };
+    const transitionTo = vi.fn();
+    const transitionToPose = vi.fn(
+      (
+        pose: { target: unknown; distance?: number; direction?: unknown; up?: unknown },
+        opts?: { onComplete?: () => void },
+      ) => {
+        controls.target.set(4, 5, 6);
+        camera.position.set(4, 5, 36);
+        camera.up.set(0, 1, 0);
+        opts?.onComplete?.();
+        expect(pose.target).toEqual([4, 5, 6]);
+        expect(pose.distance).toBe(30);
+        expect(pose.direction).toEqual([0, 0, 1]);
+        expect(pose.up).toEqual([0, 1, 0]);
+      },
+    );
+
+    dispatchPendingSearchFrame({
+      request: {
+        target: [4, 5, 6],
+        distance: 30,
+        direction: [0, 0, 1],
+        up: [0, 1, 0],
+        tick: 2,
+      },
+      camera,
+      controls,
+      transitionTo,
+      transitionToPose,
+      saveCurrentNeighbourhoodPose,
+      invalidate,
+      onSettled,
+      prevTargetRef,
+      prevDistanceRef,
+    });
+
+    expect(transitionTo).not.toHaveBeenCalled();
+    expect(transitionToPose).toHaveBeenCalledTimes(1);
+    expect(prevTargetRef.current).toEqual([4, 5, 6]);
+    expect(prevDistanceRef.current).toBe(30);
+    expect(onSettled).toHaveBeenCalledTimes(1);
+    expect(saveCurrentNeighbourhoodPose).toHaveBeenCalledWith(true);
+    expect(invalidate).toHaveBeenCalledTimes(1);
+    expect(useCameraStore.getState().target).toEqual([4, 5, 6]);
+
+    const transitionToPoseDirOnly = vi.fn();
+    dispatchPendingSearchFrame({
+      request: {
+        target: [1, 2, 3],
+        distance: 15,
+        direction: [1, 0, 0],
+        tick: 3,
+      },
+      camera,
+      controls,
+      transitionTo,
+      transitionToPose: transitionToPoseDirOnly,
+      saveCurrentNeighbourhoodPose,
+      invalidate,
+      onSettled,
+      prevTargetRef,
+      prevDistanceRef,
+    });
+
+    expect(transitionTo).not.toHaveBeenCalled();
+    expect(transitionToPoseDirOnly).toHaveBeenCalledWith(
+      { target: [1, 2, 3], distance: 15, direction: [1, 0, 0] },
+      expect.objectContaining({ onComplete: expect.any(Function) }),
+    );
   });
 });

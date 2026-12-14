@@ -1,8 +1,10 @@
 import type React from 'react';
 import { useCallback, useEffect, useRef } from 'react';
+import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
 import { useIsomorphicLayoutEffect } from '../../../hooks/useIsomorphicLayoutEffect';
 import { useCameraStore } from '../../../stores/useCameraStore';
+import { useSettingsStore } from '../../../stores/useSettingsStore';
 import { useUIStore } from '../../../stores/useUIStore';
 import { useOptionalRouter } from '../../../hooks/useSpaLocation';
 import { useOptionalSpatialEntityStoreApi } from '../entity/SpatialEntityContext';
@@ -52,6 +54,9 @@ export const GalacticCameraController: React.FC<GalacticCameraControllerProps> =
   const { transitionTo, transitionToPose } = useCameraTransition();
   const recenterTick = useCameraStore((s) => s.recenterTick);
   const pendingSearchFrame = useCameraStore((s) => s.pendingSearchFrame);
+  const cameraMode = useCameraStore((s) => s.mode);
+  const isLocked = useCameraStore((s) => s.isLocked);
+  const projection = useSettingsStore((s) => s.projection);
 
   const prevTargetRef = useRef<[number, number, number]>([Number.NaN, Number.NaN, Number.NaN]);
   const prevDistanceRef = useRef<number>(Number.NaN);
@@ -94,12 +99,26 @@ export const GalacticCameraController: React.FC<GalacticCameraControllerProps> =
     if (!pendingSearchFrame || isArrivalInFlightRef.current) return;
     const liveRequest = useCameraStore.getState().pendingSearchFrame;
     if (!liveRequest) return;
+    if (
+      liveRequest.unlockOrthographic &&
+      (isLocked ||
+        cameraMode === 'orthographic' ||
+        useSettingsStore.getState().projection === 'top-down' ||
+        !(camera instanceof THREE.PerspectiveCamera))
+    ) {
+      if (useSettingsStore.getState().projection === 'top-down') {
+        useSettingsStore.getState().setProjection('3d');
+      }
+      useCameraStore.getState().setLocked(false);
+      return;
+    }
     useCameraStore.getState().clearSearchFrame();
     dispatchPendingSearchFrame({
       request: liveRequest,
       camera,
       controls,
       transitionTo,
+      transitionToPose,
       saveCurrentNeighbourhoodPose,
       invalidate,
       onSettled: () => {
@@ -108,7 +127,10 @@ export const GalacticCameraController: React.FC<GalacticCameraControllerProps> =
       prevTargetRef,
       prevDistanceRef,
     });
-  }, [pendingSearchFrame, camera, controls, invalidate, saveCurrentNeighbourhoodPose, transitionTo]);
+  }, [
+    pendingSearchFrame, camera, cameraMode, isLocked, projection,
+    controls, invalidate, saveCurrentNeighbourhoodPose, transitionTo, transitionToPose,
+  ]);
 
   useIsomorphicLayoutEffect(() => {
     const prev = prevTargetRef.current;

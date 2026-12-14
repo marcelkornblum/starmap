@@ -1,4 +1,4 @@
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import { GALACTIC_FRAME } from '../../../config/referenceFrames';
 import { useCameraStore, type SavedNeighbourhoodCameraPose } from '../../../stores/useCameraStore';
 import {
@@ -40,15 +40,35 @@ export function resolveGalacticLandingPose(
       pendingSearchFrame.target[2],
     ];
     useCameraStore.getState().clearSearchFrame();
+    if (pendingSearchFrame.direction) {
+      const targetVec = new THREE.Vector3(...pendingSearchFrame.target);
+      const directionVec = new THREE.Vector3(...pendingSearchFrame.direction).normalize();
+      const distanceVal = pendingSearchFrame.distance;
+      const positionVec = targetVec.clone().addScaledVector(directionVec, distanceVal);
+      const upVec = pendingSearchFrame.up
+        ? new THREE.Vector3(...pendingSearchFrame.up).normalize()
+        : new THREE.Vector3(0, 0, 1);
+      return {
+        position: [positionVec.x, positionVec.y, positionVec.z],
+        target: frameTarget,
+        up: [upVec.x, upVec.y, upVec.z],
+        zoom: 1,
+        fov: GALACTIC_FRAME.camera.baseFov,
+        isTransientZero: false,
+      };
+    }
     const initialCam = getStandardInitialCamera(
       pendingSearchFrame.distance,
       frameTarget,
       GALACTIC_FRAME.camera.baseFov,
     );
+    const upVec = pendingSearchFrame.up
+      ? new THREE.Vector3(...pendingSearchFrame.up).normalize()
+      : null;
     return {
       position: initialCam.position,
       target: frameTarget,
-      up: initialCam.up,
+      up: upVec ? [upVec.x, upVec.y, upVec.z] : initialCam.up,
       zoom: 1,
       fov: GALACTIC_FRAME.camera.baseFov,
       isTransientZero: false,

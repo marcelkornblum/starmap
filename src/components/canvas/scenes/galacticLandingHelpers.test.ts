@@ -31,6 +31,40 @@ describe('galacticLandingHelpers', () => {
     expect(dist).toBeCloseTo(40, 4);
   });
 
+  it('resolves landing pose using normalized direction and up when provided on pendingSearchFrame', () => {
+    useCameraStore.getState().requestSearchFrame([10, -5, 2], 20, {
+      direction: [0, 3, 4],
+      up: [0, -4, 3],
+    });
+
+    const landing = resolveGalacticLandingPose(null, 0, 0, 0, undefined, false);
+
+    expect(landing.target).toEqual([10, -5, 2]);
+    expect(landing.position[0]).toBeCloseTo(10, 5);
+    expect(landing.position[1]).toBeCloseTo(-5 + 12, 5);
+    expect(landing.position[2]).toBeCloseTo(2 + 16, 5);
+    expect(landing.up[0]).toBeCloseTo(0, 5);
+    expect(landing.up[1]).toBeCloseTo(-0.8, 5);
+    expect(landing.up[2]).toBeCloseTo(0.6, 5);
+    expect(landing.fov).toBe(GALACTIC_FRAME.camera.baseFov);
+    expect(landing.isTransientZero).toBe(false);
+    expect(useCameraStore.getState().pendingSearchFrame).toBeNull();
+  });
+
+  it('defaults up to [0, 0, 1] when pendingSearchFrame provides direction without up', () => {
+    useCameraStore.getState().requestSearchFrame([2, 3, 4], 10, {
+      direction: [2, 0, 0],
+    });
+
+    const landing = resolveGalacticLandingPose(null, 0, 0, 0, undefined, false);
+
+    expect(landing.position[0]).toBeCloseTo(12, 5);
+    expect(landing.position[1]).toBeCloseTo(3, 5);
+    expect(landing.position[2]).toBeCloseTo(4, 5);
+    expect(landing.up).toEqual([0, 0, 1]);
+    expect(landing.fov).toBe(GALACTIC_FRAME.camera.baseFov);
+  });
+
   it('resolves landing pose from savedNeighbourhoodCamera on target match or transient zero when distance is omitted', () => {
     const saved: SavedNeighbourhoodCameraPose = {
       position: [10, -25, 15],
