@@ -1,0 +1,13 @@
+{
+  "id": "galaxy-view_04_empirical-3d-tomography_20261214",
+  "type": "feature",
+  "status": "new",
+  "created_at": "2026-12-14T22:54:00Z",
+  "updated_at": "2026-12-14T22:54:00Z",
+  "initiative": "galaxy-view",
+  "phase": 4,
+  "depends_on": [
+    "galaxy-view_01_data-contract-and-baseline-pipeline_20261214",
+    "galaxy-view_02_route-scene-and-scale-transitions_20261214"
+  ]
+}
