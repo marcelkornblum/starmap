@@ -2,6 +2,11 @@
 
 ## Active Tracks
 
+### Active Initiative: Galaxy View (`galaxy-view`)
+*Overview: [conductor/initiatives/galaxy-view/index.md](./initiatives/galaxy-view/index.md) | [Visual Brief](./initiatives/galaxy-view/visual-brief.md) | [Data Feasibility](./initiatives/galaxy-view/data-feasibility.md) | [Decision Log](./initiatives/galaxy-view/decision-log.md)*
+
+- [ ] **Track 01: Macro Galaxy View *(Placeholder — needs specification before implementation)*** *Link: [conductor/tracks/galaxy-view_01_macro-galaxy-view_20261214/index.md](./tracks/galaxy-view_01_macro-galaxy-view_20261214/index.md)* *(Graduated from backlog "Zoomed-Out Macro Density View"; requires formal specification of data pipeline contracts, `/galaxy` ↔ `/neighbourhood` transitions, and UI telemetry before planning or coding)*
+
 ### Product & Spatial Feature Tracks
 - [x] **Track: Mobile UX, Fluid Details & Console Dock** *Link: [conductor/tracks/mobile-ux-and-console-dock_20261127/index.md](./tracks/mobile-ux-and-console-dock_20261127/index.md)* *(Theme-color meta, coarse-pointer UI & 3D hit targets, fluid variable-detent DetailsPanel, predictable Bodies drawer, Console Dock `Map · Discover · Guide` & bilateral visor)*
 - [x] **Track: Prodigy Bio-Glass Visual Richness & Cartographic Instrument Alignment** *Link: [conductor/tracks/prodigy-visual-richness_20261128/index.md](./tracks/prodigy-visual-richness_20261128/index.md)* *(Directional slab/button gradients, specular bevels, Bio-Jade nominal & selected accents, and Bio-Jade 3D cartographic instrument)*
