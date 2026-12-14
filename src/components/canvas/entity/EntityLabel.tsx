@@ -172,7 +172,10 @@ export const EntityLabel: React.FC<EntityLabelProps> = React.memo(({
 
   useIsomorphicLayoutEffect(() => {
     propsDirtyRef.current = true;
-    if ((state === 'selected' || state === 'focused') && !isOccluded) {
+    if (isOccluded) {
+      lastOccludedRef.current = true;
+      labelRef.current?.setAttribute('data-occluded', 'true');
+    } else if (state === 'selected' || state === 'focused') {
       lastOccludedRef.current = false;
       labelRef.current?.setAttribute('data-occluded', 'false');
     } else if (lastOccludedRef.current !== null) {
