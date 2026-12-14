@@ -8,7 +8,6 @@
 - [ ] **Track: Interaction Controls** *Link: [conductor/tracks/interaction-controls_20261010/index.md](./tracks/interaction-controls_20261010/index.md)* *(Input-capability detection, shortcut registry + keyboard help modal, navigation modes)*
 - [x] **Track: Dedicated Discover Route & Spatial Tour Workspace** *Link: [conductor/tracks/discover-route_20261130/index.md](./tracks/discover-route_20261130/index.md)* *(Scale-mirrored `/discover`, `/discover/system/$systemId`, `/discover/planet/$planetId` routes, `LayerCard` exclusive to Discover, independent `Map`/`Discover` workspace memory, active-tab no-ops, and global `Directions` button disablement)*
 - [x] **Track: Rename `/galaxy` to `/neighbourhood` Across Site & Codebase** *Link: [conductor/tracks/neighbourhood-route_20261201/index.md](./tracks/neighbourhood-route_20261201/index.md)* *(Full cutover of `/galaxy` routes, `Galaxy` navigation labels, and internal `galaxy`/`Galaxy` modules, scopes, stores, and `data-testid`s to British English `/neighbourhood`)*
-- [x] **Track: Discover Front-Door Intro, Overview Framing & Coplanar Tour Bar** *Link: [conductor/tracks/discover-ui-revamp_20261205/index.md](./tracks/discover-ui-revamp_20261205/index.md)* *(Root `/` → `/discover` redirect, full-stage focal layer browser, multi-stop Overview camera framing, coplanar bottom `<LayerCard />` with mobile Thumb CTA & pull-up secondary tray, and mobile `Inspect on Map` flow without mobile `DetailsPanel`)*
 
 ## Backlog
 Single backlog list: see [conductor/backlog.md](./backlog.md).
@@ -68,3 +67,4 @@ Single backlog list: see [conductor/backlog.md](./backlog.md).
 - [x] **Track: Camera Choreography** *(archived complete 2026-11-23)* *Link: [conductor/archive/tracks/camera-choreography_20261117/index.md](./archive/tracks/camera-choreography_20261117/index.md)*
 - [x] **Track: Horizon Ceiling, Notable Catalogue Expansion & CI Data Artefacts** *(archived complete 2026-11-24)* *Link: [conductor/archive/tracks/horizon-ceiling-and-notable-catalogue_20261121/index.md](./archive/tracks/horizon-ceiling-and-notable-catalogue_20261121/index.md)*
 - [x] **Track: Orientation Instruments** *(archived complete 2026-11-24)* *Link: [conductor/archive/tracks/orientation-instruments_20261117/index.md](./archive/tracks/orientation-instruments_20261117/index.md)*
+- [x] **Track: Discover Front-Door Intro, Overview Framing & Coplanar Tour Bar** *(archived complete 2026-12-14; PR #172)* *Link: [conductor/archive/tracks/discover-ui-revamp_20261205/index.md](./archive/tracks/discover-ui-revamp_20261205/index.md)*
