@@ -1,0 +1,12 @@
+{
+  "id": "galaxy-view_04_regions-panels-and-search_20261214",
+  "type": "feature",
+  "status": "new",
+  "created_at": "2026-12-14T22:54:00Z",
+  "updated_at": "2026-12-14T23:45:00Z",
+  "initiative": "galaxy-view",
+  "phase": 4,
+  "depends_on": [
+    "galaxy-view_03_route-scene-and-scale-transitions_20261214"
+  ]
+}
