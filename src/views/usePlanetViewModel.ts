@@ -30,6 +30,7 @@ import {
   type UseResolvedPlanetDetailsProps,
 } from './useResolvedPlanetDetails';
 import { useScaleCenterResolution } from './useColdLoadCenterId';
+import { useLayerOverviewFraming } from './useLayerOverviewFraming';
 
 export function usePlanetViewModel(props: UseResolvedPlanetDetailsProps) {
   const { locationPathname, locationSearch, planetId: propPlanetId } = props;
@@ -228,6 +229,10 @@ export function usePlanetViewModel(props: UseResolvedPlanetDetailsProps) {
         : null,
     [isDiscover, layerParam, pathname, layerCardSearch, activeCorpus, loadedLayers],
   );
+
+  useLayerOverviewFraming({
+    isDiscover, activeLayerCard, loadedLayers, corpus: activeCorpus, pathname, search, router,
+  });
 
   const handleSelectEntity = useCallback(
     (id: string | null) => {

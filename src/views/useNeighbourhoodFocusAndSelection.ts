@@ -12,7 +12,6 @@ export interface UseNeighbourhoodFocusAndSelectionParams {
   readonly urlFocusSlug: string | null;
   readonly storeFocusedEntity: SpatialEntityDefinition | null;
   readonly apertureCorpus: readonly CompactSearchEntry[];
-  readonly activeCorpus: readonly CompactSearchEntry[];
   readonly storeSelected: readonly SpatialEntityDefinition[];
   readonly layerIndex: readonly DatasetLayerIndexEntry[];
   readonly loadedLayers: readonly DatasetLayerManifest[];
@@ -25,7 +24,6 @@ export function useNeighbourhoodFocusAndSelection({
   urlFocusSlug,
   storeFocusedEntity,
   apertureCorpus,
-  activeCorpus,
   storeSelected,
   layerIndex,
   loadedLayers,
@@ -85,17 +83,23 @@ export function useNeighbourhoodFocusAndSelection({
     () =>
       resolveSelectedSystemsFromUrlSelect(
         selectQuery,
-        activeCorpus,
+        apertureCorpus,
         layerIndex,
         loadedLayers,
       ),
-    [activeCorpus, layerIndex, loadedLayers, selectQuery],
+    [apertureCorpus, layerIndex, loadedLayers, selectQuery],
   );
 
-  const selectedEntities = useMemo(
-    () => (storeSelected.length > 0 ? storeSelected : urlSelectedEntities),
-    [storeSelected, urlSelectedEntities],
-  );
+  const selectedEntities = useMemo(() => {
+    if (urlSelectedEntities.length === 0) {
+      return storeSelected;
+    }
+    if (storeSelected.length === 0) {
+      return urlSelectedEntities;
+    }
+    const storeById = new Map(storeSelected.map((e) => [e.id, e]));
+    return urlSelectedEntities.map((e) => storeById.get(e.id) ?? e);
+  }, [storeSelected, urlSelectedEntities]);
 
   const canvasEntities = useMemo(() => {
     if (!focusedEntity) {

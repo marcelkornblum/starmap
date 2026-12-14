@@ -24,8 +24,9 @@ This document records the canonical inventory of screens, URL paths, information
 ### 2.0 Global Navigation & URL Grammar (All Views)
 
 #### Top-of-View Breadcrumbs (`<Breadcrumbs />`, `src/components/domain/Breadcrumbs/`)
-- Rendered at the top of the viewport to represent the **spatial View and Route Hierarchy**:
-  - Neighbourhood View (`/`, `/neighbourhood`): `Neighbourhood`
+- Rendered at the top of the viewport to represent the **spatial View and Route Hierarchy** (hidden while the full-stage Discover Intro browser is active):
+  - Root Entry (`/`): Redirects (`replace: true`, empty search) to `/discover`
+  - Neighbourhood View (`/neighbourhood`): `Neighbourhood`
   - Search View (`/search`): `Neighbourhood > Search`
   - System View (`/system/$systemId`): `Neighbourhood > <System Name>`
   - Planet View (`/planet/$planetId`): `Neighbourhood > <System Name> > <Planet Name>`
@@ -37,7 +38,7 @@ This document records the canonical inventory of screens, URL paths, information
 #### Primary Workspace Navigation (`<ConsoleDock />`, `src/components/domain/ConsoleDock/`)
 - Persistent three-tab dock (`Map · Discover · Guide`; `console-dock-map`, `console-dock-discover`, `console-dock-guide`) rendered in `<SpatialShell />` across spatial and document views.
 - **Workspace Memory (`lastMapHref` / `lastDiscoverHref`):** `useUIStore` records sanitised return URLs per workspace (`lastMapHref` defaults to `/neighbourhood` with `?layer=` and `select=layer:*` stripped; `lastDiscoverHref` defaults to `/discover` with `?q=`, `?searchCategory=`, and `select=search` stripped). Activating `Map` from `Discover` or `Guide` restores `lastMapHref`; activating `Discover` from `Map` or `Guide` restores `lastDiscoverHref`; activating `Guide` opens `/guide/star-types`.
-- **Idempotent Active-Tab Behaviour:** Clicking an active tab inside its native route family (`Discover` on `/discover*`, spatial `Map` on `/`, `/neighbourhood`, `/system/*`, `/planet/*`, or `Guide` on `/guide/*`) preserves the current sanitised URL on the anchor `href` (for modified or context-menu tab opening) and suppresses SPA navigation on unmodified primary clicks (whilst closing an open mobile `Bodies` drawer). On `/search`, `Map` targets `lastMapHref` without suppression so clicking `Map` exits `/search`.
+- **Idempotent Active-Tab Behaviour:** Clicking an active tab inside its native route family (`Discover` on `/discover*`, spatial `Map` on `/neighbourhood`, `/system/*`, `/planet/*`, or `Guide` on `/guide/*`) preserves the current sanitised URL on the anchor `href` (for modified or context-menu tab opening) and suppresses SPA navigation on unmodified primary clicks (whilst closing an open mobile `Bodies` drawer). On `/search`, `Map` targets `lastMapHref` without suppression so clicking `Map` exits `/search`.
 
 #### Orthogonal URL Parameter Grammar (`src/router/index.ts`)
 - **`?focus=<entityId>`:** Single focused entity (populates `<DetailsPanel>` and `<PreviewPanel>`). Visiting `/system/$systemId` or `/planet/$planetId` without `?focus=` enters with `focusedId === null`, which keeps secondary telemetry visible whilst hiding the singular details panel.
@@ -53,9 +54,9 @@ This document records the canonical inventory of screens, URL paths, information
 
 ---
 
-### 2.1 Neighbourhood View (`/`, `/neighbourhood`, `src/views/NeighbourhoodView`)
+### 2.1 Neighbourhood View (`/neighbourhood`, `src/views/NeighbourhoodView`)
 
-- **Component Boundary:** Composed inside `<SpatialShell testId="neighbourhood-view-root">` (Map routes `/`, `/neighbourhood`, `/system/$systemId`, and `/planet/$planetId` never mount `<DiscoverPanel />` or `<LayerCard />`):
+- **Component Boundary:** Composed inside `<SpatialShell testId="neighbourhood-view-root">` (Map routes `/neighbourhood`, `/system/$systemId`, and `/planet/$planetId` never mount `<DiscoverPanel />` or `<LayerCard />`):
   - `<CanvasLayer scope="neighbourhood" />`: 3D starfield, coordinate grid, and route chords.
   - `<Breadcrumbs />`: Route hierarchy trail.
   - `<Search.Root limitPerCategory={3}>`:
@@ -157,18 +158,23 @@ Dedicated educational and scientific reference views sharing persistent navigati
 ### 2.7 Discover Workspace & Curated Layer Exploration (`/discover`, `/discover/system/$systemId`, `/discover/planet/$planetId`)
 
 - **Scale-Mirrored Routes & Persistent 3D Canvas (`src/router/RootLayout.tsx`, `src/utils/spatialRoute.ts`):**
-  - `/discover`, `/discover/system/$systemId`, and `/discover/planet/$planetId` share the persistent 3D WebGL `<Canvas>` with `Map` routes (`/`, `/neighbourhood`, `/system/$systemId`, `/planet/$planetId`).
-  - `/discover*` omits Map `<Search />` and renders workspace breadcrumbs (`Discover`, `Discover > <Layer Title>`, or `Discover > <Layer Title> > <Stop Title>`).
-- **Discover Layer Browser (`<DiscoverPanel />`, `src/components/domain/DiscoverPanel/`):**
-  - Mounted on `/discover` when `?layer=` is absent (without a modal `×` close button); suppresses `<DetailsPanel />` and `<PreviewPanel />` whilst keeping `<Minimap />` and `<BodiesPanel />` active.
-  - Groups curated layers into *Scientific Highlights* (`discover-scientific-group`), *Fictional Universes* (`discover-canon-group`), and *Saved Collections* (`discover-custom-group`) with a text filter (`discover-filter-input`) and a `Random Layer` action (`<Button data-testid="discover-random-layer-button">`) that navigates to `/discover?select=layer:<layerSlug>&layer=<layerSlug>`.
+  - `/discover`, `/discover/system/$systemId`, and `/discover/planet/$planetId` share the persistent 3D WebGL `<Canvas>` with `Map` routes (`/neighbourhood`, `/system/$systemId`, `/planet/$planetId`), whilst `/` redirects cleanly (`replace: true`, empty search) to `/discover`.
+  - `/discover*` omits Map `<Search />` and renders workspace breadcrumbs (`Discover`, `Discover > <Layer Title>`, or `Discover > <Layer Title> > <Stop Title>`) whenever `<LayerCard />` is active.
+- **Discover Intro Browser (`<DiscoverPanel />`, `src/components/domain/DiscoverPanel/`):**
+  - Mounted inside `SpatialShell`'s `.discoverRegion` (`data-spatial-region="discover"`) as a full-stage focal `Intro` browser over the veiled `<RootCanvasHost />` (`--surface-scrim-bg`) when `/discover*` has no active `?layer=` (or when `?layer=` references an unknown layer after `layerIndex` loads).
+  - Sets `data-discover-browser="true"` to hide `.topBar`, `.minimapRegion`, `.bodiesRegion`, `<DetailsPanel />`, and `<PreviewPanel />`, with zero modal `×` close button and zero `"Open Free-Roam Map"` CTA.
+  - Renders the hero heading (`Starmap Atlas` eyebrow, `Explore the Real Solar Neighbourhood` `<h1>`, and subtitle), search filter (`discover-filter-input`), primary `Random Tour` CTA (`<Button data-testid="discover-random-layer-button">`), and responsive multi-column layer card grid grouped into *Scientific Highlights* (`discover-scientific-group`), *Fictional Universes* (`discover-canon-group`), and *Saved Collections* (`discover-custom-group`).
 - **Active Layer Card (`<LayerCard />`, `src/components/domain/LayerCard/`):**
-  - Mounted exclusively inside `/discover*` routes when `?layer=` is active (hides `<DiscoverPanel />` and renders alongside `<DetailsPanel />` when `?focus=` is set, `<BodiesPanel />`, and `<Minimap />`):
-  - **Overview Mode (`?layer=<layerSlug>`):** Displays kind badge, close control (`layer-card-close`), layer title, optional subtitle, description, entry count, optional external source link, and Start CTA (`<Button data-testid="layer-card-start">` linking to waypoint 1).
-  - **Item Mode (`?layer=<layerSlug>:<itemSlug>`):** Displays overview back-link (`layer-card-overview-link`), step counter (`1 of N`), close control (`layer-card-close`), item title, optional subtitle, narrative hook, optional observational confidence indicator, and Prev / Next navigation buttons (`layer-card-prev`, `layer-card-next`).
-  - Closing `<LayerCard />` (`data-testid="layer-card-close"`) navigates to `/discover` (`?layer=` and `layer:*` cleared) to reopen `<DiscoverPanel />`.
-- **Exit-to-Map Entity Interactions (`src/views/discoverViewHelpers.ts`):**
-  - Selecting a 3D celestial body (`id !== null`), clicking a `<BodiesPanel />` row, or activating `Zoom to` (`details-button-system-details`) or `Centre on map` (`details-button-center`) while on `/discover*` navigates to the matching `Map` route (`/neighbourhood`, `/system/$systemId`, or `/planet/$planetId`) with `?layer=` and `layer:*` tokens stripped from `select`.
+  - Mounted exclusively inside `/discover*` routes in `SpatialShell`'s bottom `.bottomControlsRegion` (`data-spatial-region="layer-card"`) when `?layer=` is active (hides `<DiscoverPanel />`, whilst `<Minimap />` and `<BodiesPanel />` stay active and `<DetailsPanel />` renders on `>= 768px` when `?focus=` is set).
+  - **Coplanar Bottom Shelf Geometry:** Renders as a 3-column coplanar horizontal shelf (`prev | body | next` bookends) on `>= 768px`, and as a top-rounded, full-width edge-to-edge shelf sitting directly atop `ConsoleDock` on `< 768px` (with top drag handle `layer-card-tray-handle`, compact square `Prev` button `layer-card-prev` paired with wide `Next` / `Begin Tour` button `layer-card-next` / `layer-card-start`, and pull-up secondary tray below).
+  - **Unified Hairline-Bounded Header (`<LayerCardHeader />`):** Pairs muted back/breadcrumb navigation directly above the focal title (`layer-card-title`) and optional subtitle (`layer-card-subtitle`), with zero kind/count/confidence badges, zero `×` close button, and zero `1 of N` counter text:
+    - **Overview Mode (`?layer=<layerSlug>`):** Muted `‹ All Tours` link (`layer-card-back-tours` $\rightarrow$ `/discover`) and desktop-only external `Source` button (`layer-card-source` when `source.url` exists).
+    - **Stop Mode (`?layer=<layerSlug>:<itemSlug>`):** `All Tours / <Layer Title>` breadcrumb navigation on `>= 768px` (`layer-card-back-tours` $\rightarrow$ `/discover`, `layer-card-overview-link` $\rightarrow$ `/discover?select=layer:<slug>&layer=<slug>`), collapsing to `‹ <Layer Title>` on `< 768px`.
+  - **Prose Viewport & Segmented Step Track (`<LayerCardFooter />`):** Displays the overview description (`layer-card-description`) or stop narrative hook (`layer-card-text`) above a segmented clickable step progress track (`layer-card-step-link-<index>`). On `< 768px`, `.proseViewport` (`layer-card-prose-viewport`) rests at a fixed `--space-fib-8` height with a bottom fade mask and zero independent scrolling; dragging up on the shelf/handle or activating `layer-card-tray-handle` sets `data-tray-open="true"` to reveal full prose (`--space-fib-11`) and open the secondary tray.
+  - **Mobile Pull-Up Secondary Tray (`<LayerCardTray />`):** Hidden on `>= 768px`; expands below `Prev`/`Next` on `< 768px` to house leave-the-tour actions: `All Tours` (`layer-card-tray-all-tours` $\rightarrow$ `/discover`), `Inspect on Map` (`layer-card-inspect-map` on Stops), and external `Source` (`layer-card-tray-source` on Overview when `source.url` exists).
+- **Mobile `<DetailsPanel />` Omission & Exit-to-Map Transitions (`src/views/discoverViewHelpers.ts`, `src/components/domain/ConsoleDock/`):**
+  - On `< 768px`, `/discover*` omits `<DetailsPanel />` so `<LayerCard />` and the 3D scene remain unobstructed.
+  - Selecting a 3D celestial body (`id !== null`), clicking a `<BodiesPanel />` row, activating `Zoom to` / `Centre on map` (`>= 768px`), or activating `Inspect on Map` (`layer-card-inspect-map`) transitions cleanly to `/neighbourhood`, `/system/$systemId`, or `/planet/$planetId` with `?layer=` and `layer:*` stripped and without any `"Return to Tour"` CTA; `ConsoleDock`'s `Discover` tab restores `lastDiscoverHref`.
   - Empty-canvas taps (`id === null`) clear `?focus=` and remain on the active `/discover*` route with `?layer=` and `select=layer:*` preserved.
 - **Orbit-Context View Targeting (`src/services/details/detailsNavigation.ts`, `src/services/layerCardNavigation.ts`):**
   - Search-triggered celestial bodies route to `Map` views:

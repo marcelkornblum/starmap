@@ -263,11 +263,11 @@ describe('pending spatial navigation intent', () => {
 });
 
 describe('parseSpatialWorkspace and parseSpatialNavigationTarget', () => {
-  it('resolves workspace as discover or map via isDiscoverPathname', () => {
+  it('resolves workspace as discover for / and /discover routes, and map otherwise', () => {
+    expect(parseSpatialWorkspace('/')).toBe('discover');
     expect(parseSpatialWorkspace('/discover')).toBe('discover');
     expect(parseSpatialWorkspace('/discover/system/tau-ceti')).toBe('discover');
     expect(parseSpatialWorkspace('/discover/planet/earth?focus=moon')).toBe('discover');
-    expect(parseSpatialWorkspace('/')).toBe('map');
     expect(parseSpatialWorkspace('/neighbourhood')).toBe('map');
     expect(parseSpatialWorkspace('/system/sol')).toBe('map');
     expect(parseSpatialWorkspace('/planet/earth')).toBe('map');
@@ -277,7 +277,7 @@ describe('parseSpatialWorkspace and parseSpatialNavigationTarget', () => {
   it('parses navigation targets with owning workspace and returns null for non-spatial paths', () => {
     expect(parseSpatialNavigationTarget('/')).toEqual({
       scope: 'neighbourhood',
-      workspace: 'map',
+      workspace: 'discover',
     });
     expect(parseSpatialNavigationTarget('/system/sol')).toEqual({
       scope: 'system',

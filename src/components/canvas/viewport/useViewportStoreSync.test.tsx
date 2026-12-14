@@ -274,4 +274,50 @@ describe('useViewportStoreSync hook', () => {
     expect(outerStore.getState().selectedIds.size).toBe(0);
     expect(outerStore.getState().selectedId).toBeNull();
   });
+
+  it('preserves existing outerStore multi-selection when initialSelectedId changes from null to a stop ID', () => {
+    localStore.getState().registerEntity({
+      id: 'tau-ceti',
+      name: 'Tau Ceti',
+      classification: 'star',
+      position: [3.65, -0.5, 0.2],
+    });
+    localStore.getState().registerEntity({
+      id: 'star-2',
+      name: 'Star 2',
+      classification: 'star',
+      position: [20, 0, 0],
+    });
+    outerStore.getState().registerEntity({
+      id: 'tau-ceti',
+      name: 'Tau Ceti',
+      classification: 'star',
+      position: [3.65, -0.5, 0.2],
+    });
+    outerStore.getState().registerEntity({
+      id: 'star-2',
+      name: 'Star 2',
+      classification: 'star',
+      position: [20, 0, 0],
+    });
+    outerStore.getState().setSelectedIds(['tau-ceti', 'star-2']);
+
+    const { rerender } = renderHook(
+      ({ initialSelectedId }: { initialSelectedId: string | null }) =>
+        useViewportStoreSync({
+          storeApi: localStore,
+          outerStore,
+          initialSelectedId,
+        }),
+      { initialProps: { initialSelectedId: null as string | null } },
+    );
+
+    expect(localStore.getState().selectedIds).toEqual(new Set(['tau-ceti', 'star-2']));
+    expect(outerStore.getState().selectedIds).toEqual(new Set(['tau-ceti', 'star-2']));
+
+    rerender({ initialSelectedId: 'tau-ceti' });
+
+    expect(outerStore.getState().selectedIds).toEqual(new Set(['tau-ceti', 'star-2']));
+    expect(localStore.getState().selectedIds).toEqual(new Set(['tau-ceti', 'star-2']));
+  });
 });

@@ -25,6 +25,7 @@ import { buildDiscoverClearFocusSearch, buildMapExitSearch } from './discoverVie
 import { useResolvedSystemDetails, type UseResolvedSystemDetailsProps } from './useResolvedSystemDetails';
 import { useSystemOutOfScopeGuard } from './useSystemOutOfScopeGuard';
 import { useScaleCenterResolution } from './useColdLoadCenterId';
+import { useLayerOverviewFraming } from './useLayerOverviewFraming';
 
 const EMPTY_SELECTED_ENTITIES: readonly SpatialEntityDefinition[] = [];
 const EMPTY_SELECTED_IDS: readonly string[] = [];
@@ -273,6 +274,16 @@ export function useSystemViewModel(props: UseResolvedSystemDetailsProps) {
         : null,
     [isDiscover, layerParam, pathname, layerCardSearch, activeCorpus, loadedLayers],
   );
+
+  useLayerOverviewFraming({
+    isDiscover,
+    activeLayerCard,
+    loadedLayers,
+    corpus: activeCorpus,
+    pathname,
+    search,
+    router,
+  });
 
   return {
     pathname, search, targetId, effectiveCenterId, resolvedCenterCoordinates,

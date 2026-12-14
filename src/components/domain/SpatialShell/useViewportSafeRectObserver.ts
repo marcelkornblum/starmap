@@ -25,6 +25,7 @@ export function useViewportSafeRectObserver(
   refs: SpatialShellRegionRefs,
   isBodiesDrawerOpen: boolean,
   isDiscoverBrowserVisible?: boolean,
+  hasControlsContent?: boolean,
 ): void {
   const {
     shellRef,
@@ -36,10 +37,11 @@ export function useViewportSafeRectObserver(
   } = refs;
 
   const isBodiesDrawerOpenRef = useRef(isBodiesDrawerOpen);
+  const measureRef = useRef<(() => void) | null>(null);
   const scheduleMeasureRef = useRef<(() => void) | null>(null);
   const syncObserversRef = useRef<(() => void) | null>(null);
   const hasMountedDrawerEffectRef = useRef(false);
-  const hasMountedDiscoverEffectRef = useRef(false);
+  const hasMountedRegionsEffectRef = useRef(false);
 
   useEffect(() => {
     const shellEl = shellRef.current;
@@ -170,6 +172,12 @@ export function useViewportSafeRectObserver(
         subtree: false,
       });
     }
+    if (controlsRegionRef?.current) {
+      mutationObserver?.observe(controlsRegionRef.current, {
+        childList: true,
+        subtree: false,
+      });
+    }
 
     let prevDetailsDetent = useUIStore.getState().detailsDetent;
     let prevInFlight = useUIStore.getState().isCameraTransitioning;
@@ -225,12 +233,14 @@ export function useViewportSafeRectObserver(
       window.addEventListener('resize', scheduleMeasure);
     }
 
+    measureRef.current = measure;
     scheduleMeasureRef.current = scheduleMeasure;
     syncObserversRef.current = syncResizeObservers;
     syncResizeObservers();
     measure();
 
     return () => {
+      measureRef.current = null;
       scheduleMeasureRef.current = null;
       syncObserversRef.current = null;
       if (rafId !== null && typeof cancelAnimationFrame === 'function') {
@@ -268,11 +278,14 @@ export function useViewportSafeRectObserver(
   }, [isBodiesDrawerOpen]);
 
   useEffect(() => {
-    if (!hasMountedDiscoverEffectRef.current) {
-      hasMountedDiscoverEffectRef.current = true;
+    if (!hasMountedRegionsEffectRef.current) {
+      hasMountedRegionsEffectRef.current = true;
       return;
     }
     syncObserversRef.current?.();
+    if (!useUIStore.getState().isCameraTransitioning) {
+      measureRef.current?.();
+    }
     scheduleMeasureRef.current?.();
-  }, [isDiscoverBrowserVisible]);
+  }, [isDiscoverBrowserVisible, hasControlsContent]);
 }

@@ -28,6 +28,7 @@ function setRect(
 interface HarnessProps {
   readonly isBodiesDrawerOpen: boolean;
   readonly isDiscoverBrowserVisible?: boolean;
+  readonly hasControlsContent?: boolean;
   readonly onRefsReady: (refs: {
     readonly shell: HTMLElement | null;
     readonly topBar: HTMLElement | null;
@@ -43,6 +44,7 @@ interface HarnessProps {
 function ObserverHarness({
   isBodiesDrawerOpen,
   isDiscoverBrowserVisible = false,
+  hasControlsContent = false,
   onRefsReady,
 }: HarnessProps) {
   const shellRef = useRef<HTMLElement>(null);
@@ -63,7 +65,12 @@ function ObserverHarness({
     controlsRegionRef,
   };
 
-  useViewportSafeRectObserver(refs, isBodiesDrawerOpen, isDiscoverBrowserVisible);
+  useViewportSafeRectObserver(
+    refs,
+    isBodiesDrawerOpen,
+    isDiscoverBrowserVisible,
+    hasControlsContent,
+  );
 
   return (
     <main
@@ -704,5 +711,111 @@ describe('useViewportSafeRectObserver', () => {
       vi.advanceTimersByTime(300);
     });
     expect(useUIStore.getState().viewportSafeRect).toBeNull();
+  });
+
+  it('measures controlsRegionRef synchronously into viewportSafeRect.bottom when hasControlsContent toggles false to true and camera is idle', () => {
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value: 1440,
+    });
+    Object.defineProperty(window, 'innerHeight', {
+      configurable: true,
+      writable: true,
+      value: 900,
+    });
+
+    let captured: Parameters<HarnessProps['onRefsReady']>[0] | null = null;
+    const { rerender } = render(
+      <ObserverHarness
+        isBodiesDrawerOpen={false}
+        hasControlsContent={false}
+        onRefsReady={(refs) => {
+          captured = refs;
+        }}
+      />,
+    );
+
+    setRect(captured!.shell, { left: 0, top: 0, width: 1440, height: 900 });
+    setRect(captured!.controlsRegion, { left: 0, top: 900, width: 1440, height: 0 });
+
+    vi.useFakeTimers();
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+      vi.runAllTimers();
+    });
+    expect(useUIStore.getState().viewportSafeRect?.bottom).toBe(0);
+
+    setRect(captured!.controlsRegion, { left: 0, top: 828, width: 1440, height: 72 });
+    rerender(
+      <ObserverHarness
+        isBodiesDrawerOpen={false}
+        hasControlsContent={true}
+        onRefsReady={(refs) => {
+          captured = refs;
+        }}
+      />,
+    );
+
+    expect(useUIStore.getState().viewportSafeRect?.bottom).toBe(72);
+    expect(useUIStore.getState().viewportSafeRect?.height).toBe(900 - 72);
+  });
+
+  it('defers controlsRegionRef measurement when hasControlsContent toggles while camera is transitioning and flushes after settle', () => {
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value: 1440,
+    });
+    Object.defineProperty(window, 'innerHeight', {
+      configurable: true,
+      writable: true,
+      value: 900,
+    });
+
+    let captured: Parameters<HarnessProps['onRefsReady']>[0] | null = null;
+    const { rerender } = render(
+      <ObserverHarness
+        isBodiesDrawerOpen={false}
+        hasControlsContent={false}
+        onRefsReady={(refs) => {
+          captured = refs;
+        }}
+      />,
+    );
+
+    setRect(captured!.shell, { left: 0, top: 0, width: 1440, height: 900 });
+    setRect(captured!.controlsRegion, { left: 0, top: 900, width: 1440, height: 0 });
+
+    vi.useFakeTimers();
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+      vi.runAllTimers();
+    });
+    expect(useUIStore.getState().viewportSafeRect?.bottom).toBe(0);
+
+    act(() => {
+      useUIStore.getState().setCameraTransitioning(true);
+    });
+
+    setRect(captured!.controlsRegion, { left: 0, top: 828, width: 1440, height: 72 });
+    rerender(
+      <ObserverHarness
+        isBodiesDrawerOpen={false}
+        hasControlsContent={true}
+        onRefsReady={(refs) => {
+          captured = refs;
+        }}
+      />,
+    );
+
+    expect(useUIStore.getState().viewportSafeRect?.bottom).toBe(0);
+
+    act(() => {
+      useUIStore.getState().setCameraTransitioning(false);
+      vi.runAllTimers();
+    });
+
+    expect(useUIStore.getState().viewportSafeRect?.bottom).toBe(72);
   });
 });

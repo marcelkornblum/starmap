@@ -1,15 +1,12 @@
-import React, { memo, useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { memo, type ReactNode, useCallback, useEffect, useMemo, useRef } from 'react';
 import { Button, Panel } from '../../interface';
 import { useIsomorphicLayoutEffect } from '../../../hooks/useIsomorphicLayoutEffect';
 import { useLayerIndex } from '../../../hooks/useLayerData';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { useSpaLocation } from '../../../hooks/useSpaLocation';
 import type { MinimapOrientationSummary } from '../../../services/details/detailsNavigationTypes';
-import { extractUrlLayerId } from '../../../services/search/searchUrlSelection';
 import { useUIStore } from '../../../stores/useUIStore';
-import { findCanonLayerById } from '../../../utils/datasetLayerSlugs';
 import { isDiscoverPathname } from '../../../utils/spatialRoute';
-import { parseLayerQueryParam } from '../../../utils/url';
 import { ConsoleDock } from '../ConsoleDock';
 import { DiscoverPanel } from '../DiscoverPanel';
 import { VisorScalePill } from '../VisorScalePill';
@@ -22,6 +19,8 @@ import {
 } from './consoleDockHelpers';
 import {
   resolvePrimaryPanelsMeta,
+  resolveSpatialShellDiscoverState,
+  useIsMobileViewport,
   useIsWideViewport,
   useSpatialKeyboardShortcuts,
   useSpatialShellBodiesDrawerState,
@@ -52,7 +51,7 @@ export interface SpatialShellProps {
   readonly [key: `data-${string}`]: string | undefined;
 }
 
-export const SpatialShell: React.FC<SpatialShellProps> = memo(function SpatialShell({
+export const SpatialShell = memo(function SpatialShell({
   testId = 'spatial-shell-root',
   mode = 'spatial',
   activeWorkspace,
@@ -73,7 +72,7 @@ export const SpatialShell: React.FC<SpatialShellProps> = memo(function SpatialSh
   onBodiesDrawerOpenChange,
   children,
   ...rest
-}) {
+}: SpatialShellProps): ReactNode {
   const { pathname, search: locationSearch } = useSpaLocation();
   const layerIndex = useLayerIndex();
 
@@ -86,29 +85,20 @@ export const SpatialShell: React.FC<SpatialShellProps> = memo(function SpatialSh
   const dualPanelPolicy = useUIStore((s) => s.dualPanelPolicy);
   const prefersReducedMotion = useReducedMotion();
   const isWideViewport = useIsWideViewport();
+  const isMobileViewport = useIsMobileViewport();
 
   const shellRef = useRef<HTMLElement>(null);
   const topBarRef = useRef<HTMLElement>(null);
   const discoverRegionRef = useRef<HTMLDivElement>(null);
   const floatingLeftRef = useRef<HTMLDivElement>(null);
   const bodiesRegionRef = useRef<HTMLElement>(null);
+  const controlsRegionRef = useRef<HTMLDivElement>(null);
   const minimapRegionRef = useRef<HTMLDivElement>(null);
 
-  const isDiscoverWorkspace = isDiscoverPathname(pathname) || activeWorkspace === 'discover';
-  const rawLayerSlug =
-    parseLayerQueryParam(new URLSearchParams(locationSearch).get('layer'))?.layerSlug ?? null;
-  const resolvedUrlLayerEntry = useMemo(
-    () => (rawLayerSlug ? findCanonLayerById(rawLayerSlug, layerIndex) : undefined),
-    [rawLayerSlug, layerIndex],
+  const { isDiscoverWorkspace, activeLayerSlug, showDiscoverBrowser } = useMemo(
+    () => resolveSpatialShellDiscoverState({ mode, pathname, locationSearch, activeWorkspace, layerIndex }),
+    [mode, pathname, locationSearch, activeWorkspace, layerIndex],
   );
-  const activeLayerSlug = useMemo(
-    () => extractUrlLayerId(locationSearch, layerIndex),
-    [locationSearch, layerIndex],
-  );
-  const hasResolvedOrLoadingLayer =
-    rawLayerSlug !== null && (layerIndex.length === 0 || resolvedUrlLayerEntry !== undefined);
-  const showDiscoverBrowser =
-    mode === 'spatial' && isDiscoverWorkspace && !hasResolvedOrLoadingLayer;
 
   useEffect(() => {
     if (mode !== 'spatial') return;
@@ -144,9 +134,10 @@ export const SpatialShell: React.FC<SpatialShellProps> = memo(function SpatialSh
 
   useSpatialKeyboardShortcuts(mode === 'spatial');
   useViewportSafeRectObserver(
-    { shellRef, topBarRef, discoverRegionRef, floatingLeftRef, bodiesRegionRef },
+    { shellRef, topBarRef, discoverRegionRef, floatingLeftRef, bodiesRegionRef, controlsRegionRef },
     isBodiesDrawerOpen,
     showDiscoverBrowser,
+    Boolean(layerCard),
   );
 
   const dockConfig = useMemo(
@@ -158,13 +149,13 @@ export const SpatialShell: React.FC<SpatialShellProps> = memo(function SpatialSh
   );
 
   const handleNavigateItem = useCallback(() => {
-    if (isBodiesDrawerOpen) {
-      handleClose();
-    }
+    if (isBodiesDrawerOpen) handleClose();
   }, [isBodiesDrawerOpen, handleClose]);
 
+  const effectiveDetailsPanel = isDiscoverWorkspace && isMobileViewport ? undefined : detailsPanel;
+
   const { content: resolvedPrimaryFloat } = resolvePrimaryPanelsMeta({
-    detailsPanel, directionsPanel, isDetailsOpen, isDirectionsOpen,
+    detailsPanel: effectiveDetailsPanel, directionsPanel, isDetailsOpen, isDirectionsOpen,
     primaryPanelPriority, dualPanelPolicy, isWideViewport,
   });
 
@@ -185,6 +176,7 @@ export const SpatialShell: React.FC<SpatialShellProps> = memo(function SpatialSh
       data-spatial-shell
       data-testid={testId}
       data-mode={mode}
+      data-discover-browser={showDiscoverBrowser ? 'true' : undefined}
       data-bodies-drawer-open={isBodiesDrawerOpen ? 'true' : 'false'}
       data-camera-in-flight={ssrInFlightAttr}
     >
@@ -209,38 +201,57 @@ export const SpatialShell: React.FC<SpatialShellProps> = memo(function SpatialSh
             <div className={styles.canvasRegion} data-spatial-region="canvas">
               {canvas}
             </div>
-            <div className={styles.leftColumn}>
-              <header ref={topBarRef} className={styles.topBar} data-spatial-region="top-bar">
-                <div className={styles.visorTopRow} data-spatial-region="visor-top-row">
-                  <div className={styles.breadcrumbsRegion} data-spatial-region="breadcrumbs">
-                    {breadcrumbs}
-                  </div>
-                </div>
-                <div className={styles.visorDiscoveryRow} data-spatial-region="visor-discovery-row">
-                  <div className={styles.searchRegion} data-spatial-region="search">
-                    {search}
-                  </div>
-                  {bodies ? (
-                    <div className={styles.bodiesTriggerRegion} data-spatial-region="bodies-trigger">
-                      <Button
-                        size="sm"
-                        variant="subtle"
-                        selected={isBodiesDrawerOpen}
-                        data-testid="spatial-shell-bodies-toggle"
-                        aria-label="Objects in View"
-                        aria-expanded={isBodiesDrawerOpen}
-                        disabled={!resolvedHasActiveBodies && !isBodiesDrawerOpen}
-                        onClick={handleToggle}
-                      >
-                        <BodiesOrbitalIcon />
-                      </Button>
+            <div className={styles.stageViewport}>
+              <div className={styles.leftColumn}>
+                <header ref={topBarRef} className={styles.topBar} data-spatial-region="top-bar">
+                  <div className={styles.visorTopRow} data-spatial-region="visor-top-row">
+                    <div className={styles.breadcrumbsRegion} data-spatial-region="breadcrumbs">
+                      {breadcrumbs}
                     </div>
-                  ) : null}
+                  </div>
+                  <div className={styles.visorDiscoveryRow} data-spatial-region="visor-discovery-row">
+                    <div className={styles.searchRegion} data-spatial-region="search">
+                      {search}
+                    </div>
+                    {bodies ? (
+                      <div className={styles.bodiesTriggerRegion} data-spatial-region="bodies-trigger">
+                        <Button
+                          size="sm"
+                          variant="subtle"
+                          selected={isBodiesDrawerOpen}
+                          data-testid="spatial-shell-bodies-toggle"
+                          aria-label="Objects in View"
+                          aria-expanded={isBodiesDrawerOpen}
+                          disabled={!resolvedHasActiveBodies && !isBodiesDrawerOpen}
+                          onClick={handleToggle}
+                        >
+                          <BodiesOrbitalIcon />
+                        </Button>
+                      </div>
+                    ) : null}
+                  </div>
+                </header>
+                <div className={styles.mobileBottomOverlay}>
+                  <div className={styles.visorScaleRow}>
+                    <div className={styles.visorScaleRegion} data-spatial-region="visor-scale">
+                      {minimapOrientation ? <VisorScalePill orientation={minimapOrientation} /> : null}
+                    </div>
+                  </div>
+                  <div
+                    ref={floatingLeftRef}
+                    className={styles.floatingLeft}
+                    data-spatial-region="floating-left"
+                    data-camera-retracted={ssrInFlightAttr}
+                  >
+                    {!showDiscoverBrowser ? (
+                      <>
+                        {resolvedPrimaryFloat}
+                        {resolvedPreview}
+                      </>
+                    ) : null}
+                  </div>
                 </div>
-                <div className={styles.layerCardRegion} data-spatial-region="layer-card">
-                  {layerCard}
-                </div>
-              </header>
+              </div>
               {showDiscoverBrowser ? (
                 <div
                   ref={discoverRegionRef}
@@ -248,47 +259,34 @@ export const SpatialShell: React.FC<SpatialShellProps> = memo(function SpatialSh
                   data-spatial-region="discover"
                   data-camera-retracted={ssrInFlightAttr}
                 >
-                  <Panel padding="tight">
+                  <Panel padding="none">
                     <DiscoverPanel activeLayerSlug={activeLayerSlug} />
                   </Panel>
                 </div>
               ) : null}
-              <div className={styles.mobileBottomOverlay}>
-                <div className={styles.visorScaleRow}>
-                  <div className={styles.visorScaleRegion} data-spatial-region="visor-scale">
-                    {minimapOrientation ? <VisorScalePill orientation={minimapOrientation} /> : null}
-                  </div>
-                </div>
-                <div
-                  ref={floatingLeftRef}
-                  className={styles.floatingLeft}
-                  data-spatial-region="floating-left"
-                  data-camera-retracted={ssrInFlightAttr}
-                >
-                  {!showDiscoverBrowser ? (
-                    <>
-                      {resolvedPrimaryFloat}
-                      {resolvedPreview}
-                    </>
-                  ) : null}
-                </div>
+              <div
+                ref={minimapRegionRef}
+                className={styles.minimapRegion}
+                data-spatial-region="minimap"
+                data-camera-retracted={ssrInFlightAttr}
+              >
+                {minimap}
               </div>
+              <SpatialShellBodiesDrawer
+                bodies={bodies}
+                bodiesRegionRef={bodiesRegionRef}
+                isBodiesDrawerOpen={isBodiesDrawerOpen}
+                onClose={handleClose}
+              />
             </div>
             <div
-              ref={minimapRegionRef}
-              className={styles.minimapRegion}
-              data-spatial-region="minimap"
-              data-camera-retracted={ssrInFlightAttr}
+              ref={controlsRegionRef}
+              className={styles.bottomControlsRegion}
+              data-spatial-region="layer-card"
             >
-              {minimap}
+              {layerCard}
             </div>
           </div>
-          <SpatialShellBodiesDrawer
-            bodies={bodies}
-            bodiesRegionRef={bodiesRegionRef}
-            isBodiesDrawerOpen={isBodiesDrawerOpen}
-            onClose={handleClose}
-          />
           {children}
         </>
       )}

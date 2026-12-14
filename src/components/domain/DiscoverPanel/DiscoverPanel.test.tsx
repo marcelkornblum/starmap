@@ -80,19 +80,36 @@ describe('<DiscoverPanel />', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders heading, search filter, and groups scientific highlights and fictional universes', () => {
+  it('renders hero heading, eyebrow, subtitle, toolbar controls without Open Free-Roam Map, and groups scientific highlights and fictional universes', () => {
     render(<DiscoverPanel layers={SAMPLE_LAYERS} />);
 
     expect(screen.getByTestId('discover-panel')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Discover' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Explore the Real Solar Neighbourhood' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Starmap Atlas')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Step through curated astronomical surveys and fictional canon mapped onto real parallax positions/i,
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByTestId('discover-filter-input')).toBeInTheDocument();
 
+    const randomBtn = screen.getByTestId('discover-random-layer-button');
+    expect(randomBtn).toHaveTextContent('Random Tour');
+    expect(randomBtn).toHaveAttribute('data-variant', 'primary');
+    expect(randomBtn).toHaveAttribute('data-size', 'md');
+    expect(randomBtn).toBeEnabled();
+    expect(screen.queryByText(/Open Free-Roam Map/i)).not.toBeInTheDocument();
+
     const sciGroup = screen.getByTestId('discover-scientific-group');
+    expect(within(sciGroup).getByRole('list').tagName).toBe('UL');
     expect(within(sciGroup).getByText('Recent Discoveries')).toBeInTheDocument();
     expect(within(sciGroup).getByText('JWST Targets')).toBeInTheDocument();
     expect(within(sciGroup).queryByText('Project Hail Mary')).not.toBeInTheDocument();
 
     const canonGroup = screen.getByTestId('discover-canon-group');
+    expect(within(canonGroup).getByRole('list').tagName).toBe('UL');
     expect(within(canonGroup).getByText('Project Hail Mary')).toBeInTheDocument();
     expect(within(canonGroup).getByText('Remembrance of Earth’s Past')).toBeInTheDocument();
     expect(within(canonGroup).queryByText('Recent Discoveries')).not.toBeInTheDocument();
@@ -104,9 +121,12 @@ describe('<DiscoverPanel />', () => {
     render(<DiscoverPanel layers={[...SAMPLE_LAYERS, CUSTOM_LAYER]} />);
 
     const customGroup = screen.getByTestId('discover-custom-group');
+    expect(within(customGroup).getByRole('list').tagName).toBe('UL');
+    expect(within(customGroup).getByText('Custom Layer')).toBeInTheDocument();
     expect(within(customGroup).getByText('Field Notes')).toBeInTheDocument();
     expect(within(customGroup).getByText('5')).toBeInTheDocument();
     expect(within(customGroup).getByText('stops')).toBeInTheDocument();
+    expect(within(customGroup).getByText('Overview')).toBeInTheDocument();
   });
 
   it('reads layers from useLayerIndex() when layers prop is omitted', () => {
@@ -118,27 +138,37 @@ describe('<DiscoverPanel />', () => {
     expect(screen.getByText('Project Hail Mary')).toBeInTheDocument();
   });
 
-  it('displays title, optional creator, singular/plural stop quantity, description, and canonical hrefs', () => {
+  it('displays kind badge, title, optional creator, singular/plural stop quantity, description, optional source summary, Overview CTA, and canonical hrefs', () => {
     render(<DiscoverPanel layers={SAMPLE_LAYERS} activeLayerSlug="project-hail-mary" />);
 
     const items = screen.getAllByTestId('discover-layer-item');
     expect(items).toHaveLength(4);
 
     const recentItem = items[0];
+    expect(recentItem.tagName).toBe('LI');
     expect(recentItem.getAttribute('data-layer-slug')).toBe('recent-discoveries');
     expect(recentItem.getAttribute('data-selected')).toBeNull();
+    expect(within(recentItem).getByText('Scientific Layer')).toBeInTheDocument();
     expect(within(recentItem).getByText('NASA Exoplanet Science Institute')).toBeInTheDocument();
     expect(within(recentItem).getByText('4')).toBeInTheDocument();
     expect(within(recentItem).getByText('stops')).toBeInTheDocument();
     expect(within(recentItem).getByText('Newly confirmed nearby exoplanets within 100 parsecs.')).toBeInTheDocument();
+    expect(within(recentItem).getByText('NASA Exoplanet Archive')).toBeInTheDocument();
+    expect(within(recentItem).getByText('Overview')).toBeInTheDocument();
 
     const jwstItem = items[1];
+    expect(within(jwstItem).getByText('Scientific Layer')).toBeInTheDocument();
     expect(within(jwstItem).getByText('1')).toBeInTheDocument();
     expect(within(jwstItem).getByText('stop')).toBeInTheDocument();
+    expect(within(jwstItem).getByText('Overview')).toBeInTheDocument();
 
     const phmItem = items[2];
     expect(phmItem.getAttribute('data-layer-slug')).toBe('project-hail-mary');
     expect(phmItem.getAttribute('data-selected')).toBe('true');
+    expect(within(phmItem).getByText('Fictional Canon')).toBeInTheDocument();
+    expect(within(phmItem).getByText('Andy Weir')).toBeInTheDocument();
+    expect(within(phmItem).getByText('Novel')).toBeInTheDocument();
+    expect(within(phmItem).getByText('Overview')).toBeInTheDocument();
 
     const links = screen.getAllByTestId('discover-layer-link');
     expect(links[0].getAttribute('href')).toBe(
@@ -237,13 +267,13 @@ describe('<DiscoverPanel />', () => {
     expect(within(sciGroup).getByText('Recent Discoveries')).toBeInTheDocument();
   });
 
-  it('renders Random Layer button in header and disables it when no layers are available', () => {
+  it('renders Random Tour button in toolbar and disables it when no layers are available', () => {
     render(<DiscoverPanel layers={[]} />);
 
     const randomBtn = screen.getByTestId('discover-random-layer-button');
-    expect(randomBtn).toHaveTextContent('Random Layer');
-    expect(randomBtn).toHaveAttribute('data-variant', 'default');
-    expect(randomBtn).toHaveAttribute('data-size', 'sm');
+    expect(randomBtn).toHaveTextContent('Random Tour');
+    expect(randomBtn).toHaveAttribute('data-variant', 'primary');
+    expect(randomBtn).toHaveAttribute('data-size', 'md');
     expect(randomBtn).toBeDisabled();
   });
 

@@ -144,6 +144,80 @@ describe('useNeighbourhoodStoreSync', () => {
     expect(store.getState().selectedIds.has('beta')).toBe(true);
   });
 
+  it('registers every missing entity from urlSelectedEntities into store.entities before calling setSelectedIds', () => {
+    const store = createSpatialEntityStore();
+    const existingEntity = {
+      id: 'gaia-2452378776434477184',
+      name: 'Tau Ceti',
+      classification: 'stellar-system' as const,
+      position: [3.15, 1.54, -1.0] as [number, number, number],
+    };
+    store.getState().registerEntity(existingEntity);
+
+    const callOrder: string[] = [];
+    const origRegister = store.getState().registerEntity;
+    const origSetSelectedIds = store.getState().setSelectedIds;
+    store.setState({
+      registerEntity: vi.fn((entity) => {
+        callOrder.push(`register:${entity.id}`);
+        origRegister(entity);
+      }),
+      setSelectedIds: vi.fn((ids) => {
+        callOrder.push('setSelectedIds');
+        origSetSelectedIds(ids);
+      }),
+    });
+
+    const urlSelectedEntities = [
+      existingEntity,
+      {
+        id: 'gaia-5164707970261890560',
+        name: 'Epsilon Eridani',
+        classification: 'stellar-system' as const,
+        position: [1.9, -2.5, -0.7] as [number, number, number],
+      },
+      {
+        id: 'gaia-6427464123776727168',
+        name: 'Delta Pavonis',
+        classification: 'stellar-system' as const,
+        position: [2.1, -3.5, -4.4] as [number, number, number],
+      },
+      {
+        id: 'gaia-4847957293278177024',
+        name: '82 G. Eridani',
+        classification: 'stellar-system' as const,
+        position: [1.2, -4.8, -3.5] as [number, number, number],
+      },
+      {
+        id: 'gaia-3195919528989223040',
+        name: '40 Eridani',
+        classification: 'stellar-system' as const,
+        position: [3.85, -2.1, -2.5] as [number, number, number],
+      },
+    ];
+
+    renderHook(() =>
+      useNeighbourhoodStoreSync({
+        ...createParams(store),
+        urlSelectedEntities,
+        hasExplicitSelection: true,
+      }),
+    );
+
+    expect(Object.keys(store.getState().entities)).toHaveLength(5);
+    for (const entity of urlSelectedEntities) {
+      expect(store.getState().entities[entity.id]).toEqual(entity);
+      expect(store.getState().selectedIds.has(entity.id)).toBe(true);
+    }
+    expect(callOrder).toEqual([
+      'register:gaia-5164707970261890560',
+      'register:gaia-6427464123776727168',
+      'register:gaia-4847957293278177024',
+      'register:gaia-3195919528989223040',
+      'setSelectedIds',
+    ]);
+  });
+
   it('syncs apertureIds when liveApertureRadius is null', () => {
     const store = createSpatialEntityStore();
     const apertureIds = new Set(['entity-1', 'entity-2']);

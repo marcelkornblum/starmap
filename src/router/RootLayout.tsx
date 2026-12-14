@@ -68,9 +68,7 @@ export const RootLayout: React.FC = () => {
   const normalizedPathname = normalizeRoutePathname(pathname);
   const isPersistentNeighbourhoodRoute =
     hasRegisteredRouter &&
-    (normalizedPathname === '/' ||
-      normalizedPathname === '/neighbourhood' ||
-      normalizedPathname === '/discover');
+    (normalizedPathname === '/neighbourhood' || normalizedPathname === '/discover');
 
   return (
     <SpatialEntityProvider>

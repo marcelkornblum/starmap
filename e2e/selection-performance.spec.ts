@@ -427,15 +427,14 @@ async function measureFocusedOrbitDrag(page: Page, route: string): Promise<DragM
 test.describe('System Selection Latency & Focused Interaction Performance Guard', () => {
   test.setTimeout(120_000);
 
-  test('selecting systems on /, /neighbourhood, and direct 3D canvas commits without main-thread lag and maintains smooth focused orbit FPS', async ({
+  test('selecting systems on /neighbourhood and direct 3D canvas commits without main-thread lag and maintains smooth focused orbit FPS', async ({
     page,
   }) => {
     const selectionSamples: SelectionSample[] = [];
 
-    // 1. Root landing route `/` (default zoom, ~1,000 streamed stars) -> first selection + sequential selections
-    await waitForCanvasReady(page, '/');
+    await waitForCanvasReady(page, '/neighbourhood');
     selectionSamples.push(
-      await measureSearchResultClick(page, 'Tau Ceti', /Tau Ceti/i, 'root:/ -> Tau Ceti'),
+      await measureSearchResultClick(page, 'Tau Ceti', /Tau Ceti/i, '/neighbourhood -> Tau Ceti'),
     );
     selectionSamples.push(
       await measureSearchResultClick(page, 'Sol', /\bSol\b/i, '/neighbourhood -> Sol'),

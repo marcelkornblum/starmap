@@ -1,6 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useKeyboardShortcuts } from '../../../hooks/useKeyboardShortcuts';
+import { extractUrlLayerId } from '../../../services/search/searchUrlSelection';
 import { useUIStore } from '../../../stores/useUIStore';
+import type { DatasetLayerIndexEntry } from '../../../types/datasetLayers';
+import { findCanonLayerById } from '../../../utils/datasetLayerSlugs';
+import { isDiscoverPathname } from '../../../utils/spatialRoute';
+import { parseLayerQueryParam } from '../../../utils/url';
 
 export function useSpatialKeyboardShortcuts(enabled: boolean): void {
   const options = useMemo(() => ({ enabled }), [enabled]);
@@ -71,21 +76,24 @@ export function resolvePrimaryPanels(options: ResolvePrimaryPanelsOptions): Reac
   return resolvePrimaryPanelsMeta(options).content;
 }
 
-export function useIsWideViewport(): boolean {
-  const [isWide, setIsWide] = useState<boolean>(() => {
+function useViewportMediaQuery(
+  query: string,
+  fallbackMatches: (viewportWidth: number) => boolean,
+): boolean {
+  const [matches, setMatches] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     return typeof window.matchMedia === 'function'
-      ? window.matchMedia('(min-width: 1920px)').matches
-      : window.innerWidth >= 1920;
+      ? window.matchMedia(query).matches
+      : fallbackMatches(window.innerWidth);
   });
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
       return;
     }
-    const mql = window.matchMedia('(min-width: 1920px)');
-    const onChange = (e: MediaQueryListEvent) => {
-      setIsWide(e.matches);
+    const mql = window.matchMedia(query);
+    const onChange = (event: MediaQueryListEvent) => {
+      setMatches(event.matches);
     };
     if (typeof mql.addEventListener === 'function') {
       mql.addEventListener('change', onChange);
@@ -94,9 +102,57 @@ export function useIsWideViewport(): boolean {
       mql.addListener(onChange);
       return () => mql.removeListener(onChange);
     }
-  }, []);
+  }, [query]);
 
-  return isWide;
+  return matches;
+}
+
+export function useIsWideViewport(): boolean {
+  return useViewportMediaQuery('(min-width: 1920px)', (width) => width >= 1920);
+}
+
+export function useIsMobileViewport(): boolean {
+  return useViewportMediaQuery('(max-width: 767px)', (width) => width < 768);
+}
+
+export interface ResolveSpatialShellDiscoverStateOptions {
+  readonly mode: 'spatial' | 'document';
+  readonly pathname: string;
+  readonly locationSearch: string;
+  readonly activeWorkspace?: 'map' | 'discover' | 'guide';
+  readonly layerIndex: readonly DatasetLayerIndexEntry[];
+}
+
+export interface SpatialShellDiscoverState {
+  readonly isDiscoverWorkspace: boolean;
+  readonly activeLayerSlug: string | null;
+  readonly showDiscoverBrowser: boolean;
+}
+
+export function resolveSpatialShellDiscoverState({
+  mode,
+  pathname,
+  locationSearch,
+  activeWorkspace,
+  layerIndex,
+}: ResolveSpatialShellDiscoverStateOptions): SpatialShellDiscoverState {
+  const isDiscoverWorkspace = isDiscoverPathname(pathname) || activeWorkspace === 'discover';
+  const rawLayerSlug =
+    parseLayerQueryParam(new URLSearchParams(locationSearch).get('layer'))?.layerSlug ?? null;
+  const resolvedUrlLayerEntry = rawLayerSlug
+    ? findCanonLayerById(rawLayerSlug, layerIndex)
+    : undefined;
+  const activeLayerSlug = extractUrlLayerId(locationSearch, layerIndex);
+  const hasResolvedOrLoadingLayer =
+    rawLayerSlug !== null && (layerIndex.length === 0 || resolvedUrlLayerEntry !== undefined);
+  const showDiscoverBrowser =
+    mode === 'spatial' && isDiscoverWorkspace && !hasResolvedOrLoadingLayer;
+
+  return {
+    isDiscoverWorkspace,
+    activeLayerSlug,
+    showDiscoverBrowser,
+  };
 }
 
 export function shouldCloseBodiesDrawerOnClick(

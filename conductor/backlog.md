@@ -26,6 +26,7 @@ Residuals demoted from the archived Stage 2 tracks (see each track's Closure Not
 
 ## Exploration, User Layers & Saved Workspaces
 
+- **Curated Tour Starting Camera Viewpoints & Earth-Sky Constellation Framing:** Support per-layer initial camera position and orientation rules when opening a Discover tour Overview so specific tours frame from a meaningful vantage point rather than generic bounding-sphere framing. In particular, constellation layers (`overlay-constellation-*`) should open oriented along the Sol → constellation line of sight (camera offset behind Sol rather than inside it, with consistent celestial orientation) so each asterism is immediately recognisable as seen from Earth, alongside optional manifest-driven camera viewpoint overrides for other curated tours.
 - **User-Authored Layers, Saved Workspaces, Route Bookmarks & Filter Presets (`FS-002`, `FS-015`):**
   - Unified user persistence and custom layer authoring built on the `DatasetLayerManifest` (`kind: 'custom-user'`) architecture (schema exists; no persistence or UI).
   - Create, name (e.g. *"Outer Colony Reach"*), save, and import/export custom user layers, personal lore annotations, and tagged star clusters across systems.

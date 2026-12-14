@@ -22,6 +22,7 @@ flowchart TD
     end
 
     subgraph URLState["URL-Governed State"]
+        RootRedirect["/ → /discover (replace: true, search: {})"]
         ActiveRoute["Route Path: /neighbourhood, /system/$id, /planet/$id, /discover, /discover/system/$id, /discover/planet/$id, /guide/*"]
         CenterParam["?center=<coords|id>"]
         SelectParam["?select=<id|layer:slug|route,...>"]
@@ -54,6 +55,11 @@ flowchart TD
 
 ### 1.1 Deep-Linking & Reproducibility
 Every significant view and inspection configuration produces a shareable, deterministic URL. Navigating directly to a URL—or using browser forward/back buttons—restores the exact camera focus, selected entities, active route waypoints, and analytical layers without relying on in-memory history states or local storage hacks.
+
+### 1.2 Root Entry Redirect & Workspace Routes
+- **Root Index (`/`):** `indexRoute` in [`src/router/index.ts`](../../src/router/index.ts) immediately redirects (`replace: true`, empty search `{}`) to `/discover` with zero legacy query-parameter shims or parameter forwarding.
+- **Interactive Free-Roam Map:** Lives on `/neighbourhood`, `/system/$systemId`, and `/planet/$planetId`.
+- **Curated Discover Workspace:** Mirrors the same three spatial scales at `/discover`, `/discover/system/$systemId`, and `/discover/planet/$planetId`, sharing the persistent `<Canvas>` whilst isolating `?layer=` state from free-roam Map routes.
 
 ---
 
@@ -120,11 +126,11 @@ Ephemeral stores hold high-frequency, transient, or hardware-specific state that
 
 1. **`useCameraStore` (`src/stores/useCameraStore.ts`):**
    - Real-time 60fps camera vectors (world position, look-at target, camera mode, azimuth, elevation, distance).
-   - Recenter animation triggers and glide interpolations.
+   - Recenter animation triggers, `requestSearchFrame` framing targets, `markSearchFocusForViewTransition()` flags, and glide interpolations.
    - Panning and orbit velocities.
 2. **`useUIStore` (`src/stores/useUIStore.ts`):**
    - Mobile `DetentSheet` active levels (`collapsed`, `peek`, `partial`, `full`) and primary panel priority.
-   - Drawer open/closed state (`activeDrawer`) and measured viewport safe rectangle (`viewportSafeRect`).
+   - Drawer open/closed state (`activeDrawer`), active camera-flight status (`isCameraTransitioning`), and measured viewport safe rectangle (`viewportSafeRect`).
    - Workspace return memory (`lastMapHref` and `lastDiscoverHref`), sanitised on workspace switches so Map search parameters (`?q=`, `?searchCategory=`, `select=search`) and Discover layer parameters (`?layer=`, `select=layer:*`) stay separated.
 3. **`useCanvasStageStore` (`src/stores/useCanvasStageStore.ts`):**
    - Active stage slot count and stage properties.
@@ -166,3 +172,21 @@ When cache sizes exceed these limits, oldest unreferenced entries are automatica
 
 ### 5.3 Request Deduplication & `AbortSignal` Cancellation
 Repositories deduplicate in-flight fetch requests for the same shard or entity. If a user quickly navigates between entities (e.g. dragging across the starfield), obsolete requests are aborted cleanly via standard browser `AbortSignal` controllers, preventing race conditions and stale state overwrites.
+
+---
+
+## 6. Spatial Shell Regions & Discover Overview Framing
+
+### 6.1 `SpatialShell` Discover Stage & Safe-Rect Observation
+[`SpatialShell`](../../src/components/domain/SpatialShell/SpatialShell.tsx) partitions the spatial viewport into observed HUD regions and publishes the unobstructed `viewportSafeRect` to `useUIStore`:
+
+- **Full-Stage Veiled Intro (`DiscoverPanel`):** On `/discover*` routes without an active `?layer=` (or when `?layer=` names an unknown layer after `layerIndex` has loaded), `SpatialShell` sets `data-discover-browser="true"`, hides `.topBar`, `.minimapRegion`, and `.bodiesRegion`, suppresses `floatingLeft` details/preview panels, and mounts `<DiscoverPanel />` inside the full-stage veiled `.discoverRegion` (`data-spatial-region="discover"`) over the persistent 3D `<Canvas>`.
+- **Bottom Shelf Observation (`data-spatial-region="layer-card"`):** Active tour cards mount inside `.bottomControlsRegion` (`data-spatial-region="layer-card"`). [`useViewportSafeRectObserver`](../../src/components/domain/SpatialShell/useViewportSafeRectObserver.ts) and [`measureSpatialShellSafeRect`](../../src/components/domain/SpatialShell/viewportSafeRectDomHelpers.ts) observe `.bottomControlsRegion` alongside `.topBar`, `.discoverRegion` (`>= 768px`), `.floatingLeft`, and `.bodiesRegion` so camera optical-centre offsets compensate for the bottom shelf.
+- **Mobile `DetailsPanel` Omission (`< 768px`):** Inside `/discover*` on mobile viewports (`< 768px`), `SpatialShell` sets `effectiveDetailsPanel = undefined` so `<DetailsPanel />` is omitted and never competes with `<LayerCard />` or the 3D scene.
+
+### 6.2 Discover Layer Overview Framing (`layerOverviewFraming` & `useLayerOverviewFraming`)
+Entering a layer overview (`activeLayerCard.mode === 'overview'`) automatically frames the layer's stops or hands off to the matching Discover spatial scale:
+
+1. **Framing Resolution ([`src/services/layerOverviewFraming.ts`](../../src/services/layerOverviewFraming.ts)):** `resolveLayerOverviewFramingAction` converts ordered layer entries into `SearchFramingItem` descriptors via `buildLayerOverviewFramingItems` and delegates to [`resolveSearchFramingAction`](../../src/services/search/searchFramingPolicy.ts) using the current `viewportSafeRect`, viewport dimensions, device-tier `maxDistance`, and `currentScope`.
+2. **Neighbourhood Framing & Transition Deferral ([`src/views/useLayerOverviewFraming.ts`](../../src/views/useLayerOverviewFraming.ts)):** When `resolveSearchFramingAction` returns `frame-neighbourhood`, `useLayerOverviewFraming` calls `useCameraStore.getState().requestSearchFrame(target, distance)` with `viewportSafeRect` compensation (and navigates to `/discover?select=layer:<slug>&layer=<slug>` if not already in neighbourhood scope). If `currentScope === 'neighbourhood'` and `useUIStore.getState().isCameraTransitioning` is `true`, framing subscribes to `useUIStore` and defers until the active camera transition finishes, then recomputes against the settled `viewportSafeRect`.
+3. **Discover Scale Hand-Off:** When `resolveSearchFramingAction` returns `enter-scale`, `toDiscoverOverviewScaleHref` maps the target `/system/$id` or `/planet/$id` path onto `/discover/system/$id` or `/discover/planet/$id` (preserving only `?select=layer:<slug>&layer=<slug>`) and calls `useCameraStore.getState().markSearchFocusForViewTransition()` before navigating when the pathname changes.

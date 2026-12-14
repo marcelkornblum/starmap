@@ -6,6 +6,23 @@ test.describe('URL Contract E2E Suite (AUD-009, DEC-R014a–DEC-R014l)', () => {
   });
 
   test.describe('Active Passing URL Grammar Contracts', () => {
+    test('bare / redirects cleanly to /discover with replace and empty search', async ({
+      page,
+    }) => {
+      await page.goto('/neighbourhood');
+      await expect(page.getByTestId('neighbourhood-view-root')).toBeVisible({ timeout: 15_000 });
+      const historyLengthBefore = await page.evaluate(() => window.history.length);
+
+      await page.goto('/');
+      await expect(page).toHaveURL(/\/discover$/);
+      await expect(page.getByTestId('discover-panel')).toBeVisible({ timeout: 15_000 });
+      expect(await page.evaluate(() => window.location.search)).toBe('');
+      expect(await page.evaluate(() => window.history.length)).toBe(historyLengthBefore + 1);
+
+      await page.goBack();
+      await expect(page).toHaveURL(/\/neighbourhood$/);
+    });
+
     test('neighbourhood view cold-load, focus details panel, and layer card overview mode', async ({
       page,
     }) => {
@@ -232,9 +249,8 @@ test.describe('URL Contract E2E Suite (AUD-009, DEC-R014a–DEC-R014l)', () => {
           page.locator('[data-testid="minimap-marker-role"]:has-text("selected")'),
         ).not.toHaveCount(0);
 
-        // Closing the layer card returns to /discover with DiscoverPanel visible and layer/select params cleared
-        const closeButton = page.getByTestId('layer-card-close');
-        await closeButton.click();
+        const backToToursLink = page.getByTestId('layer-card-back-tours');
+        await backToToursLink.click();
         await expect(page).toHaveURL(/\/discover$/);
         await expect(page.getByTestId('layer-card')).not.toBeVisible();
         await expect(page.getByTestId('discover-panel')).toBeVisible();

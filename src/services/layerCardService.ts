@@ -1,20 +1,26 @@
 import type {
+  DatasetLayerEntry,
   DatasetLayerIndexEntry,
   DatasetLayerManifest,
 } from '../types/datasetLayers';
+import type { CompactSearchEntry } from '../utils/compactDataTypes';
 import { getOrderedLayerEntries } from '../utils/datasetLayerCodec';
 import {
   findCanonLayerById,
   splitAliases,
+  stripLayerTargetPrefix,
   toCanonicalLayerSlug,
   toUrlSlug,
 } from '../utils/datasetLayerSlugs';
 import { parseLayerQueryParam } from '../utils/url';
 import {
   buildLayerCloseHref,
+  resolveLayerItemMapHref,
   resolveLayerItemTargetHref,
+  resolveLayerKindLabel,
   type ActiveLayerCardModel,
   type ActiveLayerOverviewCardModel,
+  type LayerCardStepLink,
   type ResolveActiveLayerCardInput,
 } from './layerCardNavigation';
 import {
@@ -50,6 +56,38 @@ export function pickRandomLayerOverviewHref(
   return `/discover?select=layer:${chosenSlug}&layer=${chosenSlug}`;
 }
 
+function resolveLayerEntryTitle(entry: DatasetLayerEntry): string {
+  return (
+    entry.inUniverseName ||
+    entry.resolvedName ||
+    formatSlugFallbackTitle(entry.targetId)
+  );
+}
+
+function buildLayerStepLinks(
+  layer: DatasetLayerManifest,
+  orderedEntries: readonly DatasetLayerEntry[],
+  corpus: readonly CompactSearchEntry[] | undefined,
+  currentPathname: string,
+  activeIndex: number,
+): LayerCardStepLink[] {
+  return orderedEntries.map((entry, i) => {
+    const target = resolveLayerItemTargetHref(
+      layer,
+      entry,
+      corpus,
+      currentPathname,
+    );
+    return {
+      index: i + 1,
+      itemSlug: target.itemSlug,
+      title: resolveLayerEntryTitle(entry),
+      href: target.href,
+      isActive: i === activeIndex,
+    };
+  });
+}
+
 export function buildLayerOverviewCard(
   layer: DatasetLayerManifest,
   layerSlug: string,
@@ -58,13 +96,16 @@ export function buildLayerOverviewCard(
   closeHref: string,
 ): ActiveLayerOverviewCardModel {
   const orderedEntries = getOrderedLayerEntries(layer);
-  const firstEntry = orderedEntries[0];
-  const firstItemTitle = firstEntry
-    ? firstEntry.inUniverseName || firstEntry.resolvedName || formatSlugFallbackTitle(firstEntry.targetId)
-    : undefined;
-  const startHref = firstEntry
-    ? resolveLayerItemTargetHref(layer, firstEntry, input.corpus, input.currentPathname).href
-    : input.currentPathname;
+  const steps = buildLayerStepLinks(
+    layer,
+    orderedEntries,
+    input.corpus,
+    input.currentPathname,
+    -1,
+  );
+  const firstStep = steps[0];
+  const firstItemTitle = firstStep?.title;
+  const startHref = firstStep?.href ?? input.currentPathname;
 
   return {
     mode: 'overview',
@@ -77,8 +118,14 @@ export function buildLayerOverviewCard(
     description: layer.description,
     itemCount: orderedEntries.length,
     ...(layer.source ? { source: layer.source } : {}),
-    ...(firstItemTitle ? { firstItemTitle } : {}),
+    ...(firstItemTitle ? { firstItemTitle, nextSubtitle: firstItemTitle } : {}),
     startHref,
+    prevHref: closeHref,
+    prevLabel: 'All Tours',
+    prevSubtitle: 'Discover',
+    nextHref: startHref,
+    nextLabel: 'Begin Tour',
+    steps,
     closeHref,
   };
 }
@@ -96,7 +143,7 @@ export function buildLayerItemCard(
 
   const entryIndex = orderedEntries.findIndex((entry) => {
     const rawTargetSlug = toUrlSlug(entry.targetId);
-    const cleanId = entry.targetId.includes(':') ? entry.targetId.split(':').slice(1).join(':') : entry.targetId;
+    const cleanId = stripLayerTargetPrefix(entry.targetId);
     const cleanTargetSlug = toUrlSlug(cleanId);
     const systemSlug = entry.systemId ? toUrlSlug(entry.systemId) : '';
     const nameSlug = entry.inUniverseName ? toUrlSlug(entry.inUniverseName) : '';
@@ -133,17 +180,24 @@ export function buildLayerItemCard(
   }
   const totalItems = orderedEntries.length;
   const stepIndex = effectiveIndex + 1;
+  const steps = buildLayerStepLinks(
+    layer,
+    orderedEntries,
+    input.corpus,
+    input.currentPathname,
+    effectiveIndex,
+  );
 
-  const prevEntry = effectiveIndex > 0 ? orderedEntries[effectiveIndex - 1] : undefined;
-  const prevHref = prevEntry
-    ? resolveLayerItemTargetHref(layer, prevEntry, input.corpus, input.currentPathname).href
-    : overviewHref;
+  const prevStep = effectiveIndex > 0 ? steps[effectiveIndex - 1] : undefined;
+  const prevHref = prevStep ? prevStep.href : overviewHref;
+  const prevSubtitle = prevStep ? prevStep.title : layer.title;
 
-  const nextEntry = (effectiveIndex === totalItems - 1 ? orderedEntries[0] : orderedEntries[effectiveIndex + 1]) ?? activeEntry;
-  const nextHref = resolveLayerItemTargetHref(layer, nextEntry, input.corpus, input.currentPathname).href;
+  const nextStepIndex = effectiveIndex === totalItems - 1 ? 0 : effectiveIndex + 1;
+  const nextStep = steps[nextStepIndex] ?? steps[effectiveIndex];
+  const nextHref = nextStep ? nextStep.href : overviewHref;
+  const nextSubtitle = nextStep ? nextStep.title : resolveLayerEntryTitle(activeEntry);
 
-  const itemTitle =
-    activeEntry.inUniverseName || activeEntry.resolvedName || formatSlugFallbackTitle(activeEntry.targetId);
+  const itemTitle = steps[effectiveIndex]?.title ?? resolveLayerEntryTitle(activeEntry);
 
   return {
     mode: 'item',
@@ -162,8 +216,16 @@ export function buildLayerItemCard(
     ...(activeEntry.confidence ? { confidence: activeEntry.confidence } : {}),
     prevHref,
     prevLabel: effectiveIndex === 0 ? 'Overview' : 'Previous',
+    prevSubtitle,
     nextHref,
     nextLabel: 'Next',
+    nextSubtitle,
+    steps,
+    inspectMapHref: resolveLayerItemMapHref(
+      activeEntry,
+      input.corpus,
+      input.currentPathname,
+    ),
     closeHref,
   };
 }
@@ -181,12 +243,7 @@ export function resolveActiveLayerCard(
   if (!layer) return null;
 
   const layerSlug = toCanonicalLayerSlug(layer.layerId);
-  const kindLabel =
-    layer.kind === 'scientific-overlay'
-      ? 'Scientific Layer'
-      : layer.kind === 'custom-user'
-        ? 'Custom Layer'
-        : 'Fictional Canon';
+  const kindLabel = resolveLayerKindLabel(layer.kind);
 
   const closeHref = buildLayerCloseHref();
 

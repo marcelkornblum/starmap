@@ -83,16 +83,22 @@ export function useNeighbourhoodStoreSync({
 
   useEffect(() => {
     if (urlSelectedEntities.length > 0 || hasExplicitSelection) {
+      const store = storeApi.getState();
+      for (const entity of urlSelectedEntities) {
+        if (!storeApi.getState().entities[entity.id]) {
+          store.registerEntity(entity);
+        }
+      }
       const nextIds = urlSelectedEntities.map((e) => e.id);
-      const current = storeApi.getState().selectedIds;
+      const current = store.selectedIds;
       if (
         current.size !== nextIds.length ||
         !nextIds.every((id) => current.has(id))
       ) {
-        storeApi.getState().setSelectedIds(nextIds);
+        store.setSelectedIds(nextIds);
       }
     }
-  }, [urlSelectedEntities, hasExplicitSelection, storeApi]);
+  }, [urlSelectedEntities, hasExplicitSelection, storeApi, search]);
 
   useEffect(() => {
     if (liveApertureRadius === null) {
