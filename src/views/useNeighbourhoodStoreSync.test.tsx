@@ -265,4 +265,50 @@ describe('useNeighbourhoodStoreSync', () => {
     });
     expect(useCameraStore.getState().pendingCenterSlug).toBeNull();
   });
+
+  it('upgrades an existing non-sol [0, 0, 0] placeholder entity in store when urlSelectedEntities arrives with real coordinates', () => {
+    const store = createSpatialEntityStore();
+    store.getState().registerEntity({
+      id: 'hip-24436',
+      name: 'Rigel',
+      classification: 'stellar-system',
+      position: [0, 0, 0],
+    });
+    store.getState().registerEntity({
+      id: 'sol',
+      name: 'Sol',
+      classification: 'star',
+      position: [0, 0, 0],
+    });
+
+    const registerSpy = vi.fn(store.getState().registerEntity);
+    store.setState({ registerEntity: registerSpy });
+
+    const upgradedRigel = {
+      id: 'hip-24436',
+      name: 'Rigel',
+      classification: 'stellar-system' as const,
+      position: [220, -110, -80] as [number, number, number],
+      spectralType: 'B8Ia',
+    };
+    const solEntity = {
+      id: 'sol',
+      name: 'Sol',
+      classification: 'star' as const,
+      position: [0, 0, 0] as [number, number, number],
+    };
+
+    renderHook(() =>
+      useNeighbourhoodStoreSync({
+        ...createParams(store),
+        urlSelectedEntities: [upgradedRigel, solEntity],
+        hasExplicitSelection: true,
+      }),
+    );
+
+    expect(registerSpy).toHaveBeenCalledTimes(1);
+    expect(registerSpy).toHaveBeenCalledWith(upgradedRigel);
+    expect(store.getState().entities['hip-24436']).toEqual(upgradedRigel);
+    expect(store.getState().entities['sol']?.position).toEqual([0, 0, 0]);
+  });
 });

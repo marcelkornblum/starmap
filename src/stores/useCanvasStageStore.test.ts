@@ -91,4 +91,107 @@ describe('useCanvasStageStore', () => {
     expect(useCanvasStageStore.getState().isRootCanvasMounted).toBe(false);
     expect(getStageCallbacks()).toEqual({});
   });
+
+  it('updates stageProps when selectedEntities keep the same IDs and length but change position, name, classification, or spectralType', () => {
+    const initialProps: CanvasStageData = {
+      scope: 'neighbourhood',
+      targetId: 'target-alpha',
+      selectedEntities: [
+        {
+          id: 'target-alpha',
+          name: 'Target Alpha',
+          position: [0, 0, 0],
+          classification: 'stellar-system',
+          spectralType: 'G2V',
+        },
+      ],
+    };
+
+    useCanvasStageStore.getState().setStageProps(initialProps);
+    const firstCommitted = useCanvasStageStore.getState().stageProps;
+    expect(firstCommitted?.selectedEntities?.[0]?.position).toEqual([0, 0, 0]);
+
+    // Upgraded position with identical ID and length must update stageProps
+    useCanvasStageStore.getState().setStageProps({
+      ...initialProps,
+      selectedEntities: [
+        {
+          id: 'target-alpha',
+          name: 'Target Alpha',
+          position: [3.19, 151.36, 19.68],
+          classification: 'stellar-system',
+          spectralType: 'G2V',
+        },
+      ],
+    });
+    const afterPositionUpdate = useCanvasStageStore.getState().stageProps;
+    expect(afterPositionUpdate).not.toBe(firstCommitted);
+    expect(afterPositionUpdate?.selectedEntities?.[0]?.position).toEqual([3.19, 151.36, 19.68]);
+
+    // Updated spectralType must update stageProps
+    useCanvasStageStore.getState().setStageProps({
+      ...initialProps,
+      selectedEntities: [
+        {
+          id: 'target-alpha',
+          name: 'Target Alpha',
+          position: [3.19, 151.36, 19.68],
+          classification: 'stellar-system',
+          spectralType: 'K1V',
+        },
+      ],
+    });
+    const afterSpectralUpdate = useCanvasStageStore.getState().stageProps;
+    expect(afterSpectralUpdate).not.toBe(afterPositionUpdate);
+    expect(afterSpectralUpdate?.selectedEntities?.[0]?.spectralType).toBe('K1V');
+
+    // Updated name must update stageProps
+    useCanvasStageStore.getState().setStageProps({
+      ...initialProps,
+      selectedEntities: [
+        {
+          id: 'target-alpha',
+          name: 'Target Alpha Upgraded',
+          position: [3.19, 151.36, 19.68],
+          classification: 'stellar-system',
+          spectralType: 'K1V',
+        },
+      ],
+    });
+    const afterNameUpdate = useCanvasStageStore.getState().stageProps;
+    expect(afterNameUpdate).not.toBe(afterSpectralUpdate);
+    expect(afterNameUpdate?.selectedEntities?.[0]?.name).toBe('Target Alpha Upgraded');
+
+    // Updated classification must update stageProps
+    useCanvasStageStore.getState().setStageProps({
+      ...initialProps,
+      selectedEntities: [
+        {
+          id: 'target-alpha',
+          name: 'Target Alpha Upgraded',
+          position: [3.19, 151.36, 19.68],
+          classification: 'star',
+          spectralType: 'K1V',
+        },
+      ],
+    });
+    const afterClassificationUpdate = useCanvasStageStore.getState().stageProps;
+    expect(afterClassificationUpdate).not.toBe(afterNameUpdate);
+    expect(afterClassificationUpdate?.selectedEntities?.[0]?.classification).toBe('star');
+
+    // Identical entity summaries in a new array reference must remain a no-op
+    useCanvasStageStore.getState().setStageProps({
+      ...initialProps,
+      selectedEntities: [
+        {
+          id: 'target-alpha',
+          name: 'Target Alpha Upgraded',
+          position: [3.19, 151.36, 19.68],
+          classification: 'star',
+          spectralType: 'K1V',
+        },
+      ],
+    });
+    expect(useCanvasStageStore.getState().stageProps).toBe(afterClassificationUpdate);
+  });
 });

@@ -45,6 +45,7 @@ export interface ResolvedPlanetDetailsResult {
   readonly urlPlanetSlug: string | null;
   readonly hasExplicitFocus: boolean;
   readonly focusedEntity: SpatialEntityDefinition | null;
+  readonly isStartupLoading: boolean;
 }
 
 const EMPTY_CORPUS: readonly CompactSearchEntry[] = [];
@@ -86,7 +87,7 @@ export function useResolvedPlanetDetails(
   const urlFocusSlug = focusParam ? toUrlSlug(focusParam) || null : null;
   const hasExplicitFocus = Boolean(focusParam && urlFocusSlug && urlFocusSlug.length > 0);
 
-  const { corpus } = useSearchCorpus('startup', initialCorpus);
+  const { corpus, isLoading: isStartupLoading } = useSearchCorpus('startup', initialCorpus);
   const activeCorpus = corpus ?? EMPTY_CORPUS;
 
   const urlPlanetEntry = urlPlanetSlug
@@ -272,6 +273,6 @@ export function useResolvedPlanetDetails(
   return {
     focusedDetails, systemContextDetails, planetEntityDetail, systemDetail, focusedDetail,
     detailsVersion, canonRecords, selectedEntityIds, selectedEntities, activeCorpus,
-    loadedLayers, urlPlanetSlug, hasExplicitFocus, focusedEntity,
+    loadedLayers, urlPlanetSlug, hasExplicitFocus, focusedEntity, isStartupLoading,
   };
 }

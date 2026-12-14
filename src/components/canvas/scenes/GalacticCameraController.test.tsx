@@ -30,10 +30,12 @@ import {
   computeCrossScaleStageDurations,
 } from '../../../utils/referenceFrameOrientation';
 import { useCameraStore } from '../../../stores/useCameraStore';
+import { useSettingsStore } from '../../../stores/useSettingsStore';
 import { useUIStore } from '../../../stores/useUIStore';
 import { useOptionalRouter, type StarmapSearchParams } from '../../../hooks/useSpaLocation';
 
 let mockCamera: THREE.PerspectiveCamera;
+let activeMockCamera: THREE.Camera;
 let mockControls: {
   target: THREE.Vector3;
   enabled: boolean;
@@ -73,7 +75,19 @@ vi.mock('@react-three/fiber', async (importOriginal) => {
     ...actual,
     useFrame: (cb: (state: unknown, delta: number) => void) => { frameCallbacks.push(cb); },
     useThree: (selector?: (s: unknown) => unknown) => {
-      const state = { camera: mockCamera, controls: activeMockControls, size: { width: 1920, height: 1080 }, invalidate: mockInvalidate };
+      const get = () => ({
+        camera: activeMockCamera,
+        controls: activeMockControls,
+        size: { width: 1920, height: 1080 },
+        invalidate: mockInvalidate,
+      });
+      const state = {
+        camera: activeMockCamera,
+        controls: activeMockControls,
+        size: { width: 1920, height: 1080 },
+        invalidate: mockInvalidate,
+        get,
+      };
       return selector ? selector(state) : state;
     },
   };
@@ -83,7 +97,7 @@ function advanceTransitionFrames(stepMs: number[], nowSpy: ReturnType<typeof vi.
   for (const t of stepMs) {
     nowSpy.mockReturnValue(t);
     for (const cb of [...frameCallbacks]) {
-      cb({ camera: mockCamera, controls: activeMockControls, invalidate: mockInvalidate }, 0.016);
+      cb({ camera: activeMockCamera, controls: activeMockControls, invalidate: mockInvalidate }, 0.016);
     }
   }
 }
@@ -102,8 +116,10 @@ describe('GalacticCameraController Camera Ownership & Choreography', () => {
     clearCrossScalePlanePreview();
     resetCrossScaleSceneScale();
     useCameraStore.getState().reset();
+    useSettingsStore.getState().resetSettings();
     useUIStore.getState().resetUI();
     mockCamera = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 1000);
+    activeMockCamera = mockCamera;
     mockCamera.position.set(0, -35, 20);
     mockCamera.up.set(0, 0, 1);
     mockCamera.lookAt(0, 0, 0);
@@ -789,5 +805,227 @@ describe('GalacticCameraController Camera Ownership & Choreography', () => {
     expect(useUIStore.getState().isCameraTransitioning).toBe(false);
     expect(useCameraStore.getState().pendingCenterSlug).toBeNull();
     expect(mockControls.target.x).toBeCloseTo(3.16, 2);
+  });
+
+  it('transitions via transitionToPose with direction and up when pendingSearchFrame provides viewpoint orientation', () => {
+    const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(14000);
+    render(withTransitionProvider(createElement(GalacticCameraController, { target: [0, 0, 0] })));
+
+    act(() => {
+      useCameraStore.getState().requestSearchFrame([6, -2, 1], 25, {
+        direction: [0, 0, 1],
+        up: [0, 1, 0],
+      });
+    });
+
+    expect(useCameraStore.getState().pendingSearchFrame).toBeNull();
+    expect(useUIStore.getState().isCameraTransitioning).toBe(true);
+
+    act(() => {
+      advanceTransitionFrames([14000, 15500], nowSpy);
+    });
+
+    expect(useUIStore.getState().isCameraTransitioning).toBe(false);
+    expect(mockControls.target.x).toBeCloseTo(6, 4);
+    expect(mockControls.target.y).toBeCloseTo(-2, 4);
+    expect(mockControls.target.z).toBeCloseTo(1, 4);
+    expect(mockCamera.position.x).toBeCloseTo(6, 3);
+    expect(mockCamera.position.y).toBeCloseTo(-2, 3);
+    expect(mockCamera.position.z).toBeCloseTo(26, 3);
+    expect(mockCamera.up.x).toBeCloseTo(0, 3);
+    expect(mockCamera.up.y).toBeCloseTo(1, 3);
+    expect(mockCamera.up.z).toBeCloseTo(0, 3);
+  });
+
+  it('defers pendingSearchFrame with unlockOrthographic until CameraRig finishes swapping back to PerspectiveCamera', () => {
+    const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(16000);
+    const orthoCam = new THREE.OrthographicCamera(-20, 20, 15, -15, 0.1, 1000);
+    orthoCam.position.set(0, 0, 50);
+    activeMockCamera = orthoCam;
+    useSettingsStore.getState().setProjection('top-down');
+    useCameraStore.getState().setLocked(true);
+
+    const { rerender } = render(
+      withTransitionProvider(createElement(GalacticCameraController, { target: [0, 0, 0] })),
+    );
+
+    act(() => {
+      useCameraStore.getState().requestSearchFrame([5, 5, 0], 30, {
+        direction: [0, -1, 0],
+        up: [0, 0, 1],
+        unlockOrthographic: true,
+      });
+    });
+
+    // Should request unlock and defer consuming pendingSearchFrame while camera is still OrthographicCamera
+    expect(useSettingsStore.getState().projection).toBe('3d');
+    expect(useCameraStore.getState().isLocked).toBe(false);
+    expect(useCameraStore.getState().mode).toBe('perspective');
+    expect(useCameraStore.getState().pendingSearchFrame).not.toBeNull();
+    expect(useUIStore.getState().isCameraTransitioning).toBe(false);
+
+    // Simulate CameraRig completing the camera swap to PerspectiveCamera
+    activeMockCamera = mockCamera;
+    rerender(withTransitionProvider(createElement(GalacticCameraController, { target: [0, 0, 0] })));
+
+    expect(useCameraStore.getState().pendingSearchFrame).toBeNull();
+    expect(useUIStore.getState().isCameraTransitioning).toBe(true);
+
+    act(() => {
+      advanceTransitionFrames([16000, 17500], nowSpy);
+    });
+
+    expect(useUIStore.getState().isCameraTransitioning).toBe(false);
+    expect(mockControls.target.x).toBeCloseTo(5, 4);
+    expect(mockControls.target.y).toBeCloseTo(5, 4);
+    expect(mockControls.target.z).toBeCloseTo(0, 4);
+    expect(mockCamera.position.x).toBeCloseTo(5, 3);
+    expect(mockCamera.position.y).toBeCloseTo(-25, 3);
+    expect(mockCamera.position.z).toBeCloseTo(0, 3);
+    expect(mockCamera.up.z).toBeCloseTo(1, 3);
+  });
+
+  it('lands on directed pendingSearchFrame pose (direction + up) during Stage 2 cross-scale arrival', () => {
+    const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(18000);
+    useCameraStore.getState().requestSearchFrame([4, 6, 8], 20, {
+      direction: [0, 0, 1],
+      up: [0, 1, 0],
+    });
+    setPendingCrossScaleArrival({
+      direction: 'out',
+      targetScope: 'neighbourhood',
+      durationSec: 0.9,
+    });
+
+    render(
+      withTransitionProvider(
+        createElement(GalacticCameraController, {
+          target: [0, 0, 0],
+          hasExplicitCenter: false,
+        }),
+      ),
+    );
+
+    expect(useCameraStore.getState().pendingSearchFrame).toBeNull();
+    expect(useUIStore.getState().isCameraTransitioning).toBe(true);
+
+    act(() => {
+      advanceTransitionFrames([18000, 18900], nowSpy);
+    });
+
+    expect(useUIStore.getState().isCameraTransitioning).toBe(false);
+    expect(mockControls.target.x).toBeCloseTo(4, 4);
+    expect(mockControls.target.y).toBeCloseTo(6, 4);
+    expect(mockControls.target.z).toBeCloseTo(8, 4);
+    expect(mockCamera.position.x).toBeCloseTo(4, 3);
+    expect(mockCamera.position.y).toBeCloseTo(6, 3);
+    expect(mockCamera.position.z).toBeCloseTo(28, 3);
+    expect(mockCamera.up.x).toBeCloseTo(0, 3);
+    expect(mockCamera.up.y).toBeCloseTo(1, 3);
+    expect(mockCamera.up.z).toBeCloseTo(0, 3);
+  });
+
+  it('defers pendingSearchFrame until OrbitControls mounts on cold load, then dispatches transitionToPose', () => {
+    const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(19000);
+    activeMockControls = undefined;
+    useCameraStore.getState().requestSearchFrame([10, 20, 30], 142, {
+      direction: [0, 0, 1],
+      up: [0, 1, 0],
+    });
+
+    const { rerender } = render(
+      withTransitionProvider(
+        createElement(GalacticCameraController, {
+          target: [0, 0, 0],
+          hasExplicitCenter: false,
+        }),
+      ),
+    );
+
+    // Controls are not mounted yet: pendingSearchFrame must remain queued
+    expect(useCameraStore.getState().pendingSearchFrame).not.toBeNull();
+    expect(useUIStore.getState().isCameraTransitioning).toBe(false);
+
+    // OrbitControls mounts
+    activeMockControls = mockControls;
+    rerender(
+      withTransitionProvider(
+        createElement(GalacticCameraController, {
+          target: [0, 0, 0],
+          hasExplicitCenter: false,
+        }),
+      ),
+    );
+
+    expect(useCameraStore.getState().pendingSearchFrame).toBeNull();
+    expect(useUIStore.getState().isCameraTransitioning).toBe(true);
+
+    act(() => {
+      advanceTransitionFrames([19000, 20500], nowSpy);
+    });
+
+    expect(useUIStore.getState().isCameraTransitioning).toBe(false);
+    expect(mockControls.target.x).toBeCloseTo(10, 4);
+    expect(mockControls.target.y).toBeCloseTo(20, 4);
+    expect(mockControls.target.z).toBeCloseTo(30, 4);
+    expect(mockCamera.position.x).toBeCloseTo(10, 3);
+    expect(mockCamera.position.y).toBeCloseTo(20, 3);
+    expect(mockCamera.position.z).toBeCloseTo(172, 3);
+    expect(mockCamera.up.x).toBeCloseTo(0, 3);
+    expect(mockCamera.up.y).toBeCloseTo(1, 3);
+    expect(mockCamera.up.z).toBeCloseTo(0, 3);
+  });
+
+  it('does not cancel directed pendingSearchFrame with transitionTo([0, 0, 0]) on subsequent re-renders when distance is undefined and hasExplicitCenter is false', () => {
+    const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(21000);
+    const transitionStartSpy = vi.spyOn(CameraTransitionController.prototype, 'start');
+    const transitionStartPoseSpy = vi.spyOn(CameraTransitionController.prototype, 'startPose');
+
+    const { rerender } = render(
+      withTransitionProvider(
+        createElement(GalacticCameraController, {
+          target: [0, 0, 0],
+          hasExplicitCenter: false,
+        }),
+      ),
+    );
+
+    act(() => {
+      useCameraStore.getState().requestSearchFrame([10, 20, 30], 142, {
+        direction: [0, 0, 1],
+        up: [0, 1, 0],
+      });
+    });
+
+    expect(useCameraStore.getState().pendingSearchFrame).toBeNull();
+    expect(useUIStore.getState().isCameraTransitioning).toBe(true);
+    expect(transitionStartPoseSpy).toHaveBeenCalledTimes(1);
+    expect(transitionStartSpy).not.toHaveBeenCalled();
+
+    // Subsequent re-render where layout effect re-evaluates (e.g. controls instance updates)
+    // with distance prop still undefined and hasExplicitCenter={false}
+    activeMockControls = { ...mockControls };
+    rerender(
+      withTransitionProvider(
+        createElement(GalacticCameraController, {
+          target: [0, 0, 0],
+          hasExplicitCenter: false,
+        }),
+      ),
+    );
+
+    expect(transitionStartSpy).not.toHaveBeenCalled();
+    expect(transitionStartPoseSpy).toHaveBeenCalledTimes(1);
+    expect(useUIStore.getState().isCameraTransitioning).toBe(true);
+
+    act(() => {
+      advanceTransitionFrames([21000, 22500], nowSpy);
+    });
+
+    expect(useUIStore.getState().isCameraTransitioning).toBe(false);
+    expect(activeMockControls.target.x).toBeCloseTo(10, 4);
+    expect(activeMockControls.target.y).toBeCloseTo(20, 4);
+    expect(activeMockControls.target.z).toBeCloseTo(30, 4);
+    expect(mockCamera.position.distanceTo(activeMockControls.target)).toBeCloseTo(142, 3);
   });
 });

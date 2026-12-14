@@ -72,6 +72,13 @@ export interface DatasetLayerEntry {
 }
 
 /**
+ * Optional layer-level overview camera viewpoint configuration.
+ */
+export type DatasetLayerOverviewCamera = {
+  readonly mode: 'earth-sky';
+};
+
+/**
  * Unified Dataset Layer Manifest supporting both static fictional canons (`FS-001`)
  * and user-authored custom note layers (`FS-002`).
  */
@@ -90,6 +97,8 @@ export interface DatasetLayerManifest {
    */
   aliases?: string;
   source?: DatasetLayerSourceMeta;
+  /** Optional layer-level overview camera viewpoint */
+  overviewCamera?: DatasetLayerOverviewCamera;
   entries: Record<string, DatasetLayerEntry>;
 }
 

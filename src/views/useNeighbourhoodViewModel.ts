@@ -249,6 +249,7 @@ export function useNeighbourhoodViewModel({
     activeLayerCard,
     loadedLayers,
     corpus: apertureCorpus,
+    isCorpusLoading: isStartupLoading,
     pathname,
     search,
     router,

@@ -97,4 +97,57 @@ describe('workerJsonParser', () => {
       fetchAndParseJson('/data/search/stars.json', fetch, controller.signal),
     ).rejects.toThrow(/aborted/i);
   });
+
+  it('falls back to main-thread fetch when Web Worker emits an error event', async () => {
+    let workerConstructions = 0;
+
+    class FailingMockWorker {
+      private readonly errorListeners = new Set<(event: ErrorEvent) => void>();
+
+      constructor() {
+        workerConstructions += 1;
+      }
+
+      addEventListener(type: string, cb: (event: ErrorEvent) => void) {
+        if (type === 'error') {
+          this.errorListeners.add(cb);
+        }
+      }
+
+      postMessage() {
+        queueMicrotask(() => {
+          const event = new Event('error') as ErrorEvent;
+          for (const listener of this.errorListeners) {
+            listener(event);
+          }
+        });
+      }
+
+      terminate() {}
+    }
+
+    const fetchSpy = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      json: async () => ({ v: 1, d: ['main-thread-fallback'] }),
+    }));
+
+    vi.stubGlobal('Worker', FailingMockWorker);
+    vi.stubGlobal('fetch', fetchSpy);
+
+    const first = await fetchAndParseJson<{ v: number; d: string[] }>(
+      '/data/search/startup.json',
+    );
+    expect(first).toEqual({ v: 1, d: ['main-thread-fallback'] });
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(workerConstructions).toBe(1);
+
+    const second = await fetchAndParseJson<{ v: number; d: string[] }>(
+      '/data/search/core.json',
+    );
+    expect(second).toEqual({ v: 1, d: ['main-thread-fallback'] });
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(workerConstructions).toBe(1);
+  });
 });

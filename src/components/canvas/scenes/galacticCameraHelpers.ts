@@ -232,22 +232,22 @@ export function dispatchPendingSearchFrame(params: {
   camera: THREE.Camera;
   controls: OrbitControlsLike | undefined;
   transitionTo: CameraTransitionApi['transitionTo'];
+  transitionToPose: CameraTransitionApi['transitionToPose'];
   saveCurrentNeighbourhoodPose: (force?: boolean) => void;
   invalidate?: () => void;
   onSettled: () => void;
   prevTargetRef: { current: [number, number, number] };
-  prevDistanceRef: { current: number };
 }): void {
   const {
     request,
     camera,
     controls,
     transitionTo,
+    transitionToPose,
     saveCurrentNeighbourhoodPose,
     invalidate,
     onSettled,
     prevTargetRef,
-    prevDistanceRef,
   } = params;
   const frameTarget: [number, number, number] = [
     request.target[0],
@@ -255,15 +255,29 @@ export function dispatchPendingSearchFrame(params: {
     request.target[2],
   ];
   prevTargetRef.current = frameTarget;
-  prevDistanceRef.current = request.distance;
+
+  const onComplete = () => {
+    onSettled();
+    syncCameraPoseSnapshotToStore(camera, controls, frameTarget);
+    saveCurrentNeighbourhoodPose(true);
+    invalidate?.();
+  };
+
+  if (request.direction || request.up) {
+    transitionToPose(
+      {
+        target: frameTarget,
+        distance: request.distance,
+        ...(request.direction ? { direction: request.direction } : {}),
+        ...(request.up ? { up: request.up } : {}),
+      },
+      { onComplete },
+    );
+    return;
+  }
 
   transitionTo(frameTarget, {
     targetDistance: request.distance,
-    onComplete: () => {
-      onSettled();
-      syncCameraPoseSnapshotToStore(camera, controls, frameTarget);
-      saveCurrentNeighbourhoodPose(true);
-      invalidate?.();
-    },
+    onComplete,
   });
 }

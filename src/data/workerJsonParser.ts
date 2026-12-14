@@ -8,6 +8,9 @@ interface WorkerParseResponse {
 }
 
 interface PendingWorkerRequest {
+  readonly url: string;
+  readonly fetcher: typeof fetch;
+  readonly signal?: AbortSignal;
   readonly resolve: (value: unknown) => void;
   readonly reject: (reason: unknown) => void;
   readonly cleanupAbort?: () => void;
@@ -67,16 +70,24 @@ const getOrCreateWorker = (): Worker | null => {
         pending.reject(new Error(msg.error ?? 'Worker JSON parse failed'));
       }
     });
-    worker.addEventListener('error', (event: ErrorEvent) => {
-      const error = new Error(event.message || 'JSON parse worker error');
-      for (const [id, pending] of pendingRequests.entries()) {
-        pendingRequests.delete(id);
-        pending.cleanupAbort?.();
-        pending.reject(error);
-      }
+    worker.addEventListener('error', () => {
       worker.terminate();
       workerInstance = null;
       workerUnavailable = true;
+      const entries = Array.from(pendingRequests.entries());
+      pendingRequests.clear();
+      for (const [, pending] of entries) {
+        pending.cleanupAbort?.();
+        if (pending.signal?.aborted) {
+          pending.reject(new DOMException('The operation was aborted.', 'AbortError'));
+          continue;
+        }
+        void fetchAndParseOnMainThread(
+          pending.url,
+          pending.fetcher,
+          pending.signal,
+        ).then(pending.resolve, pending.reject);
+      }
     });
     workerInstance = worker;
     return worker;
@@ -143,6 +154,9 @@ export async function fetchAndParseJson<T = unknown>(
     }
 
     pendingRequests.set(requestId, {
+      url,
+      fetcher,
+      signal,
       resolve: (val) => resolve(val as T),
       reject,
       cleanupAbort,

@@ -49,9 +49,16 @@ describe('datasetLayerEncoder & datasetLayerSearchBuilder', () => {
     expect(compact.i).toBe('canon-sample');
     expect(compact.n).toBe('Sample Canon');
     expect(compact.k).toBe(1);
+    expect(compact.c).toBeUndefined();
     expect(compact.e['sample-target']).toBeDefined();
     expect(compact.e['sample-target'].x).toBe('Target description text');
     expect(compact.e['sample-target'].o).toBe(1);
+
+    const compactWithOverviewCamera = encodeLayerManifest({
+      ...sampleLayer,
+      overviewCamera: { mode: 'earth-sky' },
+    });
+    expect(compactWithOverviewCamera.c).toEqual({ m: 1 });
 
     const annotation = encodeEntityAnnotation(sampleLayer, sampleLayer.entries['sample-target']);
     expect(annotation.i).toBe('canon-sample');

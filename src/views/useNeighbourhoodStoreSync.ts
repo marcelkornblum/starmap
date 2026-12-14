@@ -1,8 +1,15 @@
 import { useEffect, useRef } from 'react';
 import type { SpatialEntityStore } from '../components/canvas/entity/SpatialEntityStore';
+import { SOL_REFERENCE_TARGET } from '../config/referenceTargets';
 import type { SpatialEntityDefinition } from '../types/spatial';
 import { useCameraStore } from '../stores/useCameraStore';
 import { useUIStore } from '../stores/useUIStore';
+
+function isZeroPosition(pos: SpatialEntityDefinition['position']): boolean {
+  return Array.isArray(pos)
+    ? pos[0] === 0 && pos[1] === 0 && pos[2] === 0
+    : pos.x === 0 && pos.y === 0 && pos.z === 0;
+}
 
 export interface UseNeighbourhoodStoreSyncParams {
   readonly storeApi: SpatialEntityStore;
@@ -85,7 +92,13 @@ export function useNeighbourhoodStoreSync({
     if (urlSelectedEntities.length > 0 || hasExplicitSelection) {
       const store = storeApi.getState();
       for (const entity of urlSelectedEntities) {
-        if (!storeApi.getState().entities[entity.id]) {
+        const existing = storeApi.getState().entities[entity.id];
+        if (
+          !existing ||
+          (existing.id !== SOL_REFERENCE_TARGET.id &&
+            isZeroPosition(existing.position) &&
+            !isZeroPosition(entity.position))
+        ) {
           store.registerEntity(entity);
         }
       }

@@ -20,6 +20,12 @@ export interface UseNeighbourhoodFocusAndSelectionParams {
 
 const EMPTY_ENTITIES: readonly SpatialEntityDefinition[] = [];
 
+function isZeroPosition(pos: SpatialEntityDefinition['position']): boolean {
+  return Array.isArray(pos)
+    ? pos[0] === 0 && pos[1] === 0 && pos[2] === 0
+    : pos.x === 0 && pos.y === 0 && pos.z === 0;
+}
+
 export function useNeighbourhoodFocusAndSelection({
   urlFocusSlug,
   storeFocusedEntity,
@@ -49,10 +55,7 @@ export function useNeighbourhoodFocusAndSelection({
       if (realEntry && realEntry.i === storeFocusedEntity.id) {
         const nextName = storeFocusedEntity.name || realEntry.n || realEntry.i;
         const nextSpectral = storeFocusedEntity.spectralType ?? realEntry.m?.[1];
-        const pos = storeFocusedEntity.position;
-        const isPlaceholderZero = Array.isArray(pos)
-          ? pos[0] === 0 && pos[1] === 0 && pos[2] === 0
-          : pos.x === 0 && pos.y === 0 && pos.z === 0;
+        const isPlaceholderZero = isZeroPosition(storeFocusedEntity.position);
         const hasRealNonZeroCoords =
           realEntry.p !== undefined &&
           (realEntry.p[0] !== 0 || realEntry.p[1] !== 0 || realEntry.p[2] !== 0);
@@ -98,7 +101,18 @@ export function useNeighbourhoodFocusAndSelection({
       return urlSelectedEntities;
     }
     const storeById = new Map(storeSelected.map((e) => [e.id, e]));
-    return urlSelectedEntities.map((e) => storeById.get(e.id) ?? e);
+    return urlSelectedEntities.map((e) => {
+      const stored = storeById.get(e.id);
+      if (!stored) {
+        return e;
+      }
+      const storedIsPlaceholder =
+        stored.id !== SOL_REFERENCE_TARGET.id && isZeroPosition(stored.position);
+      if (storedIsPlaceholder && !isZeroPosition(e.position)) {
+        return e;
+      }
+      return stored;
+    });
   }, [storeSelected, urlSelectedEntities]);
 
   const canvasEntities = useMemo(() => {

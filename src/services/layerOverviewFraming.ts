@@ -5,11 +5,13 @@ import {
   resolveEntryCategory,
 } from './search/searchCorpusHelpers';
 import {
+  extractUniqueSpatialPositions,
   resolveSearchFramingAction,
   type SearchFramingAction,
   type SearchFramingItem,
   type SearchFramingPolicyOptions,
 } from './search/searchFramingPolicy';
+import { computeEarthSkyFraming } from '../utils/earthSkyFraming';
 import type {
   DatasetLayerEntry,
   DatasetLayerManifest,
@@ -137,6 +139,25 @@ export function resolveLayerOverviewFramingAction(
       ...action,
       href: toDiscoverOverviewScaleHref(action.href, layer.layerId),
     };
+  }
+
+  if (
+    layer.overviewCamera?.mode === 'earth-sky' &&
+    action.kind === 'frame-neighbourhood'
+  ) {
+    const positions = extractUniqueSpatialPositions(items);
+    const earthSky = computeEarthSkyFraming(positions, options);
+    if (earthSky) {
+      return {
+        kind: 'frame-neighbourhood',
+        target: earthSky.target,
+        distance: earthSky.distance,
+        direction: earthSky.direction,
+        up: earthSky.up,
+        unlockOrthographic: true,
+        matchCount: earthSky.matchCount,
+      };
+    }
   }
 
   return action;

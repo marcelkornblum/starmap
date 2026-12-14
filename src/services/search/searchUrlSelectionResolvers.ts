@@ -54,7 +54,7 @@ const registerLayerEntrySystem = (
   } else {
     systemsById.set(systemId, {
       id: systemId,
-      name: formatSlugFallbackTitle(systemId),
+      name: entry.resolvedName ?? formatSlugFallbackTitle(systemId),
       position: [0, 0, 0],
       classification: 'stellar-system',
     });
