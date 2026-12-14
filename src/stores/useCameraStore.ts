@@ -29,9 +29,18 @@ export interface SavedNeighbourhoodCameraPose {
   centerKey: string;
 }
 
+export interface SearchFrameRequestOptions {
+  readonly direction?: readonly [number, number, number];
+  readonly up?: readonly [number, number, number];
+  readonly unlockOrthographic?: boolean;
+}
+
 export interface SearchFrameRequest {
   readonly target: readonly [number, number, number];
   readonly distance: number;
+  readonly direction?: [number, number, number];
+  readonly up?: [number, number, number];
+  readonly unlockOrthographic?: boolean;
   readonly tick: number;
 }
 
@@ -106,7 +115,11 @@ export interface CameraActions {
   setSavedNeighbourhoodCamera: (pose: SavedNeighbourhoodCameraPose | null) => void;
   setLastNeighbourhoodSearch: (search: string) => void;
   setPendingCenterSlug: (slug: string | null) => void;
-  requestSearchFrame: (target: readonly [number, number, number], distance: number) => void;
+  requestSearchFrame: (
+    target: readonly [number, number, number],
+    distance: number,
+    options?: SearchFrameRequestOptions,
+  ) => void;
   clearSearchFrame: () => void;
   setInFlightFocusSlug: (slug: string | null | undefined) => void;
   focusFromSearch: (
@@ -166,12 +179,12 @@ const reuseTuple = (
   next: [number, number, number],
 ): [number, number, number] =>
   prev[0] === next[0] && prev[1] === next[1] && prev[2] === next[2] ? prev : next;
+const cloneTuple = (t: readonly [number, number, number]): [number, number, number] => [t[0], t[1], t[2]];
 
 export const useCameraStore = create<CameraStore>()((set, get) => ({
   ...INITIAL_CAMERA_STATE,
-  setMode: (mode: CameraProjectionMode) =>
-    set((state) => (state.mode === mode ? state : { mode })),
-  setLocked: (isLocked: boolean) =>
+  setMode: (mode) => set((state) => (state.mode === mode ? state : { mode })),
+  setLocked: (isLocked) =>
     set(() =>
       isLocked
         ? { isLocked: true, mode: 'orthographic' }
@@ -183,24 +196,16 @@ export const useCameraStore = create<CameraStore>()((set, get) => ({
         ? { isLocked: false, mode: 'perspective', activeCardinal: null }
         : { isLocked: true, mode: 'orthographic' },
     ),
-  setActiveCardinal: (activeCardinal: CardinalDirection | null) =>
-    set((state) =>
-      state.activeCardinal === activeCardinal ? state : { activeCardinal },
-    ),
-  setCameraTransform: (position: [number, number, number], target: [number, number, number], zoom?: number) =>
+  setActiveCardinal: (activeCardinal) =>
+    set((state) => (state.activeCardinal === activeCardinal ? state : { activeCardinal })),
+  setCameraTransform: (position, target, zoom) =>
     set((state) => ({
       position: reuseTuple(state.position, position),
       target: reuseTuple(state.target, target),
       focalDistance: Math.hypot(position[0] - target[0], position[1] - target[1], position[2] - target[2]),
       ...(zoom !== undefined ? { zoom } : {}),
     })),
-  setCameraPose: (pose: {
-    position: [number, number, number];
-    target: [number, number, number];
-    up?: [number, number, number];
-    zoom?: number;
-    focalDistance?: number;
-  }) =>
+  setCameraPose: (pose) =>
     set((state) => ({
       position: reuseTuple(state.position, pose.position),
       target: reuseTuple(state.target, pose.target),
@@ -210,96 +215,67 @@ export const useCameraStore = create<CameraStore>()((set, get) => ({
         Math.hypot(pose.position[0] - pose.target[0], pose.position[1] - pose.target[1], pose.position[2] - pose.target[2]),
       ...(pose.zoom !== undefined ? { zoom: pose.zoom } : {}),
     })),
-  setSavedNeighbourhoodCamera: (savedNeighbourhoodCamera: SavedNeighbourhoodCameraPose | null) =>
-    set({ savedNeighbourhoodCamera }),
-  setLastNeighbourhoodSearch: (lastNeighbourhoodSearch: string) =>
-    set((state) =>
-      state.lastNeighbourhoodSearch === lastNeighbourhoodSearch ? state : { lastNeighbourhoodSearch },
-    ),
-  setPendingCenterSlug: (pendingCenterSlug: string | null) =>
-    set((state) =>
-      state.pendingCenterSlug === pendingCenterSlug
-        ? state
-        : { pendingCenterSlug },
-    ),
-  requestSearchFrame: (target: readonly [number, number, number], distance: number) => {
+  setSavedNeighbourhoodCamera: (savedNeighbourhoodCamera) => set({ savedNeighbourhoodCamera }),
+  setLastNeighbourhoodSearch: (lastNeighbourhoodSearch) =>
+    set((state) => (state.lastNeighbourhoodSearch === lastNeighbourhoodSearch ? state : { lastNeighbourhoodSearch })),
+  setPendingCenterSlug: (pendingCenterSlug) =>
+    set((state) => (state.pendingCenterSlug === pendingCenterSlug ? state : { pendingCenterSlug })),
+  requestSearchFrame: (target, distance, options) => {
     nextSearchFrameTick += 1;
-    const tick = nextSearchFrameTick;
+    const direction = options?.direction ? cloneTuple(options.direction) : undefined;
+    const up = options?.up ? cloneTuple(options.up) : undefined;
     set({
       pendingSearchFrame: {
-        target: [target[0], target[1], target[2]],
+        target: cloneTuple(target),
         distance,
-        tick,
+        ...(direction !== undefined ? { direction } : {}),
+        ...(up !== undefined ? { up } : {}),
+        ...(options?.unlockOrthographic !== undefined ? { unlockOrthographic: options.unlockOrthographic } : {}),
+        tick: nextSearchFrameTick,
       },
     });
   },
   clearSearchFrame: () =>
-    set((state) =>
-      state.pendingSearchFrame === null ? state : { pendingSearchFrame: null },
-    ),
-  setInFlightFocusSlug: (inFlightFocusSlug: string | null | undefined) =>
-    set((state) =>
-      state.inFlightFocusSlug === inFlightFocusSlug
-        ? state
-        : { inFlightFocusSlug },
-    ),
-  focusFromSearch: (
-    pendingCenterSlug: string,
-    options?: { triggerRecenter?: boolean },
-  ) =>
+    set((state) => (state.pendingSearchFrame === null ? state : { pendingSearchFrame: null })),
+  setInFlightFocusSlug: (inFlightFocusSlug) =>
+    set((state) => (state.inFlightFocusSlug === inFlightFocusSlug ? state : { inFlightFocusSlug })),
+  focusFromSearch: (pendingCenterSlug, options) =>
     set((state) => ({
       canvasFocusedSlugs:
         state.canvasFocusedSlugs.size === 0 ? state.canvasFocusedSlugs : new Set<string>(),
       pendingCenterSlug,
       inFlightFocusSlug: undefined,
-      ...(options?.triggerRecenter === false
-        ? {}
-        : { recenterTick: state.recenterTick + 1 }),
+      ...(options?.triggerRecenter === false ? {} : { recenterTick: state.recenterTick + 1 }),
     })),
-  setPreSearchOrigin: (origin: PreSearchOrigin) =>
+  setPreSearchOrigin: (origin) =>
     set({
       preSearchOrigin: {
         pathname: origin.pathname,
         search: origin.search,
-        target: [origin.target[0], origin.target[1], origin.target[2]],
+        target: cloneTuple(origin.target),
         distance: origin.distance,
       },
     }),
   clearPreSearchOrigin: () =>
-    set((state) =>
-      state.preSearchOrigin === null ? state : { preSearchOrigin: null },
-    ),
+    set((state) => (state.preSearchOrigin === null ? state : { preSearchOrigin: null })),
   markSearchFocusForViewTransition: () =>
-    set((state) =>
-      state.pendingViewTransitionFocus ? state : { pendingViewTransitionFocus: true },
-    ),
+    set((state) => (state.pendingViewTransitionFocus ? state : { pendingViewTransitionFocus: true })),
   consumeSearchFocusForViewTransition: () => {
-    if (!get().pendingViewTransitionFocus) {
-      return false;
-    }
+    if (!get().pendingViewTransitionFocus) return false;
     set({ pendingViewTransitionFocus: false });
     return true;
   },
-  recordCanvasFocus: (slugOrSlugs: string | readonly string[]) =>
+  recordCanvasFocus: (slugOrSlugs) =>
     set((state) => {
       const slugs = Array.isArray(slugOrSlugs) ? slugOrSlugs : [slugOrSlugs];
       const validSlugs = slugs.filter((s) => typeof s === 'string' && s.length > 0);
-      if (validSlugs.length === 0) return state;
-      if (validSlugs.every((s) => state.canvasFocusedSlugs.has(s))) {
-        return state;
-      }
+      if (validSlugs.length === 0 || validSlugs.every((s) => state.canvasFocusedSlugs.has(s))) return state;
       const next = new Set(state.canvasFocusedSlugs);
-      for (const s of validSlugs) {
-        next.add(s);
-      }
+      for (const s of validSlugs) next.add(s);
       return { canvasFocusedSlugs: next };
     }),
   clearCanvasFocus: () =>
-    set((state) =>
-      state.canvasFocusedSlugs.size === 0
-        ? state
-        : { canvasFocusedSlugs: new Set<string>() },
-    ),
+    set((state) => (state.canvasFocusedSlugs.size === 0 ? state : { canvasFocusedSlugs: new Set<string>() })),
   requestAxisView: (direction: CardinalDirection) => set({ pendingAxisRequest: direction }),
   clearAxisRequest: () => set({ pendingAxisRequest: null }),
   applyPreset: (preset: CameraPreset) => set({ pendingPresetRequest: preset }),

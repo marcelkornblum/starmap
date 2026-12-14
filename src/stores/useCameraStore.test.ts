@@ -331,6 +331,39 @@ describe('Camera Store: useCameraStore.ts', () => {
       expect(useCameraStore.getState().pendingSearchFrame).toBeNull();
     });
 
+    it('stores optional direction, up, and unlockOrthographic metadata on pendingSearchFrame', () => {
+      const direction: [number, number, number] = [-0.6, -0.8, 0];
+      const up: [number, number, number] = [0, 0, 1];
+
+      useCameraStore.getState().requestSearchFrame([4, 5, 6], 25, {
+        direction,
+        up,
+        unlockOrthographic: true,
+      });
+
+      const pending = useCameraStore.getState().pendingSearchFrame;
+      expect(pending).toEqual({
+        target: [4, 5, 6],
+        distance: 25,
+        direction: [-0.6, -0.8, 0],
+        up: [0, 0, 1],
+        unlockOrthographic: true,
+        tick: 1,
+      });
+      expect(pending?.direction).not.toBe(direction);
+      expect(pending?.up).not.toBe(up);
+
+      useCameraStore.getState().requestSearchFrame([1, 2, 3], 10, {
+        unlockOrthographic: false,
+      });
+      expect(useCameraStore.getState().pendingSearchFrame).toEqual({
+        target: [1, 2, 3],
+        distance: 10,
+        unlockOrthographic: false,
+        tick: 2,
+      });
+    });
+
     it('skips incrementing recenterTick when focusFromSearch is called with triggerRecenter: false', () => {
       useCameraStore.getState().focusFromSearch('earth', { triggerRecenter: false });
       let state = useCameraStore.getState();

@@ -149,9 +149,23 @@ export function useLayerOverviewFraming({
         kind: 'frame-neighbourhood',
         matchCount: nextAction.matchCount,
       };
-      useCameraStore
-        .getState()
-        .requestSearchFrame(nextAction.target, nextAction.distance);
+      const hasFrameOptions =
+        nextAction.direction !== undefined ||
+        nextAction.up !== undefined ||
+        nextAction.unlockOrthographic !== undefined;
+      if (hasFrameOptions) {
+        useCameraStore.getState().requestSearchFrame(nextAction.target, nextAction.distance, {
+          ...(nextAction.direction !== undefined ? { direction: nextAction.direction } : {}),
+          ...(nextAction.up !== undefined ? { up: nextAction.up } : {}),
+          ...(nextAction.unlockOrthographic !== undefined
+            ? { unlockOrthographic: nextAction.unlockOrthographic }
+            : {}),
+        });
+      } else {
+        useCameraStore
+          .getState()
+          .requestSearchFrame(nextAction.target, nextAction.distance);
+      }
       if (currentScope !== 'neighbourhood') {
         const rawOverviewHref = `/discover?select=layer:${layerSlug}&layer=${layerSlug}`;
         const resolvedOverviewHref =

@@ -328,4 +328,61 @@ describe('useLayerOverviewFraming', () => {
 
     expect(useCameraStore.getState().pendingSearchFrame).toBeNull();
   });
+
+  it('forwards direction, up, and unlockOrthographic to requestSearchFrame for earth-sky layers', () => {
+    const earthSkyLayer: DatasetLayerManifest = {
+      ...MULTI_STAR_LAYER,
+      layerId: 'overlay-earth-sky-tour',
+      overviewCamera: { mode: 'earth-sky' },
+    };
+    const requestSpy = vi.spyOn(useCameraStore.getState(), 'requestSearchFrame');
+
+    renderHook(
+      (props: UseLayerOverviewFramingParams) => useLayerOverviewFraming(props),
+      {
+        initialProps: buildParams({
+          loadedLayers: [...ALL_LAYERS, earthSkyLayer],
+          corpus: EXPANDED_CORPUS,
+          search: '?select=layer:earth-sky-tour&layer=earth-sky-tour',
+        }),
+      },
+    );
+
+    expect(requestSpy).toHaveBeenCalledTimes(1);
+    const pending = useCameraStore.getState().pendingSearchFrame;
+    expect(pending).not.toBeNull();
+    expect(pending?.direction).toBeDefined();
+    expect(pending?.up).toBeDefined();
+    expect(pending?.unlockOrthographic).toBe(true);
+    expect(requestSpy).toHaveBeenCalledWith(
+      pending?.target,
+      pending?.distance,
+      {
+        direction: pending?.direction,
+        up: pending?.up,
+        unlockOrthographic: true,
+      },
+    );
+    requestSpy.mockRestore();
+  });
+
+  it('calls requestSearchFrame with two arguments when layer overviewCamera is omitted', () => {
+    const requestSpy = vi.spyOn(useCameraStore.getState(), 'requestSearchFrame');
+
+    renderHook(
+      (props: UseLayerOverviewFramingParams) => useLayerOverviewFraming(props),
+      {
+        initialProps: buildParams({
+          corpus: EXPANDED_CORPUS,
+        }),
+      },
+    );
+
+    expect(requestSpy).toHaveBeenCalledTimes(1);
+    expect(requestSpy.mock.calls[0]).toHaveLength(2);
+    expect(useCameraStore.getState().pendingSearchFrame?.direction).toBeUndefined();
+    expect(useCameraStore.getState().pendingSearchFrame?.up).toBeUndefined();
+    expect(useCameraStore.getState().pendingSearchFrame?.unlockOrthographic).toBeUndefined();
+    requestSpy.mockRestore();
+  });
 });
