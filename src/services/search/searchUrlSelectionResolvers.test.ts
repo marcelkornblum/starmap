@@ -108,7 +108,7 @@ describe('searchUrlSelectionResolvers', () => {
     expect(resolveSelectedSystemsFromUrlSelect('', corpus, LAYER_INDEX_ENTRIES, LAYER_MANIFESTS)).toEqual([]);
   });
 
-  it('uses inUniverseName then resolvedName then slug fallback title for unresolved layer placeholders before corpus loads', () => {
+  it('uses resolvedName then slug fallback title for unresolved layer placeholders before corpus loads', () => {
     const manifests: readonly DatasetLayerManifest[] = [
       {
         layerId: 'overlay-constellation-orion',
@@ -149,7 +149,7 @@ describe('searchUrlSelectionResolvers', () => {
     expect(resolved).toEqual([
       {
         id: 'hip-27366',
-        name: 'Outpost Saiph',
+        name: 'Saiph',
         position: [0, 0, 0],
         classification: 'stellar-system',
       },

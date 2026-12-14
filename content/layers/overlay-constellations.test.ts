@@ -27,8 +27,10 @@ describe('Scientific Overlay Constellation Layers', () => {
       const entries = Object.entries(manifest.entries);
       const orders = entries
         .map(([, entry]) => {
-          expect(typeof entry.order).toBe('number');
-          return entry.order as number;
+          if (typeof entry.order !== 'number') {
+            throw new Error(`Expected numeric order on ${manifest.layerId}:${entry.targetId}`);
+          }
+          return entry.order;
         })
         .sort((a, b) => a - b);
       expect(orders).toEqual(entries.map((_, index) => index + 1));
