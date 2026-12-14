@@ -924,4 +924,108 @@ describe('GalacticCameraController Camera Ownership & Choreography', () => {
     expect(mockCamera.up.y).toBeCloseTo(1, 3);
     expect(mockCamera.up.z).toBeCloseTo(0, 3);
   });
+
+  it('defers pendingSearchFrame until OrbitControls mounts on cold load, then dispatches transitionToPose', () => {
+    const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(19000);
+    activeMockControls = undefined;
+    useCameraStore.getState().requestSearchFrame([10, 20, 30], 142, {
+      direction: [0, 0, 1],
+      up: [0, 1, 0],
+    });
+
+    const { rerender } = render(
+      withTransitionProvider(
+        createElement(GalacticCameraController, {
+          target: [0, 0, 0],
+          hasExplicitCenter: false,
+        }),
+      ),
+    );
+
+    // Controls are not mounted yet: pendingSearchFrame must remain queued
+    expect(useCameraStore.getState().pendingSearchFrame).not.toBeNull();
+    expect(useUIStore.getState().isCameraTransitioning).toBe(false);
+
+    // OrbitControls mounts
+    activeMockControls = mockControls;
+    rerender(
+      withTransitionProvider(
+        createElement(GalacticCameraController, {
+          target: [0, 0, 0],
+          hasExplicitCenter: false,
+        }),
+      ),
+    );
+
+    expect(useCameraStore.getState().pendingSearchFrame).toBeNull();
+    expect(useUIStore.getState().isCameraTransitioning).toBe(true);
+
+    act(() => {
+      advanceTransitionFrames([19000, 20500], nowSpy);
+    });
+
+    expect(useUIStore.getState().isCameraTransitioning).toBe(false);
+    expect(mockControls.target.x).toBeCloseTo(10, 4);
+    expect(mockControls.target.y).toBeCloseTo(20, 4);
+    expect(mockControls.target.z).toBeCloseTo(30, 4);
+    expect(mockCamera.position.x).toBeCloseTo(10, 3);
+    expect(mockCamera.position.y).toBeCloseTo(20, 3);
+    expect(mockCamera.position.z).toBeCloseTo(172, 3);
+    expect(mockCamera.up.x).toBeCloseTo(0, 3);
+    expect(mockCamera.up.y).toBeCloseTo(1, 3);
+    expect(mockCamera.up.z).toBeCloseTo(0, 3);
+  });
+
+  it('does not cancel directed pendingSearchFrame with transitionTo([0, 0, 0]) on subsequent re-renders when distance is undefined and hasExplicitCenter is false', () => {
+    const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(21000);
+    const transitionStartSpy = vi.spyOn(CameraTransitionController.prototype, 'start');
+    const transitionStartPoseSpy = vi.spyOn(CameraTransitionController.prototype, 'startPose');
+
+    const { rerender } = render(
+      withTransitionProvider(
+        createElement(GalacticCameraController, {
+          target: [0, 0, 0],
+          hasExplicitCenter: false,
+        }),
+      ),
+    );
+
+    act(() => {
+      useCameraStore.getState().requestSearchFrame([10, 20, 30], 142, {
+        direction: [0, 0, 1],
+        up: [0, 1, 0],
+      });
+    });
+
+    expect(useCameraStore.getState().pendingSearchFrame).toBeNull();
+    expect(useUIStore.getState().isCameraTransitioning).toBe(true);
+    expect(transitionStartPoseSpy).toHaveBeenCalledTimes(1);
+    expect(transitionStartSpy).not.toHaveBeenCalled();
+
+    // Subsequent re-render where layout effect re-evaluates (e.g. controls instance updates)
+    // with distance prop still undefined and hasExplicitCenter={false}
+    activeMockControls = { ...mockControls };
+    rerender(
+      withTransitionProvider(
+        createElement(GalacticCameraController, {
+          target: [0, 0, 0],
+          hasExplicitCenter: false,
+        }),
+      ),
+    );
+
+    expect(transitionStartSpy).not.toHaveBeenCalled();
+    expect(transitionStartPoseSpy).toHaveBeenCalledTimes(1);
+    expect(useUIStore.getState().isCameraTransitioning).toBe(true);
+
+    act(() => {
+      advanceTransitionFrames([21000, 22500], nowSpy);
+    });
+
+    expect(useUIStore.getState().isCameraTransitioning).toBe(false);
+    expect(activeMockControls.target.x).toBeCloseTo(10, 4);
+    expect(activeMockControls.target.y).toBeCloseTo(20, 4);
+    expect(activeMockControls.target.z).toBeCloseTo(30, 4);
+    expect(mockCamera.position.distanceTo(activeMockControls.target)).toBeCloseTo(142, 3);
+  });
 });

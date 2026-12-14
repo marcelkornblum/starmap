@@ -237,7 +237,6 @@ export function dispatchPendingSearchFrame(params: {
   invalidate?: () => void;
   onSettled: () => void;
   prevTargetRef: { current: [number, number, number] };
-  prevDistanceRef: { current: number };
 }): void {
   const {
     request,
@@ -249,7 +248,6 @@ export function dispatchPendingSearchFrame(params: {
     invalidate,
     onSettled,
     prevTargetRef,
-    prevDistanceRef,
   } = params;
   const frameTarget: [number, number, number] = [
     request.target[0],
@@ -257,7 +255,6 @@ export function dispatchPendingSearchFrame(params: {
     request.target[2],
   ];
   prevTargetRef.current = frameTarget;
-  prevDistanceRef.current = request.distance;
 
   const onComplete = () => {
     onSettled();

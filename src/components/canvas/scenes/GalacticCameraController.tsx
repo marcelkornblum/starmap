@@ -96,7 +96,7 @@ export const GalacticCameraController: React.FC<GalacticCameraControllerProps> =
   }, [controls, persistNeighbourhoodPose, router, saveCurrentNeighbourhoodPose]);
 
   useEffect(() => {
-    if (!pendingSearchFrame || isArrivalInFlightRef.current) return;
+    if (!pendingSearchFrame || isArrivalInFlightRef.current || !controls) return;
     const liveRequest = useCameraStore.getState().pendingSearchFrame;
     if (!liveRequest) return;
     if (
@@ -125,7 +125,6 @@ export const GalacticCameraController: React.FC<GalacticCameraControllerProps> =
         hasRestoredRef.current = true;
       },
       prevTargetRef,
-      prevDistanceRef,
     });
   }, [
     pendingSearchFrame, camera, cameraMode, isLocked, projection,

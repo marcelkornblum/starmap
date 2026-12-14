@@ -203,7 +203,6 @@ describe('galacticCameraHelpers', () => {
     const invalidate = vi.fn();
     const onSettled = vi.fn();
     const prevTargetRef = { current: [0, 0, 0] as [number, number, number] };
-    const prevDistanceRef = { current: 10 };
     const transitionTo = vi.fn(
       (_target: THREE.Vector3 | [number, number, number], opts?: { onComplete?: () => void }) => {
         controls.target.set(8, 9, 10);
@@ -223,12 +222,10 @@ describe('galacticCameraHelpers', () => {
       invalidate,
       onSettled,
       prevTargetRef,
-      prevDistanceRef,
     });
 
     expect(transitionToPose).not.toHaveBeenCalled();
     expect(prevTargetRef.current).toEqual([8, 9, 10]);
-    expect(prevDistanceRef.current).toBe(25);
     expect(onSettled).toHaveBeenCalledTimes(1);
     expect(saveCurrentNeighbourhoodPose).toHaveBeenCalledWith(true);
     expect(invalidate).toHaveBeenCalledTimes(1);
@@ -243,7 +240,6 @@ describe('galacticCameraHelpers', () => {
     const invalidate = vi.fn();
     const onSettled = vi.fn();
     const prevTargetRef = { current: [0, 0, 0] as [number, number, number] };
-    const prevDistanceRef = { current: 10 };
     const transitionTo = vi.fn();
     const transitionToPose = vi.fn(
       (
@@ -277,13 +273,11 @@ describe('galacticCameraHelpers', () => {
       invalidate,
       onSettled,
       prevTargetRef,
-      prevDistanceRef,
     });
 
     expect(transitionTo).not.toHaveBeenCalled();
     expect(transitionToPose).toHaveBeenCalledTimes(1);
     expect(prevTargetRef.current).toEqual([4, 5, 6]);
-    expect(prevDistanceRef.current).toBe(30);
     expect(onSettled).toHaveBeenCalledTimes(1);
     expect(saveCurrentNeighbourhoodPose).toHaveBeenCalledWith(true);
     expect(invalidate).toHaveBeenCalledTimes(1);
@@ -305,7 +299,6 @@ describe('galacticCameraHelpers', () => {
       invalidate,
       onSettled,
       prevTargetRef,
-      prevDistanceRef,
     });
 
     expect(transitionTo).not.toHaveBeenCalled();
