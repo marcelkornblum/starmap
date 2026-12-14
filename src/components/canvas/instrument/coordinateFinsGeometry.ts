@@ -207,6 +207,28 @@ export function disposeAllFinGeometries(geoms: FinGeometries): void {
   }
 }
 
+export function syncFinMaterialUniforms(
+  finMaterials: FinMaterials,
+  gridSecondaryColor: string,
+  finPerimeterAlpha: number,
+  rangeTickColor: string,
+  tickAlpha: number,
+  apertureRadius?: number,
+): void {
+  for (let i = 0; i < PLANES.length; i++) {
+    const planeMats = finMaterials[PLANES[i]];
+    planeMats.perimeter.uniforms.uColor.value.set(gridSecondaryColor);
+    planeMats.perimeter.uniforms.uBaseAlpha.value = finPerimeterAlpha;
+    planeMats.ticks.uniforms.uColor.value.set(rangeTickColor);
+    planeMats.ticks.uniforms.uBaseAlpha.value = tickAlpha;
+    planeMats.arcs.uniforms.uColor.value.set(gridSecondaryColor);
+    if (apertureRadius !== undefined) {
+      planeMats.perimeter.uniforms.uApertureRadius.value = apertureRadius;
+      planeMats.ticks.uniforms.uApertureRadius.value = apertureRadius;
+    }
+  }
+}
+
 export function updateCoordinateFinsFrame(
   perimeterLines: Record<FinPlane, THREE.LineSegments | null>,
   tickLines: Record<FinPlane, THREE.LineSegments | null>,

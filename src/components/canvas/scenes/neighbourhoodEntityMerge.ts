@@ -49,7 +49,6 @@ export function buildStreamedEntitiesIndex(
   hasHydrated: boolean,
   maxActiveEntities: number,
   activeCutoff: number,
-  prevStreamedEntitiesRef: { current: SpatialEntityDefinition[] },
 ): StreamedEntitiesIndex {
   const maxActive = Math.min(maxActiveEntities, NEIGHBOURHOOD_SCENE_MAX_STREAMED_ENTITIES);
   const summaryById = new Map<string, SystemSummaryNode>();
@@ -86,15 +85,8 @@ export function buildStreamedEntitiesIndex(
     list.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   }
 
-  const previousEntities = prevStreamedEntitiesRef.current;
-  const finalStreamedEntities =
-    list.length === previousEntities.length &&
-    list.every((entity, index) => entity === previousEntities[index])
-      ? previousEntities
-      : (prevStreamedEntitiesRef.current = list);
-
   return {
-    streamedEntities: finalStreamedEntities,
+    streamedEntities: list,
     streamedEntityById: entityById,
     streamedEntityBySlug: entityBySlug,
     summaryById,

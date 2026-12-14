@@ -9,6 +9,7 @@ import {
   createBatchBufferState,
   createEntityDotsMaterial,
   syncBatchEntries,
+  syncEntityDotsPixelRatio,
 } from './entityDotsBatchBuffers';
 
 export interface EntityDotsBatchProps {
@@ -62,9 +63,7 @@ export const EntityDotsBatch: React.FC<EntityDotsBatchProps> = React.memo(({ ini
 
   useFrame(({ gl }) => {
     const pixelRatio = typeof gl.getPixelRatio === 'function' ? gl.getPixelRatio() : 1;
-    if (material.uniforms.uPixelRatio.value !== pixelRatio) {
-      material.uniforms.uPixelRatio.value = pixelRatio;
-    }
+    syncEntityDotsPixelRatio(material, pixelRatio);
 
     if (!registry) return;
     const entries = registry.getEntriesArray();

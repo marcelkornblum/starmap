@@ -64,6 +64,7 @@ const mockPlanetOrientation: MinimapOrientationSummary = {
 
 describe('<VisorScalePill />', () => {
   const originalInnerWidth = window.innerWidth;
+  const originalMatchMedia = window.matchMedia;
 
   beforeEach(() => {
     useCameraStore.getState().reset();
@@ -73,6 +74,24 @@ describe('<VisorScalePill />', () => {
       writable: true,
       value: 390,
     });
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: vi.fn((query: string) => {
+        const maxWidthMatch = /\(max-width:\s*(\d+)px\)/.exec(query);
+        const matches = maxWidthMatch ? window.innerWidth <= Number(maxWidthMatch[1]) : false;
+        return {
+          matches,
+          media: query,
+          onchange: null,
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: vi.fn(() => false),
+        };
+      }),
+    });
   });
 
   afterEach(() => {
@@ -80,6 +99,11 @@ describe('<VisorScalePill />', () => {
       configurable: true,
       writable: true,
       value: originalInnerWidth,
+    });
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: originalMatchMedia,
     });
   });
 

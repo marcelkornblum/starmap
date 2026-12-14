@@ -3,6 +3,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from '@babel/parser';
 
+function parseSourceAst(filePath: string, content: string): ReturnType<typeof parse> {
+  const isJsxFile = /\.[jt]sx$/i.test(filePath);
+  return parse(content, {
+    sourceType: 'module',
+    plugins: isJsxFile ? ['typescript', 'jsx'] : ['typescript'],
+  });
+}
+
 export interface GuardViolation {
   ruleId: string;
   filePath: string;
@@ -358,10 +366,7 @@ export function auditLiteralsContent(filePath: string, content: string, catalog:
 
   let ast: ReturnType<typeof parse>;
   try {
-    ast = parse(content, {
-      sourceType: 'module',
-      plugins: ['typescript', 'jsx'],
-    });
+    ast = parseSourceAst(filePath, content);
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
     const loc =
@@ -569,10 +574,7 @@ export function auditGlobalThisMutationContent(filePath: string, content: string
 
   let ast: ReturnType<typeof parse>;
   try {
-    ast = parse(content, {
-      sourceType: 'module',
-      plugins: ['typescript', 'jsx'],
-    });
+    ast = parseSourceAst(filePath, content);
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
     const loc =
@@ -673,10 +675,7 @@ export function auditDirectHistoryMutationContent(filePath: string, content: str
   const violations: GuardViolation[] = [];
   let ast: ReturnType<typeof parse>;
   try {
-    ast = parse(content, {
-      sourceType: 'module',
-      plugins: ['typescript', 'jsx'],
-    });
+    ast = parseSourceAst(filePath, content);
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
     const loc =
@@ -769,10 +768,7 @@ export function auditDeprecatedShimsContent(filePath: string, content: string): 
 
   let ast: ReturnType<typeof parse>;
   try {
-    ast = parse(content, {
-      sourceType: 'module',
-      plugins: ['typescript', 'jsx'],
-    });
+    ast = parseSourceAst(filePath, content);
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
     const loc =
@@ -826,10 +822,7 @@ export function auditWallClockInPipelineContent(filePath: string, content: strin
   const violations: GuardViolation[] = [];
   let ast: ReturnType<typeof parse>;
   try {
-    ast = parse(content, {
-      sourceType: 'module',
-      plugins: ['typescript', 'jsx'],
-    });
+    ast = parseSourceAst(filePath, content);
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
     const loc =
@@ -903,10 +896,7 @@ export function auditVitestEnvironmentPragmaContent(filePath: string, content: s
 
   let ast: ReturnType<typeof parse>;
   try {
-    ast = parse(content, {
-      sourceType: 'module',
-      plugins: ['typescript', 'jsx'],
-    });
+    ast = parseSourceAst(filePath, content);
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
     const loc =

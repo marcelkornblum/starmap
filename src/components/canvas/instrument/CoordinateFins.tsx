@@ -14,6 +14,7 @@ import {
   disposeAllFinGeometries,
   createAllFinMaterials,
   disposeAllFinMaterials,
+  syncFinMaterialUniforms,
   updateCoordinateFinsFrame,
   type FinPlane,
 } from './coordinateFinsGeometry';
@@ -68,29 +69,24 @@ export const CoordinateFins: React.FC<CoordinateFinsProps> = React.memo(({
   );
 
   useIsomorphicLayoutEffect(() => {
-    for (let i = 0; i < PLANES.length; i++) {
-      const planeMats = finMaterials[PLANES[i]];
-      planeMats.perimeter.uniforms.uColor.value.set(gridSecondaryColor);
-      planeMats.perimeter.uniforms.uBaseAlpha.value = finPerimeterAlpha;
-      planeMats.perimeter.uniforms.uApertureRadius.value = frame.radius;
-
-      planeMats.ticks.uniforms.uColor.value.set(rangeTickColor);
-      planeMats.ticks.uniforms.uBaseAlpha.value = tickAlpha;
-      planeMats.ticks.uniforms.uApertureRadius.value = frame.radius;
-
-      planeMats.arcs.uniforms.uColor.value.set(gridSecondaryColor);
-    }
+    syncFinMaterialUniforms(
+      finMaterials,
+      gridSecondaryColor,
+      finPerimeterAlpha,
+      rangeTickColor,
+      tickAlpha,
+      frame.radius,
+    );
   }, [finMaterials, gridSecondaryColor, finPerimeterAlpha, rangeTickColor, tickAlpha, frame.radius]);
 
   useEffect(() => {
-    for (let i = 0; i < PLANES.length; i++) {
-      const planeMats = finMaterials[PLANES[i]];
-      planeMats.perimeter.uniforms.uColor.value.set(gridSecondaryColor);
-      planeMats.perimeter.uniforms.uBaseAlpha.value = finPerimeterAlpha;
-      planeMats.ticks.uniforms.uColor.value.set(rangeTickColor);
-      planeMats.ticks.uniforms.uBaseAlpha.value = tickAlpha;
-      planeMats.arcs.uniforms.uColor.value.set(gridSecondaryColor);
-    }
+    syncFinMaterialUniforms(
+      finMaterials,
+      gridSecondaryColor,
+      finPerimeterAlpha,
+      rangeTickColor,
+      tickAlpha,
+    );
     invalidate();
   }, [finMaterials, gridSecondaryColor, finPerimeterAlpha, rangeTickColor, tickAlpha, invalidate]);
 

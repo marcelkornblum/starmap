@@ -75,20 +75,21 @@ describe('neighbourhoodEntityMerge', () => {
   });
 
   describe('buildStreamedEntitiesIndex', () => {
-    it('hydrates sorted entities within activeCutoff and preserves reference stability across identical rebuilds', () => {
+    it('hydrates sorted entities within activeCutoff and reuses cached entity definitions across rebuilds', () => {
       const summaries = [
         makeSummary('hip-999', 'Vega', 7, 1, 2),
         makeSummary('hip-100', 'Alpha Centauri', -1, 0, -1),
       ];
-      const prevRef: { current: SpatialEntityDefinition[] } = { current: [] };
 
-      const firstIndex = buildStreamedEntitiesIndex(summaries, true, 1200, 96, prevRef);
+      const firstIndex = buildStreamedEntitiesIndex(summaries, true, 1200, 96);
       expect(firstIndex.streamedEntities.map((e) => e.id)).toEqual(['hip-100', 'hip-999']);
       expect(firstIndex.streamedEntityBySlug.get('vega')?.id).toBe('hip-999');
       expect(firstIndex.summaryById.get('hip-100')?.name).toBe('Alpha Centauri');
 
-      const secondIndex = buildStreamedEntitiesIndex(summaries, true, 1200, 96, prevRef);
-      expect(secondIndex.streamedEntities).toBe(firstIndex.streamedEntities);
+      const secondIndex = buildStreamedEntitiesIndex(summaries, true, 1200, 96);
+      expect(secondIndex.streamedEntities).toEqual(firstIndex.streamedEntities);
+      expect(secondIndex.streamedEntities[0]).toBe(firstIndex.streamedEntities[0]);
+      expect(secondIndex.streamedEntities[1]).toBe(firstIndex.streamedEntities[1]);
     });
 
     it('withholds reticle entities when not hydrated or above activeCutoff while still indexing summaries', () => {
@@ -97,13 +98,12 @@ describe('neighbourhoodEntityMerge', () => {
         makeSummary('s2', 'Two', 2, 0, 0),
         makeSummary('s3', 'Three', 3, 0, 0),
       ];
-      const prevRef: { current: SpatialEntityDefinition[] } = { current: [] };
 
-      const overCutoff = buildStreamedEntitiesIndex(summaries, true, 1200, 2, prevRef);
+      const overCutoff = buildStreamedEntitiesIndex(summaries, true, 1200, 2);
       expect(overCutoff.streamedEntities).toEqual([]);
       expect(overCutoff.summaryById.size).toBe(3);
 
-      const unhydrated = buildStreamedEntitiesIndex(summaries, false, 1200, 96, prevRef);
+      const unhydrated = buildStreamedEntitiesIndex(summaries, false, 1200, 96);
       expect(unhydrated.streamedEntities).toEqual([]);
       expect(unhydrated.summaryBySlug.get('one')?.id).toBe('s1');
     });
@@ -112,8 +112,7 @@ describe('neighbourhoodEntityMerge', () => {
   describe('mergeNeighbourhoodEntities', () => {
     it('returns exact streamedEntities reference on fast-path when all additionalEntities match by id or slug', () => {
       const summaries = [makeSummary('hip-8102', 'Tau Ceti', 3, 1, -1)];
-      const prevRef: { current: SpatialEntityDefinition[] } = { current: [] };
-      const index = buildStreamedEntitiesIndex(summaries, true, 1200, 96, prevRef);
+      const index = buildStreamedEntitiesIndex(summaries, true, 1200, 96);
 
       const additional: SpatialEntityDefinition[] = [
         { id: 'tau-ceti', name: 'Tau Ceti', position: [3, 1, -1], classification: 'star' },
@@ -132,9 +131,8 @@ describe('neighbourhoodEntityMerge', () => {
         }),
         makeSummary('star-1', 'Star One', 10, 0, 0),
       ];
-      const prevRef: { current: SpatialEntityDefinition[] } = { current: [] };
       // activeCutoff = 1 -> streamedEntities is empty, summaryById populated; maxActiveEntities = 2 -> hasReachedCeiling = true (radius = 10)
-      const index = buildStreamedEntitiesIndex(summaries, true, 2, 1, prevRef);
+      const index = buildStreamedEntitiesIndex(summaries, true, 2, 1);
 
       const bulkOverlay: SpatialEntityDefinition[] = Array.from({ length: 25 }, (_, i) =>
         i === 0

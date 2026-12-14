@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useEffect } from 'react';
+import React, { useMemo, useRef, useEffect, useState } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useLazyRef } from '../../../hooks/useLazyRef';
@@ -75,9 +75,24 @@ export const DropStalk: React.FC<DropStalkProps> = React.memo(({
   const isDashed = deltaZ < 0;
   const hemisphere = isDashed ? 'south' : 'north';
 
-  const progressRef = useRef(
-    typeof window === 'undefined' ? (isStalkTier ? 1.0 : 0.0) : 0.0,
-  );
+  const initialProgress = typeof window === 'undefined' ? (isStalkTier ? 1.0 : 0.0) : 0.0;
+  const progressRef = useRef(initialProgress);
+  const [prevIsStalkTier, setPrevIsStalkTier] = useState(isStalkTier);
+  const [isRetracting, setIsRetracting] = useState(false);
+
+  if (prevIsStalkTier !== isStalkTier) {
+    setPrevIsStalkTier(isStalkTier);
+    setIsRetracting(!isStalkTier && stalkRetractDuration > 0);
+  }
+
+  useEffect(() => {
+    if (!isRetracting) return;
+    const retractMs = Math.max(0, Math.ceil(stalkRetractDuration * 1000)) + 50;
+    const timer = window.setTimeout(() => {
+      setIsRetracting(false);
+    }, retractMs);
+    return () => window.clearTimeout(timer);
+  }, [isRetracting, stalkRetractDuration]);
   const lastProgressRef = useRef<number>(Number.NaN);
   const lastFootprintOpacityRef = useRef<number>(Number.NaN);
   const lastStalkOpacityRef = useRef<number>(Number.NaN);
@@ -106,7 +121,7 @@ export const DropStalk: React.FC<DropStalkProps> = React.memo(({
 
   const lineGeom = useMemo(() => {
     const geom = new THREE.BufferGeometry();
-    const p0 = progressRef.current;
+    const p0 = initialProgress;
     const tipZ = startZ + p0 * (targetZ - startZ);
     const positions = new Float32Array([
       x, y, startZ,
@@ -121,7 +136,22 @@ export const DropStalk: React.FC<DropStalkProps> = React.memo(({
     geom.setAttribute('lineDistance', new THREE.BufferAttribute(lineDistances, 1));
     geom.computeBoundingSphere();
     return geom;
-  }, [x, y, startZ, targetZ]);
+  }, [x, y, startZ, targetZ, initialProgress]);
+
+  useIsomorphicLayoutEffect(() => {
+    const p0 = progressRef.current;
+    const posAttr = lineGeom.getAttribute('position');
+    if (posAttr instanceof THREE.BufferAttribute && posAttr.array instanceof Float32Array) {
+      posAttr.array[5] = startZ + p0 * (targetZ - startZ);
+      posAttr.needsUpdate = true;
+    }
+    const distAttr = lineGeom.getAttribute('lineDistance');
+    if (distAttr instanceof THREE.BufferAttribute && distAttr.array instanceof Float32Array) {
+      distAttr.array[1] = p0 * Math.abs(targetZ - startZ);
+      distAttr.needsUpdate = true;
+    }
+    lastProgressRef.current = Number.NaN;
+  }, [lineGeom, startZ, targetZ]);
 
   const footprintGeom = useMemo(() => {
     return createReticleGeometry(classification, footprintSize);
@@ -275,7 +305,7 @@ export const DropStalk: React.FC<DropStalkProps> = React.memo(({
 
   const groupUserData = useMemo(() => ({ hemisphere }), [hemisphere]);
 
-  if (!isStalkTier && progressRef.current <= 0.001) return null;
+  if (!isStalkTier && !isRetracting) return null;
 
   return (
     <group name={`drop-stalk-${id}`} userData={groupUserData}>

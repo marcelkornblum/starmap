@@ -175,6 +175,8 @@ export const EntityLabel: React.FC<EntityLabelProps> = React.memo(({
     if ((state === 'selected' || state === 'focused') && !isOccluded) {
       lastOccludedRef.current = false;
       labelRef.current?.setAttribute('data-occluded', 'false');
+    } else if (lastOccludedRef.current !== null) {
+      labelRef.current?.setAttribute('data-occluded', lastOccludedRef.current ? 'true' : 'false');
     }
   }, [id, name, spectralType, state, resolvedPos, worldPosition, offset, isOccluded]);
 
@@ -270,7 +272,7 @@ export const EntityLabel: React.FC<EntityLabelProps> = React.memo(({
           ref={labelRef}
           className={styles.labelCluster}
           data-state={state}
-          data-occluded={isSelectedOrFocused ? 'false' : lastOccludedRef.current === true ? 'true' : 'false'}
+          data-occluded={isSelectedOrFocused ? 'false' : isOccluded ? 'true' : 'false'}
           data-testid={`entity-label-inner-${id}`}
         >
           <div className={styles.nodeLabel} data-state={state}>

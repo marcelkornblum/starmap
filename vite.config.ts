@@ -135,7 +135,7 @@ export default defineConfig(({ mode }) => {
             globals: true,
             environment: 'node',
             include: ['**/*.test.ts'],
-            exclude: ['**/node_modules/**', '**/dist/**', '**/e2e/**'],
+            exclude: ['**/node_modules/**', '**/dist/**', '**/e2e/**', '**/.worktrees/**'],
             setupFiles: ['./tests/setup.node.ts'],
             server: {
               deps: {
@@ -151,7 +151,7 @@ export default defineConfig(({ mode }) => {
             globals: true,
             environment: 'jsdom',
             include: ['**/*.test.tsx'],
-            exclude: ['**/node_modules/**', '**/dist/**', '**/e2e/**'],
+            exclude: ['**/node_modules/**', '**/dist/**', '**/e2e/**', '**/.worktrees/**'],
             setupFiles: ['./tests/setup.ts'],
             server: {
               deps: {

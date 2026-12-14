@@ -7,7 +7,7 @@ import { useOptionalRouter, useSpaLocation } from '../../../hooks/useSpaLocation
 import { isSpatialRoutePathname } from '../../../utils/spatialRoute';
 import { RootCanvasStageContext } from './RootCanvasStageContext';
 import { canMountWebGLCanvas } from './webglSupport';
-import { getWebGLHostLazy } from './canvasWebGLHostLoader';
+import { LazyCanvasWebGLHost, preloadWebGLHost } from './canvasWebGLHostLoader';
 import './sceneEntryLoader';
 import styles from './CanvasLayer.module.css';
 
@@ -130,6 +130,14 @@ export const CanvasLayer: React.FC<CanvasLayerProps> = React.memo((props) => {
     setStageProps,
   ]);
 
+  const mountCanvas = !isSlot && canMountWebGLCanvas();
+
+  useEffect(() => {
+    if (mountCanvas) {
+      preloadWebGLHost(scope);
+    }
+  }, [mountCanvas, scope]);
+
   const defaultTestId = isSlot ? 'canvas-layer-slot' : 'canvas-layer';
   const resolvedTestId = testId ?? defaultTestId;
 
@@ -157,9 +165,6 @@ export const CanvasLayer: React.FC<CanvasLayerProps> = React.memo((props) => {
     );
   }
 
-  const mountCanvas = canMountWebGLCanvas();
-  const WebGLHostComponent = mountCanvas ? getWebGLHostLazy(scope) : null;
-
   return (
     <div
       className={styles.canvasLayer}
@@ -179,9 +184,9 @@ export const CanvasLayer: React.FC<CanvasLayerProps> = React.memo((props) => {
       data-journey-method={activeJourneyMethod}
       aria-label={`${scope} 3D canvas layer`}
     >
-      {WebGLHostComponent && (
+      {mountCanvas && (
         <Suspense fallback={null}>
-          <WebGLHostComponent
+          <LazyCanvasWebGLHost
             scope={scope}
             targetId={targetId}
             centerId={centerId}

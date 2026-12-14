@@ -64,6 +64,15 @@ export function createEntityDotsMaterial(): THREE.ShaderMaterial {
   });
 }
 
+export function syncEntityDotsPixelRatio(
+  material: THREE.ShaderMaterial,
+  pixelRatio: number,
+): void {
+  if (material.uniforms.uPixelRatio.value !== pixelRatio) {
+    material.uniforms.uPixelRatio.value = pixelRatio;
+  }
+}
+
 function allocateBatchAttributes(
   geometry: THREE.BufferGeometry,
   capacity: number,
