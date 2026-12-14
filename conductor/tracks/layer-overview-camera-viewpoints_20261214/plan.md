@@ -6,8 +6,8 @@
 - [x] **Phase 1 Checkpoint:** Run `standards` cleanup, `npm run lint`, `npm run typecheck`, `npm run audit:guards`, `npm run test:coverage`. *(All 4 gates passed; 2980/2980 tests green.)*
 
 ## Phase 2: Earth-Sky Framing Solver & Camera Controller Wiring
-- [~] **Task 2.1 (TDD):** Implement `computeEarthSkyFraming` (angular mean direction from Sol, Celestial North up with polar fallback, `safeRect` pull-back behind Sol, and `maxDistance`-safe `target` depth) with unit tests covering narrow, wide, nearby-star (Centaurus/Canis Major), deep (Orion/Cygnus), near-polar, and degenerate inputs.
-- [ ] **Task 2.2 (TDD):** Extend `SearchFramingAction`, `resolveLayerOverviewFramingAction`, `useLayerOverviewFraming`, and `useCameraStore` (`SearchFrameRequest`) to carry optional `direction`, `up`, and `unlockOrthographic`.
+- [x] **Task 2.1 (TDD):** Implement `computeEarthSkyFraming` (angular mean direction from Sol, Celestial North up with polar fallback, `safeRect` pull-back behind Sol, and `maxDistance`-safe `target` depth) with unit tests covering narrow, wide, nearby-star (Centaurus/Canis Major), deep (Orion/Cygnus), near-polar, and degenerate inputs. *(Shipped: `src/utils/earthSkyFraming.ts` + 8 unit tests.)*
+- [~] **Task 2.2 (TDD):** Extend `SearchFramingAction`, `resolveLayerOverviewFramingAction`, `useLayerOverviewFraming`, and `useCameraStore` (`SearchFrameRequest`) to carry optional `direction`, `up`, and `unlockOrthographic`.
 - [ ] **Task 2.3 (TDD):** Wire `dispatchPendingSearchFrame`, `GalacticCameraController`, and `resolveGalacticLandingPose` to unlock Orthographic mode (`setProjection('3d')` + `setLocked(false)`) and transition via `transitionToPose` using `direction` and `up`.
 - [ ] **Phase 2 Checkpoint:** Run `standards` cleanup, `npm run lint`, `npm run typecheck`, `npm run audit:guards`, `npm run audit:r3f`, `npm run test:coverage`.
 
