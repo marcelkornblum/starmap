@@ -24,11 +24,21 @@ describe('Scientific Overlay Constellation Layers', () => {
       expect(manifest.overviewCamera).toEqual({ mode: 'earth-sky' });
       expect(Object.keys(manifest.entries).length).toBeGreaterThanOrEqual(3);
 
-      for (const [key, entry] of Object.entries(manifest.entries)) {
+      const entries = Object.entries(manifest.entries);
+      const orders = entries
+        .map(([, entry]) => {
+          expect(typeof entry.order).toBe('number');
+          return entry.order as number;
+        })
+        .sort((a, b) => a - b);
+      expect(orders).toEqual(entries.map((_, index) => index + 1));
+
+      for (const [key, entry] of entries) {
         expect(entry.targetId).toBe(key);
         expect(entry.targetType).toBeDefined();
         expect(entry.systemId).toBeDefined();
-        expect(entry.text).toBeTruthy();
+        expect(typeof entry.text).toBe('string');
+        expect(entry.text.trim().length).toBeGreaterThan(0);
         expect(entry.confidence).toBe('confirmed');
       }
     }
