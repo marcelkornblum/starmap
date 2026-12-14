@@ -175,7 +175,7 @@ export const EntityLabel: React.FC<EntityLabelProps> = React.memo(({
     if (isOccluded) {
       lastOccludedRef.current = true;
       labelRef.current?.setAttribute('data-occluded', 'true');
-    } else if (state === 'selected' || state === 'focused') {
+    } else if (state === 'selected' || state === 'focused' || lastIsOccludedPropRef.current === true) {
       lastOccludedRef.current = false;
       labelRef.current?.setAttribute('data-occluded', 'false');
     } else if (lastOccludedRef.current !== null) {
