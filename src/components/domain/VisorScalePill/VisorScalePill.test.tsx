@@ -73,9 +73,27 @@ describe('<VisorScalePill />', () => {
       writable: true,
       value: 390,
     });
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => {
+        const maxWidthMatch = /\(max-width:\s*(\d+)px\)/.exec(query);
+        const matches = maxWidthMatch ? window.innerWidth <= Number(maxWidthMatch[1]) : false;
+        return {
+          matches,
+          media: query,
+          onchange: null,
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: vi.fn(() => false),
+        };
+      }),
+    );
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     Object.defineProperty(window, 'innerWidth', {
       configurable: true,
       writable: true,

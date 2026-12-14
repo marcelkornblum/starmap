@@ -6,33 +6,18 @@ import {
 import type { CanvasWebGLHostProps } from './CanvasWebGLHost';
 import { canMountWebGLCanvas } from './webglSupport';
 
-let cachedHostLazy: LazyExoticComponent<ComponentType<CanvasWebGLHostProps>> | null =
-  null;
-
 /**
- * Returns the lazily-loaded WebGL host component, warming the initial scene entry in parallel.
+ * Lazily-loaded WebGL host component, declared statically at module scope.
  */
-export function getWebGLHostLazy(
-  initialScope: SpatialCanvasScope,
-): LazyExoticComponent<ComponentType<CanvasWebGLHostProps>> {
-  if (!cachedHostLazy) {
-    cachedHostLazy = lazy(async () => {
-      const [hostMod] = await Promise.all([
-        import('./CanvasWebGLHost'),
-        preloadSceneEntry(initialScope),
-      ]);
-      return hostMod;
-    });
-  }
-  return cachedHostLazy;
-}
+export const LazyCanvasWebGLHost: LazyExoticComponent<
+  ComponentType<CanvasWebGLHostProps>
+> = lazy(() => import('./CanvasWebGLHost'));
 
 /**
  * Eagerly warms the lazy WebGL host and initial scene chunks in parallel with route views.
  */
 export function preloadWebGLHost(initialScope: SpatialCanvasScope): void {
   if (!canMountWebGLCanvas()) return;
-  getWebGLHostLazy(initialScope);
   void import('./CanvasWebGLHost');
   void preloadSceneEntry(initialScope);
 }

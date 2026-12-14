@@ -172,9 +172,14 @@ export const EntityLabel: React.FC<EntityLabelProps> = React.memo(({
 
   useIsomorphicLayoutEffect(() => {
     propsDirtyRef.current = true;
-    if ((state === 'selected' || state === 'focused') && !isOccluded) {
+    if (isOccluded) {
+      lastOccludedRef.current = true;
+      labelRef.current?.setAttribute('data-occluded', 'true');
+    } else if (state === 'selected' || state === 'focused' || lastIsOccludedPropRef.current === true) {
       lastOccludedRef.current = false;
       labelRef.current?.setAttribute('data-occluded', 'false');
+    } else if (lastOccludedRef.current !== null) {
+      labelRef.current?.setAttribute('data-occluded', lastOccludedRef.current ? 'true' : 'false');
     }
   }, [id, name, spectralType, state, resolvedPos, worldPosition, offset, isOccluded]);
 
@@ -270,7 +275,7 @@ export const EntityLabel: React.FC<EntityLabelProps> = React.memo(({
           ref={labelRef}
           className={styles.labelCluster}
           data-state={state}
-          data-occluded={isSelectedOrFocused ? 'false' : lastOccludedRef.current === true ? 'true' : 'false'}
+          data-occluded={isSelectedOrFocused ? 'false' : isOccluded ? 'true' : 'false'}
           data-testid={`entity-label-inner-${id}`}
         >
           <div className={styles.nodeLabel} data-state={state}>

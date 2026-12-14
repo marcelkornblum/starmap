@@ -76,7 +76,6 @@ export const NeighbourhoodScene: React.FC<NeighbourhoodSceneProps> = React.memo(
 
   const lastCeilingRadiusRef = useRef<number | null>(null);
   const hasReceivedFirstSummariesRef = useRef(false);
-  const prevStreamedEntitiesRef = useRef<SpatialEntityDefinition[]>([]);
 
   const handleHydratedSummariesChange = useCallback(
     (summaries: readonly SystemSummaryNode[], nextFocusPointPc?: readonly [number, number, number]) => {
@@ -140,7 +139,6 @@ export const NeighbourhoodScene: React.FC<NeighbourhoodSceneProps> = React.memo(
         hasHydrated,
         budget.maxActiveEntities,
         activeCutoff,
-        prevStreamedEntitiesRef,
       ),
     [streamedSummaries, hasHydrated, budget.maxActiveEntities, activeCutoff],
   );

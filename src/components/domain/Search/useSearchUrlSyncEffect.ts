@@ -81,11 +81,13 @@ export const useSearchUrlSyncEffect = ({
   const fallbackFocusIdRef = useRef<string | null>(null);
   const initialResultsRef = useRef(results);
   const liveQueryRef = useRef(query);
-  liveQueryRef.current = query;
   const liveFilterRef = useRef(filter);
-  liveFilterRef.current = filter;
   const submitSearchRef = useRef(submitSearch);
-  submitSearchRef.current = submitSearch;
+  useEffect(() => {
+    liveQueryRef.current = query;
+    liveFilterRef.current = filter;
+    submitSearchRef.current = submitSearch;
+  }, [query, filter, submitSearch]);
   const prevUrlKeyRef = useRef<string>(getSearchRelevantUrlKey(activePathname, activeSearch));
   const prevLoadedLayerKeyRef = useRef<string>('');
   const prewarmedCorpusRef = useRef<readonly CompactSearchEntry[] | null>(null);
