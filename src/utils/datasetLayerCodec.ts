@@ -1,15 +1,18 @@
 import type {
   DatasetLayerEntry,
   DatasetLayerManifest,
+  DatasetLayerOverviewCamera,
   DatasetLayerSourceMeta,
 } from '../types/datasetLayers';
 import { assertSchemaVersion } from './compactDataCodec';
 import { CODE_TO_CONFIDENCE, COMPACT_SCHEMA_VERSION } from './compactDataConstants';
 import {
   CODE_TO_LAYER_KIND,
+  CODE_TO_OVERVIEW_CAMERA_MODE,
   CODE_TO_TARGET_TYPE,
   type CompactEntityAnnotation,
   type CompactLayerManifest,
+  type CompactLayerOverviewCamera,
   type CompactLayerSourceMeta,
   type DecodedEntityAnnotation,
   type ResolvedLayerAnnotation,
@@ -26,6 +29,15 @@ function decodeSourceMeta(b?: CompactLayerSourceMeta): DatasetLayerSourceMeta | 
   if (b.r) source.canonicalReference = b.r;
   if (b.u) source.url = b.u;
   return source;
+}
+
+function decodeOverviewCamera(
+  c?: CompactLayerOverviewCamera,
+): DatasetLayerOverviewCamera | undefined {
+  if (!c) return undefined;
+  const mode = CODE_TO_OVERVIEW_CAMERA_MODE[c.m];
+  if (!mode) return undefined;
+  return { mode };
 }
 
 export function decodeLayerManifest(compact: CompactLayerManifest): DatasetLayerManifest {
@@ -66,6 +78,8 @@ export function decodeLayerManifest(compact: CompactLayerManifest): DatasetLayer
 
   const source = decodeSourceMeta(compact.b);
   if (source) manifest.source = source;
+  const overviewCamera = decodeOverviewCamera(compact.c);
+  if (overviewCamera) manifest.overviewCamera = overviewCamera;
   if (compact.t) manifest.subtitle = compact.t;
   if (compact.a) manifest.aliases = compact.a;
 

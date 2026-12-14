@@ -304,6 +304,48 @@ describe('Step 3: Dataset Layering System Data Layer (FS-001 & FS-002 — DEC-00
     expect(decoded).toEqual(orderedMoonLayer);
   });
 
+  it('encodes and decodes overviewCamera (c) losslessly, omitting absent fields and ignoring unknown mode codes', () => {
+    const layerWithCamera: DatasetLayerManifest = {
+      layerId: 'overlay-earth-sky-test',
+      title: 'Earth Sky Test',
+      kind: 'scientific-overlay',
+      description: 'Layer with overview camera viewpoint.',
+      version: 1,
+      overviewCamera: {
+        mode: 'earth-sky',
+      },
+      entries: {
+        'alpha-centauri': {
+          targetId: 'alpha-centauri',
+          targetType: 'system',
+          systemId: 'alpha-centauri',
+          text: 'Nearest star system.',
+          confidence: 'confirmed',
+        },
+      },
+    };
+
+    const compact = encodeLayerManifest(layerWithCamera);
+    expect(compact.c).toEqual({ m: 1 });
+
+    const decoded = decodeLayerManifest(compact);
+    expect(decoded.overviewCamera).toEqual({ mode: 'earth-sky' });
+    expect(decoded).toEqual(layerWithCamera);
+
+    const compactWithoutCamera = encodeLayerManifest(sampleCustomLayer);
+    expect('c' in compactWithoutCamera).toBe(false);
+    expect(compactWithoutCamera.c).toBeUndefined();
+    const decodedWithoutCamera = decodeLayerManifest(compactWithoutCamera);
+    expect(decodedWithoutCamera.overviewCamera).toBeUndefined();
+    expect('overviewCamera' in decodedWithoutCamera).toBe(false);
+
+    const decodedWithUnknownMode = decodeLayerManifest({
+      ...compact,
+      c: { m: 99 } as never,
+    });
+    expect(decodedWithUnknownMode.overviewCamera).toBeUndefined();
+  });
+
   describe('toUrlSlug & SLUG_CACHE_LIMIT (DEC-GBZ-003)', () => {
     it('exports SLUG_CACHE_LIMIT of 100000', () => {
       expect(SLUG_CACHE_LIMIT).toBe(100_000);

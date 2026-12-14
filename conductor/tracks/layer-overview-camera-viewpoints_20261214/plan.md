@@ -1,8 +1,8 @@
 # Plan: Curated Tour Starting Camera Viewpoints & Earth-Sky Constellation Framing
 
 ## Phase 1: Manifest Schema, Codec & Constellation Data
-- [ ] **Task 1.1 (TDD):** Add `DatasetLayerOverviewCamera` (`{ mode: 'earth-sky' }`) to `src/types/datasetLayers.ts`, compact wire representation to `src/utils/datasetLayerTypes.ts`, encoding in `scripts/pipeline/datasetLayerEncoder.ts`, and decoding in `src/utils/datasetLayerCodec.ts`, with round-trip unit tests.
-- [ ] **Task 1.2:** Add `overviewCamera: { mode: 'earth-sky' }` to all 25 constellation manifests in `content/layers/overlay-constellations.ts` and rebuild compiled data shards (`npm run build:data`).
+- [x] **Task 1.1 (TDD):** Add `DatasetLayerOverviewCamera` (`{ mode: 'earth-sky' }`) to `src/types/datasetLayers.ts`, compact wire representation to `src/utils/datasetLayerTypes.ts`, encoding in `scripts/pipeline/datasetLayerEncoder.ts`, and decoding in `src/utils/datasetLayerCodec.ts`, with round-trip unit tests. *(Shipped: `DatasetLayerOverviewCamera`, compact wire `c: { m: 1 }`, encode/decode + round-trip tests.)*
+- [~] **Task 1.2:** Add `overviewCamera: { mode: 'earth-sky' }` to all 25 constellation manifests in `content/layers/overlay-constellations.ts` and rebuild compiled data shards (`npm run build:data`).
 - [ ] **Phase 1 Checkpoint:** Run `standards` cleanup, `npm run lint`, `npm run typecheck`, `npm run audit:guards`, `npm run test:coverage`.
 
 ## Phase 2: Earth-Sky Framing Solver & Camera Controller Wiring

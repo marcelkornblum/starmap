@@ -1,6 +1,7 @@
 import type {
   DatasetLayerEntry,
   DatasetLayerKind,
+  DatasetLayerOverviewCamera,
   DatasetLayerSourceMeta,
   DatasetLayerTargetType,
 } from '../types/datasetLayers';
@@ -35,6 +36,20 @@ export const CODE_TO_TARGET_TYPE: Record<number, DatasetLayerTargetType> = {
   6: 'fictional-body',
 };
 
+export type DatasetLayerOverviewCameraMode = DatasetLayerOverviewCamera['mode'];
+
+export const OVERVIEW_CAMERA_MODE_TO_CODE: Record<DatasetLayerOverviewCameraMode, 1> = {
+  'earth-sky': 1,
+};
+
+export const CODE_TO_OVERVIEW_CAMERA_MODE: Record<number, DatasetLayerOverviewCameraMode> = {
+  1: 'earth-sky',
+};
+
+export interface CompactLayerOverviewCamera {
+  m: 1;
+}
+
 export interface CompactLayerSourceMeta {
   s: string;
   a: string;
@@ -67,6 +82,7 @@ export interface CompactLayerManifest {
   v: number;
   a?: string;
   b?: CompactLayerSourceMeta;
+  c?: CompactLayerOverviewCamera;
   e: Record<string, CompactLayerEntry>;
 }
 
