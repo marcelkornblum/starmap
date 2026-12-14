@@ -7,6 +7,11 @@ import { useCameraStore } from '../stores/useCameraStore';
 import { useUIStore } from '../stores/useUIStore';
 import type { DatasetLayerManifest } from '../types/datasetLayers';
 import type { CompactSearchEntry } from '../utils/compactDataTypes';
+import {
+  computeCeilingMaxCameraDistancePc,
+  getDeviceTierBudget,
+} from '../services/deviceTierService';
+import { computeEarthSkyFraming } from '../utils/earthSkyFraming';
 import { useLayerOverviewFraming, type UseLayerOverviewFramingParams } from './useLayerOverviewFraming';
 
 const MULTI_STAR_LAYER: DatasetLayerManifest = {
@@ -136,6 +141,7 @@ function buildParams(
     activeLayerCard,
     loadedLayers,
     corpus,
+    isCorpusLoading: overrides.isCorpusLoading,
     pathname,
     search,
     router: overrides.router,
@@ -327,5 +333,146 @@ describe('useLayerOverviewFraming', () => {
     });
 
     expect(useCameraStore.getState().pendingSearchFrame).toBeNull();
+  });
+
+  it('forwards direction, up, and unlockOrthographic to requestSearchFrame for earth-sky layers', () => {
+    const earthSkyLayer: DatasetLayerManifest = {
+      ...MULTI_STAR_LAYER,
+      layerId: 'overlay-earth-sky-tour',
+      overviewCamera: { mode: 'earth-sky' },
+    };
+    const requestSpy = vi.spyOn(useCameraStore.getState(), 'requestSearchFrame');
+
+    renderHook(
+      (props: UseLayerOverviewFramingParams) => useLayerOverviewFraming(props),
+      {
+        initialProps: buildParams({
+          loadedLayers: [...ALL_LAYERS, earthSkyLayer],
+          corpus: EXPANDED_CORPUS,
+          search: '?select=layer:earth-sky-tour&layer=earth-sky-tour',
+        }),
+      },
+    );
+
+    expect(requestSpy).toHaveBeenCalledTimes(1);
+    const pending = useCameraStore.getState().pendingSearchFrame;
+    expect(pending).not.toBeNull();
+    expect(pending?.direction).toBeDefined();
+    expect(pending?.up).toBeDefined();
+    expect(pending?.unlockOrthographic).toBe(true);
+    expect(requestSpy).toHaveBeenCalledWith(
+      pending?.target,
+      pending?.distance,
+      {
+        direction: pending?.direction,
+        up: pending?.up,
+        unlockOrthographic: true,
+      },
+    );
+    requestSpy.mockRestore();
+  });
+
+  it('calls requestSearchFrame with two arguments when layer overviewCamera is omitted', () => {
+    const requestSpy = vi.spyOn(useCameraStore.getState(), 'requestSearchFrame');
+
+    renderHook(
+      (props: UseLayerOverviewFramingParams) => useLayerOverviewFraming(props),
+      {
+        initialProps: buildParams({
+          corpus: EXPANDED_CORPUS,
+        }),
+      },
+    );
+
+    expect(requestSpy).toHaveBeenCalledTimes(1);
+    expect(requestSpy.mock.calls[0]).toHaveLength(2);
+    expect(useCameraStore.getState().pendingSearchFrame?.direction).toBeUndefined();
+    expect(useCameraStore.getState().pendingSearchFrame?.up).toBeUndefined();
+    expect(useCameraStore.getState().pendingSearchFrame?.unlockOrthographic).toBeUndefined();
+    requestSpy.mockRestore();
+  });
+
+  it('waits while isCorpusLoading is true with partial 2-star corpus and frames full 9-star earth-sky corpus once loaded', () => {
+    const nineStars: readonly CompactSearchEntry[] = [
+      { i: 'star-1', k: 1, n: 'Star 1', p: [40, -10, 5] },
+      { i: 'star-2', k: 1, n: 'Star 2', p: [45, 12, -8] },
+      { i: 'star-3', k: 1, n: 'Star 3', p: [60, 28, 18] },
+      { i: 'star-4', k: 1, n: 'Star 4', p: [80, -32, -22] },
+      { i: 'star-5', k: 1, n: 'Star 5', p: [110, 18, 25] },
+      { i: 'star-6', k: 1, n: 'Star 6', p: [130, -24, 30] },
+      { i: 'star-7', k: 1, n: 'Star 7', p: [160, 42, -35] },
+      { i: 'star-8', k: 1, n: 'Star 8', p: [190, -50, 12] },
+      { i: 'star-9', k: 1, n: 'Star 9', p: [220, 15, -45] },
+    ];
+    const nineStarEntries = Object.fromEntries(
+      nineStars.map((star, index) => [
+        star.i,
+        {
+          targetId: star.i,
+          targetType: 'system' as const,
+          systemId: star.i,
+          text: `Star ${index + 1}`,
+          order: index + 1,
+        },
+      ]),
+    );
+    const nineStarEarthSkyLayer: DatasetLayerManifest = {
+      layerId: 'overlay-nine-star-sky',
+      title: 'Nine Star Constellation',
+      kind: 'scientific-overlay',
+      description: 'Earth-sky constellation tour',
+      version: 1,
+      overviewCamera: { mode: 'earth-sky' },
+      entries: nineStarEntries,
+    };
+
+    const partialCorpus = nineStars.slice(0, 2);
+    const fullCorpus = nineStars;
+    const maxDistance = computeCeilingMaxCameraDistancePc(getDeviceTierBudget());
+    const partialExpected = computeEarthSkyFraming(
+      partialCorpus.map((s) => s.p!),
+      { viewportWidth: 1440, viewportHeight: 900, maxDistance },
+    )!;
+    const fullExpected = computeEarthSkyFraming(
+      fullCorpus.map((s) => s.p!),
+      { viewportWidth: 1440, viewportHeight: 900, maxDistance },
+    )!;
+
+    const requestSpy = vi.spyOn(useCameraStore.getState(), 'requestSearchFrame');
+
+    const { rerender } = renderHook(
+      (props: UseLayerOverviewFramingParams) => useLayerOverviewFraming(props),
+      {
+        initialProps: buildParams({
+          loadedLayers: [...ALL_LAYERS, nineStarEarthSkyLayer],
+          corpus: partialCorpus,
+          isCorpusLoading: true,
+          search: '?select=layer:nine-star-sky&layer=nine-star-sky',
+        }),
+      },
+    );
+
+    expect(requestSpy).not.toHaveBeenCalled();
+    expect(useCameraStore.getState().pendingSearchFrame).toBeNull();
+
+    rerender(
+      buildParams({
+        loadedLayers: [...ALL_LAYERS, nineStarEarthSkyLayer],
+        corpus: fullCorpus,
+        isCorpusLoading: false,
+        search: '?select=layer:nine-star-sky&layer=nine-star-sky',
+      }),
+    );
+
+    expect(requestSpy).toHaveBeenCalledTimes(1);
+    const pending = useCameraStore.getState().pendingSearchFrame;
+    expect(pending).not.toBeNull();
+    expect(pending?.target).toEqual(fullExpected.target);
+    expect(pending?.distance).toBeCloseTo(fullExpected.distance, 4);
+    expect(pending?.direction).toEqual(fullExpected.direction);
+    expect(pending?.up).toEqual(fullExpected.up);
+    expect(pending?.unlockOrthographic).toBe(true);
+    expect(pending?.distance).not.toBeCloseTo(partialExpected.distance, 1);
+    requestSpy.mockRestore();
   });
 });

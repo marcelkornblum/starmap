@@ -65,6 +65,7 @@ export function useSystemViewModel(props: UseResolvedSystemDetailsProps) {
     detailsVersion,
     isFocusInThisSystem,
     targetSystemId,
+    isStartupLoading,
   } = useResolvedSystemDetails(props, true);
 
   const { pathname, search } = useSpaLocation(
@@ -280,6 +281,7 @@ export function useSystemViewModel(props: UseResolvedSystemDetailsProps) {
     activeLayerCard,
     loadedLayers,
     corpus: activeCorpus,
+    isCorpusLoading: isStartupLoading,
     pathname,
     search,
     router,

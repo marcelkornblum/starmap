@@ -21,13 +21,26 @@ describe('Scientific Overlay Constellation Layers', () => {
       expect(manifest.description).toBeTruthy();
       expect(manifest.aliases).toBeTruthy();
       expect(manifest.source).toBeDefined();
+      expect(manifest.overviewCamera).toEqual({ mode: 'earth-sky' });
       expect(Object.keys(manifest.entries).length).toBeGreaterThanOrEqual(3);
 
-      for (const [key, entry] of Object.entries(manifest.entries)) {
+      const entries = Object.entries(manifest.entries);
+      const orders = entries
+        .map(([, entry]) => {
+          if (typeof entry.order !== 'number') {
+            throw new Error(`Expected numeric order on ${manifest.layerId}:${entry.targetId}`);
+          }
+          return entry.order;
+        })
+        .sort((a, b) => a - b);
+      expect(orders).toEqual(entries.map((_, index) => index + 1));
+
+      for (const [key, entry] of entries) {
         expect(entry.targetId).toBe(key);
         expect(entry.targetType).toBeDefined();
         expect(entry.systemId).toBeDefined();
-        expect(entry.text).toBeTruthy();
+        expect(typeof entry.text).toBe('string');
+        expect(entry.text.trim().length).toBeGreaterThan(0);
         expect(entry.confidence).toBe('confirmed');
       }
     }

@@ -25,6 +25,9 @@ export type SearchFramingAction =
       readonly kind: 'frame-neighbourhood';
       readonly target: [number, number, number];
       readonly distance: number;
+      readonly direction?: [number, number, number];
+      readonly up?: [number, number, number];
+      readonly unlockOrthographic?: boolean;
       readonly matchCount: number;
     };
 
@@ -135,25 +138,14 @@ function resolveHierarchicalScaleAction(
 }
 
 /**
- * Resolves the settled-typing camera/navigation framing action for an untruncated search
- * match list, using Lowest-Common-Container scale resolution or galactic bounding sphere (`FS-003`).
+ * Extracts finite, co-location-deduplicated 3D parsec positions from spatial framing items.
  */
-export function resolveSearchFramingAction(
-  fullMatches: readonly SearchFramingItem[],
-  options?: SearchFramingPolicyOptions,
-): SearchFramingAction {
-  const spatialMatches = fullMatches.filter((item) => item.category !== 'layers');
-  const hierarchicalAction = resolveHierarchicalScaleAction(
-    spatialMatches,
-    options?.currentScope,
-  );
-  if (hierarchicalAction) {
-    return hierarchicalAction;
-  }
-
+export function extractUniqueSpatialPositions(
+  items: readonly SearchFramingItem[],
+): [number, number, number][] {
   const uniquePositions: [number, number, number][] = [];
 
-  for (const item of fullMatches) {
+  for (const item of items) {
     if (item.category === 'layers') {
       continue;
     }
@@ -178,6 +170,28 @@ export function resolveSearchFramingAction(
       uniquePositions.push([pos[0], pos[1], pos[2]]);
     }
   }
+
+  return uniquePositions;
+}
+
+/**
+ * Resolves the settled-typing camera/navigation framing action for an untruncated search
+ * match list, using Lowest-Common-Container scale resolution or galactic bounding sphere (`FS-003`).
+ */
+export function resolveSearchFramingAction(
+  fullMatches: readonly SearchFramingItem[],
+  options?: SearchFramingPolicyOptions,
+): SearchFramingAction {
+  const spatialMatches = fullMatches.filter((item) => item.category !== 'layers');
+  const hierarchicalAction = resolveHierarchicalScaleAction(
+    spatialMatches,
+    options?.currentScope,
+  );
+  if (hierarchicalAction) {
+    return hierarchicalAction;
+  }
+
+  const uniquePositions = extractUniqueSpatialPositions(fullMatches);
 
   const bounds = computeBoundingSphereFraming(uniquePositions, options);
   if (!bounds) {

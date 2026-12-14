@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SOL_REFERENCE_TARGET } from '../config/referenceTargets';
 import type { DatasetLayerManifest } from '../types/datasetLayers';
 import type { CompactSearchEntry } from '../utils/compactDataTypes';
+import { computeEarthSkyFraming } from '../utils/earthSkyFraming';
 import {
   buildLayerOverviewFramingItems,
   resolveLayerOverviewFramingAction,
@@ -317,6 +318,150 @@ describe('layerOverviewFraming', () => {
 
       expect(resolveLayerOverviewFramingAction(unpositionedLayer, TEST_CORPUS)).toEqual({
         kind: 'none',
+      });
+    });
+
+    it('uses computeEarthSkyFraming with deduplicated positions when overviewCamera.mode is earth-sky', () => {
+      const layer: DatasetLayerManifest = {
+        layerId: 'overlay-earth-sky-constellation',
+        title: 'Earth Sky Constellation',
+        kind: 'scientific-overlay',
+        description: 'Stars viewed outward from Earth',
+        version: 1,
+        overviewCamera: { mode: 'earth-sky' },
+        entries: {
+          'tau-ceti-1': {
+            targetId: 'gaia-2452378776434477184',
+            targetType: 'system',
+            systemId: 'gaia-2452378776434477184',
+            text: 'Tau Ceti stop 1',
+            order: 1,
+          },
+          'tau-ceti-2': {
+            targetId: 'fictional:tau-ceti-b',
+            targetType: 'planet',
+            systemId: 'gaia-2452378776434477184',
+            text: 'Co-located planet in Tau Ceti',
+            order: 2,
+          },
+          'epsilon-eridani': {
+            targetId: 'gaia-5164707970261890560',
+            targetType: 'system',
+            systemId: 'gaia-5164707970261890560',
+            text: 'Epsilon Eridani stop 3',
+            order: 3,
+          },
+        },
+      };
+
+      const options = {
+        viewportWidth: 1280,
+        viewportHeight: 720,
+        maxDistance: 80,
+        safeRect: {
+          top: 64,
+          right: 0,
+          bottom: 0,
+          left: 400,
+          width: 880,
+          height: 656,
+          bypass: false,
+        },
+      };
+
+      const action = resolveLayerOverviewFramingAction(layer, TEST_CORPUS, options);
+      const expected = computeEarthSkyFraming(
+        [
+          [3.65, -0.5, 0.2],
+          [3.2, 0.4, -0.3],
+        ],
+        options,
+      );
+
+      expect(expected).not.toBeNull();
+      expect(action).toEqual({
+        kind: 'frame-neighbourhood',
+        target: expected!.target,
+        distance: expected!.distance,
+        direction: expected!.direction,
+        up: expected!.up,
+        unlockOrthographic: true,
+        matchCount: 2,
+      });
+    });
+
+    it('falls back cleanly to standard frame-neighbourhood action when earth-sky framing returns null', () => {
+      const localCorpus: readonly CompactSearchEntry[] = [
+        { i: 'sol', k: 1, n: 'Sol', p: [0, 0, 0], z: 1 },
+        { i: 'antipode-a', k: 1, n: 'Antipode A', p: [5, 0, 0] },
+        { i: 'antipode-b', k: 1, n: 'Antipode B', p: [-5, 0, 0] },
+      ];
+      const antipodalLayer: DatasetLayerManifest = {
+        layerId: 'overlay-antipodal',
+        title: 'Antipodal Stars',
+        kind: 'scientific-overlay',
+        description: 'Zero angular mean vector',
+        version: 1,
+        overviewCamera: { mode: 'earth-sky' },
+        entries: {
+          'antipode-a': {
+            targetId: 'antipode-a',
+            targetType: 'system',
+            systemId: 'antipode-a',
+            text: 'East',
+            order: 1,
+          },
+          'antipode-b': {
+            targetId: 'antipode-b',
+            targetType: 'system',
+            systemId: 'antipode-b',
+            text: 'West',
+            order: 2,
+          },
+        },
+      };
+
+      const action = resolveLayerOverviewFramingAction(antipodalLayer, localCorpus);
+      expect(action.kind).toBe('frame-neighbourhood');
+      if (action.kind === 'frame-neighbourhood') {
+        expect(action.direction).toBeUndefined();
+        expect(action.up).toBeUndefined();
+        expect(action.unlockOrthographic).toBeUndefined();
+        expect(action.matchCount).toBe(2);
+      }
+    });
+
+    it('preserves enter-scale action for single-system layers even when overviewCamera.mode is earth-sky', () => {
+      const solarLayer: DatasetLayerManifest = {
+        layerId: 'overlay-earth-sky-solar',
+        title: 'Solar Tour',
+        kind: 'scientific-overlay',
+        description: 'Single-system tour',
+        version: 1,
+        overviewCamera: { mode: 'earth-sky' },
+        entries: {
+          earth: {
+            targetId: 'earth',
+            targetType: 'planet',
+            systemId: SOL_REFERENCE_TARGET.id,
+            text: 'Earth',
+            order: 1,
+          },
+          mars: {
+            targetId: 'mars',
+            targetType: 'planet',
+            systemId: SOL_REFERENCE_TARGET.id,
+            text: 'Mars',
+            order: 2,
+          },
+        },
+      };
+
+      expect(resolveLayerOverviewFramingAction(solarLayer, TEST_CORPUS)).toEqual({
+        kind: 'enter-scale',
+        targetScope: 'system',
+        targetId: 'sol',
+        href: '/discover/system/sol?select=layer:earth-sky-solar&layer=earth-sky-solar',
       });
     });
   });

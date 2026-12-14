@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import * as THREE from 'three';
 import { GALACTIC_FRAME } from '../../../config/referenceFrames';
 import { useCameraStore, type SavedNeighbourhoodCameraPose } from '../../../stores/useCameraStore';
+import { useSettingsStore } from '../../../stores/useSettingsStore';
 import { STANDARD_CAMERA_DISTANCES } from '../cartography';
 import {
   applyDefaultInitialGalacticPose,
@@ -12,6 +13,7 @@ import {
 describe('galacticLandingHelpers', () => {
   beforeEach(() => {
     useCameraStore.getState().reset();
+    useSettingsStore.getState().resetSettings();
   });
 
   it('resolves landing pose from pendingSearchFrame and clears the search frame', () => {
@@ -29,6 +31,111 @@ describe('galacticLandingHelpers', () => {
       landing.position[2] - 2,
     );
     expect(dist).toBeCloseTo(40, 4);
+  });
+
+  it('resolves landing pose using normalized direction and up when provided on pendingSearchFrame', () => {
+    useCameraStore.getState().requestSearchFrame([10, -5, 2], 20, {
+      direction: [0, 3, 4],
+      up: [0, -4, 3],
+    });
+
+    const landing = resolveGalacticLandingPose(null, 0, 0, 0, undefined, false);
+
+    expect(landing.target).toEqual([10, -5, 2]);
+    expect(landing.position[0]).toBeCloseTo(10, 5);
+    expect(landing.position[1]).toBeCloseTo(-5 + 12, 5);
+    expect(landing.position[2]).toBeCloseTo(2 + 16, 5);
+    expect(landing.up[0]).toBeCloseTo(0, 5);
+    expect(landing.up[1]).toBeCloseTo(-0.8, 5);
+    expect(landing.up[2]).toBeCloseTo(0.6, 5);
+    expect(landing.fov).toBe(GALACTIC_FRAME.camera.baseFov);
+    expect(landing.isTransientZero).toBe(false);
+    expect(useCameraStore.getState().pendingSearchFrame).toBeNull();
+  });
+
+  it('defaults up to [0, 0, 1] when pendingSearchFrame provides direction without up', () => {
+    useCameraStore.getState().requestSearchFrame([2, 3, 4], 10, {
+      direction: [2, 0, 0],
+    });
+
+    const landing = resolveGalacticLandingPose(null, 0, 0, 0, undefined, false);
+
+    expect(landing.position[0]).toBeCloseTo(12, 5);
+    expect(landing.position[1]).toBeCloseTo(3, 5);
+    expect(landing.position[2]).toBeCloseTo(4, 5);
+    expect(landing.up).toEqual([0, 0, 1]);
+    expect(landing.fov).toBe(GALACTIC_FRAME.camera.baseFov);
+  });
+
+  it('unlocks orthographic lock and resets top-down projection when unlockOrthographic is true', () => {
+    useSettingsStore.getState().setProjection('top-down');
+    useCameraStore.getState().setLocked(true);
+    useCameraStore.getState().requestSearchFrame([4, 5, 6], 30, {
+      direction: [1, 0, 0],
+      up: [0, 0, 1],
+      unlockOrthographic: true,
+    });
+
+    const landing = resolveGalacticLandingPose(null, 0, 0, 0, undefined, false);
+
+    expect(landing.target).toEqual([4, 5, 6]);
+    expect(useSettingsStore.getState().projection).toBe('3d');
+    expect(useCameraStore.getState().isLocked).toBe(false);
+    expect(useCameraStore.getState().mode).toBe('perspective');
+    expect(useCameraStore.getState().pendingSearchFrame).toBeNull();
+  });
+
+  it('does not reset top-down projection or orthographic lock when unlockOrthographic is omitted', () => {
+    useSettingsStore.getState().setProjection('top-down');
+    useCameraStore.getState().setLocked(true);
+    useCameraStore.getState().requestSearchFrame([4, 5, 6], 30);
+
+    resolveGalacticLandingPose(null, 0, 0, 0, undefined, false);
+
+    expect(useSettingsStore.getState().projection).toBe('top-down');
+    expect(useCameraStore.getState().isLocked).toBe(true);
+    expect(useCameraStore.getState().mode).toBe('orthographic');
+  });
+
+  it('falls back to [0, 0, 1] when pendingSearchFrame.up has zero length', () => {
+    useCameraStore.getState().requestSearchFrame([2, 3, 4], 10, {
+      direction: [1, 0, 0],
+      up: [0, 0, 0],
+    });
+
+    const landingWithDir = resolveGalacticLandingPose(null, 0, 0, 0, undefined, false);
+
+    expect(landingWithDir.up).toEqual([0, 0, 1]);
+    expect(landingWithDir.position).toEqual([12, 3, 4]);
+
+    useCameraStore.getState().requestSearchFrame([2, 3, 4], 10, {
+      up: [0, 0, 0],
+    });
+
+    const landingWithoutDir = resolveGalacticLandingPose(null, 0, 0, 0, undefined, false);
+
+    expect(landingWithoutDir.up).toEqual([0, 0, 1]);
+  });
+
+  it('falls back to standard initial camera when pendingSearchFrame.direction has zero length', () => {
+    useCameraStore.getState().requestSearchFrame([2, 3, 4], 15, {
+      direction: [0, 0, 0],
+      up: [0, 1, 0],
+    });
+
+    const landing = resolveGalacticLandingPose(null, 0, 0, 0, undefined, false);
+
+    expect(landing.target).toEqual([2, 3, 4]);
+    expect(landing.up).toEqual([0, 1, 0]);
+    for (const coord of landing.position) {
+      expect(Number.isFinite(coord)).toBe(true);
+    }
+    const dist = Math.hypot(
+      landing.position[0] - 2,
+      landing.position[1] - 3,
+      landing.position[2] - 4,
+    );
+    expect(dist).toBeCloseTo(15, 4);
   });
 
   it('resolves landing pose from savedNeighbourhoodCamera on target match or transient zero when distance is omitted', () => {

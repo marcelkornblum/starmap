@@ -92,6 +92,36 @@ function sanitizeStageProps(props: CanvasStageData | (CanvasStageData & Record<s
   };
 }
 
+function areEntityPositionsEqual(
+  a: SpatialEntityDefinition['position'] | undefined,
+  b: SpatialEntityDefinition['position'] | undefined,
+): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const ax = Array.isArray(a) ? a[0] : a.x;
+  const ay = Array.isArray(a) ? a[1] : a.y;
+  const az = Array.isArray(a) ? a[2] : a.z;
+  const bx = Array.isArray(b) ? b[0] : b.x;
+  const by = Array.isArray(b) ? b[1] : b.y;
+  const bz = Array.isArray(b) ? b[2] : b.z;
+  return ax === bx && ay === by && az === bz;
+}
+
+function areSelectedEntitySummariesEqual(
+  a: SpatialEntityDefinition | undefined,
+  b: SpatialEntityDefinition | undefined,
+): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    a.id === b.id &&
+    a.name === b.name &&
+    a.classification === b.classification &&
+    a.spectralType === b.spectralType &&
+    areEntityPositionsEqual(a.position, b.position)
+  );
+}
+
 export const areStagePropsEqual = (
   a: CanvasStageData | null,
   b: CanvasStageData,
@@ -127,7 +157,9 @@ export const areStagePropsEqual = (
     if (!a.selectedEntities || !b.selectedEntities) return false;
     if (a.selectedEntities.length !== b.selectedEntities.length) return false;
     for (let i = 0; i < a.selectedEntities.length; i++) {
-      if (a.selectedEntities[i]?.id !== b.selectedEntities[i]?.id) return false;
+      if (!areSelectedEntitySummariesEqual(a.selectedEntities[i], b.selectedEntities[i])) {
+        return false;
+      }
     }
   }
 

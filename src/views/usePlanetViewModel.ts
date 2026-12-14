@@ -48,6 +48,7 @@ export function usePlanetViewModel(props: UseResolvedPlanetDetailsProps) {
     loadedLayers,
     urlPlanetSlug,
     focusedEntity,
+    isStartupLoading,
   } = useResolvedPlanetDetails(props, true);
 
   const router = useOptionalRouter();
@@ -231,7 +232,14 @@ export function usePlanetViewModel(props: UseResolvedPlanetDetailsProps) {
   );
 
   useLayerOverviewFraming({
-    isDiscover, activeLayerCard, loadedLayers, corpus: activeCorpus, pathname, search, router,
+    isDiscover,
+    activeLayerCard,
+    loadedLayers,
+    corpus: activeCorpus,
+    isCorpusLoading: isStartupLoading,
+    pathname,
+    search,
+    router,
   });
 
   const handleSelectEntity = useCallback(

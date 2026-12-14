@@ -37,6 +37,7 @@ export interface UseLayerOverviewFramingParams {
   readonly activeLayerCard: ActiveLayerCardModel | null;
   readonly loadedLayers: readonly DatasetLayerManifest[];
   readonly corpus: readonly CompactSearchEntry[];
+  readonly isCorpusLoading?: boolean;
   readonly pathname: string;
   readonly search: string;
   readonly router: AppRouterAdapter | undefined;
@@ -50,6 +51,7 @@ export function useLayerOverviewFraming({
   activeLayerCard,
   loadedLayers,
   corpus,
+  isCorpusLoading,
   pathname,
   search,
   router,
@@ -68,6 +70,10 @@ export function useLayerOverviewFraming({
   useEffect(() => {
     if (!isDiscover || activeMode !== 'overview' || !activeLayerId) {
       lastFramedRef.current = null;
+      return;
+    }
+
+    if (isCorpusLoading) {
       return;
     }
 
@@ -149,9 +155,23 @@ export function useLayerOverviewFraming({
         kind: 'frame-neighbourhood',
         matchCount: nextAction.matchCount,
       };
-      useCameraStore
-        .getState()
-        .requestSearchFrame(nextAction.target, nextAction.distance);
+      const hasFrameOptions =
+        nextAction.direction !== undefined ||
+        nextAction.up !== undefined ||
+        nextAction.unlockOrthographic !== undefined;
+      if (hasFrameOptions) {
+        useCameraStore.getState().requestSearchFrame(nextAction.target, nextAction.distance, {
+          ...(nextAction.direction !== undefined ? { direction: nextAction.direction } : {}),
+          ...(nextAction.up !== undefined ? { up: nextAction.up } : {}),
+          ...(nextAction.unlockOrthographic !== undefined
+            ? { unlockOrthographic: nextAction.unlockOrthographic }
+            : {}),
+        });
+      } else {
+        useCameraStore
+          .getState()
+          .requestSearchFrame(nextAction.target, nextAction.distance);
+      }
       if (currentScope !== 'neighbourhood') {
         const rawOverviewHref = `/discover?select=layer:${layerSlug}&layer=${layerSlug}`;
         const resolvedOverviewHref =
@@ -198,6 +218,7 @@ export function useLayerOverviewFraming({
     activeLayerSlug,
     loadedLayers,
     corpus,
+    isCorpusLoading,
     pathname,
   ]);
 }

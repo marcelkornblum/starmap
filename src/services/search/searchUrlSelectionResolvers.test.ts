@@ -107,4 +107,64 @@ describe('searchUrlSelectionResolvers', () => {
 
     expect(resolveSelectedSystemsFromUrlSelect('', corpus, LAYER_INDEX_ENTRIES, LAYER_MANIFESTS)).toEqual([]);
   });
+
+  it('uses resolvedName then slug fallback title for unresolved layer placeholders before corpus loads', () => {
+    const manifests: readonly DatasetLayerManifest[] = [
+      {
+        layerId: 'overlay-constellation-orion',
+        title: 'Orion',
+        kind: 'scientific-overlay',
+        description: 'Constellation tour',
+        version: 1,
+        entries: {
+          saiph: {
+            targetId: 'hip-27366',
+            targetType: 'system',
+            systemId: 'hip-27366',
+            inUniverseName: 'Outpost Saiph',
+            resolvedName: 'Saiph',
+            text: 'Southeast corner star',
+            order: 1,
+          },
+          rigel: {
+            targetId: 'hip-24436',
+            targetType: 'system',
+            systemId: 'hip-24436',
+            resolvedName: 'Rigel',
+            text: 'Blue supergiant',
+            order: 2,
+          },
+          'tau-ceti': {
+            targetId: 'tau-ceti',
+            targetType: 'system',
+            systemId: 'tau-ceti',
+            text: 'Nearby G-type star',
+            order: 3,
+          },
+        },
+      },
+    ];
+
+    const resolved = resolveSelectedSystemsFromLayer('overlay-constellation-orion', [], manifests);
+    expect(resolved).toEqual([
+      {
+        id: 'hip-27366',
+        name: 'Saiph',
+        position: [0, 0, 0],
+        classification: 'stellar-system',
+      },
+      {
+        id: 'hip-24436',
+        name: 'Rigel',
+        position: [0, 0, 0],
+        classification: 'stellar-system',
+      },
+      {
+        id: 'tau-ceti',
+        name: 'Tau Ceti',
+        position: [0, 0, 0],
+        classification: 'stellar-system',
+      },
+    ]);
+  });
 });
