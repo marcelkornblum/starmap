@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GALACTIC_FRAME } from '../../../config/referenceFrames';
 import { useCameraStore, type SavedNeighbourhoodCameraPose } from '../../../stores/useCameraStore';
+import { useSettingsStore } from '../../../stores/useSettingsStore';
 import {
   getStandardInitialCamera,
   STANDARD_CAMERA_DISTANCES,
@@ -21,6 +22,21 @@ export interface GalacticLandingPose {
   readonly isTransientZero: boolean;
 }
 
+const VECTOR_LENGTH_SQ_EPSILON = 1e-12;
+
+function resolveUnitUpVector(
+  up: readonly [number, number, number] | undefined,
+): [number, number, number] {
+  if (up) {
+    const upVec = new THREE.Vector3(...up);
+    if (upVec.lengthSq() > VECTOR_LENGTH_SQ_EPSILON) {
+      upVec.normalize();
+      return [upVec.x, upVec.y, upVec.z];
+    }
+  }
+  return [0, 0, 1];
+}
+
 /**
  * Resolves the target landing pose for a GalacticCameraController arrival or mount.
  */
@@ -39,19 +55,28 @@ export function resolveGalacticLandingPose(
       pendingSearchFrame.target[1],
       pendingSearchFrame.target[2],
     ];
+    if (pendingSearchFrame.unlockOrthographic) {
+      const settings = useSettingsStore.getState();
+      if (settings.projection === 'top-down') {
+        settings.setProjection('3d');
+      }
+      const cameraStore = useCameraStore.getState();
+      if (cameraStore.isLocked || cameraStore.mode === 'orthographic') {
+        cameraStore.setLocked(false);
+      }
+    }
     useCameraStore.getState().clearSearchFrame();
-    if (pendingSearchFrame.direction) {
+    const rawDirection = pendingSearchFrame.direction
+      ? new THREE.Vector3(...pendingSearchFrame.direction)
+      : null;
+    if (rawDirection && rawDirection.lengthSq() > VECTOR_LENGTH_SQ_EPSILON) {
       const targetVec = new THREE.Vector3(...pendingSearchFrame.target);
-      const directionVec = new THREE.Vector3(...pendingSearchFrame.direction).normalize();
-      const distanceVal = pendingSearchFrame.distance;
-      const positionVec = targetVec.clone().addScaledVector(directionVec, distanceVal);
-      const upVec = pendingSearchFrame.up
-        ? new THREE.Vector3(...pendingSearchFrame.up).normalize()
-        : new THREE.Vector3(0, 0, 1);
+      const directionVec = rawDirection.normalize();
+      const positionVec = targetVec.clone().addScaledVector(directionVec, pendingSearchFrame.distance);
       return {
         position: [positionVec.x, positionVec.y, positionVec.z],
         target: frameTarget,
-        up: [upVec.x, upVec.y, upVec.z],
+        up: resolveUnitUpVector(pendingSearchFrame.up),
         zoom: 1,
         fov: GALACTIC_FRAME.camera.baseFov,
         isTransientZero: false,
@@ -62,13 +87,10 @@ export function resolveGalacticLandingPose(
       frameTarget,
       GALACTIC_FRAME.camera.baseFov,
     );
-    const upVec = pendingSearchFrame.up
-      ? new THREE.Vector3(...pendingSearchFrame.up).normalize()
-      : null;
     return {
       position: initialCam.position,
       target: frameTarget,
-      up: upVec ? [upVec.x, upVec.y, upVec.z] : initialCam.up,
+      up: pendingSearchFrame.up ? resolveUnitUpVector(pendingSearchFrame.up) : initialCam.up,
       zoom: 1,
       fov: GALACTIC_FRAME.camera.baseFov,
       isTransientZero: false,

@@ -66,6 +66,9 @@ function cross(a: Vec3, b: Vec3): [number, number, number] {
 
 function normalizeVec3(v: Vec3): [number, number, number] {
   const len = Math.hypot(v[0], v[1], v[2]);
+  if (len <= 1e-12) {
+    return [0, 0, 0];
+  }
   return [
     normalizeZero(v[0] / len),
     normalizeZero(v[1] / len),

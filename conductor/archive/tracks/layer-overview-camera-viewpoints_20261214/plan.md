@@ -12,6 +12,6 @@
 - [x] **Phase 2 Checkpoint:** Run `standards` cleanup, `npm run lint`, `npm run typecheck`, `npm run audit:guards`, `npm run audit:r3f`, `npm run test:coverage`. *(All 5 gates passed; 418 test files green.)*
 
 ## Phase 3: Visual Verification, Dual Review & Changelog
-- [~] **Task 3.1 (Visual Review):** Start/verify dev server and run `npm run capture:views` across all 5 viewports on representative constellation Discover overviews (`overlay-constellation-orion`, `overlay-constellation-ursa-major`, `overlay-constellation-crux`) to confirm recognisable Earth-sky framing and `safeRect` fit.
-- [ ] **Task 3.2 (Dual Review):** Run `code-review` and `architecture-review` across the track diff; resolve any findings.
-- [ ] **Task 3.3 (Changelog & Track Closure):** Update `CHANGELOG.md`, mark track `[x]` and archive standalone track per Conductor workflow.
+- [x] **Task 3.1 (Visual Review):** Start/verify dev server and run `npm run capture:views` across all 5 viewports on representative constellation Discover overviews (`overlay-constellation-orion`, `overlay-constellation-ursa-major`, `overlay-constellation-crux`) to confirm recognisable Earth-sky framing and `safeRect` fit. *(Verified: Orion, Big Dipper, and Crux render in recognisable Earth-sky orientation across desktop & mobile `safeRect`.)*
+- [x] **Task 3.2 (Dual Review):** Run `code-review` and `architecture-review` across the track diff; resolve any findings. *(Fixed High cross-scale `unlockOrthographic` gap in `galacticLandingHelpers.ts` + zero-vector guards in `galacticLandingHelpers.ts` and `earthSkyFraming.ts`.)*
+- [x] **Task 3.3 (Changelog & Track Closure):** Update `CHANGELOG.md`, mark track `[x]` and archive standalone track per Conductor workflow. *(Updated `CHANGELOG.md`, archived track in `conductor/archive/tracks/`.)*
