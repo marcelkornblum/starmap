@@ -1,7 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { KinematicVector, StarmapNode } from '../../src/types/astro';
-import { equatorialToCartesian, parseKinematicVector } from '../../src/utils/astroCoordinates';
+import {
+  equatorialCartesianToGalactic,
+  equatorialToGalacticCartesian,
+  parseKinematicVector,
+} from '../../src/utils/astroCoordinates';
 import { parseCsvRowsSync } from './csvParser';
 import { OFFICIAL_IAU_STAR_NAMES } from './seedCatalogs';
 import type { HygCrossMatch } from './types';
@@ -36,12 +40,19 @@ export function parseHygRow(row: Record<string, string>): StarmapNode | null {
     else name = `HYG ${id}`;
   }
 
-  const [x, y, z] = equatorialToCartesian(ra, dec, dist);
+  const [x, y, z] = equatorialToGalacticCartesian(ra, dec, dist);
   const p = (k: string) => row[k] && !isNaN(parseFloat(row[k])) ? parseFloat(row[k]) : undefined;
   const pmra = p('pmra');
   const pmdec = p('pmdec');
   const rv = p('rv');
-  const velocity = parseKinematicVector(p('vx'), p('vy'), p('vz'), pmra, pmdec, rv);
+  const rawVx = p('vx');
+  const rawVy = p('vy');
+  const rawVz = p('vz');
+  const [galVx, galVy, galVz] =
+    rawVx !== undefined && rawVy !== undefined && rawVz !== undefined
+      ? equatorialCartesianToGalactic(rawVx, rawVy, rawVz)
+      : [undefined, undefined, undefined];
+  const velocity = parseKinematicVector(galVx, galVy, galVz, pmra, pmdec, rv);
 
   return {
     id, name, properName, hip, hd,
@@ -68,9 +79,10 @@ export function computeGaiaKinematics(
   const radialVel = rv !== null && rv !== undefined && !isNaN(rv) ? rv : 0;
   const [vAlpha, vDelta] = [K_CONSTANT * (pmra / 1000) * distPc, K_CONSTANT * (pmdec / 1000) * distPc];
   const [cosRa, sinRa, cosDec, sinDec] = [Math.cos(ra), Math.sin(ra), Math.cos(dec), Math.sin(dec)];
-  const vx = radialVel * cosDec * cosRa - vAlpha * sinRa - vDelta * sinDec * cosRa;
-  const vy = radialVel * cosDec * sinRa + vAlpha * cosRa - vDelta * sinDec * sinRa;
-  const vz = radialVel * sinDec + vDelta * cosDec;
+  const eqVx = radialVel * cosDec * cosRa - vAlpha * sinRa - vDelta * sinDec * cosRa;
+  const eqVy = radialVel * cosDec * sinRa + vAlpha * cosRa - vDelta * sinDec * sinRa;
+  const eqVz = radialVel * sinDec + vDelta * cosDec;
+  const [vx, vy, vz] = equatorialCartesianToGalactic(eqVx, eqVy, eqVz);
   return {
     vx, vy, vz, speed: Math.sqrt(vx * vx + vy * vy + vz * vz),
     pmra, pmdec, radialVelocity: radialVel !== 0 ? radialVel : undefined,

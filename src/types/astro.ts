@@ -101,11 +101,11 @@ export interface StarmapNode {
   y: number;
   z: number;
   lum?: number;
-  /** 3D space velocity vector relative to Sol in km/s (Equatorial J2000 frame) */
+  /** 3D space velocity vector relative to Sol in km/s (Heliocentric Galactic J2000 frame) */
   velocity?: KinematicVector;
 }
 
-/** 3D velocity vector and relative motion parameters in Equatorial J2000 frame. */
+/** 3D velocity vector and relative motion parameters in Heliocentric Galactic J2000 frame. */
 export interface KinematicVector {
   vx: number;
   vy: number;
