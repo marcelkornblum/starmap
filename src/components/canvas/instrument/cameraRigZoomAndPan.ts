@@ -40,40 +40,50 @@ export function syncControlsDistance(
   }
 }
 
-/**
- * Synchronises a perspective camera's far clipping plane with the active frame
- * when it differs.
- */
-export function syncPerspectiveCameraFar(camera: THREE.Camera | null | undefined, far?: number): void {
-  if (
-    camera instanceof THREE.PerspectiveCamera &&
-    typeof far === 'number' &&
-    Number.isFinite(far) &&
-    far > 0 &&
-    camera.far !== far
-  ) {
+function applyCameraClipPlanes(
+  camera: THREE.PerspectiveCamera | THREE.OrthographicCamera,
+  near?: number,
+  far?: number,
+): void {
+  let changed = false;
+  if (typeof near === 'number' && Number.isFinite(near) && near > 0 && camera.near !== near) {
+    camera.near = near;
+    changed = true;
+  }
+  if (typeof far === 'number' && Number.isFinite(far) && far > 0 && camera.far !== far) {
     camera.far = far;
+    changed = true;
+  }
+  if (changed) {
     camera.updateProjectionMatrix();
   }
 }
 
 /**
- * Synchronises an orthographic camera's far clipping plane with the active frame
- * when it differs.
+ * Synchronises a perspective camera's near and far clipping planes with the active frame
+ * when either differs, calling `updateProjectionMatrix()` only on change.
  */
-export function syncOrthographicCameraFar(
-  orthoCam: THREE.OrthographicCamera | null | undefined,
+export function syncPerspectiveCameraClipPlanes(
+  camera: THREE.Camera | null | undefined,
+  near?: number,
   far?: number,
 ): void {
-  if (
-    orthoCam instanceof THREE.OrthographicCamera &&
-    typeof far === 'number' &&
-    Number.isFinite(far) &&
-    far > 0 &&
-    orthoCam.far !== far
-  ) {
-    orthoCam.far = far;
-    orthoCam.updateProjectionMatrix();
+  if (camera instanceof THREE.PerspectiveCamera) {
+    applyCameraClipPlanes(camera, near, far);
+  }
+}
+
+/**
+ * Synchronises an orthographic camera's near and far clipping planes with the active frame
+ * when either differs, calling `updateProjectionMatrix()` only on change.
+ */
+export function syncOrthographicCameraClipPlanes(
+  orthoCam: THREE.OrthographicCamera | null | undefined,
+  near?: number,
+  far?: number,
+): void {
+  if (orthoCam instanceof THREE.OrthographicCamera) {
+    applyCameraClipPlanes(orthoCam, near, far);
   }
 }
 

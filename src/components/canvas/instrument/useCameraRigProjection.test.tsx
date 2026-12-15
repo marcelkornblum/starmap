@@ -6,7 +6,7 @@ import { useFrame } from '@react-three/fiber';
 import { useCameraRigProjection, type CameraRigThreeState } from './useCameraRigProjection';
 import type { OrbitControlsLike } from './cameraRigZoomAndPan';
 import { CameraTransitionProvider } from './useCameraTransition';
-import { GALACTIC_FRAME, SYSTEM_FRAME } from '../../../config/referenceFrames';
+import { MACRO_GALAXY_FRAME, GALACTIC_FRAME, SYSTEM_FRAME } from '../../../config/referenceFrames';
 import { useCameraStore } from '../../../stores/useCameraStore';
 import { useSettingsStore } from '../../../stores/useSettingsStore';
 import { useUIStore } from '../../../stores/useUIStore';
@@ -277,6 +277,41 @@ describe('useCameraRigProjection', () => {
     rerender({ frame: SYSTEM_FRAME });
     expect(camera.far).toBe(SYSTEM_FRAME.camera.far);
     expect(result.current.orthoCamRef.current.far).toBe(SYSTEM_FRAME.camera.far);
+  });
+
+  it('syncs camera.near = 0.02 / camera.far = 600 on MACRO_GALAXY_FRAME and restores near = 0.1 on GALACTIC_FRAME', () => {
+    const { result, rerender } = renderHook(
+      ({ frame }) =>
+        useCameraRigProjection({
+          camera,
+          controls: mockControls,
+          sizeWidth: 1920,
+          sizeHeight: 1080,
+          get: threeGet,
+          frame,
+        }),
+      { initialProps: { frame: MACRO_GALAXY_FRAME }, wrapper },
+    );
+
+    expect(camera.near).toBe(0.02);
+    expect(camera.far).toBe(600);
+    expect(result.current.orthoCamRef.current.near).toBe(0.02);
+    expect(result.current.orthoCamRef.current.far).toBe(600);
+
+    rerender({ frame: GALACTIC_FRAME });
+    expect(camera.near).toBe(0.1);
+    expect(camera.far).toBe(GALACTIC_FRAME.camera.far);
+    expect(result.current.orthoCamRef.current.near).toBe(0.1);
+    expect(result.current.orthoCamRef.current.far).toBe(GALACTIC_FRAME.camera.far);
+
+    // Fallback to default near = 0.1 when frame.camera.near is omitted
+    const frameWithoutNear = {
+      ...MACRO_GALAXY_FRAME,
+      camera: { ...MACRO_GALAXY_FRAME.camera, near: undefined },
+    };
+    rerender({ frame: frameWithoutNear });
+    expect(camera.near).toBe(0.1);
+    expect(result.current.orthoCamRef.current.near).toBe(0.1);
   });
 
   it('allows upward frame.camera.maxDistance increases without clamping to stale controls.maxDistance or restoring prevMax on rerender', () => {

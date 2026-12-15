@@ -1,8 +1,14 @@
-import { GALACTIC_FRAME, PLANETARY_FRAME, SYSTEM_FRAME } from '../config/referenceFrames';
+import {
+  MACRO_GALAXY_FRAME,
+  GALACTIC_FRAME,
+  PLANETARY_FRAME,
+  SYSTEM_FRAME,
+} from '../config/referenceFrames';
 import { DEG_TO_RADIANS, RADIANS_TO_DEG } from './astroCoordinates';
+import type { SpatialScale } from './referenceFrameOrientation';
 
 export interface OrientationCameraInput {
-  readonly scope: 'neighbourhood' | 'system' | 'planet';
+  readonly scope: SpatialScale;
   readonly cameraAzimuthDeg?: number;
   readonly cameraElevationDeg?: number;
   readonly cameraDistance?: number;
@@ -234,7 +240,12 @@ export function buildProjectedRing(options: {
   };
 }
 
-export const FRAME_BY_SCOPE = { neighbourhood: GALACTIC_FRAME, system: SYSTEM_FRAME, planet: PLANETARY_FRAME } as const;
+export const FRAME_BY_SCOPE = {
+  galaxy: MACRO_GALAXY_FRAME,
+  neighbourhood: GALACTIC_FRAME,
+  system: SYSTEM_FRAME,
+  planet: PLANETARY_FRAME,
+} as const;
 
 export function formatDistanceValue(distance: number): string {
   if (!Number.isFinite(distance) || distance <= 0) return '—';

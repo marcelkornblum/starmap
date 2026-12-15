@@ -6,6 +6,7 @@ export interface StandardCameraConfig {
 }
 
 export const STANDARD_CAMERA_DISTANCES = {
+  galaxy: 10.5,
   galactic: 28,
   system: 22,
   planetary: 120,

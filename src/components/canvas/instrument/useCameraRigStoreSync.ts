@@ -19,6 +19,7 @@ import type { CameraRigThreeState } from './useCameraRigProjection';
 const FALLBACK_TARGET = new THREE.Vector3(0, 0, 0);
 
 const SCOPE_STANDARD_DISTANCES: Record<string, number> = {
+  galaxy: STANDARD_CAMERA_DISTANCES.galaxy,
   galactic: STANDARD_CAMERA_DISTANCES.galactic,
   system: STANDARD_CAMERA_DISTANCES.system,
   planetary: STANDARD_CAMERA_DISTANCES.planetary,

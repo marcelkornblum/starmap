@@ -4,9 +4,9 @@ import {
   applyOrthographicLock,
   releaseOrthographicLock,
   syncControlsDistance,
-  syncOrthographicCameraFar,
+  syncOrthographicCameraClipPlanes,
   syncOrthographicControlsZoom,
-  syncPerspectiveCameraFar,
+  syncPerspectiveCameraClipPlanes,
   resetPerspectiveCamera,
   orientRadialPerspectiveCamera,
   type OrbitControlsLike,
@@ -177,58 +177,65 @@ describe('cameraRigZoomAndPan', () => {
     });
   });
 
-  describe('syncPerspectiveCameraFar & syncOrthographicCameraFar', () => {
-    it('syncs PerspectiveCamera.far bidirectionally and updates projection matrix only when changed', () => {
+  describe('syncPerspectiveCameraClipPlanes & syncOrthographicCameraClipPlanes', () => {
+    it('syncs PerspectiveCamera.near and far bidirectionally and updates projection matrix only when changed', () => {
       const updateSpy = vi.spyOn(camera, 'updateProjectionMatrix');
+      expect(camera.near).toBe(0.1);
       expect(camera.far).toBe(1000);
 
-      syncPerspectiveCameraFar(camera, 25_000);
+      syncPerspectiveCameraClipPlanes(camera, 0.02, 25_000);
+      expect(camera.near).toBe(0.02);
       expect(camera.far).toBe(25_000);
       expect(updateSpy).toHaveBeenCalledTimes(1);
 
       // No-op when equal
       updateSpy.mockClear();
-      syncPerspectiveCameraFar(camera, 25_000);
+      syncPerspectiveCameraClipPlanes(camera, 0.02, 25_000);
       expect(updateSpy).not.toHaveBeenCalled();
 
-      // Shrinks back down when switching to a shallower frame
-      syncPerspectiveCameraFar(camera, 2_500);
+      // Restores near and shrinks far when switching frame
+      syncPerspectiveCameraClipPlanes(camera, 0.1, 2_500);
+      expect(camera.near).toBe(0.1);
       expect(camera.far).toBe(2_500);
       expect(updateSpy).toHaveBeenCalledTimes(1);
 
       // Ignores invalid values and non-PerspectiveCamera inputs
       updateSpy.mockClear();
-      syncPerspectiveCameraFar(camera, undefined);
-      syncPerspectiveCameraFar(camera, 0);
-      syncPerspectiveCameraFar(camera, -100);
-      syncPerspectiveCameraFar(camera, Number.NaN);
-      syncPerspectiveCameraFar(null, 5000);
+      syncPerspectiveCameraClipPlanes(camera, undefined, undefined);
+      syncPerspectiveCameraClipPlanes(camera, 0, 0);
+      syncPerspectiveCameraClipPlanes(camera, -0.5, -100);
+      syncPerspectiveCameraClipPlanes(camera, Number.NaN, Number.NaN);
+      syncPerspectiveCameraClipPlanes(null, 0.02, 5000);
+      expect(camera.near).toBe(0.1);
       expect(camera.far).toBe(2_500);
       expect(updateSpy).not.toHaveBeenCalled();
     });
 
-    it('syncs OrthographicCamera.far bidirectionally and updates projection matrix only when changed', () => {
+    it('syncs OrthographicCamera.near and far bidirectionally and updates projection matrix only when changed', () => {
       const orthoCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 1000);
       const updateSpy = vi.spyOn(orthoCam, 'updateProjectionMatrix');
 
-      syncOrthographicCameraFar(orthoCam, 25_000);
+      syncOrthographicCameraClipPlanes(orthoCam, 0.02, 25_000);
+      expect(orthoCam.near).toBe(0.02);
       expect(orthoCam.far).toBe(25_000);
       expect(updateSpy).toHaveBeenCalledTimes(1);
 
       updateSpy.mockClear();
-      syncOrthographicCameraFar(orthoCam, 25_000);
+      syncOrthographicCameraClipPlanes(orthoCam, 0.02, 25_000);
       expect(updateSpy).not.toHaveBeenCalled();
 
-      syncOrthographicCameraFar(orthoCam, 2_500);
+      syncOrthographicCameraClipPlanes(orthoCam, 0.1, 2_500);
+      expect(orthoCam.near).toBe(0.1);
       expect(orthoCam.far).toBe(2_500);
       expect(updateSpy).toHaveBeenCalledTimes(1);
 
       updateSpy.mockClear();
-      syncOrthographicCameraFar(orthoCam, undefined);
-      syncOrthographicCameraFar(orthoCam, 0);
-      syncOrthographicCameraFar(orthoCam, -50);
-      syncOrthographicCameraFar(orthoCam, Number.POSITIVE_INFINITY);
-      syncOrthographicCameraFar(null, 5000);
+      syncOrthographicCameraClipPlanes(orthoCam, undefined, undefined);
+      syncOrthographicCameraClipPlanes(orthoCam, 0, 0);
+      syncOrthographicCameraClipPlanes(orthoCam, -1, -50);
+      syncOrthographicCameraClipPlanes(orthoCam, Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY);
+      syncOrthographicCameraClipPlanes(null, 0.02, 5000);
+      expect(orthoCam.near).toBe(0.1);
       expect(orthoCam.far).toBe(2_500);
       expect(updateSpy).not.toHaveBeenCalled();
     });

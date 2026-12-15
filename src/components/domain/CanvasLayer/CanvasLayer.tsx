@@ -1,4 +1,5 @@
 import React, { Suspense, useEffect, useLayoutEffect } from 'react';
+import type { SpatialScale } from '../../../utils/referenceFrameOrientation';
 import type { JourneyChordLeg } from '../../canvas/cartography/journeyChordGeometry';
 import type { SpatialEntityDefinition } from '../../canvas/entity/types';
 import { useCanvasStageStore } from '../../../stores/useCanvasStageStore';
@@ -12,7 +13,7 @@ import './sceneEntryLoader';
 import styles from './CanvasLayer.module.css';
 
 export interface CanvasLayerProps {
-  readonly scope: 'neighbourhood' | 'system' | 'planet';
+  readonly scope: SpatialScale;
   readonly targetId?: string;
   readonly centerId?: string;
   readonly centerCoordinates?: readonly [number, number, number];

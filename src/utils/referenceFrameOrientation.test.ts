@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { GALACTIC_FRAME, PLANETARY_FRAME, SYSTEM_FRAME } from '../config/referenceFrames';
+import {
+  MACRO_GALAXY_FRAME,
+  GALACTIC_FRAME,
+  PLANETARY_FRAME,
+  SYSTEM_FRAME,
+} from '../config/referenceFrames';
 import { DEG_TO_RADIANS, EARTH_OBLIQUITY_DEG } from './astroCoordinates';
 import { easeOutCubic } from './cameraEasing';
 import {
@@ -30,14 +35,34 @@ describe('referenceFrameOrientation', () => {
   });
 
   it('maps each SpatialScale to its hierarchical rank', () => {
-    const scales: SpatialScale[] = ['neighbourhood', 'system', 'planet'];
-    expect(scales.map(getScaleRank)).toEqual([0, 1, 2]);
+    const scales: SpatialScale[] = ['galaxy', 'neighbourhood', 'system', 'planet'];
+    expect(scales.map(getScaleRank)).toEqual([0, 1, 2, 3]);
   });
 
   it('computes signed cross-scale orbital-plane tilts in radians', () => {
+    expect(getCrossScaleTiltRad('galaxy', 'galaxy')).toBe(0);
+    expect(getCrossScaleTiltRad('galaxy', 'neighbourhood')).toBe(0);
+    expect(getCrossScaleTiltRad('neighbourhood', 'galaxy')).toBe(0);
     expect(getCrossScaleTiltRad('neighbourhood', 'neighbourhood')).toBe(0);
     expect(getCrossScaleTiltRad('system', 'system')).toBe(0);
     expect(getCrossScaleTiltRad('planet', 'planet')).toBe(0);
+
+    expect(getCrossScaleTiltRad('galaxy', 'system')).toBeCloseTo(
+      60.19 * DEG_TO_RADIANS,
+      8,
+    );
+    expect(getCrossScaleTiltRad('system', 'galaxy')).toBeCloseTo(
+      -60.19 * DEG_TO_RADIANS,
+      8,
+    );
+    expect(getCrossScaleTiltRad('galaxy', 'planet')).toBeCloseTo(
+      (60.19 + 23.4392911) * DEG_TO_RADIANS,
+      8,
+    );
+    expect(getCrossScaleTiltRad('planet', 'galaxy')).toBeCloseTo(
+      -(60.19 + 23.4392911) * DEG_TO_RADIANS,
+      8,
+    );
 
     expect(getCrossScaleTiltRad('neighbourhood', 'system')).toBeCloseTo(
       60.19 * DEG_TO_RADIANS,
@@ -135,6 +160,7 @@ describe('referenceFrameOrientation', () => {
   });
 
   it('returns each SpatialScale reference frame radius from ReferenceFrame config', () => {
+    expect(getReferenceFrameRadius('galaxy')).toBe(MACRO_GALAXY_FRAME.radius);
     expect(getReferenceFrameRadius('neighbourhood')).toBe(GALACTIC_FRAME.radius);
     expect(getReferenceFrameRadius('system')).toBe(SYSTEM_FRAME.radius);
     expect(getReferenceFrameRadius('planet')).toBe(PLANETARY_FRAME.radius);
@@ -200,6 +226,22 @@ describe('referenceFrameOrientation', () => {
   });
 
   it('resolves data-driven target reference planes with frame fallbacks and metadata overrides', () => {
+    expect(resolveTargetReferencePlane('galaxy', 'galaxy')).toEqual({
+      inclinationRad: 0,
+      ascendingNodeRad: 0,
+      tiltAxis: [1, 0, 0],
+    });
+    expect(resolveTargetReferencePlane('galaxy', 'neighbourhood')).toEqual({
+      inclinationRad: 0,
+      ascendingNodeRad: 0,
+      tiltAxis: [1, 0, 0],
+    });
+    expect(resolveTargetReferencePlane('neighbourhood', 'galaxy')).toEqual({
+      inclinationRad: 0,
+      ascendingNodeRad: 0,
+      tiltAxis: [1, 0, 0],
+    });
+
     expect(resolveTargetReferencePlane('neighbourhood', 'neighbourhood')).toEqual({
       inclinationRad: 0,
       ascendingNodeRad: 0,

@@ -7,7 +7,7 @@ import { useCameraRigStoreSync } from './useCameraRigStoreSync';
 import type { CameraRigThreeState } from './useCameraRigProjection';
 import type { OrbitControlsLike } from './cameraRigZoomAndPan';
 import { CameraTransitionProvider } from './useCameraTransition';
-import { GALACTIC_FRAME, PLANETARY_FRAME, SYSTEM_FRAME } from '../../../config/referenceFrames';
+import { MACRO_GALAXY_FRAME, GALACTIC_FRAME, PLANETARY_FRAME, SYSTEM_FRAME } from '../../../config/referenceFrames';
 import {
   STANDARD_CAMERA_DISTANCES,
   getStandardInitialCamera,
@@ -305,8 +305,18 @@ describe('useCameraRigStoreSync', () => {
     perfSpy.mockRestore();
   });
 
-  it('uses scope standard distances for system and planetary frames on reset-zoom', () => {
+  it('uses scope standard distances for galaxy, system, and planetary frames on reset-zoom', () => {
     setReducedMotion(true);
+    camera.position.set(8.178, 0, 50);
+    target.set(8.178, 0, 0);
+    persistentTargetRef.current.set(8.178, 0, 0);
+    const galaxyHook = renderSyncHook(MACRO_GALAXY_FRAME);
+    act(() => { useCameraStore.getState().resetZoom(); });
+    expect(camera.position.distanceTo(target)).toBeCloseTo(STANDARD_CAMERA_DISTANCES.galaxy, 2);
+    galaxyHook.unmount();
+
+    target.set(0, 0, 0);
+    persistentTargetRef.current.set(0, 0, 0);
     camera.position.set(0, 0, 50);
     const systemHook = renderSyncHook(SYSTEM_FRAME);
     act(() => { useCameraStore.getState().resetZoom(); });

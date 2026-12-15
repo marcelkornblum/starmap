@@ -142,7 +142,13 @@ export const SpatialFrameProvider: React.FC<SpatialFrameProviderProps> = ({
 
     // 3. Aperture Radius
     const refDist = frame.radius * frame.referenceDistanceMultiplier;
-    s.apertureRadius = computeApertureRadius(effectiveApertureDist, frame.radius, refDist, frame.screenConstant, 3.5);
+    s.apertureRadius = computeApertureRadius(
+      effectiveApertureDist,
+      frame.radius,
+      refDist,
+      frame.screenConstant,
+      frame.minApertureClampDistance,
+    );
 
     // 4. Cardinal alignment & Plane Quadrant weights
     const startThresh = frame.camera.thresholdStart ?? DEFAULT_CAMERA_THRESHOLD_START;

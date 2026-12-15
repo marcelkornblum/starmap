@@ -184,9 +184,18 @@ describe('orientationProjectionMath', () => {
   });
 
   it('exports FRAME_BY_SCOPE, formatDistanceValue, and resolveEffectiveCameraOrientation', () => {
+    expect(FRAME_BY_SCOPE.galaxy.unit).toBe('kpc');
     expect(FRAME_BY_SCOPE.neighbourhood.unit).toBe('pc');
     expect(FRAME_BY_SCOPE.system.unit).toBe('AU');
     expect(FRAME_BY_SCOPE.planet.unit).toBe('km');
+
+    const galaxyOrientation = {
+      scope: 'galaxy' as const,
+      cameraAzimuthDeg: 22,
+      cameraElevationDeg: 38,
+      cameraDistance: 52,
+    };
+    expect(resolveSphericalFallbackPose(galaxyOrientation).distance).toBe(52);
 
     expect(formatDistanceValue(0)).toBe('—');
     expect(formatDistanceValue(120)).toBe('120');

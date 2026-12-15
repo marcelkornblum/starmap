@@ -1,7 +1,10 @@
+import { useLayoutEffect } from 'react';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { useThree } from '@react-three/fiber';
 import { renderHook } from '@testing-library/react';
 import ReactThreeTest from '@react-three/test-renderer';
 import {
+  MACRO_GALAXY_FRAME,
   GALACTIC_FRAME,
   SYSTEM_FRAME,
   PLANETARY_FRAME,
@@ -278,5 +281,57 @@ describe('Spatial frame ownership (one provider per viewport)', () => {
 
     expect(capturedFade).toBe(0);
     await renderer.unmount();
+  });
+
+  it('clamps aperture using frame.minApertureClampDistance across MACRO_GALAXY_FRAME (0.55 kpc) and standard frames (3.5)', async () => {
+    const refDist = MACRO_GALAXY_FRAME.radius * MACRO_GALAXY_FRAME.referenceDistanceMultiplier;
+
+    const testAtDistance = async (frame: typeof MACRO_GALAXY_FRAME, dist: number) => {
+      let capturedRef: ReturnType<typeof useSpatialFrame>['frameRef'] | null = null;
+      const RadiusProbe = () => {
+        const camera = useThree((s) => s.camera);
+        const { frameRef } = useSpatialFrame();
+        capturedRef = frameRef;
+        useLayoutEffect(() => {
+          camera.position.set(0, 0, dist);
+          if ('fov' in camera) {
+            (camera as { fov: number; updateProjectionMatrix: () => void }).fov = frame.camera.baseFov;
+            (camera as { fov: number; updateProjectionMatrix: () => void }).updateProjectionMatrix();
+          }
+        }, [camera]);
+        return null;
+      };
+      const r = await ReactThreeTest.create(
+        <SpatialFrameProvider frame={frame} focusPoint={[0, 0, 0]} lockToFocusPoint={false}>
+          <RadiusProbe />
+        </SpatialFrameProvider>,
+      );
+      await r.advanceFrames(1, 0.016);
+      const radius = capturedRef!.current.apertureRadius;
+      await r.unmount();
+      return radius;
+    };
+
+    const macroAt02 = await testAtDistance(MACRO_GALAXY_FRAME, 0.2);
+    const macroAt055 = await testAtDistance(MACRO_GALAXY_FRAME, 0.55);
+    const macroAtRef = await testAtDistance(MACRO_GALAXY_FRAME, refDist);
+    const macroAt95 = await testAtDistance(MACRO_GALAXY_FRAME, 95);
+
+    expect(macroAt02).toBeCloseTo(macroAt055, 6);
+    expect(macroAt055).toBeCloseTo(MACRO_GALAXY_FRAME.radius * (0.55 / refDist), 6);
+    expect(macroAtRef).toBeCloseTo(MACRO_GALAXY_FRAME.radius, 6);
+    expect(macroAt95).toBeCloseTo(MACRO_GALAXY_FRAME.radius * (95 / refDist), 6);
+
+    const galacticAt1 = await testAtDistance(GALACTIC_FRAME, 1.0);
+    const galacticAt35 = await testAtDistance(GALACTIC_FRAME, 3.5);
+    expect(galacticAt1).toBeCloseTo(galacticAt35, 6);
+
+    const systemAt1 = await testAtDistance(SYSTEM_FRAME, 1.0);
+    const systemAt35 = await testAtDistance(SYSTEM_FRAME, 3.5);
+    expect(systemAt1).toBeCloseTo(systemAt35, 6);
+
+    const planetaryAt1 = await testAtDistance(PLANETARY_FRAME, 1.0);
+    const planetaryAt35 = await testAtDistance(PLANETARY_FRAME, 3.5);
+    expect(planetaryAt1).toBeCloseTo(planetaryAt35, 6);
   });
 });

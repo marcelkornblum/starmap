@@ -6,6 +6,7 @@ import {
 
 describe('cartographyCamera', () => {
   it('defines standard camera distances for all frames', () => {
+    expect(STANDARD_CAMERA_DISTANCES.galaxy).toBe(10.5);
     expect(STANDARD_CAMERA_DISTANCES.galactic).toBe(28);
     expect(STANDARD_CAMERA_DISTANCES.system).toBe(22);
     expect(STANDARD_CAMERA_DISTANCES.planetary).toBe(120);

@@ -131,7 +131,7 @@ export function resolveGalacticInstrumentAperture(
       GALACTIC_FRAME.radius,
       refDist,
       GALACTIC_FRAME.screenConstant,
-      3.5,
+      GALACTIC_FRAME.minApertureClampDistance,
     );
   }
 

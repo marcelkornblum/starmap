@@ -59,6 +59,16 @@ describe('galacticAperture', () => {
       });
       expect(zoomedAperture.apertureRadiusPc).toBe(5);
 
+      const clampedAperture = resolveGalacticInstrumentAperture({
+        cameraState: { dist: 1.0, zoom: 1 },
+        corpus: SAMPLE_NEIGHBOURHOOD_CORPUS,
+      });
+      const atClampAperture = resolveGalacticInstrumentAperture({
+        cameraState: { dist: 3.5, zoom: 1 },
+        corpus: SAMPLE_NEIGHBOURHOOD_CORPUS,
+      });
+      expect(clampedAperture.rawAperturePc).toBeCloseTo(atClampAperture.rawAperturePc, 8);
+
       const customOriginAperture = resolveGalacticInstrumentAperture({
         cameraState: { x: 10, y: 20, z: -5, center: 'Sector Hub' },
         corpus: SAMPLE_NEIGHBOURHOOD_CORPUS,
