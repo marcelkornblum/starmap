@@ -1,6 +1,5 @@
 import React from 'react';
 import type { GalaxyBodyRegionItem } from '../../../services/details/detailsHierarchyTypes';
-import type { GalaxyConfidenceTier } from '../../../types/galaxyField';
 import {
   Badge,
   Block,
@@ -10,12 +9,6 @@ import {
   Stack,
 } from '../../interface';
 import styles from './BodiesGalaxyRegionRow.module.css';
-
-const GALAXY_CONFIDENCE_LABELS: Readonly<Record<GalaxyConfidenceTier, string>> = {
-  confirmed: 'Confirmed',
-  candidate: 'Candidate',
-  projected: 'Projected',
-};
 
 export interface BodiesGalaxyRegionRowProps {
   readonly region: GalaxyBodyRegionItem;
@@ -118,9 +111,7 @@ export const BodiesGalaxyRegionRow = React.memo(function BodiesGalaxyRegionRow({
           <Badge
             confidence={region.confidence}
             data-testid="bodies-galaxy-region-confidence"
-          >
-            {GALAXY_CONFIDENCE_LABELS[region.confidence]}
-          </Badge>
+          />
           {region.span ? (
             <span className={styles.spanMeta}>
               <Quantity
