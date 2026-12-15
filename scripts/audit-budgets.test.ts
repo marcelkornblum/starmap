@@ -118,6 +118,7 @@ describe('scripts/audit-budgets', () => {
     const baseDataBudgets: DataBudgets = {
       maxTotalBytes: 2048,
       maxStartupSearchBytes: 512,
+      maxGalaxyGzipBytes: 1024,
       forbidOrphanFiles: true,
       allowedNonManifestFiles: ['.gitkeep', 'README.md'],
     };
@@ -255,6 +256,109 @@ describe('scripts/audit-budgets', () => {
       const result = auditDataManifestAndBudgets(root, baseDataBudgets);
       expect(result.ok).toBe(false);
       expect(result.violations.some((v) => v.includes('manifest.json'))).toBe(true);
+    });
+
+    it('passes when combined galaxy/* shard gzip bytes are within maxGalaxyGzipBytes', () => {
+      const root = createTempProject();
+      writeFileRelative(root, 'public/data/search/startup.11111111.json', '{}');
+      writeFileRelative(
+        root,
+        'public/data/galaxy/disc-density.aaaa1111.bin',
+        Buffer.alloc(128, 7),
+      );
+      writeFileRelative(
+        root,
+        'public/data/galaxy/local-cavity-density.bbbb2222.bin',
+        Buffer.alloc(128, 9),
+      );
+      writeFileRelative(
+        root,
+        'public/data/galaxy/regions.cccc3333.json',
+        '{"regions":[]}',
+      );
+      writeFileRelative(
+        root,
+        'public/data/manifest.json',
+        JSON.stringify({
+          v: 1,
+          generatedAt: '2026-01-01T00:00:00.000Z',
+          files: {
+            'search/startup.json': 'search/startup.11111111.json',
+            'galaxy/disc-density.bin': 'galaxy/disc-density.aaaa1111.bin',
+            'galaxy/local-cavity-density.bin': 'galaxy/local-cavity-density.bbbb2222.bin',
+            'galaxy/regions.json': 'galaxy/regions.cccc3333.json',
+          },
+        }),
+      );
+
+      const result = auditDataManifestAndBudgets(root, baseDataBudgets);
+
+      expect(result.ok).toBe(true);
+      expect(result.violations).toEqual([]);
+      expect(result.galaxyGzipBytes).toBeGreaterThan(0);
+      expect(result.galaxyGzipBytes).toBeLessThanOrEqual(baseDataBudgets.maxGalaxyGzipBytes);
+    });
+
+    it('fails with a clear violation when combined galaxy/* shard gzip bytes exceed maxGalaxyGzipBytes', () => {
+      const root = createTempProject();
+      // High-entropy pseudo-random buffers so combined gzipped size reliably exceeds 1024 bytes.
+      let state = 4242;
+      const fillPseudoRandom = (length: number): Buffer => {
+        const buf = Buffer.alloc(length);
+        for (let i = 0; i < buf.length; i++) {
+          state = (state * 1103515245 + 12345) & 0x7fffffff;
+          buf[i] = (state >>> 16) & 0xff;
+        }
+        return buf;
+      };
+
+      writeFileRelative(root, 'public/data/search/startup.11111111.json', '{}');
+      writeFileRelative(
+        root,
+        'public/data/galaxy/disc-density.aaaa1111.bin',
+        fillPseudoRandom(700),
+      );
+      writeFileRelative(
+        root,
+        'public/data/galaxy/local-cavity-density.bbbb2222.bin',
+        fillPseudoRandom(700),
+      );
+      writeFileRelative(
+        root,
+        'public/data/galaxy/regions.cccc3333.json',
+        '{"regions":[]}',
+      );
+      writeFileRelative(
+        root,
+        'public/data/manifest.json',
+        JSON.stringify({
+          v: 1,
+          generatedAt: '2026-01-01T00:00:00.000Z',
+          files: {
+            'search/startup.json': 'search/startup.11111111.json',
+            'galaxy/disc-density.bin': 'galaxy/disc-density.aaaa1111.bin',
+            'galaxy/local-cavity-density.bin': 'galaxy/local-cavity-density.bbbb2222.bin',
+            'galaxy/regions.json': 'galaxy/regions.cccc3333.json',
+          },
+        }),
+      );
+
+      const result = auditDataManifestAndBudgets(root, {
+        ...baseDataBudgets,
+        maxTotalBytes: 8192,
+      });
+
+      expect(result.ok).toBe(false);
+      expect(result.galaxyGzipBytes).toBeGreaterThan(baseDataBudgets.maxGalaxyGzipBytes);
+      expect(
+        result.violations.some(
+          (v) =>
+            v.includes('galaxy/*') &&
+            v.includes(String(result.galaxyGzipBytes)) &&
+            v.includes('maxGalaxyGzipBytes') &&
+            v.includes(String(baseDataBudgets.maxGalaxyGzipBytes)),
+        ),
+      ).toBe(true);
     });
   });
 
@@ -417,6 +521,8 @@ export const boot = () => [jsx, __vite__mapDeps];`,
       const repoConfig = loadBudgetsConfig(process.cwd());
       expect(repoConfig.suppressions.uiAuditDisable).toBe(4);
       expect(repoConfig.suppressions.eslintDisable).toBe(5);
+      expect(repoConfig.data.maxTotalBytes).toBe(62914560);
+      expect(repoConfig.data.maxGalaxyGzipBytes).toBe(1258291);
       expect(repoConfig.data.forbidOrphanFiles).toBe(true);
       expect(repoConfig.data.allowedNonManifestFiles).toEqual(['.gitkeep', 'README.md']);
       expect(repoConfig.bundle.forbidEntryChunkReferences).toEqual(['vendor-three', 'vendor-r3f']);
@@ -437,6 +543,7 @@ export const boot = () => [jsx, __vite__mapDeps];`,
           data: {
             maxTotalBytes: 1024,
             maxStartupSearchBytes: 512,
+            maxGalaxyGzipBytes: 1024,
             forbidOrphanFiles: true,
           },
           bundle: {

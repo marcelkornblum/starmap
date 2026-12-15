@@ -29,6 +29,7 @@ import { loadAllGalacticStructures } from './galacticStructures';
 import { resolveBuildTimestampIso } from './seedCatalogs';
 import { loadAllSolarSystemBodies } from './solarBodies';
 import { buildSolSystemManifest } from './solAndSummary';
+import { writeGalaxyFieldArtifacts } from './galaxyField';
 import { writeGuideAndBaselinesArtifacts } from './guideAndBaselinesEmitter';
 import {
   cleanStaleDataArtifacts,
@@ -241,6 +242,10 @@ export function writePipelineArtifacts(params: WritePipelineArtifactsParams): {
       allSummaries: cataloguedSummaries,
       systemManifests: allSystemManifests,
       generatedAt: nowIso,
+    });
+    writeGalaxyFieldArtifacts(path.join(resolvedDataDir, 'galaxy'), {
+      allStructures,
+      gridProfile: options.galaxyGridProfile ?? 'production',
     });
     writeHashedDataManifest(resolvedDataDir, nowIso);
   }

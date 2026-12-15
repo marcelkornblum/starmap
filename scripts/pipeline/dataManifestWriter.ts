@@ -14,6 +14,8 @@ const LEGACY_36_BUCKET_REGEX = /^[0-9a-z](?:\.[0-9a-f]{8})?\.json$/;
 
 const SHARD_SUBDIRS: ReadonlyArray<{ readonly relDir: string; readonly ext: '.bin' | '.json' }> = [
   { relDir: 'partitions', ext: '.bin' },
+  { relDir: 'galaxy', ext: '.bin' },
+  { relDir: 'galaxy', ext: '.json' },
   { relDir: 'summaries', ext: '.json' },
   { relDir: 'details', ext: '.json' },
   { relDir: 'details/sectors', ext: '.json' },

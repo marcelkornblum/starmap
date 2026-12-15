@@ -55,6 +55,7 @@ export interface BuildPipelineOptions {
   mpcDistantPath?: string;
   mpcCometsPath?: string;
   maxPartitionDistancePc?: number;
+  galaxyGridProfile?: 'production' | 'fixture';
 }
 
 export interface PipelineSummary {

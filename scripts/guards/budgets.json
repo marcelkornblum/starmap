@@ -8,8 +8,9 @@
     "tsIgnoreOrExpectError": 0
   },
   "data": {
-    "maxTotalBytes": 52428800,
+    "maxTotalBytes": 62914560,
     "maxStartupSearchBytes": 1572864,
+    "maxGalaxyGzipBytes": 1258291,
     "forbidOrphanFiles": true,
     "allowedNonManifestFiles": [".gitkeep", "README.md"]
   },

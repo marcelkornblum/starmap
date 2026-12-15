@@ -19,6 +19,8 @@ import type {
   GuideExamplesDataset,
   ReferenceBaselinesDataset,
 } from '../../src/types/guideData';
+import type { GalaxyRegionsCatalog } from '../../src/types/galaxyField';
+import { decodeGalaxyField } from '../../src/utils/galaxyFieldCodec';
 import { computeContentHash8, type DataManifestFile } from './dataManifestWriter';
 
 const DATA_DIR = path.resolve(process.cwd(), 'public/data');
@@ -240,5 +242,42 @@ describe('Precalculated Hybrid Shard Contract (H2 / M10 / M16 / P-03)', () => {
         }
       }
     }
+  });
+
+  it('emits valid galaxy/disc-density.bin, galaxy/local-cavity-density.bin, and galaxy/regions.json shards', () => {
+    const manifest = loadDataManifest();
+    const discPath = resolveManifestDiskPath(manifest, 'galaxy/disc-density.bin');
+    const localCavityPath = resolveManifestDiskPath(manifest, 'galaxy/local-cavity-density.bin');
+    const regionsPath = resolveManifestDiskPath(manifest, 'galaxy/regions.json');
+
+    expect(fs.existsSync(discPath)).toBe(true);
+    expect(fs.existsSync(localCavityPath)).toBe(true);
+    expect(fs.existsSync(regionsPath)).toBe(true);
+
+    const decodedDisc = decodeGalaxyField(fs.readFileSync(discPath));
+    expect(decodedDisc.header.channels).toBe(4);
+    expect(decodedDisc.header.nx).toBeGreaterThanOrEqual(32);
+    expect(decodedDisc.header.ny).toBeGreaterThanOrEqual(32);
+    expect(decodedDisc.header.nz).toBeGreaterThanOrEqual(8);
+    expect(decodedDisc.header.boundsMin).toEqual([-10, -19, -1.5]);
+    expect(decodedDisc.header.boundsMax).toEqual([26.5, 19, 1.5]);
+
+    const decodedLocal = decodeGalaxyField(fs.readFileSync(localCavityPath));
+    expect(decodedLocal.header.channels).toBe(4);
+    expect(decodedLocal.header.nx).toBeGreaterThanOrEqual(16);
+    expect(decodedLocal.header.ny).toBeGreaterThanOrEqual(16);
+    expect(decodedLocal.header.nz).toBeGreaterThanOrEqual(8);
+    expect(decodedLocal.header.boundsMin).toEqual([-2, -2, Math.fround(-0.8)]);
+    expect(decodedLocal.header.boundsMax).toEqual([2, 2, Math.fround(0.8)]);
+
+    const catalog = JSON.parse(fs.readFileSync(regionsPath, 'utf8')) as GalaxyRegionsCatalog;
+    expect(catalog.v).toBe(1);
+    expect(catalog.frameMeta.originId).toBe('sol');
+    expect(Object.keys(catalog.presets).sort()).toEqual(['landing', 'solarQuadrant']);
+    expect(catalog.regions.length).toBeGreaterThanOrEqual(27);
+    const sol = catalog.regions.find((r) => r.id === 'sol');
+    expect(sol?.diveTargetRoute).toBe('/neighbourhood?center=sol');
+    expect(sol?.heliocentricDistanceKpc).toBe(0);
+    expect(sol?.galactocentricRadiusKpc).toBe(8.178);
   });
 });

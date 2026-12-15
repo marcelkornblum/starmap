@@ -16,6 +16,7 @@ export interface SuppressionBudgets {
 export interface DataBudgets {
   readonly maxTotalBytes: number;
   readonly maxStartupSearchBytes: number;
+  readonly maxGalaxyGzipBytes: number;
   readonly forbidOrphanFiles: boolean;
   readonly allowedNonManifestFiles?: readonly string[];
 }
@@ -43,6 +44,7 @@ export interface DataAuditResult {
   readonly ok: boolean;
   readonly totalBytes: number;
   readonly startupSearchBytes: number;
+  readonly galaxyGzipBytes: number;
   readonly fileCount: number;
   readonly violations: readonly string[];
 }
@@ -217,7 +219,7 @@ export function auditSuppressionRatchet(
 
 /**
  * Validates `public/data/manifest.json`, checks for missing or orphan shards,
- * and enforces total data directory and startup search shard byte budgets.
+ * and enforces total data directory, startup search shard, and galaxy/* gzip byte budgets.
  */
 export function auditDataManifestAndBudgets(
   projectRoot: string,
@@ -232,6 +234,7 @@ export function auditDataManifestAndBudgets(
       ok: false,
       totalBytes: 0,
       startupSearchBytes: 0,
+      galaxyGzipBytes: 0,
       fileCount: 0,
       violations: ['Missing public/data/manifest.json'],
     };
@@ -246,6 +249,7 @@ export function auditDataManifestAndBudgets(
       ok: false,
       totalBytes: 0,
       startupSearchBytes: 0,
+      galaxyGzipBytes: 0,
       fileCount: 0,
       violations: [`Invalid JSON in public/data/manifest.json: ${message}`],
     };
@@ -256,6 +260,7 @@ export function auditDataManifestAndBudgets(
       ok: false,
       totalBytes: 0,
       startupSearchBytes: 0,
+      galaxyGzipBytes: 0,
       fileCount: 0,
       violations: ['Invalid public/data/manifest.json: missing "files" map'],
     };
@@ -263,6 +268,7 @@ export function auditDataManifestAndBudgets(
 
   const filesMap = parsedManifest.files;
   const referencedRelPaths = new Set<string>();
+  let galaxyGzipBytes = 0;
 
   for (const [logicalKey, rawTarget] of Object.entries(filesMap)) {
     if (typeof rawTarget !== 'string' || rawTarget.length === 0) {
@@ -282,6 +288,10 @@ export function auditDataManifestAndBudgets(
     referencedRelPaths.add(normalized);
     if (!fs.existsSync(resolvedTarget) || !fs.statSync(resolvedTarget).isFile()) {
       violations.push(`Manifest entry "${logicalKey}" points to missing file: ${normalized}`);
+      continue;
+    }
+    if (logicalKey.startsWith('galaxy/')) {
+      galaxyGzipBytes += gzipSync(fs.readFileSync(resolvedTarget)).byteLength;
     }
   }
 
@@ -329,10 +339,18 @@ export function auditDataManifestAndBudgets(
     }
   }
 
+  if (galaxyGzipBytes > budgets.maxGalaxyGzipBytes) {
+    const capMib = (budgets.maxGalaxyGzipBytes / (1024 * 1024)).toFixed(1);
+    violations.push(
+      `Combined galaxy/* gzip size ${galaxyGzipBytes} bytes exceeds maxGalaxyGzipBytes (${budgets.maxGalaxyGzipBytes} bytes / ${capMib} MiB)`,
+    );
+  }
+
   return {
     ok: violations.length === 0,
     totalBytes,
     startupSearchBytes,
+    galaxyGzipBytes,
     fileCount: referencedRelPaths.size,
     violations,
   };
@@ -549,7 +567,7 @@ export function runBudgetsAudit(options?: {
 
     const dataResult = auditDataManifestAndBudgets(projectRoot, budgets.data);
     console.log(
-      `Data Manifest: files=${dataResult.fileCount}, total=${dataResult.totalBytes} B (max ${budgets.data.maxTotalBytes} B), search/startup=${dataResult.startupSearchBytes} B (max ${budgets.data.maxStartupSearchBytes} B)`,
+      `Data Manifest: files=${dataResult.fileCount}, total=${dataResult.totalBytes} B (max ${budgets.data.maxTotalBytes} B), search/startup=${dataResult.startupSearchBytes} B (max ${budgets.data.maxStartupSearchBytes} B), galaxy=${dataResult.galaxyGzipBytes} B gzip (max ${budgets.data.maxGalaxyGzipBytes} B)`,
     );
     violations.push(...dataResult.violations);
   } else {
