@@ -100,7 +100,9 @@ function validateGalaxyRegionsSeed(seed: GalaxyRegionsSeed): void {
   assertPositiveFinite(parametricModel.discScaleLengthKpc, 'parametricModel.discScaleLengthKpc');
   assertPositiveFinite(parametricModel.discScaleHeightKpc, 'parametricModel.discScaleHeightKpc');
   assertPositiveFinite(parametricModel.bar.coreRadiusKpc, 'parametricModel.bar.coreRadiusKpc');
-  for (let i = 0; i < 3; i++) assertPositiveFinite(parametricModel.bar.semiAxesKpc[i]!, `parametricModel.bar.semiAxesKpc[${i}]`);
+  for (const [i, axis] of parametricModel.bar.semiAxesKpc.entries()) {
+    assertPositiveFinite(axis, `parametricModel.bar.semiAxesKpc[${i}]`);
+  }
   for (const arm of parametricModel.arms) {
     assertPositiveFinite(arm.halfWidthKpc, `arms[${arm.id}].halfWidthKpc`);
     assertPositiveFinite(arm.refRadiusKpc, `arms[${arm.id}].refRadiusKpc`);
@@ -111,7 +113,9 @@ function validateGalaxyRegionsSeed(seed: GalaxyRegionsSeed): void {
   }
   for (const region of regions) {
     for (const hull of region.hulls ?? []) {
-      for (let i = 0; i < 3; i++) assertPositiveFinite(hull.semiAxesKpc[i]!, `regions[${region.id}].hulls[${hull.id}].semiAxesKpc[${i}]`);
+      for (const [i, axis] of hull.semiAxesKpc.entries()) {
+        assertPositiveFinite(axis, `regions[${region.id}].hulls[${hull.id}].semiAxesKpc[${i}]`);
+      }
     }
   }
 }
@@ -190,9 +194,9 @@ export function prepareGalaxyFieldEvaluator(
     if (
       regionIds.has(s.id) || !STRUCTURE_GAS_TYPES.has(s.type) ||
       !Number.isFinite(s.x) || !Number.isFinite(s.y) || !Number.isFinite(s.z) ||
-      !Number.isFinite(s.radiusPc) || (s.radiusPc ?? 0) <= 0
+      typeof s.radiusPc !== 'number' || !Number.isFinite(s.radiusPc) || s.radiusPc <= 0
     ) continue;
-    const radiusKpc = (s.radiusPc as number) / 1000;
+    const radiusKpc = s.radiusPc / 1000;
     // Skip sub-voxel CLIC/local clouds (< 15 pc); deferred to Track 06 (FS-016) analytical hulls rather than aliased onto 31-143 pc voxel grids.
     if (radiusKpc < 0.015) continue;
     structureClouds.push({
@@ -304,10 +308,10 @@ export function generateGalaxyField(
   const scales: readonly [number, number, number, number] = [Math.fround(max0), Math.fround(max1), Math.fround(max2), Math.fround(max3)];
   const quantised = new Uint8Array(voxelCount * GALAXY_FIELD_CHANNELS);
   for (let i = 0; i < raw.length; i += GALAXY_FIELD_CHANNELS) {
-    quantised[i] = Math.round(clamp01(raw[i]! / scales[0]) * 255);
-    quantised[i + 1] = Math.round(clamp01(raw[i + 1]! / scales[1]) * 255);
-    quantised[i + 2] = Math.round(clamp01(raw[i + 2]! / scales[2]) * 255);
-    quantised[i + 3] = Math.round(clamp01(raw[i + 3]! / scales[3]) * 255);
+    quantised[i] = Math.round(clamp01((raw[i] ?? 0) / scales[0]) * 255);
+    quantised[i + 1] = Math.round(clamp01((raw[i + 1] ?? 0) / scales[1]) * 255);
+    quantised[i + 2] = Math.round(clamp01((raw[i + 2] ?? 0) / scales[2]) * 255);
+    quantised[i + 3] = Math.round(clamp01((raw[i + 3] ?? 0) / scales[3]) * 255);
   }
 
   return encodeGalaxyField({
