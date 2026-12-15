@@ -35,7 +35,7 @@ Track 02 consumes Track 01's already-aligned Heliocentric Galactic J2000 XYZ Lay
   - `boundsMax` (`Float32` × 3): `[xMax, yMax, zMax]` in heliocentric kpc
   - `channelScales` (`Float32` × 4): multipliers carried in the header (read as `uChannelScales` in Track 03) mapping `[0..1]` normalised `Uint8` channels back to physical amplitude without hardcoding client scale constants.
 - **Unattenuated Voxel Payload (`nx * ny * nz * 4` bytes, `Uint8Array`, Z-major `((z * ny + y) * nx + x) * 4`)**:
-  - `R`: `armDisc` (`baseDisc + arms` pre-void minus `1.0 * bar`, unattenuated by cavities so Track 03 performs single-pass shader cavity carving without double void attenuation)
+  - `R`: `armDisc` (`baseDisc + arms` pre-void, excluding `bar` for zero bar bleed and unattenuated by cavities so Track 03 performs single-pass shader cavity carving without double void attenuation)
   - `G`: `barDensity` (triaxial Galactic Bar & core)
   - `B`: `gasDensity` (dense gas / molecular clouds)
   - `A`: `bubbleVoid` (evacuated superbubble cavity fraction)

@@ -60,6 +60,12 @@ export interface BundleAuditResult {
 
 const BUDGETS_CONFIG_REL_PATH = 'scripts/guards/budgets.json';
 
+const REQUIRED_GALAXY_SHARDS = [
+  'galaxy/disc-density.bin',
+  'galaxy/local-cavity-density.bin',
+  'galaxy/regions.json',
+] as const;
+
 const SUPPRESSION_PATTERNS: ReadonlyArray<{
   readonly key: keyof SuppressionBudgets;
   readonly label: string;
@@ -127,6 +133,14 @@ function collectFilesRecursive(
   return results;
 }
 
+function assertPositiveFiniteBudget(value: unknown, keyPath: string): void {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+    throw new Error(
+      `Invalid budgets config in ${BUDGETS_CONFIG_REL_PATH}: "${keyPath}" must be a finite positive number`,
+    );
+  }
+}
+
 /**
  * Loads and validates `scripts/guards/budgets.json` from `projectRoot`.
  */
@@ -144,6 +158,9 @@ export function loadBudgetsConfig(projectRoot = process.cwd()): BudgetsConfig {
   ) {
     throw new Error(`Invalid budgets config structure in ${BUDGETS_CONFIG_REL_PATH}`);
   }
+  assertPositiveFiniteBudget(parsed.data.maxTotalBytes, 'data.maxTotalBytes');
+  assertPositiveFiniteBudget(parsed.data.maxStartupSearchBytes, 'data.maxStartupSearchBytes');
+  assertPositiveFiniteBudget(parsed.data.maxGalaxyGzipBytes, 'data.maxGalaxyGzipBytes');
   return parsed as unknown as BudgetsConfig;
 }
 
@@ -336,6 +353,13 @@ export function auditDataManifestAndBudgets(
           `Startup search shard ${startupTarget} is ${startupSearchBytes} bytes, exceeding maxStartupSearchBytes (${budgets.maxStartupSearchBytes} bytes)`,
         );
       }
+    }
+  }
+
+  for (const shardKey of REQUIRED_GALAXY_SHARDS) {
+    const shardTarget = filesMap[shardKey];
+    if (typeof shardTarget !== 'string' || shardTarget.length === 0) {
+      violations.push(`Manifest missing required galaxy shard entry ("${shardKey}")`);
     }
   }
 

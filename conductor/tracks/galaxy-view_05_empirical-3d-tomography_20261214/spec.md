@@ -24,9 +24,9 @@ Because Track 01 aligns all Neighbourhood and seed coordinates onto Heliocentric
   - **Regime 2 (`5–25 kpc` Galactocentric)**: `Reid et al.` VLBI maser arm ridges, `Miville-Deschênes` CO molecular clouds, WISE H II star-forming complexes, and Gaia-calibrated Besançon thin/thick disc and $27^\circ$ boxy bar profile.
   - Coordinate alignment into Track 01/02 Heliocentric `GALACTIC_FRAME` kpc (`+X` toward `Sgr A*` at `8.18 kpc`, `+Y` along $l = 90^\circ$, `+Z` NGP, Sol at `[0, 0, 0]`).
 - **Locked Track 02 Binary & Region Contracts (`GV-005`, `GV-008`)**:
-  - `public/data/galaxy/disc-density.bin`: `256 × 256 × 24 × 4` + 48 B header (`x: [-10, 26.5]`, `y: [-19, 19]`, `z: [-1.5, 1.5]` kpc).
-  - `public/data/galaxy/local-cavity-density.bin`: `128 × 128 × 32 × 4` + 48 B header (`x: [-2.0, 2.0]`, `y: [-2.0, 2.0]`, `z: [-0.8, 0.8]` kpc, `~31.25 pc` XY / `50 pc` Z voxels).
-  - Unattenuated `RGBA8` packing (`R=armDisc` unattenuated disc+arms minus `1.0 * bar`, `G=barDensity`, `B=gasDensity`, `A=bubbleVoid`, preserving single-pass shader cavity carving) + header `channelScales` (`GV-005`).
+  - `public/data/galaxy/disc-density.bin`: `256 × 256 × 24 × 4` + 56 B header (`x: [-10, 26.5]`, `y: [-19, 19]`, `z: [-1.5, 1.5]` kpc).
+  - `public/data/galaxy/local-cavity-density.bin`: `128 × 128 × 32 × 4` + 56 B header (`x: [-2.0, 2.0]`, `y: [-2.0, 2.0]`, `z: [-0.8, 0.8]` kpc, `~31.25 pc` XY / `50 pc` Z voxels).
+  - Unattenuated `RGBA8` packing (`R=armDisc` unattenuated disc+arms excluding `bar` for zero bar bleed, `G=barDensity`, `B=gasDensity`, `A=bubbleVoid`, preserving single-pass shader cavity carving) + header `channelScales` (`GV-005`).
   - `public/data/galaxy/regions.json` (including 1:N `hulls[]` per region) upgraded with empirical/radio-kinematic/parametric `regime`, observational confidence tiers (`confirmed` / `candidate` / `projected` per `GV-008`), and literature `provenance`.
 - **CI Fixtures, Budgets & Visual Verification**:
   - Deterministic offline CI fixture verification in `scripts/build-fixture-data.ts`, `manifest.json` registration, `npm run audit:budgets`, and 5-viewport live `/galaxy` visual review (`npm run capture:views`).

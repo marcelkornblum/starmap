@@ -123,10 +123,26 @@ describe('scripts/audit-budgets', () => {
       allowedNonManifestFiles: ['.gitkeep', 'README.md'],
     };
 
+    const writeCanonicalGalaxyShards = (root: string): Record<string, string> => {
+      writeFileRelative(root, 'public/data/galaxy/disc-density.aaaa1111.bin', Buffer.from([1, 2, 3, 4]));
+      writeFileRelative(
+        root,
+        'public/data/galaxy/local-cavity-density.bbbb2222.bin',
+        Buffer.from([5, 6, 7, 8]),
+      );
+      writeFileRelative(root, 'public/data/galaxy/regions.cccc3333.json', '{"regions":[]}');
+      return {
+        'galaxy/disc-density.bin': 'galaxy/disc-density.aaaa1111.bin',
+        'galaxy/local-cavity-density.bin': 'galaxy/local-cavity-density.bbbb2222.bin',
+        'galaxy/regions.json': 'galaxy/regions.cccc3333.json',
+      };
+    };
+
     it('passes when all manifest shards exist, no orphans exist, and sizes are within budget', () => {
       const root = createTempProject();
       writeFileRelative(root, 'public/data/search/startup.11111111.json', '{"items":[]}');
       writeFileRelative(root, 'public/data/details/routing.22222222.json', '{"v":1}');
+      const galaxyFiles = writeCanonicalGalaxyShards(root);
       writeFileRelative(
         root,
         'public/data/manifest.json',
@@ -136,6 +152,7 @@ describe('scripts/audit-budgets', () => {
           files: {
             'search/startup.json': 'search/startup.11111111.json',
             'details/routing.json': 'details/routing.22222222.json',
+            ...galaxyFiles,
           },
         }),
       );
@@ -144,14 +161,16 @@ describe('scripts/audit-budgets', () => {
 
       expect(result.ok).toBe(true);
       expect(result.violations).toEqual([]);
-      expect(result.fileCount).toBe(2);
+      expect(result.fileCount).toBe(5);
       expect(result.startupSearchBytes).toBe('{"items":[]}'.length);
+      expect(result.galaxyGzipBytes).toBeGreaterThan(0);
       expect(result.totalBytes).toBeGreaterThan(0);
     });
 
     it('fails when a manifest-referenced file is missing on disk', () => {
       const root = createTempProject();
       writeFileRelative(root, 'public/data/search/startup.11111111.json', '{}');
+      const galaxyFiles = writeCanonicalGalaxyShards(root);
       writeFileRelative(
         root,
         'public/data/manifest.json',
@@ -161,6 +180,7 @@ describe('scripts/audit-budgets', () => {
           files: {
             'search/startup.json': 'search/startup.11111111.json',
             'details/missing.json': 'details/missing.deadbeef.json',
+            ...galaxyFiles,
           },
         }),
       );
@@ -176,6 +196,7 @@ describe('scripts/audit-budgets', () => {
       writeFileRelative(root, 'public/data/.gitkeep', '# placeholder\n');
       writeFileRelative(root, 'public/data/README.md', '# data docs\n');
       writeFileRelative(root, 'public/data/search/startup.11111111.json', '{}');
+      const galaxyFiles = writeCanonicalGalaxyShards(root);
       writeFileRelative(
         root,
         'public/data/manifest.json',
@@ -184,6 +205,7 @@ describe('scripts/audit-budgets', () => {
           generatedAt: '2026-01-01T00:00:00.000Z',
           files: {
             'search/startup.json': 'search/startup.11111111.json',
+            ...galaxyFiles,
           },
         }),
       );
@@ -204,6 +226,7 @@ describe('scripts/audit-budgets', () => {
       const root = createTempProject();
       writeFileRelative(root, 'public/data/search/startup.11111111.json', '{}');
       writeFileRelative(root, 'public/data/orphan/stale.json', '{}');
+      const galaxyFiles = writeCanonicalGalaxyShards(root);
       writeFileRelative(
         root,
         'public/data/manifest.json',
@@ -212,6 +235,7 @@ describe('scripts/audit-budgets', () => {
           generatedAt: '2026-01-01T00:00:00.000Z',
           files: {
             'search/startup.json': 'search/startup.11111111.json',
+            ...galaxyFiles,
           },
         }),
       );
@@ -231,6 +255,7 @@ describe('scripts/audit-budgets', () => {
       const root = createTempProject();
       writeFileRelative(root, 'public/data/search/startup.11111111.json', 'x'.repeat(600));
       writeFileRelative(root, 'public/data/partitions/chunk.22222222.bin', Buffer.alloc(1600, 1));
+      const galaxyFiles = writeCanonicalGalaxyShards(root);
       writeFileRelative(
         root,
         'public/data/manifest.json',
@@ -240,6 +265,7 @@ describe('scripts/audit-budgets', () => {
           files: {
             'search/startup.json': 'search/startup.11111111.json',
             'partitions/chunk.bin': 'partitions/chunk.22222222.bin',
+            ...galaxyFiles,
           },
         }),
       );
@@ -249,6 +275,41 @@ describe('scripts/audit-budgets', () => {
       expect(result.ok).toBe(false);
       expect(result.violations.some((v) => v.includes('Startup search shard'))).toBe(true);
       expect(result.violations.some((v) => v.includes('Total public/data/ size'))).toBe(true);
+    });
+
+    it('fails when any required canonical galaxy/* manifest entry is missing', () => {
+      const requiredKeys = [
+        'galaxy/disc-density.bin',
+        'galaxy/local-cavity-density.bin',
+        'galaxy/regions.json',
+      ] as const;
+
+      for (const omittedKey of requiredKeys) {
+        const root = createTempProject();
+        writeFileRelative(root, 'public/data/search/startup.11111111.json', '{}');
+        const galaxyFiles = writeCanonicalGalaxyShards(root);
+        const files: Record<string, string> = {
+          'search/startup.json': 'search/startup.11111111.json',
+          ...galaxyFiles,
+        };
+        delete files[omittedKey];
+        writeFileRelative(
+          root,
+          'public/data/manifest.json',
+          JSON.stringify({
+            v: 1,
+            generatedAt: '2026-01-01T00:00:00.000Z',
+            files,
+          }),
+        );
+
+        const result = auditDataManifestAndBudgets(root, {
+          ...baseDataBudgets,
+          forbidOrphanFiles: false,
+        });
+        expect(result.ok).toBe(false);
+        expect(result.violations.some((v) => v.includes(omittedKey))).toBe(true);
+      }
     });
 
     it('fails when manifest.json is missing', () => {
@@ -555,6 +616,13 @@ export const boot = () => [jsx, __vite__mapDeps];`,
       );
       writeFileRelative(tempRoot, 'src/index.ts', 'export const ok = true;\n');
       writeFileRelative(tempRoot, 'public/data/search/startup.11111111.json', '{}');
+      writeFileRelative(tempRoot, 'public/data/galaxy/disc-density.aaaa1111.bin', Buffer.from([1]));
+      writeFileRelative(
+        tempRoot,
+        'public/data/galaxy/local-cavity-density.bbbb2222.bin',
+        Buffer.from([2]),
+      );
+      writeFileRelative(tempRoot, 'public/data/galaxy/regions.cccc3333.json', '{}');
       writeFileRelative(
         tempRoot,
         'public/data/manifest.json',
@@ -563,12 +631,52 @@ export const boot = () => [jsx, __vite__mapDeps];`,
           generatedAt: '2026-01-01T00:00:00.000Z',
           files: {
             'search/startup.json': 'search/startup.11111111.json',
+            'galaxy/disc-density.bin': 'galaxy/disc-density.aaaa1111.bin',
+            'galaxy/local-cavity-density.bin': 'galaxy/local-cavity-density.bbbb2222.bin',
+            'galaxy/regions.json': 'galaxy/regions.cccc3333.json',
           },
         }),
       );
 
       expect(runBudgetsAudit({ projectRoot: tempRoot, bundle: false })).toBe(0);
       expect(runBudgetsAudit({ projectRoot: tempRoot, bundle: true })).toBe(1);
+    });
+
+    it('throws descriptive errors when data budget limits in budgets.json are missing or invalid', () => {
+      const validBudgets = loadBudgetsConfig(process.cwd());
+
+      const writeConfigAndLoad = (dataOverrides: Record<string, unknown>) => {
+        const root = createTempProject();
+        writeFileRelative(
+          root,
+          'scripts/guards/budgets.json',
+          JSON.stringify({
+            ...validBudgets,
+            data: {
+              ...validBudgets.data,
+              ...dataOverrides,
+            },
+          }),
+        );
+        return loadBudgetsConfig(root);
+      };
+
+      expect(() => writeConfigAndLoad({ maxGalaxyGzipBytes: undefined })).toThrow(
+        /data\.maxGalaxyGzipBytes/,
+      );
+      expect(() => writeConfigAndLoad({ maxGalaxyGzipBytes: 0 })).toThrow(
+        /data\.maxGalaxyGzipBytes/,
+      );
+      expect(() => writeConfigAndLoad({ maxGalaxyGzipBytes: -10 })).toThrow(
+        /data\.maxGalaxyGzipBytes/,
+      );
+      expect(() => writeConfigAndLoad({ maxGalaxyGzipBytes: '1024' })).toThrow(
+        /data\.maxGalaxyGzipBytes/,
+      );
+      expect(() => writeConfigAndLoad({ maxTotalBytes: 0 })).toThrow(/data\.maxTotalBytes/);
+      expect(() => writeConfigAndLoad({ maxStartupSearchBytes: -1 })).toThrow(
+        /data\.maxStartupSearchBytes/,
+      );
     });
   });
 });

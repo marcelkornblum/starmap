@@ -181,6 +181,30 @@ describe('encodeGalaxyField and decodeGalaxyField', () => {
     ).toThrow();
     expect(() =>
       encodeGalaxyField({
+        ...valid,
+        header: makeHeader({ boundsMin: [1, -10, -2], boundsMax: [1 + 1e-10, 10, 2] }),
+      }),
+    ).toThrow();
+    expect(() =>
+      encodeGalaxyField({
+        ...valid,
+        header: makeHeader({ boundsMin: [-10, -10, -2], boundsMax: [1e40, 10, 2] }),
+      }),
+    ).toThrow();
+    expect(() =>
+      encodeGalaxyField({
+        ...valid,
+        header: makeHeader({ channelScales: [1e-50, 1, 1, 1] }),
+      }),
+    ).toThrow();
+    expect(() =>
+      encodeGalaxyField({
+        ...valid,
+        header: makeHeader({ channelScales: [1e40, 1, 1, 1] }),
+      }),
+    ).toThrow();
+    expect(() =>
+      encodeGalaxyField({
         header: valid.header,
         data: new Uint8Array(valid.data.byteLength - 4),
       }),
@@ -376,5 +400,54 @@ describe('sampleGalaxyFieldTrilinear', () => {
       gasDensity: 0,
       bubbleVoid: 0,
     });
+  });
+
+  it('zeroes all fields and returns out cleanly when field header or payload length is invalid', () => {
+    const out: GalaxyFieldSample = {
+      armDisc: 7,
+      barDensity: 7,
+      gasDensity: 7,
+      bubbleVoid: 7,
+    };
+
+    const invertedBounds = makeField(2, 2, 2, () => [255, 255, 255, 255], {
+      boundsMin: [10, -10, -2],
+      boundsMax: [5, 10, 2],
+    });
+    expect(sampleGalaxyFieldTrilinear(invertedBounds, 7, 0, 0, out)).toBe(out);
+    expect(out).toEqual({ armDisc: 0, barDensity: 0, gasDensity: 0, bubbleVoid: 0 });
+
+    out.armDisc = 7;
+    out.barDensity = 7;
+    out.gasDensity = 7;
+    out.bubbleVoid = 7;
+    const collapsedBounds = makeField(2, 2, 2, () => [255, 255, 255, 255], {
+      boundsMin: [-10, 5, -2],
+      boundsMax: [10, 5, 2],
+    });
+    expect(sampleGalaxyFieldTrilinear(collapsedBounds, 0, 5, 0, out)).toBe(out);
+    expect(out).toEqual({ armDisc: 0, barDensity: 0, gasDensity: 0, bubbleVoid: 0 });
+
+    out.armDisc = 7;
+    out.barDensity = 7;
+    out.gasDensity = 7;
+    out.bubbleVoid = 7;
+    const zeroDimension: DecodedGalaxyField = {
+      header: makeHeader({ nx: 0, ny: 2, nz: 2 }),
+      data: new Uint8Array(16),
+    };
+    expect(sampleGalaxyFieldTrilinear(zeroDimension, 0, 0, 0, out)).toBe(out);
+    expect(out).toEqual({ armDisc: 0, barDensity: 0, gasDensity: 0, bubbleVoid: 0 });
+
+    out.armDisc = 7;
+    out.barDensity = 7;
+    out.gasDensity = 7;
+    out.bubbleVoid = 7;
+    const shortPayload: DecodedGalaxyField = {
+      header: makeHeader({ nx: 2, ny: 2, nz: 2 }),
+      data: new Uint8Array(16),
+    };
+    expect(sampleGalaxyFieldTrilinear(shortPayload, 0, 0, 0, out)).toBe(out);
+    expect(out).toEqual({ armDisc: 0, barDensity: 0, gasDensity: 0, bubbleVoid: 0 });
   });
 });

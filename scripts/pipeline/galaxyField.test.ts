@@ -177,6 +177,95 @@ describe('evaluateGalacticWarpZ and evaluateGalaxyFieldPoint', () => {
     expect(atGc.armDisc).toBeCloseTo(0.28, 5);
   });
 
+  it('applies non-zero yawDeg ellipsoid rotation to both clouds and bubbles', () => {
+    const base = loadGalaxyRegionsSeed();
+    const rotatedSeed = makeSyntheticSeed({
+      parametricModel: {
+        ...base.parametricModel,
+        arms: [],
+      },
+      regions: [
+        {
+          id: 'yaw-bubble',
+          slug: 'yaw-bubble',
+          name: 'Rotated Ellipsoidal Bubble',
+          kind: 'bubble',
+          positionKpc: [0, 0, 0],
+          hulls: [
+            {
+              id: 'yaw-bubble-hull',
+              positionKpc: [0, 0, 0],
+              semiAxesKpc: [0.4, 0.1, 0.2],
+              yawDeg: 45,
+              renderHull: true,
+              voidStrength: 0.9,
+            },
+          ],
+          confidence: 'confirmed',
+          regime: 'empirical',
+          provenance: 'Test',
+          summary: 'Test',
+        },
+        {
+          id: 'yaw-cloud',
+          slug: 'yaw-cloud',
+          name: 'Rotated Ellipsoidal Cloud',
+          kind: 'cloud',
+          positionKpc: [2.0, 0, 0],
+          hulls: [
+            {
+              id: 'yaw-cloud-hull',
+              positionKpc: [2.0, 0, 0],
+              semiAxesKpc: [0.4, 0.1, 0.2],
+              yawDeg: 45,
+              renderHull: true,
+              density: 1.0,
+            },
+          ],
+          confidence: 'confirmed',
+          regime: 'empirical',
+          provenance: 'Test',
+          summary: 'Test',
+        },
+      ],
+    });
+
+    const ev = prepareGalaxyFieldEvaluator(rotatedSeed);
+    const invSqrt2 = Math.SQRT1_2;
+    const dBubble = 0.2;
+    const alongBubbleMajor = evaluateGalaxyFieldPoint(
+      dBubble * invSqrt2,
+      dBubble * invSqrt2,
+      0,
+      ev,
+    );
+    const alongBubbleMinor = evaluateGalaxyFieldPoint(
+      -dBubble * invSqrt2,
+      dBubble * invSqrt2,
+      0,
+      ev,
+    );
+    // Along rotated major axis (q = 0.5 < 0.68), bubbleVoid stays at peak 0.9; along minor axis (q = 2.0), it vanishes.
+    expect(alongBubbleMajor.bubbleVoid).toBeCloseTo(0.9, 5);
+    expect(alongBubbleMinor.bubbleVoid).toBe(0);
+
+    const dCloud = 0.25;
+    const alongCloudMajor = evaluateGalaxyFieldPoint(
+      2.0 + dCloud * invSqrt2,
+      dCloud * invSqrt2,
+      0,
+      ev,
+    );
+    const alongCloudMinor = evaluateGalaxyFieldPoint(
+      2.0 - dCloud * invSqrt2,
+      dCloud * invSqrt2,
+      0,
+      ev,
+    );
+    expect(alongCloudMajor.gasDensity).toBeGreaterThan(0.6);
+    expect(alongCloudMajor.gasDensity).toBeGreaterThan(alongCloudMinor.gasDensity * 3);
+  });
+
   it('consumes Layer 3 nebula/ISM structures at 1 kpc = 1,000 pc while deduplicating seed regions', () => {
     const seed = loadGalaxyRegionsSeed();
     const structures: GalacticStructureRecord[] = [
@@ -216,6 +305,18 @@ describe('evaluateGalacticWarpZ and evaluateGalaxyFieldPoint', () => {
         designations: [],
         description: 'Stellar clusters should not emit gas',
       },
+      {
+        id: 'subvoxel-clic-cloud',
+        name: 'Sub-voxel Local Cloud',
+        type: 'InterstellarMedium',
+        x: -3500,
+        y: 2500,
+        z: 100,
+        dist: 4302,
+        radiusPc: 14,
+        designations: [],
+        description: 'Sub-15 pc cloud deferred to Track 06 analytical hulls',
+      },
     ];
 
     const baselineEval = prepareGalaxyFieldEvaluator(seed);
@@ -241,6 +342,132 @@ describe('evaluateGalacticWarpZ and evaluateGalaxyFieldPoint', () => {
     const baseAtCluster = evaluateGalaxyFieldPoint(-3.0, -3.0, 0, baselineEval);
     const structAtCluster = evaluateGalaxyFieldPoint(-3.0, -3.0, 0, withStructuresEval);
     expect(structAtCluster.gasDensity).toBeCloseTo(baseAtCluster.gasDensity, 6);
+
+    // Sub-voxel cloud (< 15 pc / 0.015 kpc) must be skipped rather than aliased onto voxel grids
+    const baseAtSubvoxel = evaluateGalaxyFieldPoint(-3.5, 2.5, 0.1, baselineEval);
+    const structAtSubvoxel = evaluateGalaxyFieldPoint(-3.5, 2.5, 0.1, withStructuresEval);
+    expect(baseAtSubvoxel.gasDensity).toBeLessThan(0.25);
+    expect(structAtSubvoxel.gasDensity).toBeCloseTo(baseAtSubvoxel.gasDensity, 6);
+  });
+
+  it('rejects zero, negative, or non-finite seed geometry and parametric divisors loudly', () => {
+    const base = loadGalaxyRegionsSeed();
+
+    expect(() =>
+      prepareGalaxyFieldEvaluator({
+        ...base,
+        parametricModel: { ...base.parametricModel, discScaleLengthKpc: 0 },
+      }),
+    ).toThrow(/discScaleLengthKpc/);
+
+    expect(() =>
+      prepareGalaxyFieldEvaluator({
+        ...base,
+        parametricModel: { ...base.parametricModel, discScaleHeightKpc: -0.1 },
+      }),
+    ).toThrow(/discScaleHeightKpc/);
+
+    expect(() =>
+      prepareGalaxyFieldEvaluator({
+        ...base,
+        parametricModel: {
+          ...base.parametricModel,
+          bar: { ...base.parametricModel.bar, coreRadiusKpc: Number.NaN },
+        },
+      }),
+    ).toThrow(/bar\.coreRadiusKpc/);
+
+    expect(() =>
+      prepareGalaxyFieldEvaluator({
+        ...base,
+        parametricModel: {
+          ...base.parametricModel,
+          bar: { ...base.parametricModel.bar, semiAxesKpc: [4.1, 0, 0.55] },
+        },
+      }),
+    ).toThrow(/bar\.semiAxesKpc/);
+
+    const firstArm = base.parametricModel.arms[0]!;
+    expect(() =>
+      prepareGalaxyFieldEvaluator({
+        ...base,
+        parametricModel: {
+          ...base.parametricModel,
+          arms: [{ ...firstArm, halfWidthKpc: 0 }],
+        },
+      }),
+    ).toThrow(/halfWidthKpc/);
+
+    expect(() =>
+      prepareGalaxyFieldEvaluator({
+        ...base,
+        parametricModel: {
+          ...base.parametricModel,
+          arms: [{ ...firstArm, refRadiusKpc: -1 }],
+        },
+      }),
+    ).toThrow(/refRadiusKpc/);
+
+    expect(() =>
+      prepareGalaxyFieldEvaluator({
+        ...base,
+        parametricModel: {
+          ...base.parametricModel,
+          arms: [{ ...firstArm, pitchDeg: 0 }],
+        },
+      }),
+    ).toThrow(/pitchDeg/);
+
+    expect(() =>
+      prepareGalaxyFieldEvaluator({
+        ...base,
+        parametricModel: {
+          ...base.parametricModel,
+          arms: [{ ...firstArm, pitchDeg: 180 }],
+        },
+      }),
+    ).toThrow(/pitchDeg/);
+
+    expect(() =>
+      prepareGalaxyFieldEvaluator({
+        ...base,
+        regions: [
+          {
+            id: 'bad-hull-region',
+            slug: 'bad-hull-region',
+            name: 'Bad Hull',
+            kind: 'bubble',
+            positionKpc: [0, 0, 0],
+            hulls: [
+              {
+                id: 'bad-hull',
+                positionKpc: [0, 0, 0],
+                semiAxesKpc: [0.2, 0.2, 0],
+                yawDeg: 0,
+                renderHull: true,
+                voidStrength: 0.8,
+              },
+            ],
+            confidence: 'confirmed',
+            regime: 'empirical',
+            provenance: 'Test',
+            summary: 'Test',
+          },
+        ],
+      }),
+    ).toThrow(/semiAxesKpc/);
+
+    const tempDir = makeTempDir('starmap-bad-seed-');
+    const badSeedPath = path.join(tempDir, 'bad-seed.json');
+    fs.writeFileSync(
+      badSeedPath,
+      JSON.stringify({
+        ...base,
+        parametricModel: { ...base.parametricModel, discScaleLengthKpc: -2 },
+      }),
+      'utf8',
+    );
+    expect(() => loadGalaxyRegionsSeed(badSeedPath)).toThrow(/discScaleLengthKpc/);
   });
 });
 

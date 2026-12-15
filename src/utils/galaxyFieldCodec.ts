@@ -45,18 +45,21 @@ function validateHeader(header: GalaxyFieldHeader): number {
   for (let axis = 0; axis < 3; axis++) {
     const minVal = header.boundsMin[axis] ?? Number.NaN;
     const maxVal = header.boundsMax[axis] ?? Number.NaN;
-    if (!Number.isFinite(minVal) || !Number.isFinite(maxVal) || minVal >= maxVal) {
+    const fMin = Math.fround(minVal);
+    const fMax = Math.fround(maxVal);
+    if (!Number.isFinite(fMin) || !Number.isFinite(fMax) || fMin >= fMax) {
       throw new RangeError(
-        `Invalid galaxy field bounds on axis ${axis}: expected finite boundsMin < boundsMax, got [${String(minVal)}, ${String(maxVal)}]`,
+        `Invalid galaxy field bounds on axis ${axis}: expected finite Float32 boundsMin < boundsMax, got [${String(minVal)}, ${String(maxVal)}]`,
       );
     }
   }
 
   for (let ch = 0; ch < GALAXY_FIELD_CHANNELS; ch++) {
     const scale = header.channelScales[ch] ?? Number.NaN;
-    if (!Number.isFinite(scale) || scale <= 0) {
+    const fScale = Math.fround(scale);
+    if (!Number.isFinite(fScale) || fScale <= 0) {
       throw new RangeError(
-        `Invalid galaxy field channelScales[${ch}]: expected finite positive number, got ${String(scale)}`,
+        `Invalid galaxy field channelScales[${ch}]: expected finite positive Float32 number, got ${String(scale)}`,
       );
     }
   }
@@ -247,6 +250,13 @@ export function sampleGalaxyFieldTrilinear(
 
   if (
     !Number.isFinite(xKpc) || !Number.isFinite(yKpc) || !Number.isFinite(zKpc) ||
+    !Number.isFinite(nx) || !Number.isFinite(ny) || !Number.isFinite(nz) ||
+    nx < 1 || ny < 1 || nz < 1 ||
+    !Number.isFinite(xMin) || !Number.isFinite(xMax) ||
+    !Number.isFinite(yMin) || !Number.isFinite(yMax) ||
+    !Number.isFinite(zMin) || !Number.isFinite(zMax) ||
+    xMax <= xMin || yMax <= yMin || zMax <= zMin ||
+    data.byteLength < nx * ny * nz * GALAXY_FIELD_CHANNELS ||
     xKpc < xMin || xKpc > xMax || yKpc < yMin || yKpc > yMax || zKpc < zMin || zKpc > zMax
   ) {
     out.armDisc = 0;

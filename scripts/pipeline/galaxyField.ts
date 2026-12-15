@@ -89,11 +89,40 @@ function wrapSignedPi(angleRad: number): number {
   return wrapped - Math.PI;
 }
 
-/** Loads the macro galaxy seed catalogue from `data/seed/galaxy-regions.json`. */
+function assertPositiveFinite(value: number, label: string): void {
+  if (!Number.isFinite(value) || value <= 0) {
+    throw new Error(`Invalid galaxy seed parameter "${label}": expected finite positive number, got ${value}`);
+  }
+}
+
+function validateGalaxyRegionsSeed(seed: GalaxyRegionsSeed): void {
+  const { parametricModel, regions } = seed;
+  assertPositiveFinite(parametricModel.discScaleLengthKpc, 'parametricModel.discScaleLengthKpc');
+  assertPositiveFinite(parametricModel.discScaleHeightKpc, 'parametricModel.discScaleHeightKpc');
+  assertPositiveFinite(parametricModel.bar.coreRadiusKpc, 'parametricModel.bar.coreRadiusKpc');
+  for (let i = 0; i < 3; i++) assertPositiveFinite(parametricModel.bar.semiAxesKpc[i]!, `parametricModel.bar.semiAxesKpc[${i}]`);
+  for (const arm of parametricModel.arms) {
+    assertPositiveFinite(arm.halfWidthKpc, `arms[${arm.id}].halfWidthKpc`);
+    assertPositiveFinite(arm.refRadiusKpc, `arms[${arm.id}].refRadiusKpc`);
+    const tanPitch = Math.tan(arm.pitchDeg * DEG_TO_RAD);
+    if (!Number.isFinite(arm.pitchDeg) || !Number.isFinite(tanPitch) || Math.abs(tanPitch) < 1e-9) {
+      throw new Error(`Invalid galaxy seed parameter "arms[${arm.id}].pitchDeg": tan(pitchRad) must be finite and non-zero`);
+    }
+  }
+  for (const region of regions) {
+    for (const hull of region.hulls ?? []) {
+      for (let i = 0; i < 3; i++) assertPositiveFinite(hull.semiAxesKpc[i]!, `regions[${region.id}].hulls[${hull.id}].semiAxesKpc[${i}]`);
+    }
+  }
+}
+
+/** Loads and validates the macro galaxy seed catalogue from `data/seed/galaxy-regions.json`. */
 export function loadGalaxyRegionsSeed(
   seedPath = path.resolve(process.cwd(), 'data/seed/galaxy-regions.json'),
 ): GalaxyRegionsSeed {
-  return JSON.parse(fs.readFileSync(seedPath, 'utf8')) as GalaxyRegionsSeed;
+  const seed = JSON.parse(fs.readFileSync(seedPath, 'utf8')) as GalaxyRegionsSeed;
+  validateGalaxyRegionsSeed(seed);
+  return seed;
 }
 
 /** Evaluates the Gaia-inspired galactic warp elevation (kpc) at galactocentric coordinates. */
@@ -117,10 +146,19 @@ function toPreparedHull(pos: Vec3, semiAxes: Vec3, yawDeg: number, weight: numbe
   };
 }
 
+function hullLocalDistSq(x: number, y: number, z: number, h: PreparedHull): number {
+  const dx = x - h.cx, dy = y - h.cy, dz = z - h.cz;
+  const lx = (dx * h.cosY - dy * h.sinY) * h.invAx;
+  const ly = (dx * h.sinY + dy * h.cosY) * h.invAy;
+  const lz = dz * h.invAz;
+  return lx * lx + ly * ly + lz * lz;
+}
+
 /** Precomputes constants and hull geometries for zero-allocation field evaluation. */
 export function prepareGalaxyFieldEvaluator(
   seed: GalaxyRegionsSeed, allStructures: readonly GalacticStructureRecord[] = [],
 ): PreparedGalaxyFieldEvaluator {
+  validateGalaxyRegionsSeed(seed);
   const { frameMeta, parametricModel, regions } = seed;
   const { bar, arms } = parametricModel;
   const preparedArms: PreparedArm[] = arms.map((arm) => {
@@ -142,7 +180,7 @@ export function prepareGalaxyFieldEvaluator(
       if (region.kind === 'cloud' && hull.density !== undefined) {
         clouds.push(toPreparedHull(hull.positionKpc, hull.semiAxesKpc, hull.yawDeg, hull.density));
       } else if (region.kind === 'bubble' && hull.voidStrength !== undefined) {
-        bubbles.push(toPreparedHull(hull.positionKpc, hull.semiAxesKpc, 0, hull.voidStrength));
+        bubbles.push(toPreparedHull(hull.positionKpc, hull.semiAxesKpc, hull.yawDeg, hull.voidStrength));
       }
     }
   }
@@ -155,6 +193,8 @@ export function prepareGalaxyFieldEvaluator(
       !Number.isFinite(s.radiusPc) || (s.radiusPc ?? 0) <= 0
     ) continue;
     const radiusKpc = (s.radiusPc as number) / 1000;
+    // Skip sub-voxel CLIC/local clouds (< 15 pc); deferred to Track 06 (FS-016) analytical hulls rather than aliased onto 31-143 pc voxel grids.
+    if (radiusKpc < 0.015) continue;
     structureClouds.push({
       cx: s.x / 1000, cy: s.y / 1000, cz: s.z / 1000,
       invRadiusSq: 1 / (radiusKpc * radiusKpc), peak: STRUCTURE_GAS_PEAK,
@@ -209,11 +249,7 @@ export function evaluateGalaxyFieldPoint(
 
   let gasDensity = armDensity * 0.42 * evaluateOrganicModulation(1.4 * x, 1.4 * y, gz);
   for (const c of ev.clouds) {
-    const dx = x - c.cx, dy = y - c.cy, dz = z - c.cz;
-    const lx = (dx * c.cosY - dy * c.sinY) * c.invAx;
-    const ly = (dx * c.sinY + dy * c.cosY) * c.invAy;
-    const lz = dz * c.invAz;
-    const qSq = lx * lx + ly * ly + lz * lz;
+    const qSq = hullLocalDistSq(x, y, z, c);
     if (qSq < 6.0) gasDensity = Math.max(gasDensity, c.weight * Math.exp(-1.15 * qSq));
   }
   for (const sc of ev.structureClouds) {
@@ -223,8 +259,8 @@ export function evaluateGalaxyFieldPoint(
 
   let bubbleVoid = 0;
   for (const b of ev.bubbles) {
-    const q = Math.hypot((x - b.cx) * b.invAx, (y - b.cy) * b.invAy, (z - b.cz) * b.invAz);
-    if (q < 1.5) bubbleVoid = Math.max(bubbleVoid, (1.0 - smoothstep(0.68, 1.02, q)) * b.weight);
+    const qSq = hullLocalDistSq(x, y, z, b);
+    if (qSq < 2.25) bubbleVoid = Math.max(bubbleVoid, (1.0 - smoothstep(0.68, 1.02, Math.sqrt(qSq))) * b.weight);
   }
 
   const armDisc = Math.max(0, baseDisc + armDensity * 0.92);

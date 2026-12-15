@@ -39,6 +39,9 @@ describe('dataManifestWriter', () => {
     };
 
     const partBytes = writeFile('partitions/sector_+000_+000_+000.bin', 'binary-sector');
+    const galaxyDiscBytes = writeFile('galaxy/disc-density.bin', 'binary-galaxy-disc');
+    const galaxyLocalBytes = writeFile('galaxy/local-cavity-density.bin', 'binary-galaxy-local');
+    const galaxyRegionsBytes = writeFile('galaxy/regions.json', '{"v":1,"regions":[]}');
     const sumBytes = writeFile('summaries/sector_+000_+000_+000.json', '{"v":1,"i":"sector_+000_+000_+000","c":0,"d":{}}');
     const detSectorBytes = writeFile('details/sectors/sector_+000_+000_+000.json', '{"v":1,"i":"sector_+000_+000_+000","c":0,"d":{}}');
     const detPrimaryBytes = writeFile('details/sol-primary.json', '{"v":1,"i":"sol-primary","c":0,"d":{}}');
@@ -59,6 +62,9 @@ describe('dataManifestWriter', () => {
 
     const expectedMapping: Array<[string, string, Buffer]> = [
       ['partitions/sector_+000_+000_+000.bin', `partitions/sector_+000_+000_+000.${computeContentHash8(partBytes)}.bin`, partBytes],
+      ['galaxy/disc-density.bin', `galaxy/disc-density.${computeContentHash8(galaxyDiscBytes)}.bin`, galaxyDiscBytes],
+      ['galaxy/local-cavity-density.bin', `galaxy/local-cavity-density.${computeContentHash8(galaxyLocalBytes)}.bin`, galaxyLocalBytes],
+      ['galaxy/regions.json', `galaxy/regions.${computeContentHash8(galaxyRegionsBytes)}.json`, galaxyRegionsBytes],
       ['summaries/sector_+000_+000_+000.json', `summaries/sector_+000_+000_+000.${computeContentHash8(sumBytes)}.json`, sumBytes],
       ['details/sectors/sector_+000_+000_+000.json', `details/sectors/sector_+000_+000_+000.${computeContentHash8(detSectorBytes)}.json`, detSectorBytes],
       ['details/sol-primary.json', `details/sol-primary.${computeContentHash8(detPrimaryBytes)}.json`, detPrimaryBytes],
@@ -93,6 +99,9 @@ describe('dataManifestWriter', () => {
     };
 
     mk('partitions/sector_+000_+000_+000.deadbeef.bin');
+    mk('galaxy/disc-density.deadbeef.bin');
+    mk('galaxy/local-cavity-density.deadbeef.bin');
+    mk('galaxy/regions.deadbeef.json');
     mk('summaries/0.deadbeef.json');
     mk('summaries/0.json');
     mk('summaries/sector_+000_+000_+000.deadbeef.json');
@@ -119,6 +128,9 @@ describe('dataManifestWriter', () => {
     cleanStaleDataArtifacts(tempRoot);
 
     expect(fs.existsSync(path.join(tempRoot, 'partitions/sector_+000_+000_+000.deadbeef.bin'))).toBe(false);
+    expect(fs.existsSync(path.join(tempRoot, 'galaxy/disc-density.deadbeef.bin'))).toBe(false);
+    expect(fs.existsSync(path.join(tempRoot, 'galaxy/local-cavity-density.deadbeef.bin'))).toBe(false);
+    expect(fs.existsSync(path.join(tempRoot, 'galaxy/regions.deadbeef.json'))).toBe(false);
     expect(fs.existsSync(path.join(tempRoot, 'summaries/0.deadbeef.json'))).toBe(false);
     expect(fs.existsSync(path.join(tempRoot, 'summaries/0.json'))).toBe(false);
     expect(fs.existsSync(path.join(tempRoot, 'summaries/sector_+000_+000_+000.deadbeef.json'))).toBe(false);
