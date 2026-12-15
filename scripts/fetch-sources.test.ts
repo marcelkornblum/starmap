@@ -18,7 +18,15 @@ describe('fetch-sources', () => {
   const tempEpochPath = path.resolve('/tmp', `starmap-test-epoch-${Date.now()}.json`);
 
   afterEach(() => {
-    for (const file of [tempDestFile, tempCsvFile, tempGzFile, tempEpochPath]) {
+    for (const file of [
+      tempDestFile,
+      `${tempDestFile}.part`,
+      tempCsvFile,
+      `${tempCsvFile}.part`,
+      tempGzFile,
+      `${tempGzFile}.part`,
+      tempEpochPath,
+    ]) {
       if (fs.existsSync(file)) {
         fs.unlinkSync(file);
       }
@@ -143,6 +151,7 @@ describe('fetch-sources', () => {
         }),
       ).rejects.toThrow(/Git LFS pointer/);
       expect(fs.existsSync(tempCsvFile)).toBe(false);
+      expect(fs.existsSync(`${tempCsvFile}.part`)).toBe(false);
     });
 
     it('rejects unexpected HTML responses for non-HTML targets', async () => {
@@ -156,6 +165,102 @@ describe('fetch-sources', () => {
         }),
       ).rejects.toThrow(/Unexpected HTML response/);
       expect(fs.existsSync(tempCsvFile)).toBe(false);
+      expect(fs.existsSync(`${tempCsvFile}.part`)).toBe(false);
+    });
+
+    it('streams response.body directly to disk without buffering via arrayBuffer', async () => {
+      const chunks = [Buffer.from('col1,col2\n'), Buffer.from('1,alpha\n2,beta\n')];
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          for (const chunk of chunks) {
+            controller.enqueue(chunk);
+          }
+          controller.close();
+        },
+      });
+      const response = new Response(stream, { status: 200 });
+      const arrayBufferSpy = vi.spyOn(response, 'arrayBuffer');
+      const mockFetch: typeof fetch = vi.fn(async () => response);
+
+      const bytes = await downloadFile('https://example.com/stream.csv', tempCsvFile, {
+        fetchImpl: mockFetch,
+        maxRetries: 0,
+      });
+
+      expect(arrayBufferSpy).not.toHaveBeenCalled();
+      expect(bytes).toBe(Buffer.byteLength('col1,col2\n1,alpha\n2,beta\n'));
+      expect(fs.readFileSync(tempCsvFile, 'utf8')).toBe('col1,col2\n1,alpha\n2,beta\n');
+      expect(fs.existsSync(`${tempCsvFile}.part`)).toBe(false);
+    });
+
+    it('streams and gunzips remote .gz ReadableStream payloads directly to disk', async () => {
+      const csvPayload = 'glon,glat,plx\n120.5,-1.2,0.45\n';
+      const compressed = zlib.gzipSync(csvPayload);
+      const midpoint = Math.floor(compressed.length / 2);
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(compressed.subarray(0, midpoint));
+          controller.enqueue(compressed.subarray(midpoint));
+          controller.close();
+        },
+      });
+      const response = new Response(stream, { status: 200 });
+      const arrayBufferSpy = vi.spyOn(response, 'arrayBuffer');
+      const mockFetch: typeof fetch = vi.fn(async () => response);
+
+      const bytes = await downloadFile('https://example.com/catalog/masers.csv.gz', tempCsvFile, {
+        fetchImpl: mockFetch,
+        maxRetries: 0,
+      });
+
+      expect(arrayBufferSpy).not.toHaveBeenCalled();
+      expect(bytes).toBe(Buffer.byteLength(csvPayload));
+      expect(fs.readFileSync(tempCsvFile, 'utf8')).toBe(csvPayload);
+      expect(fs.existsSync(`${tempCsvFile}.part`)).toBe(false);
+    });
+
+    it('cleans up temporary .part file when a streamed download fails mid-stream', async () => {
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(Buffer.from('partial,header\n'));
+          controller.error(new Error('Stream reset by peer'));
+        },
+      });
+      const mockFetch: typeof fetch = vi.fn(async () => new Response(stream, { status: 200 }));
+
+      await expect(
+        downloadFile('https://example.com/broken.csv', tempCsvFile, {
+          fetchImpl: mockFetch,
+          maxRetries: 0,
+        }),
+      ).rejects.toThrow(/Stream reset by peer/);
+      expect(fs.existsSync(tempCsvFile)).toBe(false);
+      expect(fs.existsSync(`${tempCsvFile}.part`)).toBe(false);
+    });
+
+    it('falls back to arrayBuffer only when response.body is null or undefined', async () => {
+      const payload = Buffer.from('fallback,body\n1,ok\n');
+      const arrayBuf = payload.buffer.slice(
+        payload.byteOffset,
+        payload.byteOffset + payload.byteLength,
+      );
+      const mockResponse = {
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+        body: null,
+        arrayBuffer: vi.fn(async () => arrayBuf),
+      } as unknown as Response;
+      const mockFetch: typeof fetch = vi.fn(async () => mockResponse);
+
+      const bytes = await downloadFile('https://example.com/mock-no-body.csv', tempCsvFile, {
+        fetchImpl: mockFetch,
+        maxRetries: 0,
+      });
+
+      expect(mockResponse.arrayBuffer).toHaveBeenCalledTimes(1);
+      expect(bytes).toBe(Buffer.byteLength('fallback,body\n1,ok\n'));
+      expect(fs.readFileSync(tempCsvFile, 'utf8')).toBe('fallback,body\n1,ok\n');
     });
   });
 
@@ -223,6 +328,22 @@ describe('fetch-sources', () => {
         ),
       ).rejects.toThrow(/Primary \(fetch failed \(getaddrinfo ENOTFOUND primary\.example\)\); Fallback \(HTTP fetch failed \[503 Service Unavailable\]/);
     });
+
+    it('forwards custom source.timeoutMs > 60_000 through downloadSourceWithFallback', async () => {
+      const timeoutSpy = vi.spyOn(AbortSignal, 'timeout');
+      const mockFetch: typeof fetch = vi.fn(async () => new Response('SIMPLE  = T', { status: 200 }));
+
+      await downloadSourceWithFallback(
+        {
+          remoteUrl: 'https://primary.example/cube.fits',
+          timeoutMs: 300_000,
+        },
+        tempDestFile,
+        { fetchImpl: mockFetch, maxRetries: 0 },
+      );
+
+      expect(timeoutSpy).toHaveBeenCalledWith(300_000);
+    });
   });
 
   describe('fetchAllDataSources', () => {
@@ -261,6 +382,54 @@ describe('fetch-sources', () => {
       expect(fs.existsSync(tempEpochPath)).toBe(true);
       const parsed = JSON.parse(fs.readFileSync(tempEpochPath, 'utf8')) as { generatedAt: string };
       expect(parsed.generatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    });
+
+    it('skips optionalLargeVolumetric sources by default unless includeLargeVolumetric or sourceIds targets them', async () => {
+      const requestedUrls: string[] = [];
+      const mockFetch: typeof fetch = vi.fn(async (input) => {
+        const url = typeof input === 'string' ? input : input.toString();
+        requestedUrls.push(url);
+        return new Response('Unavailable in unit test', { status: 503, statusText: 'Service Unavailable' });
+      });
+
+      const defaultSummaries = await fetchAllDataSources(true, {
+        fetchImpl: mockFetch,
+        sourceIds: ['galactic-reid-2019-masers', 'galactic-vergely-2022-dust-50pc'],
+        maxRetries: 0,
+        retryDelayMs: 0,
+      });
+
+      expect(defaultSummaries).toHaveLength(2);
+      expect(defaultSummaries.find((s) => s.sourceId === 'galactic-vergely-2022-dust-50pc')?.status).toBe('error');
+
+      requestedUrls.length = 0;
+      const defaultAllSummaries = await fetchAllDataSources(true, {
+        fetchImpl: mockFetch,
+        maxRetries: 0,
+        retryDelayMs: 0,
+      });
+
+      const vergelyDefault = defaultAllSummaries.find((s) => s.sourceId === 'galactic-vergely-2022-dust-50pc');
+      const oneillDefault = defaultAllSummaries.find((s) => s.sourceId === 'galactic-oneill-2024-local-bubble');
+      const edenhoferDefault = defaultAllSummaries.find((s) => s.sourceId === 'galactic-edenhofer-2024-dust');
+
+      expect(vergelyDefault?.status).toBe('skipped');
+      expect(oneillDefault?.status).toBe('skipped');
+      expect(edenhoferDefault?.status).toBe('skipped');
+      expect(requestedUrls.some((u) => u.includes('explore_cube_density_values_050pc_v2.fits'))).toBe(false);
+      expect(requestedUrls.some((u) => u.includes('8955365'))).toBe(false);
+      expect(requestedUrls.some((u) => u.includes('mean_and_std_healpix.fits'))).toBe(false);
+
+      requestedUrls.length = 0;
+      const includedSummaries = await fetchAllDataSources(true, {
+        fetchImpl: mockFetch,
+        includeLargeVolumetric: true,
+        maxRetries: 0,
+        retryDelayMs: 0,
+      });
+
+      expect(includedSummaries.find((s) => s.sourceId === 'galactic-vergely-2022-dust-50pc')?.status).toBe('error');
+      expect(requestedUrls.some((u) => u.includes('explore_cube_density_values_050pc_v2.fits'))).toBe(true);
     });
   });
 });

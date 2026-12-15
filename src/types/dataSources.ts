@@ -9,7 +9,7 @@ export type AstronomicalDataLayer =
   | 'galactic-structures'
   | 'solar-system-bodies';
 
-export type SourceDataFormat = 'csv' | 'json' | 'tsv' | 'declarative-seed';
+export type SourceDataFormat = 'csv' | 'json' | 'tsv' | 'fits' | 'declarative-seed';
 
 /**
  * Declares a specific scientific contribution or domain of attributes
@@ -56,6 +56,14 @@ export interface DataSourceDefinition {
   enabled: boolean;
   /** Estimated size of dataset in memory or on disk */
   sizeEstimate?: string;
+  /** Expected uncompressed or archive byte size */
+  expectedBytes?: number;
+  /** Cryptographic content digest (e.g. 'md5:...' or 'sha256:...') */
+  checksum?: string;
+  /** Per-source download timeout override in milliseconds (> 60_000 for large volumetric cubes) */
+  timeoutMs?: number;
+  /** Whether default fetch runs skip this large volumetric source unless explicitly requested */
+  optionalLargeVolumetric?: boolean;
   /** Frequency at which upstream authority updates this dataset */
   updateFrequency?: string;
   /** Declarative list of scientific contributions provided by this source */

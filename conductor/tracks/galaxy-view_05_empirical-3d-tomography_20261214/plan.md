@@ -1,10 +1,10 @@
 # Implementation Plan: Empirical 3D Tomography Data Upgrade
 
 ## Phase 0: Source Format, Streaming Fetch & Parser Contract
-- [ ] **Red/Green/Refactor**: Audit and pin exact downloadable artefact formats, canonical URLs, checksums, and expected byte sizes for `Vergely et al. (2022)` (`J/A+A/664/A174`), `Edenhofer et al. (2024)`, `Reid et al. (2019)` (`J/ApJ/885/131`), `Miville-Deschênes et al. (2017)` (`J/ApJ/834/57`), `Zucker/O'Neill` Local Bubble mesh, and `Anderson et al.` WISE H II regions in `scripts/sources.config.ts`.
-- [ ] **Red/Green/Refactor**: Upgrade `scripts/fetch-sources.ts` (`downloadFile` and `fetch-sources.test.ts`) to stream large payloads directly to disk (eliminating `response.arrayBuffer()` OOM risk) and honour configurable per-source download timeouts beyond 60 s.
-- [ ] **Red/Green/Refactor**: Record the required binary/mesh parser dependencies (or offline pre-binned converter contract) in `conductor/tech-stack.md` before writing ingestion parsers.
-- [ ] **Phase 0 Checkpoint**: Run `standards` cleanup over touched files; verify `npm run lint`, `npm run typecheck`, `npm run audit:guards`, and `npm run test:coverage`; commit Phase 0 gate checkpoint.
+- [x] **Red/Green/Refactor**: Audit and pin exact downloadable artefact formats, canonical URLs, checksums, and expected byte sizes for `Vergely et al. (2022)` (`J/A+A/664/A174`), `Edenhofer et al. (2024)`, `Reid et al. (2019)` (`J/ApJ/885/131`), `Miville-Deschênes et al. (2017)` (`J/ApJ/834/57`), `Zucker/O'Neill` Local Bubble mesh, and `Anderson et al.` WISE H II regions in `scripts/sources.config.ts`.
+- [x] **Red/Green/Refactor**: Upgrade `scripts/fetch-sources.ts` (`downloadFile` and `fetch-sources.test.ts`) to stream large payloads directly to disk (eliminating `response.arrayBuffer()` OOM risk) and honour configurable per-source download timeouts beyond 60 s.
+- [x] **Red/Green/Refactor**: Record the required binary/mesh parser dependencies (or offline pre-binned converter contract) in `conductor/tech-stack.md` before writing ingestion parsers.
+- [x] **Phase 0 Checkpoint**: Run `standards` cleanup over touched files; verify `npm run lint`, `npm run typecheck`, `npm run audit:guards`, and `npm run test:coverage`; commit Phase 0 gate checkpoint.
 
 ## Phase 1: Empirical Catalogue Ingestion & Galactic Coordinate Parsers
 - [ ] **Red/Green/Refactor**: Implement parser modules and Heliocentric `GALACTIC_FRAME` kpc coordinate transformations for empirical dust cubes (`Vergely`, `Edenhofer`), `Zucker/O'Neill` Local Bubble mesh, VLBI maser ridges (`Reid`), CO clouds (`Miville-Deschênes`), and WISE H II catalogues with colocated unit tests against compact synthetic fixtures.

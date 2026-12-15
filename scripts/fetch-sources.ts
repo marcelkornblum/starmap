@@ -1,5 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { Readable, Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import zlib from 'node:zlib';
 import type { DataSourceDefinition } from '../src/types/dataSources';
 import { DATA_SOURCES_REGISTRY } from './sources.config';
@@ -25,7 +28,7 @@ export interface DownloadFileOptions {
 export interface FetchSummary {
   sourceId: string;
   name: string;
-  status: 'cached' | 'downloaded' | 'initialized' | 'error';
+  status: 'cached' | 'downloaded' | 'initialized' | 'skipped' | 'error';
   localPath: string;
   bytes: number;
   message?: string;
@@ -34,6 +37,8 @@ export interface FetchSummary {
 export interface FetchAllOptions extends DownloadFileOptions {
   refreshEpoch?: boolean;
   epochFilePath?: string;
+  includeLargeVolumetric?: boolean;
+  sourceIds?: string[];
 }
 
 function resolveSeedPathForSource(sourceId: string): string {
@@ -61,8 +66,10 @@ function resolveSeedPathForSource(sourceId: string): string {
   return path.resolve(`data/seed/${sourceId}.json`);
 }
 
+const HEADER_PEEK_BYTES = 512;
+
 function assertValidPayload(buffer: Buffer, url: string, destPath: string): void {
-  const prefix = buffer.subarray(0, 128).toString('utf8').trimStart().slice(0, 64);
+  const prefix = buffer.subarray(0, HEADER_PEEK_BYTES).toString('utf8').trimStart().slice(0, 64);
   if (prefix.startsWith('version https://git-lfs.github.com/spec/')) {
     throw new Error(`Git LFS pointer returned instead of binary payload for ${url}`);
   }
@@ -71,6 +78,67 @@ function assertValidPayload(buffer: Buffer, url: string, destPath: string): void
     if (lowerPrefix.startsWith('<!doctype html') || lowerPrefix.startsWith('<html')) {
       throw new Error(`Unexpected HTML response returned for ${url}`);
     }
+  }
+}
+
+function flushHeaderBuffer(
+  chunks: Buffer[],
+  url: string,
+  destPath: string,
+  callback: (error?: Error | null, data?: Buffer) => void,
+): void {
+  const combined = Buffer.concat(chunks);
+  chunks.length = 0;
+  try {
+    assertValidPayload(combined.subarray(0, HEADER_PEEK_BYTES), url, destPath);
+    callback(null, combined);
+  } catch (err: unknown) {
+    callback(err instanceof Error ? err : new Error(String(err)));
+  }
+}
+
+function createHeaderPeekTransform(url: string, destPath: string): Transform {
+  const chunks: Buffer[] = [];
+  let bufferedBytes = 0;
+  let headerChecked = false;
+
+  return new Transform({
+    transform(chunk: Buffer | Uint8Array | string, _encoding, callback) {
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      if (headerChecked) {
+        callback(null, buf);
+        return;
+      }
+
+      chunks.push(buf);
+      bufferedBytes += buf.length;
+      if (bufferedBytes < HEADER_PEEK_BYTES) {
+        callback();
+        return;
+      }
+
+      headerChecked = true;
+      flushHeaderBuffer(chunks, url, destPath, callback);
+    },
+    flush(callback) {
+      if (headerChecked || chunks.length === 0) {
+        callback();
+        return;
+      }
+      headerChecked = true;
+      flushHeaderBuffer(chunks, url, destPath, callback);
+    },
+  });
+}
+
+function readFileHeader(filePath: string, maxBytes = HEADER_PEEK_BYTES): Buffer {
+  const fd = fs.openSync(filePath, 'r');
+  try {
+    const buf = Buffer.allocUnsafe(maxBytes);
+    const bytesRead = fs.readSync(fd, buf, 0, maxBytes, 0);
+    return buf.subarray(0, bytesRead);
+  } finally {
+    fs.closeSync(fd);
   }
 }
 
@@ -121,11 +189,13 @@ export async function downloadFile(
   const fetchFn = options?.fetchImpl ?? fetch;
 
   let lastError: Error | null = null;
+  const partPath = `${destPath}.part`;
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
+      const signal = AbortSignal.timeout(timeoutMs);
       const response = await fetchFn(url, {
-        signal: AbortSignal.timeout(timeoutMs),
+        signal,
         headers: {
           'User-Agent': 'StarmapDataPipeline/2.0 (https://github.com/marcel/starmap)',
         },
@@ -137,25 +207,39 @@ export async function downloadFile(
         );
       }
 
-      const arrayBuffer = await response.arrayBuffer();
-      let outputBuffer: Buffer = Buffer.from(arrayBuffer);
-
-      assertValidPayload(outputBuffer, url, destPath);
-
-      const remotePathname = new URL(url).pathname.toLowerCase();
-      if (remotePathname.endsWith('.gz') && !destPath.toLowerCase().endsWith('.gz')) {
-        outputBuffer = zlib.gunzipSync(outputBuffer);
-        assertValidPayload(outputBuffer, url, destPath);
-      }
-
       const dir = path.dirname(destPath);
       if (!fs.existsSync(dir)) {
         fs.mkdirSync(dir, { recursive: true });
       }
 
-      fs.writeFileSync(destPath, outputBuffer);
-      return outputBuffer.length;
+      const sourceStream = response.body
+        ? Readable.fromWeb(response.body as unknown as NodeReadableStream<Uint8Array>)
+        : Readable.from(Buffer.from(await response.arrayBuffer()));
+
+      const remotePathname = new URL(url).pathname.toLowerCase();
+      const needsGunzip =
+        remotePathname.endsWith('.gz') && !destPath.toLowerCase().endsWith('.gz');
+
+      const headerPeek = createHeaderPeekTransform(url, destPath);
+      const writeStream = fs.createWriteStream(partPath);
+
+      if (needsGunzip) {
+        await pipeline(sourceStream, headerPeek, zlib.createGunzip(), writeStream, { signal });
+      } else {
+        await pipeline(sourceStream, headerPeek, writeStream, { signal });
+      }
+
+      if (needsGunzip) {
+        assertValidPayload(readFileHeader(partPath), url, destPath);
+      }
+
+      const { size } = fs.statSync(partPath);
+      fs.renameSync(partPath, destPath);
+      return size;
     } catch (err: unknown) {
+      if (fs.existsSync(partPath)) {
+        fs.unlinkSync(partPath);
+      }
       lastError = err instanceof Error ? err : new Error(String(err));
       if (attempt < maxRetries) {
         const delay = retryDelayMs * (2 ** attempt);
@@ -171,21 +255,25 @@ export async function downloadFile(
  * Downloads a source's remoteUrl, falling back to fallbackUrl if the primary download fails.
  */
 export async function downloadSourceWithFallback(
-  source: Pick<DataSourceDefinition, 'remoteUrl' | 'fallbackUrl'>,
+  source: Pick<DataSourceDefinition, 'remoteUrl' | 'fallbackUrl' | 'timeoutMs'>,
   destPath: string,
   options?: DownloadFileOptions,
 ): Promise<number> {
   if (!source.remoteUrl) {
     throw new Error('Source has no remoteUrl configured');
   }
+  const mergedOptions: DownloadFileOptions = {
+    ...options,
+    timeoutMs: source.timeoutMs ?? options?.timeoutMs,
+  };
   try {
-    return await downloadFile(source.remoteUrl, destPath, options);
+    return await downloadFile(source.remoteUrl, destPath, mergedOptions);
   } catch (primaryErr: unknown) {
     if (!source.fallbackUrl) {
       throw primaryErr;
     }
     try {
-      return await downloadFile(source.fallbackUrl, destPath, options);
+      return await downloadFile(source.fallbackUrl, destPath, mergedOptions);
     } catch (fallbackErr: unknown) {
       throw new Error(
         `Primary (${formatFetchError(primaryErr)}); Fallback (${formatFetchError(fallbackErr)})`,
@@ -216,6 +304,32 @@ export async function fetchAllDataSources(
 
   for (const source of DATA_SOURCES_REGISTRY.sources) {
     if (!source.enabled) {
+      continue;
+    }
+
+    const hasSourceFilter = Boolean(options?.sourceIds && options.sourceIds.length > 0);
+    const explicitlyRequested = Boolean(options?.sourceIds?.includes(source.id));
+    if (hasSourceFilter && !explicitlyRequested) {
+      continue;
+    }
+
+    if (
+      source.optionalLargeVolumetric &&
+      !options?.includeLargeVolumetric &&
+      !explicitlyRequested
+    ) {
+      const skipMessage =
+        `Skipping optional large volumetric source ${source.name} (${source.id}, ` +
+        `${source.sizeEstimate ?? 'large'}); pass --include-large-volumetric or --source=${source.id} to fetch.`;
+      console.log(skipMessage);
+      summaries.push({
+        sourceId: source.id,
+        name: source.name,
+        status: 'skipped',
+        localPath: path.resolve(source.localCachePath),
+        bytes: 0,
+        message: skipMessage,
+      });
       continue;
     }
 
@@ -298,13 +412,38 @@ const isDirectExecution =
   process.argv[1]?.endsWith('fetch-sources.ts') ||
   process.argv[1]?.endsWith('fetch-sources');
 
+function parseCliSourceIds(argv: readonly string[]): string[] {
+  const ids: string[] = [];
+  for (const arg of argv) {
+    if (arg.startsWith('--source=')) {
+      const raw = arg.slice('--source='.length);
+      for (const part of raw.split(',')) {
+        const trimmed = part.trim();
+        if (trimmed.length > 0) {
+          ids.push(trimmed);
+        }
+      }
+    }
+  }
+  return ids;
+}
+
 if (isDirectExecution) {
   const force = process.argv.includes('--force');
   const refreshEpoch = process.argv.includes('--refresh-epoch');
-  console.log(`Starting Data Source Acquisition (force=${force}, refreshEpoch=${refreshEpoch})...`);
+  const includeLargeVolumetric = process.argv.includes('--include-large-volumetric');
+  const sourceIds = parseCliSourceIds(process.argv);
+  console.log(
+    `Starting Data Source Acquisition (force=${force}, refreshEpoch=${refreshEpoch}, ` +
+      `includeLargeVolumetric=${includeLargeVolumetric}, sourceIds=${sourceIds.join(',') || 'all'})...`,
+  );
   const startTime = Date.now();
 
-  fetchAllDataSources(force, { refreshEpoch })
+  fetchAllDataSources(force, {
+    refreshEpoch,
+    includeLargeVolumetric,
+    sourceIds: sourceIds.length > 0 ? sourceIds : undefined,
+  })
     .then((results) => {
       const elapsed = ((Date.now() - startTime) / 1000).toFixed(2);
       console.log(`\nAcquisition completed in ${elapsed}s:`);

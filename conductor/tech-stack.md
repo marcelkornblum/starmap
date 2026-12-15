@@ -25,6 +25,10 @@
 ## Data and Content
 - **Data Shards:** 28-byte binary sector shards (`public/data/partitions/sector_*.bin`, `binarySectorCodec.ts`) for zero-copy WebGL buffer uploads, plus compact JSON shards (`compactDataCodec.ts`, `datasetLayerCodec.ts`) with modulo-36 FNV-1a distribution.
 - **Data Pipeline:** Deterministic offline streaming pipeline (`scripts/build-data.ts` + `scripts/pipeline/*.ts` stages) with fixed build epochs (`data/seed/build-epoch.json`, `SOURCE_DATE_EPOCH`) and hardened source fetching (`scripts/fetch-sources.ts`).
+- **Track 05 Offline Parsers & Streaming Fetch Contract:**
+  - **Streaming Fetch (`scripts/fetch-sources.ts`):** Node `stream/promises` `pipeline(...)` streaming `Readable.fromWeb(response.body)` through a 512-byte header-inspection transform (and `zlib.createGunzip()` when decompressing `.gz` sources) directly to `${destPath}.part` before atomic rename, honouring per-source `timeoutMs` overrides (> `60_000` ms) and skipping `optionalLargeVolumetric` datasets unless explicitly requested.
+  - **3D FITS Image Cube Reader:** Zero-dependency pure TypeScript offline FITS reader parsing 2880-byte ASCII header card blocks (`NAXIS`, `NAXIS1..3`, `BITPIX = -32 / -64`, `CRVAL*`, `CRPIX*`, `CDELT*`, `BSCALE`, `BZERO`, `END`) and decoding big-endian IEEE 754 float/double payload blocks directly from `Buffer`/`DataView`.
+  - **VizieR ASU-TSV Parser:** Zero-dependency offline parser handling VizieR `#` metadata headers, column-name/unit/separator rows, and tab-delimited or fixed-width fields (`Reid 2019`, `Miville-Deschênes 2017`, `Anderson 2014`).
 - **Editorial Content:** Strongly typed TypeScript Guide content modules in `src/content/guide/` (`DEC-R032`; MDX is deferred to the Reference Engine track).
 
 ## Quality, Linting & AST Guard Suite
