@@ -349,6 +349,23 @@ describe('Structural Guard Suite (scripts/audit-guards.ts)', () => {
           starTypes: { g: [{ entityId: 'tau-ceti', systemId: 'tau-ceti-sys' }] },
         })
       );
+      fs.writeFileSync(
+        path.join(seedDir, 'galaxy-regions.json'),
+        JSON.stringify({
+          v: 1,
+          regions: [
+            {
+              id: 'radcliffe-wave',
+              slug: 'radcliffe-wave-slug',
+              name: 'Radcliffe Wave',
+              hulls: [
+                { id: 'radcliffe-north' },
+                { id: 'radcliffe-south' },
+              ],
+            },
+          ],
+        })
+      );
 
       const catalog = loadEntityCatalog(tempDir);
       expect(catalog.entityIds.has('sol')).toBe(true);
@@ -358,6 +375,10 @@ describe('Structural Guard Suite (scripts/audit-guards.ts)', () => {
       expect(catalog.entityIds.has('kuiper-belt')).toBe(false);
       expect(catalog.entityIds.has('tau-ceti')).toBe(true);
       expect(catalog.entityIds.has('tau-ceti-sys')).toBe(true);
+      expect(catalog.entityIds.has('radcliffe-wave')).toBe(true);
+      expect(catalog.entityIds.has('radcliffe-wave-slug')).toBe(true);
+      expect(catalog.entityIds.has('radcliffe-north')).toBe(true);
+      expect(catalog.entityIds.has('radcliffe-south')).toBe(true);
       expect(catalog.entityIds.has('search-only-id')).toBe(false);
 
       expect(catalog.entityNames.has('Sol')).toBe(true);
@@ -371,7 +392,26 @@ describe('Structural Guard Suite (scripts/audit-guards.ts)', () => {
       expect(catalog.entityNames.has('Fomalhaut')).toBe(true);
       expect(catalog.entityNames.has('Alpha Centauri')).toBe(true);
       expect(catalog.entityNames.has('Tau Ceti')).toBe(true);
+      expect(catalog.entityNames.has('Radcliffe Wave')).toBe(true);
       expect(catalog.entityNames.has('Search Only Name')).toBe(false);
+    });
+
+    it('catches literal galaxy region names, slugs, and hull IDs loaded from data/seed/galaxy-regions.json', () => {
+      const realCatalog = loadEntityCatalog(process.cwd());
+      const code = `
+        export const getRegion = () => {
+          const id = 'radcliffe-north';
+          const name = 'Perseus Arm';
+          const slug = 'cygnus-rift';
+          return { id, name, slug };
+        };
+      `;
+      const diags = auditLiteralsContent('src/services/galaxyService.ts', code, realCatalog);
+      expect(diags.length).toBe(3);
+      expect(diags.every((d) => d.ruleId === 'G-literals')).toBe(true);
+      expect(diags.some((d) => d.message.includes('radcliffe-north'))).toBe(true);
+      expect(diags.some((d) => d.message.includes('Perseus Arm'))).toBe(true);
+      expect(diags.some((d) => d.message.includes('cygnus-rift'))).toBe(true);
     });
 
     it('throws loudly when data/seed/ is missing or empty', () => {

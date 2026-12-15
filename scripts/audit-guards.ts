@@ -196,6 +196,26 @@ export function loadEntityCatalog(projectRoot = process.cwd()): EntityCatalog {
     }
   }
 
+  const galaxyRegions = readSeedJson(seedDir, 'galaxy-regions.json');
+  if (galaxyRegions && typeof galaxyRegions === 'object' && !Array.isArray(galaxyRegions)) {
+    const regions = (galaxyRegions as { regions?: unknown }).regions;
+    if (Array.isArray(regions)) {
+      for (const region of regions) {
+        if (!region || typeof region !== 'object') continue;
+        const rec = region as Record<string, unknown>;
+        addEntityId(entityIds, rec.id);
+        addEntityId(entityIds, rec.slug);
+        addEntityName(entityNames, rec.name);
+        if (Array.isArray(rec.hulls)) {
+          for (const hull of rec.hulls) {
+            if (!hull || typeof hull !== 'object') continue;
+            addEntityId(entityIds, (hull as Record<string, unknown>).id);
+          }
+        }
+      }
+    }
+  }
+
   if (entityIds.size === 0 || entityNames.size === 0) {
     throw new Error(
       `G-literals entity catalog loaded from ${seedDir} is empty (entityIds=${entityIds.size}, entityNames=${entityNames.size}).`

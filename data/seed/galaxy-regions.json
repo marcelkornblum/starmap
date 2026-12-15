@@ -1,0 +1,606 @@
+{
+  "v": 1,
+  "frameMeta": {
+    "originId": "sol",
+    "galacticCenterKpc": [8.178, 0, 0],
+    "discOuterCutoffKpc": 16.5
+  },
+  "presets": {
+    "landing": {
+      "id": "landing",
+      "label": "Galactic Overview",
+      "targetKpc": [8.178, 0, 0],
+      "distanceKpc": 52,
+      "azimuthDeg": 22,
+      "elevationDeg": 38
+    },
+    "solarQuadrant": {
+      "id": "solarQuadrant",
+      "label": "Solar Quadrant",
+      "targetKpc": [0.4, 0.2, 0],
+      "distanceKpc": 10.5,
+      "azimuthDeg": 24,
+      "elevationDeg": 34
+    }
+  },
+  "parametricModel": {
+    "discScaleLengthKpc": 3.2,
+    "discScaleHeightKpc": 0.28,
+    "bar": {
+      "centerKpc": [8.178, 0, 0],
+      "angleDeg": -27,
+      "semiAxesKpc": [4.1, 1.35, 0.55],
+      "peakWeight": 1.35,
+      "coreRadiusKpc": 1.25
+    },
+    "arms": [
+      {
+        "id": "scutum-centaurus",
+        "name": "Scutum-Centaurus Arm",
+        "pitchDeg": 12.6,
+        "refRadiusKpc": 4.9,
+        "refAngleDeg": 180,
+        "halfWidthKpc": 0.62,
+        "peakWeight": 1.0,
+        "startRadiusKpc": 2.9,
+        "endRadiusKpc": 15.5,
+        "angleSpanDeg": 420
+      },
+      {
+        "id": "perseus-arm",
+        "name": "Perseus Arm",
+        "pitchDeg": 12.2,
+        "refRadiusKpc": 10.2,
+        "refAngleDeg": 180,
+        "halfWidthKpc": 0.68,
+        "peakWeight": 0.96,
+        "startRadiusKpc": 3.1,
+        "endRadiusKpc": 16.0,
+        "angleSpanDeg": 410
+      },
+      {
+        "id": "sagittarius-carina",
+        "name": "Sagittarius-Carina Arm",
+        "pitchDeg": 12.4,
+        "refRadiusKpc": 6.65,
+        "refAngleDeg": 180,
+        "halfWidthKpc": 0.56,
+        "peakWeight": 0.84,
+        "startRadiusKpc": 3.2,
+        "endRadiusKpc": 14.5,
+        "angleSpanDeg": 390
+      },
+      {
+        "id": "norma-outer",
+        "name": "Norma-Outer Arm",
+        "pitchDeg": 12.0,
+        "refRadiusKpc": 13.0,
+        "refAngleDeg": 180,
+        "halfWidthKpc": 0.64,
+        "peakWeight": 0.72,
+        "startRadiusKpc": 3.4,
+        "endRadiusKpc": 16.5,
+        "angleSpanDeg": 390
+      },
+      {
+        "id": "local-arm",
+        "name": "Local (Orion-Cygnus) Arm",
+        "pitchDeg": 11.4,
+        "refRadiusKpc": 8.28,
+        "refAngleDeg": 180,
+        "halfWidthKpc": 0.44,
+        "peakWeight": 0.78,
+        "startRadiusKpc": 6.4,
+        "endRadiusKpc": 10.8,
+        "angleSpanDeg": 86
+      }
+    ]
+  },
+  "regions": [
+    {
+      "id": "sol",
+      "slug": "sol",
+      "name": "Sol System",
+      "kind": "origin",
+      "positionKpc": [0, 0, 0],
+      "confidence": "confirmed",
+      "regime": "empirical",
+      "provenance": "IAU / Gaia DR3 heliocentric Galactic frame",
+      "summary": "Heliocentric origin on the inner edge of the Local Arm inside the Local Bubble cavity.",
+      "diveTargetRoute": "/neighbourhood?center=sol"
+    },
+    {
+      "id": "sagittarius-a-star",
+      "slug": "sagittarius-a-star",
+      "name": "Sagittarius A* (Galactic Centre)",
+      "kind": "landmark",
+      "positionKpc": [8.178, 0, 0],
+      "confidence": "confirmed",
+      "regime": "empirical",
+      "provenance": "GRAVITY Collaboration (2019); EHT Collaboration (2022)",
+      "summary": "Supermassive black hole and dynamical centre of the Milky Way at 8.178 kpc along Galactic longitude 0 deg, anchored inside the Central Molecular Zone."
+    },
+    {
+      "id": "galactic-bar",
+      "slug": "galactic-bar",
+      "name": "Galactic Bar",
+      "kind": "bar",
+      "positionKpc": [8.178, 0, 0],
+      "hulls": [
+        {
+          "id": "galactic-bar-hull",
+          "positionKpc": [8.178, 0, 0],
+          "semiAxesKpc": [4.1, 1.35, 0.55],
+          "yawDeg": -27,
+          "renderHull": false
+        }
+      ],
+      "confidence": "confirmed",
+      "regime": "parametric",
+      "provenance": "Wegg et al. (2015); Gaia DR3 & Spitzer/VVV bar kinematics",
+      "summary": "Triaxial boxy-peanut stellar bar inclined at -27 deg to the Sun–Galactic Centre line, spanning roughly 4.1 kpc in half-length."
+    },
+    {
+      "id": "scutum-centaurus",
+      "slug": "scutum-centaurus",
+      "name": "Scutum-Centaurus Arm",
+      "kind": "arm",
+      "positionKpc": [3.278, 0, 0],
+      "confidence": "confirmed",
+      "regime": "radio-kinematic",
+      "provenance": "Reid et al. (2019) BeSSeL VLBI maser parallaxes",
+      "summary": "Major inner logarithmic spiral arm emerging from the near end of the Galactic Bar and sweeping through the inner disc."
+    },
+    {
+      "id": "perseus-arm",
+      "slug": "perseus-arm",
+      "name": "Perseus Arm",
+      "kind": "arm",
+      "positionKpc": [-2.022, 0, 0],
+      "confidence": "confirmed",
+      "regime": "radio-kinematic",
+      "provenance": "Reid et al. (2019) VLBI maser parallaxes; Gaia DR3 OB tracers",
+      "summary": "Prominent outer logarithmic spiral arm hosting massive star-forming complexes such as W3, W4, and W5."
+    },
+    {
+      "id": "sagittarius-carina",
+      "slug": "sagittarius-carina",
+      "name": "Sagittarius-Carina Arm",
+      "kind": "arm",
+      "positionKpc": [1.528, 0, 0],
+      "confidence": "confirmed",
+      "regime": "radio-kinematic",
+      "provenance": "Reid et al. (2019); Gaia DR3 H II and OB catalogues",
+      "summary": "Inner spiral arm situated inward of the Solar Circle, passing near the Carina and Lagoon nebular complexes."
+    },
+    {
+      "id": "norma-outer",
+      "slug": "norma-outer",
+      "name": "Norma-Outer Arm",
+      "kind": "arm",
+      "positionKpc": [-4.822, 0, 0],
+      "confidence": "projected",
+      "regime": "radio-kinematic",
+      "provenance": "Dame, Hartmann & Thaddeus CO survey; Reid et al. (2019) extrapolation",
+      "summary": "Outer-disc spiral arm traced across the far side and anti-centre using radio CO and H I kinematics."
+    },
+    {
+      "id": "local-arm",
+      "slug": "local-arm",
+      "name": "Local (Orion-Cygnus) Arm",
+      "kind": "arm",
+      "positionKpc": [-0.102, 0, 0],
+      "confidence": "confirmed",
+      "regime": "empirical",
+      "provenance": "Xu et al. (2016); Gaia DR3 young stellar overdensity",
+      "summary": "Substantial spiral segment enclosing the Solar Neighbourhood, stretching from Cygnus-X toward Vela and Orion."
+    },
+    {
+      "id": "local-bubble",
+      "slug": "local-bubble",
+      "name": "Local Bubble",
+      "kind": "bubble",
+      "positionKpc": [0.02, 0.01, 0.02],
+      "hulls": [
+        {
+          "id": "local-bubble-hull",
+          "positionKpc": [0.02, 0.01, 0.02],
+          "semiAxesKpc": [0.165, 0.165, 0.165],
+          "yawDeg": 0,
+          "renderHull": true,
+          "voidStrength": 0.94
+        }
+      ],
+      "confidence": "confirmed",
+      "regime": "empirical",
+      "provenance": "Zucker et al. (2022) 3D Gaia/Pan-STARRS dust tomography",
+      "summary": "Evacuated supernova-carved superbubble (~330 pc across) surrounding Sol, whose dense rim hosts nearby star-forming nurseries."
+    },
+    {
+      "id": "loop-i",
+      "slug": "loop-i",
+      "name": "Loop I Superbubble",
+      "kind": "bubble",
+      "positionKpc": [0.18, 0.06, 0.11],
+      "hulls": [
+        {
+          "id": "loop-i-hull",
+          "positionKpc": [0.18, 0.06, 0.11],
+          "semiAxesKpc": [0.24, 0.22, 0.26],
+          "yawDeg": 0,
+          "renderHull": true,
+          "voidStrength": 0.85
+        }
+      ],
+      "confidence": "confirmed",
+      "regime": "empirical",
+      "provenance": "eROSITA & Gaia DR3 Sco-Cen X-ray cavity mapping",
+      "summary": "Hot ionised cavity powered by the Scorpius-Centaurus OB association, abutting the Local Bubble wall."
+    },
+    {
+      "id": "orion-eridanus",
+      "slug": "orion-eridanus",
+      "name": "Orion-Eridanus Superbubble",
+      "kind": "bubble",
+      "positionKpc": [-0.3, -0.17, -0.14],
+      "hulls": [
+        {
+          "id": "orion-eridanus-hull",
+          "positionKpc": [-0.3, -0.17, -0.14],
+          "semiAxesKpc": [0.25, 0.21, 0.23],
+          "yawDeg": 0,
+          "renderHull": true,
+          "voidStrength": 0.86
+        }
+      ],
+      "confidence": "confirmed",
+      "regime": "empirical",
+      "provenance": "Ochsendorf et al. (2015); Edenhofer et al. (2024)",
+      "summary": "Expanding ionised shell beneath the Galactic plane powered by OB associations near Orion."
+    },
+    {
+      "id": "gum-superbubble",
+      "slug": "gum-superbubble",
+      "name": "Gum Superbubble",
+      "kind": "bubble",
+      "positionKpc": [-0.09, -0.42, -0.03],
+      "hulls": [
+        {
+          "id": "gum-superbubble-hull",
+          "positionKpc": [-0.09, -0.42, -0.03],
+          "semiAxesKpc": [0.24, 0.24, 0.22],
+          "yawDeg": 0,
+          "renderHull": true,
+          "voidStrength": 0.84
+        }
+      ],
+      "confidence": "confirmed",
+      "regime": "empirical",
+      "provenance": "SHASSA H-alpha & Edenhofer et al. (2024) dust extinction",
+      "summary": "Large evacuated H II shell in Puppis and Vela surrounding the Vela supernova remnant and Gamma Velorum."
+    },
+    {
+      "id": "cygnus-x-cavity",
+      "slug": "cygnus-x-cavity",
+      "name": "Cygnus X Superbubble",
+      "kind": "bubble",
+      "positionKpc": [0.35, 1.48, 0.04],
+      "hulls": [
+        {
+          "id": "cygnus-x-cavity-hull",
+          "positionKpc": [0.35, 1.48, 0.04],
+          "semiAxesKpc": [0.58, 0.62, 0.42],
+          "yawDeg": 0,
+          "renderHull": true,
+          "voidStrength": 0.88
+        }
+      ],
+      "confidence": "confirmed",
+      "regime": "empirical",
+      "provenance": "Fermi-LAT cocoon & Rygl et al. (2012) maser astrometry",
+      "summary": "Massive superbubble cavity blown by the Cygnus OB2 super-star cluster inside the Local Arm."
+    },
+    {
+      "id": "carina-cavity",
+      "slug": "carina-cavity",
+      "name": "Carina OB Supershell",
+      "kind": "bubble",
+      "positionKpc": [0.95, -2.25, -0.05],
+      "hulls": [
+        {
+          "id": "carina-cavity-hull",
+          "positionKpc": [0.95, -2.25, -0.05],
+          "semiAxesKpc": [0.64, 0.66, 0.44],
+          "yawDeg": 0,
+          "renderHull": true,
+          "voidStrength": 0.88
+        }
+      ],
+      "confidence": "confirmed",
+      "regime": "empirical",
+      "provenance": "Gaia DR3 Carina OB1 kinematics & Chandra X-ray surveys",
+      "summary": "Wind- and supernova-excavated cavity around Eta Carinae along the Sagittarius-Carina spiral ridge."
+    },
+    {
+      "id": "perseus-w4-chimney",
+      "slug": "perseus-w4-chimney",
+      "name": "Perseus-W4 Chimney",
+      "kind": "bubble",
+      "positionKpc": [-1.35, 1.55, 0.09],
+      "hulls": [
+        {
+          "id": "perseus-w4-chimney-hull",
+          "positionKpc": [-1.35, 1.55, 0.09],
+          "semiAxesKpc": [0.52, 0.48, 0.46],
+          "yawDeg": 0,
+          "renderHull": true,
+          "voidStrength": 0.86
+        }
+      ],
+      "confidence": "candidate",
+      "regime": "radio-kinematic",
+      "provenance": "CGPS H I chimney mapping; Xu et al. (2006) VLBA parallax",
+      "summary": "Galactic chimney and superbubble evacuated by the IC 1805 OB cluster within the Perseus Arm."
+    },
+    {
+      "id": "sagittarius-aquila-void",
+      "slug": "sagittarius-aquila-void",
+      "name": "Sagittarius-Aquila Interarm Void",
+      "kind": "bubble",
+      "positionKpc": [3.55, 2.05, 0],
+      "hulls": [
+        {
+          "id": "sagittarius-aquila-void-hull",
+          "positionKpc": [3.55, 2.05, 0],
+          "semiAxesKpc": [0.92, 0.82, 0.48],
+          "yawDeg": 0,
+          "renderHull": true,
+          "voidStrength": 0.9
+        }
+      ],
+      "confidence": "projected",
+      "regime": "parametric",
+      "provenance": "Vergely et al. (2022) & Galactic CO interarm trough model",
+      "summary": "Low-density interarm trough separating the Sagittarius-Carina ridge from the Scutum-Centaurus Arm."
+    },
+    {
+      "id": "scutum-supershell",
+      "slug": "scutum-supershell",
+      "name": "Scutum Supershell",
+      "kind": "bubble",
+      "positionKpc": [5.15, -2.35, 0.03],
+      "hulls": [
+        {
+          "id": "scutum-supershell-hull",
+          "positionKpc": [5.15, -2.35, 0.03],
+          "semiAxesKpc": [0.88, 0.84, 0.46],
+          "yawDeg": 0,
+          "renderHull": true,
+          "voidStrength": 0.88
+        }
+      ],
+      "confidence": "candidate",
+      "regime": "radio-kinematic",
+      "provenance": "VGPS / SGPS 21-cm H I supershell catalogue",
+      "summary": "Kiloparsec-scale evacuated neutral hydrogen shell bordering the inner Scutum-Centaurus spiral segment."
+    },
+    {
+      "id": "norma-far-void",
+      "slug": "norma-far-void",
+      "name": "Norma Far Interarm Void",
+      "kind": "bubble",
+      "positionKpc": [11.6, 3.85, -0.04],
+      "hulls": [
+        {
+          "id": "norma-far-void-hull",
+          "positionKpc": [11.6, 3.85, -0.04],
+          "semiAxesKpc": [1.05, 0.95, 0.5],
+          "yawDeg": 0,
+          "renderHull": true,
+          "voidStrength": 0.84
+        }
+      ],
+      "confidence": "projected",
+      "regime": "parametric",
+      "provenance": "Far-disc H I / CO kinematic void extrapolation",
+      "summary": "Projected far-side interarm density trough beyond the Galactic Bar in the outer Norma sector."
+    },
+    {
+      "id": "radcliffe-wave",
+      "slug": "radcliffe-wave",
+      "name": "Radcliffe Wave",
+      "kind": "cloud",
+      "positionKpc": [-0.28, 0.42, 0.1],
+      "hulls": [
+        {
+          "id": "radcliffe-north",
+          "positionKpc": [-0.22, 0.95, 0.14],
+          "semiAxesKpc": [0.24, 0.78, 0.18],
+          "yawDeg": 72,
+          "renderHull": true,
+          "density": 0.95
+        },
+        {
+          "id": "radcliffe-south",
+          "positionKpc": [-0.36, -0.22, -0.14],
+          "semiAxesKpc": [0.22, 0.65, 0.17],
+          "yawDeg": 32,
+          "renderHull": true,
+          "density": 0.98
+        }
+      ],
+      "confidence": "confirmed",
+      "regime": "empirical",
+      "provenance": "Alves et al. (2020); Konietzka et al. (2024) Gaia DR3 kinematics",
+      "summary": "2.7 kpc undulating dense gas filament linking Orion, Taurus, Perseus, and Cygnus along the Local Arm."
+    },
+    {
+      "id": "cygnus-rift",
+      "slug": "cygnus-rift",
+      "name": "Cygnus-X Molecular Complex",
+      "kind": "cloud",
+      "positionKpc": [0.42, 1.52, 0.03],
+      "hulls": [
+        {
+          "id": "cygnus-rift-hull",
+          "positionKpc": [0.42, 1.52, 0.03],
+          "semiAxesKpc": [0.42, 0.92, 0.22],
+          "yawDeg": 76,
+          "renderHull": true,
+          "density": 1.0
+        }
+      ],
+      "confidence": "confirmed",
+      "regime": "empirical",
+      "provenance": "Rygl et al. (2012) maser parallaxes; Herschel HOBYS survey",
+      "summary": "Massive Local Arm molecular ridge and starburst complex near Galactic longitude 80 deg."
+    },
+    {
+      "id": "vela-carina-cloud",
+      "slug": "vela-carina-cloud",
+      "name": "Carina-Vela Giant Molecular Complex",
+      "kind": "cloud",
+      "positionKpc": [0.78, -2.15, -0.04],
+      "hulls": [
+        {
+          "id": "vela-carina-cloud-hull",
+          "positionKpc": [0.78, -2.15, -0.04],
+          "semiAxesKpc": [0.48, 0.98, 0.24],
+          "yawDeg": -68,
+          "renderHull": true,
+          "density": 0.96
+        }
+      ],
+      "confidence": "confirmed",
+      "regime": "empirical",
+      "provenance": "Miville-Deschênes et al. (2017) CO catalogue; Gaia DR3",
+      "summary": "Luminous giant molecular cloud complex hosting massive star formation along the Sagittarius-Carina spiral spine."
+    },
+    {
+      "id": "aquila-rift",
+      "slug": "aquila-rift",
+      "name": "Aquila-Serpens Rift",
+      "kind": "cloud",
+      "positionKpc": [0.55, 0.24, 0.05],
+      "hulls": [
+        {
+          "id": "aquila-rift-hull",
+          "positionKpc": [0.55, 0.24, 0.05],
+          "semiAxesKpc": [0.32, 0.44, 0.16],
+          "yawDeg": 24,
+          "renderHull": true,
+          "density": 0.85
+        }
+      ],
+      "confidence": "confirmed",
+      "regime": "empirical",
+      "provenance": "Ortiz-León et al. (2017); Edenhofer et al. (2024) 3D dust",
+      "summary": "Dense dark dust and molecular filament spanning Aquila, Serpens, and Ophiuchus in the inner Solar Quadrant."
+    },
+    {
+      "id": "w43-starburst",
+      "slug": "w43-starburst",
+      "name": "W43 Scutum-Bar Tip Cloud",
+      "kind": "cloud",
+      "positionKpc": [4.45, 2.55, 0],
+      "hulls": [
+        {
+          "id": "w43-starburst-hull",
+          "positionKpc": [4.45, 2.55, 0],
+          "semiAxesKpc": [0.68, 0.76, 0.26],
+          "yawDeg": -35,
+          "renderHull": true,
+          "density": 1.05
+        }
+      ],
+      "confidence": "candidate",
+      "regime": "radio-kinematic",
+      "provenance": "Zhang et al. (2014) BeSSeL maser parallax; ALMA-IMF",
+      "summary": "Mini-starburst molecular complex where the near tip of the Galactic Bar meets the Scutum-Centaurus Arm."
+    },
+    {
+      "id": "w49-perseus",
+      "slug": "w49-perseus",
+      "name": "W49A Perseus Starburst Ridge",
+      "kind": "cloud",
+      "positionKpc": [3.55, 9.55, -0.02],
+      "hulls": [
+        {
+          "id": "w49-perseus-hull",
+          "positionKpc": [3.55, 9.55, -0.02],
+          "semiAxesKpc": [0.95, 0.62, 0.26],
+          "yawDeg": 18,
+          "renderHull": true,
+          "density": 0.92
+        }
+      ],
+      "confidence": "confirmed",
+      "regime": "radio-kinematic",
+      "provenance": "Zhang et al. (2013) VLBA H2O maser parallax",
+      "summary": "One of the most luminous young star-forming complexes in the Milky Way, anchored on the distant Perseus Arm."
+    },
+    {
+      "id": "perseus-arm-gas",
+      "slug": "perseus-arm-gas",
+      "name": "Perseus W3-W4-W5 Complex",
+      "kind": "cloud",
+      "positionKpc": [-1.52, 1.48, 0.06],
+      "hulls": [
+        {
+          "id": "perseus-arm-gas-hull",
+          "positionKpc": [-1.52, 1.48, 0.06],
+          "semiAxesKpc": [0.54, 0.84, 0.22],
+          "yawDeg": -46,
+          "renderHull": true,
+          "density": 0.92
+        }
+      ],
+      "confidence": "confirmed",
+      "regime": "empirical",
+      "provenance": "Xu et al. (2006) VLBA parallax; Gaia DR3 OB associations",
+      "summary": "Chain of giant molecular clouds and H II regions marking the Perseus Arm spine in Cassiopeia."
+    },
+    {
+      "id": "cmz-core",
+      "slug": "cmz-core",
+      "name": "Central Molecular Zone",
+      "kind": "cloud",
+      "positionKpc": [8.178, 0, 0],
+      "hulls": [
+        {
+          "id": "cmz-core-hull",
+          "positionKpc": [8.178, 0, 0],
+          "semiAxesKpc": [0.72, 0.56, 0.24],
+          "yawDeg": -27,
+          "renderHull": true,
+          "density": 1.15
+        }
+      ],
+      "confidence": "confirmed",
+      "regime": "radio-kinematic",
+      "provenance": "Henshaw et al. (2016) CMZ molecular kinematics; Spitzer/Herschel",
+      "summary": "Dense, turbulent ring and bar-fed reservoir of molecular gas encircling Sagittarius A* at the Galactic Centre."
+    },
+    {
+      "id": "far-norma-gmc",
+      "slug": "far-norma-gmc",
+      "name": "Far Scutum-Norma Molecular Belt",
+      "kind": "cloud",
+      "positionKpc": [11.9, -3.2, -0.03],
+      "hulls": [
+        {
+          "id": "far-norma-gmc-hull",
+          "positionKpc": [11.9, -3.2, -0.03],
+          "semiAxesKpc": [0.85, 1.15, 0.26],
+          "yawDeg": -42,
+          "renderHull": true,
+          "density": 0.9
+        }
+      ],
+      "confidence": "projected",
+      "regime": "radio-kinematic",
+      "provenance": "Dame, Hartmann & Thaddeus CO survey far-side kinematic distance",
+      "summary": "Far-side spiral molecular gas belt extrapolated beyond the Galactic Centre via radio CO/H I kinematics."
+    }
+  ]
+}

@@ -9,7 +9,7 @@ Track 02 consumes Track 01's already-aligned Heliocentric Galactic J2000 XYZ Lay
 ## 2. Scope
 
 - Shared TypeScript data contracts in `src/types/galaxyField.ts`, including 1:N `hulls?: readonly GalaxyRegionHull[]` per `GalaxyRegionRecord`.
-- Binary 3D field codec (`src/utils/galaxyFieldCodec.ts`) supporting 48-byte little-endian header encoding/decoding, strict validation, mandatory Z-interpolated `Z=0` midplane slice extraction (`extractMidplaneSlice()`), and zero-allocation trilinear CPU density sampling (`sampleGalaxyFieldTrilinear()`).
+- Binary 3D field codec (`src/utils/galaxyFieldCodec.ts`) supporting 56-byte little-endian header encoding/decoding, strict validation, mandatory Z-interpolated `Z=0` midplane slice extraction (`extractMidplaneSlice()`), and zero-allocation trilinear CPU density sampling (`sampleGalaxyFieldTrilinear()`).
 - Curated macro region seed catalogue in `data/seed/galaxy-regions.json` (spiral arms, Galactic Bar / `Sgr A*`, dense gas/molecular clouds, superbubble cavities, Sol anchor with `diveTargetRoute: '/neighbourhood?center=sol'`, 1:N `hulls[]` on multi-segment filaments such as `radcliffe-wave` → `radcliffe-north` + `radcliffe-south`, pruned canonical `landing` and `solarQuadrant` camera presets, provenance, and `confirmed` / `candidate` / `projected` confidence tiers), deduplicated against Track 01's Galactic-aligned `data/seed/galactic-structures.json`.
 - Offline generator stage (`scripts/pipeline/galaxyField.ts`) integrated into `scripts/build-data.ts` / `scripts/pipeline/gaiaArtifactWriter.ts` and `scripts/build-fixture-data.ts`, consuming Track 01's Galactic-aligned outputs at `1 kpc = 1,000 pc` and emitting unattenuated `RGBA8` fields with volumetric `bubbleRim` explicitly dropped (`GV-001`).
 - Manifest registration (`SHARD_SUBDIRS` in `scripts/pipeline/dataManifestWriter.ts`), `data/seed/galaxy-regions.json` registration in `loadEntityCatalog` inside `scripts/audit-guards.ts` (`G-literals`), `scripts/guards/budgets.json` `data.maxTotalBytes` bump from the `~50.96 MiB` baseline raw total to `60 MiB` (`62,914,560` B), and enforcement of a `<= 1.2 MiB` gzipped `/galaxy` shard transfer cap.
@@ -25,7 +25,7 @@ Track 02 consumes Track 01's already-aligned Heliocentric Galactic J2000 XYZ Lay
 ## 4. Functional Requirements
 
 ### 4.1 Binary 3D Field Format (`GalaxyFieldBinaryHeader` + Unattenuated `RGBA8` Payload)
-- **Header (`48` bytes, little-endian)**:
+- **Header (`56` bytes, little-endian)**:
   - `magic` (`Uint32`): `0x47414C58` (`'GALX'`)
   - `version` (`Uint16`): `1`
   - `channels` (`Uint16`): `4`
@@ -41,8 +41,8 @@ Track 02 consumes Track 01's already-aligned Heliocentric Galactic J2000 XYZ Lay
   - `A`: `bubbleVoid` (evacuated superbubble cavity fraction)
   - Volumetric `bubbleRim` is explicitly omitted per `GV-001` (cavities rely on hatched hulls and outer `Z=0` contours).
 - **Production Shards (`npm run data:build`)**:
-  - `public/data/galaxy/disc-density.bin`: `256 × 256 × 24 × 4` + 48 B (`6,291,504` B, `~6.29 MB` raw), `x: [-10, 26.5]`, `y: [-19, 19]`, `z: [-1.5, 1.5]` kpc — symmetrically enclosing `Sgr A*` at `8.18 + 16.5 = 24.68 kpc` and the outer contour fade at `25.78 kpc`.
-  - `public/data/galaxy/local-cavity-density.bin`: `128 × 128 × 32 × 4` + 48 B (`2,097,200` B, `~2.10 MB` raw), `x: [-2.0, 2.0]`, `y: [-2.0, 2.0]`, `z: [-0.8, 0.8]` kpc (`~31.25 pc` XY / `50 pc` Z voxels preserving resolution for Track 05 local empirical tomography).
+  - `public/data/galaxy/disc-density.bin`: `256 × 256 × 24 × 4` + 56 B (`6,291,512` B, `~6.29 MB` raw), `x: [-10, 26.5]`, `y: [-19, 19]`, `z: [-1.5, 1.5]` kpc — symmetrically enclosing `Sgr A*` at `8.18 + 16.5 = 24.68 kpc` and the outer contour fade at `25.78 kpc`.
+  - `public/data/galaxy/local-cavity-density.bin`: `128 × 128 × 32 × 4` + 56 B (`2,097,208` B, `~2.10 MB` raw), `x: [-2.0, 2.0]`, `y: [-2.0, 2.0]`, `z: [-0.8, 0.8]` kpc (`~31.25 pc` XY / `50 pc` Z voxels preserving resolution for Track 05 local empirical tomography).
 - **Fixture Shards (`npm run data:fixture`)**:
   - Same header and schema at compact resolution (`32 × 32 × 8` and `16 × 16 × 8`, `< 45 KB` combined) emitted deterministically without external network fetches.
 - **Midplane Contours (`extractMidplaneSlice()`)**:
