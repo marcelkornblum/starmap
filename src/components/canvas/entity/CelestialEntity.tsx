@@ -140,8 +140,10 @@ const CelestialEntityComponent: React.FC<CelestialEntityProps> = ({
 
   useEffect(() => {
     if (frameCtx?.frameRef?.current) {
-      const { summaries, isHydrated } = useActiveStarsStore.getState();
-      if (!isHydrated || summaries.length > getApertureActiveCutoffForViewportWidth()) return;
+      if (frameCtx.frame.id === 'galactic') {
+        const { summaries, isHydrated } = useActiveStarsStore.getState();
+        if (!isHydrated || summaries.length > getApertureActiveCutoffForViewportWidth()) return;
+      }
       const { focusPoint, apertureRadius } = frameCtx.frameRef.current;
       if (resolvedPos.distanceTo(focusPoint) <= apertureRadius && !storeApi.getState().apertureIds.has(id)) {
         storeApi.getState().setEntityInAperture(id, true);

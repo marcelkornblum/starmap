@@ -524,7 +524,7 @@
     --chrome-clamp-glow-color-strong:    oklch(from var(--state-focus) l c h / 0.56);
     --chrome-clamp-glow-color-mid:       oklch(from var(--state-focus) l c h / 0.18);
 
-    --chrome-node-label-bg:              oklch(0% 0 0 / 0);
+    --chrome-node-label-bg:              var(--surface-canvas-bg);
     --chrome-node-label-color:           var(--status-neutral);
     --chrome-node-label-border-color:    oklch(0% 0 0 / 0);
     --chrome-node-label-selected-color:  var(--content-prominent);
@@ -1077,7 +1077,7 @@
     --chrome-clamp-glow-color-strong:    oklch(from var(--state-focus) l c h / 0.42);
     --chrome-clamp-glow-color-mid:       oklch(from var(--state-focus) l c h / 0.14);
 
-    --chrome-node-label-bg:              oklch(0% 0 0 / 0);
+    --chrome-node-label-bg:              var(--surface-canvas-bg);
     --chrome-node-label-color:           var(--status-neutral);
     --chrome-node-label-border-color:    oklch(0% 0 0 / 0);
     --chrome-node-label-selected-color:  var(--content-prominent);

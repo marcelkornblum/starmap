@@ -54,11 +54,12 @@ export const ApertureEvaluator: React.FC = () => {
     scratch.clear();
 
     const activeCutoff = getApertureActiveCutoffForViewportWidth(r3fState?.size?.width);
+    const isNeighbourhoodFrame = frameCtx.frame.id === 'galactic';
     const starsState = useActiveStarsStore.getState();
-    const isHydrated = starsState.isHydrated;
-    const streamedInApertureCount = starsState.summaries.length;
+    const allowApertureEvaluation = !isNeighbourhoodFrame
+      || (starsState.isHydrated && starsState.summaries.length <= activeCutoff);
 
-    if (isHydrated && streamedInApertureCount <= activeCutoff) {
+    if (allowApertureEvaluation) {
       const entities = state.entities;
       for (const id in entities) {
         if (!Object.prototype.hasOwnProperty.call(entities, id)) continue;
