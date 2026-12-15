@@ -72,8 +72,7 @@ export const DetailsPlanetTelemetrySection = ({
                   <Cluster as="span" gap="tight" align="center">
                     <Quantity value={planetTelemetry.semiMajorAxisAu} />
                     <ConfidencePip
-                      confidence="theoretical"
-                      data-level="theoretical"
+                      confidence="projected"
                     />
                   </Cluster>
                 ) : (

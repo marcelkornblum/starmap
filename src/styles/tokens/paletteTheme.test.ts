@@ -371,7 +371,7 @@ describe('Theme & Palette Management (paletteTheme)', () => {
         '--status-critical',
         '--confidence-confirmed',
         '--confidence-candidate',
-        '--confidence-theoretical',
+        '--confidence-projected',
       ];
 
       for (const block of [darkBlock, lightBlock, amoledBlock]) {
@@ -381,6 +381,17 @@ describe('Theme & Palette Management (paletteTheme)', () => {
             expect(val, `${token} must not use oklch(from ...)`).not.toContain('oklch(from');
           }
         }
+      }
+    });
+
+    it('defines --confidence-projected, -bg, and -glow in dark and light themes without legacy theoretical tokens', () => {
+      for (const block of [darkBlock, lightBlock]) {
+        expect(readProp(block, '--confidence-projected')).not.toBeNull();
+        expect(readProp(block, '--confidence-projected-bg')).not.toBeNull();
+        expect(readProp(block, '--confidence-projected-glow')).not.toBeNull();
+        expect(readProp(block, '--confidence-theoretical')).toBeNull();
+        expect(readProp(block, '--confidence-theoretical-bg')).toBeNull();
+        expect(readProp(block, '--confidence-theoretical-glow')).toBeNull();
       }
     });
   });

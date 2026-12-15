@@ -50,9 +50,7 @@ export const DetailsDiskTelemetrySection = ({
               valueTestId="details-disk-telemetry-confidence"
               confidence={diskTelemetry.confidence as ConfidenceLevel}
               value={
-                <Badge confidence={diskTelemetry.confidence as BadgeConfidence}>
-                  {diskTelemetry.confidence}
-                </Badge>
+                <Badge confidence={diskTelemetry.confidence as BadgeConfidence} />
               }
             />
           ) : null}

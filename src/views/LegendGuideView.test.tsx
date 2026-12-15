@@ -78,12 +78,13 @@ describe('<LegendGuideView />', () => {
     expect(confidenceItems.map((el) => el.getAttribute('data-confidence'))).toEqual([
       'confirmed',
       'candidate',
-      'theoretical',
+      'projected',
     ]);
 
     const swatchItems = within(chromaticitySection).getAllByTestId('legend-swatch-item');
     expect(swatchItems).toHaveLength(LEGEND_CHROMATIC_ENTRIES.length);
     expect(chromaticitySection.textContent).toContain('Confirmed Observation');
+    expect(swatchItems.some((el) => el.getAttribute('data-swatch-kind') === 'projected')).toBe(true);
   });
 
   it('covers 100% of CELESTIAL_SYMBOL_META keys across symbol groups and habitable-zone rail documentation', () => {

@@ -115,7 +115,7 @@ export type ExtractedColorTokens = Pick<
   | 'statusCritical'
   | 'confidenceConfirmed'
   | 'confidenceCandidate'
-  | 'confidenceTheoretical'
+  | 'confidenceProjected'
 >;
 
 /**
@@ -168,7 +168,7 @@ export function extractThreeColorTokens(
 
   const confConfirmed = readCssColor(computed, '--confidence-confirmed', fallback.confidenceConfirmed, 1.0);
   const confCandidate = readCssColor(computed, '--confidence-candidate', fallback.confidenceCandidate, 1.0);
-  const confTheoretical = readCssColor(computed, '--confidence-theoretical', fallback.confidenceTheoretical, 1.0);
+  const confProjected = readCssColor(computed, '--confidence-projected', fallback.confidenceProjected, 1.0);
 
   return {
     canvasBg: canvasParsed.colorHex,
@@ -243,6 +243,6 @@ export function extractThreeColorTokens(
     statusCritical: statCritical.colorHex,
     confidenceConfirmed: confConfirmed.colorHex,
     confidenceCandidate: confCandidate.colorHex,
-    confidenceTheoretical: confTheoretical.colorHex,
+    confidenceProjected: confProjected.colorHex,
   };
 }

@@ -167,7 +167,7 @@ export type LegendSwatchKind =
   | 'critical'
   | 'confirmed'
   | 'candidate'
-  | 'theoretical';
+  | 'projected';
 
 export interface LegendChromaticEntry {
   readonly id: string;
@@ -243,9 +243,9 @@ export const LEGEND_CHROMATIC_ENTRIES: readonly LegendChromaticEntry[] = [
       'Unconfirmed candidate detections awaiting follow-up validation.',
   },
   {
-    id: 'confidence-theoretical',
-    swatchKind: 'theoretical',
-    title: 'Theoretical / Projected',
+    id: 'confidence-projected',
+    swatchKind: 'projected',
+    title: 'Projected Observation',
     roleLabel: 'Model-inferred or projected datum',
     description:
       'Model-inferred or projected physical and orbital parameters.',
@@ -254,4 +254,4 @@ export const LEGEND_CHROMATIC_ENTRIES: readonly LegendChromaticEntry[] = [
 
 export const LEGEND_SPECTRAL_CLASSES = ['O', 'B', 'A', 'F', 'G', 'K', 'M', 'L/T/Y', 'D'] as const;
 
-export const LEGEND_CONFIDENCE_LEVELS = ['confirmed', 'candidate', 'theoretical'] as const;
+export const LEGEND_CONFIDENCE_LEVELS = ['confirmed', 'candidate', 'projected'] as const;

@@ -64,4 +64,23 @@ describe('<Badge />', () => {
     const badge = screen.getByTestId('test-badge');
     expect(badge.getAttribute('aria-label')).toBe('Hazard Indicator');
   });
+
+  it('renders canonical confidence labels when children are omitted', () => {
+    render(
+      <>
+        <Badge confidence="confirmed" />
+        <Badge confidence="candidate" />
+        <Badge confidence="projected" />
+      </>
+    );
+
+    const confirmed = screen.getByText('Confirmed');
+    expect(confirmed).toHaveAttribute('data-confidence', 'confirmed');
+
+    const candidate = screen.getByText('Candidate');
+    expect(candidate).toHaveAttribute('data-confidence', 'candidate');
+
+    const projected = screen.getByText('Projected');
+    expect(projected).toHaveAttribute('data-confidence', 'projected');
+  });
 });

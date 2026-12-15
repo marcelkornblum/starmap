@@ -1,0 +1,25 @@
+@layer blocks {
+  .distanceCell {
+    --galaxy-row-distance-color: var(--content-default);
+
+    display: inline-flex;
+    align-items: center;
+    color: var(--galaxy-row-distance-color);
+  }
+
+  .spanMeta {
+    --galaxy-row-meta-color: var(--content-muted);
+    --galaxy-row-meta-size: var(--text-content-caption-size);
+
+    display: inline-flex;
+    align-items: center;
+    color: var(--galaxy-row-meta-color);
+    font-size: var(--galaxy-row-meta-size);
+  }
+}
+
+@layer exceptions {
+  .distanceCell[data-focused="true"] {
+    --galaxy-row-distance-color: var(--content-prominent);
+  }
+}

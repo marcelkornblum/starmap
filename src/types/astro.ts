@@ -117,7 +117,7 @@ export interface KinematicVector {
 }
 
 /** Canonical observational confidence tier matching `<ConfidencePip>`. */
-export type ObservationalConfidence = 'confirmed' | 'candidate' | 'theoretical' | 'unverified';
+export type ObservationalConfidence = 'confirmed' | 'candidate' | 'projected' | 'unverified';
 
 /** Top-level collapsed stellar system node designed for macro neighborhood maps. */
 export interface SystemSummaryNode {

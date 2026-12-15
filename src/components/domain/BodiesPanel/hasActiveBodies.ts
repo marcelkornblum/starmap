@@ -16,6 +16,10 @@ export function hasActiveBodiesSummary(
     return elements.systems.length > 0;
   }
 
+  if (elements.scope === 'galaxy') {
+    return elements.regions.length > 0;
+  }
+
   return (
     buildPrimaryItems(elements).length > 0 ||
     elements.minorBodiesAndSpacecraft.length > 0

@@ -64,6 +64,19 @@ describe('extractThreeTokens & readThreeTokensFromDom', () => {
     expect(snapshot.cameraFovBase).toBe(45);
 
     expect(snapshot.categoryStar).toBeDefined();
+    expect(snapshot.confidenceProjected).toBe('#6c71c4');
+  });
+
+  it('extracts confidenceProjected from --confidence-projected', () => {
+    const mockComputed = {
+      getPropertyValue: (prop: string) => {
+        if (prop === '--confidence-projected') return '#7c81d4';
+        return '';
+      },
+    } as unknown as CSSStyleDeclaration;
+
+    const snapshot = extractThreeTokens(mockComputed, 'dark');
+    expect(snapshot.confidenceProjected).toBe('#7c81d4');
   });
 
   it('dereferences nested var() tokens down to literal values', () => {

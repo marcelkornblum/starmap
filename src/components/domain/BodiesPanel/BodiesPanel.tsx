@@ -5,6 +5,7 @@ import {
 } from '../../canvas/entity/SpatialEntityContext';
 import type {
   BodiesPanelSummary,
+  GalaxyBodiesSummary,
   NeighbourhoodBodiesSummary,
   PlanetaryBodiesSummary,
   SystemBodiesSummary,
@@ -12,6 +13,7 @@ import type {
 } from '../../../services/details/detailsHierarchyTypes';
 import { Block, Button, CollapsibleSection, Heading, Stack } from '../../interface';
 import { useBoundedDeferredValue } from '../../../hooks/useBoundedDeferredValue';
+import { BodiesGalaxyRegionRow } from './BodiesGalaxyRegionRow';
 import { BodiesNeighbourhoodSystemRow } from './BodiesNeighbourhoodSystemRow';
 import { BodiesMinorBodyRow } from './BodiesMinorBodyRow';
 import { BodiesPrimaryRow } from './BodiesPrimaryRow';
@@ -29,45 +31,74 @@ export interface BodiesPanelProps {
   readonly onHoverEntity?: (entityId: string | null) => void;
 }
 
-interface BodiesNeighbourhoodViewProps {
-  readonly elements: NeighbourhoodBodiesSummary;
+interface BodiesApertureViewProps {
+  readonly elements: NeighbourhoodBodiesSummary | GalaxyBodiesSummary;
   readonly hoveredEntityId?: string | null;
   readonly onHoverEntity?: (entityId: string | null) => void;
 }
 
-const BodiesNeighbourhoodView = React.memo(function BodiesNeighbourhoodView({
+const BodiesApertureView = React.memo(function BodiesApertureView({
   elements,
   hoveredEntityId,
   onHoverEntity,
-}: BodiesNeighbourhoodViewProps) {
+}: BodiesApertureViewProps) {
   const storeHoveredId = useSpatialEntityStore((state) => state.hoveredId);
   const activeHoveredId = hoveredEntityId !== undefined ? hoveredEntityId : storeHoveredId;
-  const selectedEntityIds = elements.selectedEntityIds;
-  const selectedSet = useMemo(() => new Set(selectedEntityIds ?? []), [selectedEntityIds]);
-  const { centerId, apertureRadiusPc, focusedSystemId, focusedSystemName, systems } = elements;
+  const selectedSet = useMemo(
+    () => new Set(elements.selectedEntityIds ?? []),
+    [elements.selectedEntityIds],
+  );
+  const isGalaxy = elements.scope === 'galaxy';
+  const focusedName = isGalaxy
+    ? elements.focusedRegionId && elements.focusedRegionName
+      ? elements.focusedRegionName
+      : undefined
+    : elements.focusedSystemId && elements.focusedSystemName
+      ? elements.focusedSystemName
+      : undefined;
 
   return (
     <section
       aria-labelledby="bodies-panel-heading"
       data-testid="bodies-panel"
-      data-scope="neighbourhood"
-      data-center-id={centerId}
-      data-aperture-radius-pc={apertureRadiusPc}
+      data-scope={elements.scope}
+      data-center-id={isGalaxy ? undefined : elements.centerId}
+      data-aperture-radius-pc={isGalaxy ? undefined : elements.apertureRadiusPc}
+      data-aperture-radius-kpc={isGalaxy ? elements.apertureRadiusKpc : undefined}
       className={styles.root}
     >
       <Heading as="h2" id="bodies-panel-heading" visuallyHidden>
-        Galactic Systems
+        {isGalaxy ? 'Galactic Regions' : 'Galactic Systems'}
       </Heading>
-
-      {focusedSystemId && focusedSystemName ? (
+      {focusedName ? (
         <p data-testid="bodies-distance-caption" className={styles.distanceCaption}>
-          Distances from {focusedSystemName}
+          Distances from {focusedName}
         </p>
       ) : null}
-
-      <Stack as="ul" gap="fib-2" data-testid="bodies-neighbourhood-systems-list">
-        {systems.length > 0 ? (
-          systems.map((sys) => (
+      <Stack
+        as="ul"
+        gap="fib-2"
+        data-testid={isGalaxy ? 'bodies-galaxy-regions-list' : 'bodies-neighbourhood-systems-list'}
+      >
+        {isGalaxy ? (
+          elements.regions.length > 0 ? (
+            elements.regions.map((region) => (
+              <BodiesGalaxyRegionRow
+                key={region.id}
+                region={region}
+                isItemFocused={region.isFocused || elements.focusedRegionId === region.id}
+                isItemSelected={region.isSelected || selectedSet.has(region.id)}
+                isItemHovered={(activeHoveredId ?? elements.hoveredEntityId) === region.id}
+                onHoverEntity={onHoverEntity}
+              />
+            ))
+          ) : (
+            <Block as="li" padding="tight" data-testid="bodies-galaxy-regions-empty">
+              Pan or zoom out to inspect galactic regions
+            </Block>
+          )
+        ) : elements.systems.length > 0 ? (
+          elements.systems.map((sys) => (
             <BodiesNeighbourhoodSystemRow
               key={sys.id}
               sys={sys}
@@ -253,9 +284,9 @@ const BodiesPanelInner = React.memo(function BodiesPanelInner({
 }: BodiesPanelProps) {
   if (!elements) return null;
 
-  if (elements.scope === 'neighbourhood') {
+  if (elements.scope === 'neighbourhood' || elements.scope === 'galaxy') {
     return (
-      <BodiesNeighbourhoodView
+      <BodiesApertureView
         elements={elements}
         hoveredEntityId={hoveredEntityId}
         onHoverEntity={onHoverEntity}

@@ -1,10 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import type {
+  GalaxyBodiesSummary,
   NeighbourhoodBodiesSummary,
   PlanetaryBodiesSummary,
   SystemBodiesSummary,
 } from '../../../services/details/detailsHierarchyTypes';
 import { hasActiveBodiesSummary } from './hasActiveBodies';
+
+function makeGalaxySummary(
+  regions: GalaxyBodiesSummary['regions'] = [],
+): GalaxyBodiesSummary {
+  return {
+    scope: 'galaxy',
+    focusPointKpc: [0, 0, 0],
+    apertureRadiusKpc: 1.5,
+    regions,
+  };
+}
 
 function makeNeighbourhoodSummary(
   systems: NeighbourhoodBodiesSummary['systems'] = [],
@@ -69,6 +81,36 @@ describe('hasActiveBodiesSummary', () => {
   it('returns false when elements is null or undefined', () => {
     expect(hasActiveBodiesSummary(null)).toBe(false);
     expect(hasActiveBodiesSummary(undefined)).toBe(false);
+  });
+
+  describe('galaxy scope', () => {
+    it('returns false when regions list is empty', () => {
+      expect(hasActiveBodiesSummary(makeGalaxySummary([]))).toBe(false);
+    });
+
+    it('returns true when regions list has at least one region', () => {
+      expect(
+        hasActiveBodiesSummary(
+          makeGalaxySummary([
+            {
+              id: 'region-origin',
+              slug: 'region-origin',
+              name: 'Origin Marker',
+              kind: 'origin',
+              reticleType: 'star',
+              confidence: 'confirmed',
+              regime: 'empirical',
+              href: '/galaxy?focus=region-origin',
+              isFocused: true,
+              isSelected: false,
+              distanceFromFocus: { value: 0, unit: 'kpc' },
+              heliocentricDistance: { value: 0, unit: 'kpc' },
+              galactocentricRadius: { value: 8.178, unit: 'kpc' },
+            },
+          ]),
+        ),
+      ).toBe(true);
+    });
   });
 
   describe('neighbourhood scope', () => {

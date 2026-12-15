@@ -53,14 +53,14 @@ export const DEFAULT_STRUCTURE_DESCRIPTIONS: Record<number, string> = {
 export const CONFIDENCE_TO_CODE: Record<ObservationalConfidence, 1 | 2 | 3 | 4> = {
   confirmed: 1,
   candidate: 2,
-  theoretical: 3,
+  projected: 3,
   unverified: 4,
 };
 
 export const CODE_TO_CONFIDENCE: Record<number, ObservationalConfidence> = {
   1: 'confirmed',
   2: 'candidate',
-  3: 'theoretical',
+  3: 'projected',
   4: 'unverified',
 };
 

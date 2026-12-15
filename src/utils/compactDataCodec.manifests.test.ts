@@ -257,19 +257,19 @@ describe('compactDataCodec - Manifests, Structures, Solar Bodies & Sectors', () 
     expect(decodedBody.id).toBe('pha-00433');
     expect(decodedBody.orbit?.semiMajorAxis).toBe(1.458);
 
-    const theoreticalStruct: GalacticStructureRecord = {
+    const projectedStruct: GalacticStructureRecord = {
       ...struct,
       id: 'snr-g006-4-00-1',
       name: 'SNR G006.4-00.1',
       type: 'SupernovaRemnant',
-      confidence: 'theoretical',
+      confidence: 'projected',
       theoreticalFlags: 1,
     };
-    const compactTheoStruct = encodeGalacticStructure(theoreticalStruct, { omitId: true });
-    expect(compactTheoStruct.C).toBe(3);
-    expect(compactTheoStruct.f).toBe(1);
-    const decodedTheoStruct = decodeGalacticStructure(compactTheoStruct, 'snr-g006-4-00-1');
-    expect(decodedTheoStruct.confidence).toBe('theoretical');
+    const compactProjectedStruct = encodeGalacticStructure(projectedStruct, { omitId: true });
+    expect(compactProjectedStruct.C).toBe(3);
+    expect(compactProjectedStruct.f).toBe(1);
+    const decodedProjectedStruct = decodeGalacticStructure(compactProjectedStruct, 'snr-g006-4-00-1');
+    expect(decodedProjectedStruct.confidence).toBe('projected');
   });
 
   it('round-trips axialTiltDeg and planeInclinationDeg across solar bodies, exoplanets, summaries, and manifests', () => {

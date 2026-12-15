@@ -6,6 +6,13 @@ export type BadgeStatus = 'nominal' | 'caution' | 'critical' | 'info' | 'neutral
 export type BadgeConfidence = 'confirmed' | 'candidate' | 'projected' | 'unverified';
 export type BadgeCategory = 'star' | 'planet' | 'nebula' | 'constellation';
 
+const CONFIDENCE_LABELS: Record<BadgeConfidence, string> = {
+  confirmed: 'Confirmed',
+  candidate: 'Candidate',
+  projected: 'Projected',
+  unverified: 'Unverified',
+};
+
 export interface BadgeProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'className' | 'style'> {
   status?: BadgeStatus;
   confidence?: BadgeConfidence;
@@ -26,6 +33,8 @@ export const Badge = memo(function Badge({
   children,
   ...rest
 }: BadgeProps) {
+  const resolvedChildren = children ?? (confidence ? CONFIDENCE_LABELS[confidence] : undefined);
+
   if (href !== undefined) {
     return (
       <a
@@ -38,7 +47,7 @@ export const Badge = memo(function Badge({
         data-category={category}
         {...(rest as unknown as AnchorHTMLAttributes<HTMLAnchorElement>)}
       >
-        {children}
+        {resolvedChildren}
       </a>
     );
   }
@@ -51,7 +60,7 @@ export const Badge = memo(function Badge({
       data-category={category}
       {...rest}
     >
-      {children}
+      {resolvedChildren}
     </span>
   );
 });

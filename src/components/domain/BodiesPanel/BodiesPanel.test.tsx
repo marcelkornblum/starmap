@@ -8,6 +8,7 @@ import { SpatialEntityProvider } from '../../canvas/entity/SpatialEntityProvider
 import { SpatialEntityStoreContext } from '../../canvas/entity/SpatialEntityContext';
 import { createSpatialEntityStore } from '../../canvas/entity/SpatialEntityStore';
 import type {
+  GalaxyBodiesSummary,
   NeighbourhoodBodiesSummary,
   PlanetaryBodiesSummary,
   SystemBodiesSummary,
@@ -15,6 +16,48 @@ import type {
 
 const renderWithProvider = (ui: React.ReactElement) =>
   render(<SpatialEntityProvider>{ui}</SpatialEntityProvider>);
+
+const mockGalaxyFixture: GalaxyBodiesSummary = {
+  scope: 'galaxy',
+  focusPointKpc: [0, 0, 0],
+  apertureRadiusKpc: 1.5,
+  focusedRegionId: 'reg-origin',
+  focusedRegionName: 'Origin Marker',
+  selectedEntityIds: ['reg-cloud'],
+  regions: [
+    {
+      id: 'reg-origin',
+      slug: 'reg-origin',
+      name: 'Origin Marker',
+      kind: 'origin',
+      reticleType: 'star',
+      confidence: 'confirmed',
+      regime: 'empirical',
+      href: '/galaxy?focus=reg-origin',
+      isFocused: true,
+      isSelected: false,
+      distanceFromFocus: { value: 0, unit: 'kpc' },
+      heliocentricDistance: { value: 0, unit: 'kpc' },
+      galactocentricRadius: { value: 8.178, unit: 'kpc' },
+    },
+    {
+      id: 'reg-cloud',
+      slug: 'reg-cloud',
+      name: 'Filament Cloud',
+      kind: 'cloud',
+      reticleType: 'nebula',
+      confidence: 'candidate',
+      regime: 'radio-kinematic',
+      href: '/galaxy?focus=reg-cloud',
+      isFocused: false,
+      isSelected: true,
+      distanceFromFocus: { value: 0.42, unit: 'kpc' },
+      heliocentricDistance: { value: 0.42, unit: 'kpc' },
+      galactocentricRadius: { value: 8.3, unit: 'kpc' },
+      span: { value: 1.4, unit: 'kpc' },
+    },
+  ],
+};
 
 const mockNeighbourhoodFixture: NeighbourhoodBodiesSummary = {
   scope: 'neighbourhood',
@@ -497,5 +540,62 @@ describe('<BodiesPanel />', () => {
     const minorBodyLink = screen.getByTestId('bodies-minor-body-link');
     expect(minorBodyLink.tagName).toBe('A');
     expect(minorBodyLink).toHaveAttribute('data-stretch-link', 'true');
+  });
+
+  it('renders galaxy scope with distance caption, region rows, stretched links, and hover interactions', () => {
+    const onHoverEntity = vi.fn();
+    renderWithProvider(
+      <BodiesPanel
+        elements={mockGalaxyFixture}
+        onHoverEntity={onHoverEntity}
+      />,
+    );
+
+    const panel = screen.getByTestId('bodies-panel');
+    expect(panel).toHaveAttribute('data-scope', 'galaxy');
+    expect(panel).toHaveAttribute('data-aperture-radius-kpc', '1.5');
+    expect(screen.getByText('Distances from Origin Marker')).toBeInTheDocument();
+
+    const list = screen.getByTestId('bodies-galaxy-regions-list');
+    expect(list.tagName).toBe('UL');
+
+    const regionItems = screen.getAllByTestId('bodies-galaxy-region-item');
+    expect(regionItems).toHaveLength(2);
+    expect(regionItems[0]).toHaveAttribute('data-region-id', 'reg-origin');
+    expect(regionItems[0]).toHaveAttribute('data-focused', 'true');
+    expect(regionItems[1]).toHaveAttribute('data-region-id', 'reg-cloud');
+    expect(regionItems[1]).toHaveAttribute('data-selected', 'true');
+
+    const regionLinks = screen.getAllByTestId('bodies-galaxy-region-link');
+    expect(regionLinks).toHaveLength(2);
+    for (const link of regionLinks) {
+      expect(link.tagName).toBe('A');
+      expect(link).toHaveAttribute('data-stretch-link', 'true');
+      expect(link.querySelector('a')).toBeNull();
+    }
+
+    fireEvent.mouseEnter(regionItems[0]);
+    expect(onHoverEntity).toHaveBeenCalledWith('reg-origin');
+    fireEvent.mouseLeave(regionItems[0]);
+    expect(onHoverEntity).toHaveBeenCalledWith(null);
+    fireEvent.focus(regionItems[1]);
+    expect(onHoverEntity).toHaveBeenCalledWith('reg-cloud');
+    fireEvent.blur(regionItems[1]);
+    expect(onHoverEntity).toHaveBeenCalledWith(null);
+  });
+
+  it('renders empty state when galaxy scope has no overlapping regions', () => {
+    renderWithProvider(
+      <BodiesPanel
+        elements={{
+          scope: 'galaxy',
+          focusPointKpc: [20, 20, 0],
+          apertureRadiusKpc: 0.4,
+          regions: [],
+        }}
+      />,
+    );
+
+    expect(screen.getByTestId('bodies-galaxy-regions-empty')).toBeInTheDocument();
   });
 });

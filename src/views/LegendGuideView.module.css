@@ -173,7 +173,7 @@
     --legend-swatch-color: var(--confidence-candidate);
   }
 
-  .colorSwatch[data-swatch-kind="theoretical"] {
-    --legend-swatch-color: var(--confidence-theoretical);
+  .colorSwatch[data-swatch-kind="projected"] {
+    --legend-swatch-color: var(--confidence-projected);
   }
 }

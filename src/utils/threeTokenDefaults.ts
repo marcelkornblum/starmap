@@ -142,7 +142,7 @@ export function createDefaultTokenSnapshot(theme: ThreeTheme = 'dark'): ThreeTok
     statusCritical: redHex,
     confidenceConfirmed: '#859900',
     confidenceCandidate: '#b58900',
-    confidenceTheoretical: '#6c71c4',
+    confidenceProjected: '#6c71c4',
 
     theme,
   };

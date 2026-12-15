@@ -83,7 +83,7 @@ Communicates telemetry operational health, system alerts, and environmental haza
 Quantifies the empirical certainty of an astronomical detection or parameter calculation.
 
 Confidence data exists in distinct scientific pockets within the catalogue:
-- **Exoplanets:** Validation status (`confirmed`, `candidate`, `theoretical`).
+- **Exoplanets:** Validation status (`confirmed`, `candidate`, `projected`).
 - **Astrometry:** Astrometric quality (Gaia RUWE, parallax error margins).
 - **Small Bodies:** Orbital condition codes (JPL $U$-values).
 
@@ -100,7 +100,7 @@ Rather than applying heavy stroke styling across entire objects, observational c
 | :--- | :--- |
 | `--confidence-confirmed` | Independently verified detection; multi-instrument consensus. Paired with `--confidence-confirmed-bg` and `--confidence-confirmed-glow`. |
 | `--confidence-candidate` | Single-instrument detection; threshold crossing event pending validation. Paired with `--confidence-candidate-bg` and `--confidence-candidate-glow`. |
-| `--confidence-theoretical` | Mathematically modelled or dynamically inferred entity / parameter. Paired with `--confidence-theoretical-bg` and `--confidence-theoretical-glow`. |
+| `--confidence-projected` | Mathematically modelled or dynamically inferred entity / parameter. Paired with `--confidence-projected-bg` and `--confidence-projected-glow`. |
 
 ---
 
@@ -198,7 +198,7 @@ Valid exceptions are restricted to four categories:
 1. **Status & Condition Exceptions:**
    `data-status="nominal" | "caution" | "critical" | "info"`
 2. **Observational Confidence Exceptions:**
-   `data-confidence="confirmed" | "candidate" | "theoretical"`
+   `data-confidence="confirmed" | "candidate" | "projected"`
 3. **Category Exceptions:**
    `data-category="star" | "planet" | "orbit" | "habitability"`
 4. **Interactive & State Exceptions:**

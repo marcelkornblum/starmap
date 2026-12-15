@@ -17,7 +17,7 @@ interface TableRowData {
   periodDays: string;
   eccentricity: string;
   radialVelocity: string;
-  confidence: 'confirmed' | 'candidate' | 'theoretical' | 'unverified';
+  confidence: 'confirmed' | 'candidate' | 'projected' | 'unverified';
   confidenceLabel: string;
   status: 'nominal' | 'caution' | 'critical' | 'info';
   statusLabel: string;
@@ -200,7 +200,7 @@ export const TypographyStory: Story = {
 
               <Cluster gap="loose" align="center">
                 <Cluster gap="dense" align="center">
-                  <ConfidencePip confidence="theoretical" />
+                  <ConfidencePip confidence="projected" />
                   <Datum label="Semi-Major Axis (a)" value="0.0485" unit="AU" />
                 </Cluster>
                 <Cluster gap="dense" align="center">

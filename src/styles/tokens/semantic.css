@@ -634,9 +634,9 @@
     --confidence-candidate:        oklch(78.0% 0.160 80);
     --confidence-candidate-bg:     oklch(78.0% 0.160 80 / 0.15);
     --confidence-candidate-glow:   0 0 5px oklch(78.0% 0.160 80 / 0.70), 0 0 10px oklch(78.0% 0.160 80 / 0.35);
-    --confidence-theoretical:      oklch(72.0% 0.180 300);
-    --confidence-theoretical-bg:   oklch(72.0% 0.180 300 / 0.15);
-    --confidence-theoretical-glow: 0 0 5px oklch(72.0% 0.180 300 / 0.70), 0 0 10px oklch(72.0% 0.180 300 / 0.35);
+    --confidence-projected:        oklch(72.0% 0.180 300);
+    --confidence-projected-bg:     oklch(72.0% 0.180 300 / 0.15);
+    --confidence-projected-glow:   0 0 5px oklch(72.0% 0.180 300 / 0.70), 0 0 10px oklch(72.0% 0.180 300 / 0.35);
 
     /* Telemetry Condition / Status (Nominal is Bio-Jade; Neutral is Titanium Slate) */
     --status-nominal:              oklch(78.0% 0.135 164);
@@ -1188,9 +1188,9 @@
     --confidence-candidate:        oklch(54.0% 0.160 80);
     --confidence-candidate-bg:     oklch(54.0% 0.160 80 / 0.15);
     --confidence-candidate-glow:   0 0 4px oklch(54.0% 0.160 80 / 0.50), 0 0 8px oklch(54.0% 0.160 80 / 0.25);
-    --confidence-theoretical:      oklch(48.0% 0.140 300);
-    --confidence-theoretical-bg:   oklch(48.0% 0.140 300 / 0.15);
-    --confidence-theoretical-glow: 0 0 4px oklch(48.0% 0.140 300 / 0.50), 0 0 8px oklch(48.0% 0.140 300 / 0.25);
+    --confidence-projected:        oklch(48.0% 0.140 300);
+    --confidence-projected-bg:     oklch(48.0% 0.140 300 / 0.15);
+    --confidence-projected-glow:   0 0 4px oklch(48.0% 0.140 300 / 0.50), 0 0 8px oklch(48.0% 0.140 300 / 0.25);
 
     /* Telemetry Condition / Status (Nominal is Bio-Jade; Neutral is Titanium Slate) */
     --status-nominal:              oklch(48.0% 0.140 164);
