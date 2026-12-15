@@ -265,4 +265,123 @@ describe('GalaxyCameraController', () => {
 
     expect(setPoseSpy).not.toHaveBeenCalled();
   });
+
+  it('smoothly frames centerCoordinates via transitionToPose when focusEntityId/centerCoordinates change, preserving azimuth/elevation and zooming to comfortable distance from overview', () => {
+    const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    const { rerender } = render(
+      withTransitionProvider(
+        createElement(GalaxyCameraController, { initialPreset: LANDING_PRESET }),
+      ),
+    );
+
+    // At landing preset (distance = 52 kpc, azimuth = 22 deg, elevation = 38 deg)
+    const initialOffset = mockCamera.position.clone().sub(mockControls.target);
+    const initialDir = initialOffset.clone().normalize();
+    expect(initialOffset.length()).toBeCloseTo(52, 2);
+
+    rerender(
+      withTransitionProvider(
+        createElement(GalaxyCameraController, {
+          initialPreset: LANDING_PRESET,
+          centerCoordinates: [3.2, -1.1, 0.12],
+          focusEntityId: 'perseus-arm',
+        }),
+      ),
+    );
+
+    expect(useUIStore.getState().isCameraTransitioning).toBe(true);
+    act(() => {
+      advanceTransitionFrames([1000, 2500], nowSpy);
+    });
+
+    expect(useUIStore.getState().isCameraTransitioning).toBe(false);
+    expect(mockControls.target.x).toBeCloseTo(3.2, 3);
+    expect(mockControls.target.y).toBeCloseTo(-1.1, 3);
+    expect(mockControls.target.z).toBeCloseTo(0.12, 3);
+
+    const settledOffset = mockCamera.position.clone().sub(mockControls.target);
+    const settledDir = settledOffset.clone().normalize();
+    // Preserves viewing direction (azimuth/elevation) and zooms to comfortable viewing distance (10.5 kpc)
+    expect(settledDir.x).toBeCloseTo(initialDir.x, 3);
+    expect(settledDir.y).toBeCloseTo(initialDir.y, 3);
+    expect(settledDir.z).toBeCloseTo(initialDir.z, 3);
+    expect(settledOffset.length()).toBeCloseTo(10.5, 2);
+  });
+
+  it('frames deep-linked centerCoordinates on initial mount and preserves close zoom distance on subsequent region switches', () => {
+    const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(2000);
+    const { rerender } = render(
+      withTransitionProvider(
+        createElement(GalaxyCameraController, {
+          initialPreset: LANDING_PRESET,
+          centerCoordinates: [1.5, 2.5, 0.1],
+          focusEntityId: 'orion-cloud',
+        }),
+      ),
+    );
+
+    expect(mockControls.target.x).toBeCloseTo(1.5, 3);
+    expect(mockControls.target.y).toBeCloseTo(2.5, 3);
+    expect(mockControls.target.z).toBeCloseTo(0.1, 3);
+    expect(mockCamera.position.distanceTo(mockControls.target)).toBeCloseTo(10.5, 2);
+
+    // Zoom user closer manually (6 kpc <= 16 kpc threshold), then switch to another region
+    mockCamera.position.set(1.5, 2.5 - 6, 0.1);
+    rerender(
+      withTransitionProvider(
+        createElement(GalaxyCameraController, {
+          initialPreset: LANDING_PRESET,
+          centerCoordinates: [-0.5, 0.8, -0.05],
+          focusEntityId: 'local-bubble',
+        }),
+      ),
+    );
+
+    act(() => {
+      advanceTransitionFrames([2000, 3500], nowSpy);
+    });
+
+    expect(mockControls.target.x).toBeCloseTo(-0.5, 3);
+    expect(mockControls.target.y).toBeCloseTo(0.8, 3);
+    expect(mockControls.target.z).toBeCloseTo(-0.05, 3);
+    expect(mockCamera.position.distanceTo(mockControls.target)).toBeCloseTo(6, 2);
+  });
+
+  it('frames centerCoordinates even if regionsCatalog hydrates after mount or after a cross-scale arrival', () => {
+    const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(5000);
+    setPendingCrossScaleArrival({
+      direction: 'out',
+      targetScope: 'galaxy',
+      durationSec: 1.0,
+    });
+
+    const { rerender } = render(
+      withTransitionProvider(createElement(GalaxyCameraController)),
+    );
+
+    act(() => {
+      advanceTransitionFrames([5000, 6200], nowSpy);
+    });
+
+    // User clicks a region after arrival completed -> must frame despite prior arrival consumption
+    rerender(
+      withTransitionProvider(
+        createElement(GalaxyCameraController, {
+          initialPreset: LANDING_PRESET,
+          arrivalPreset: SOLAR_QUADRANT_PRESET,
+          centerCoordinates: [8.178, 0, -0.35],
+          focusEntityId: 'sagittarius-a-star',
+        }),
+      ),
+    );
+
+    expect(useUIStore.getState().isCameraTransitioning).toBe(true);
+    act(() => {
+      advanceTransitionFrames([6200, 8000], nowSpy);
+    });
+
+    expect(mockControls.target.x).toBeCloseTo(8.178, 3);
+    expect(mockControls.target.y).toBeCloseTo(0, 3);
+    expect(mockControls.target.z).toBeCloseTo(-0.35, 3);
+  });
 });

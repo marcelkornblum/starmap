@@ -2,6 +2,7 @@ import { memo } from 'react';
 import type { FocusedEntityDetails } from '../../../services/details/detailsEntityTypes';
 import { DetailsAstrometrySection } from './DetailsAstrometrySection';
 import { DetailsDiskTelemetrySection } from './DetailsDiskTelemetrySection';
+import { DetailsGalaxyRegionSection } from './DetailsGalaxyRegionSection';
 import {
   DetailsMinorBodyTelemetrySection,
   DetailsStructureTelemetrySection,
@@ -12,6 +13,7 @@ import { DetailsStarTelemetrySection } from './DetailsStarTelemetrySection';
 export {
   DetailsAstrometrySection,
   DetailsDiskTelemetrySection,
+  DetailsGalaxyRegionSection,
   DetailsMinorBodyTelemetrySection,
   DetailsPlanetTelemetrySection,
   DetailsStarTelemetrySection,
@@ -25,6 +27,12 @@ export interface DetailsTelemetrySectionsProps {
 export const DetailsTelemetrySections = memo(function DetailsTelemetrySections({
   details,
 }: DetailsTelemetrySectionsProps) {
+  if (details.focusedKind === 'galaxy-region') {
+    return (
+      <DetailsGalaxyRegionSection telemetry={details.galaxyRegionTelemetry} />
+    );
+  }
+
   const {
     id,
     systemId,

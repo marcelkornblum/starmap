@@ -100,6 +100,26 @@ describe('reticleGeometry', () => {
       expect(geom.getAttribute('position').count).toBe(128);
     });
 
+    it('creates distinct cartographic 2D reticle geometries for ism, nebula, and supernova-remnant', () => {
+      const ism = createReticleGeometry('ism', 1.0);
+      const nebula = createReticleGeometry('nebula', 1.0);
+      const snr = createReticleGeometry('supernova-remnant', 1.0);
+
+      for (const geom of [ism, nebula, snr]) {
+        const pos = geom.getAttribute('position');
+        expect(pos.count).toBeGreaterThan(0);
+        expect(pos.count % 2).toBe(0);
+        for (let i = 0; i < pos.count; i++) {
+          expect(Number.isFinite(pos.getX(i))).toBe(true);
+          expect(Number.isFinite(pos.getY(i))).toBe(true);
+          expect(pos.getZ(i)).toBe(0);
+        }
+      }
+
+      expect(new Set([ism, nebula, snr]).size).toBe(3);
+      expect(getReticleGeometryCacheSize()).toBe(3);
+    });
+
     it('returns the exact cached BufferGeometry instance (===) for equivalent star entities', () => {
       const geomA = createReticleGeometry('star', 0.22, {
         isAnnotated: true,

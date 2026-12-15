@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, act, waitFor } from '@testing-library/react';
+import { render, screen, act, waitFor, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
-import { useRouter } from '@tanstack/react-router';
+import { useRouter, useSearch } from '@tanstack/react-router';
+import { createSpatialEntityStore } from '../components/canvas/entity/SpatialEntityStore';
 import { SpatialEntityProvider } from '../components/canvas/entity/SpatialEntityProvider';
 import * as galaxyRepository from '../data/galaxyRepository';
 import { useCameraStore } from '../stores/useCameraStore';
@@ -153,8 +154,89 @@ describe('<GalaxyView />', () => {
     // GV-009: Zero PoC HUD toggles, checkboxes, or sliders
     expect(screen.queryByRole('checkbox')).toBeNull();
     expect(screen.queryByRole('slider')).toBeNull();
-    // No bodies drawer container on /galaxy
-    expect(document.querySelector('[data-spatial-region="bodies"]')).toBeNull();
+
+    // BodiesPanel scope="galaxy" is wired into SpatialShell
+    const bodiesPanel = screen.getByTestId('bodies-panel');
+    expect(bodiesPanel).toHaveAttribute('data-scope', 'galaxy');
+    expect(screen.getByTestId('spatial-shell-bodies-toggle')).not.toBeDisabled();
+    expect(screen.getAllByTestId('bodies-galaxy-region-item')).toHaveLength(2);
+    expect(screen.queryByTestId('details-panel')).toBeNull();
+  });
+
+  it('opens DetailsPanel for ?focus=<slug>, threads centerCoordinates to CanvasLayer, and wires onFocusChange/onSelect to URL search params', async () => {
+    vi.spyOn(galaxyRepository, 'getCachedGalaxyRegionsCatalog').mockReturnValue(MOCK_REGIONS_CATALOG);
+    const navigateMock = vi.fn().mockResolvedValue(undefined);
+    vi.mocked(useRouter).mockReturnValue({
+      state: {
+        location: {
+          pathname: '/galaxy',
+          searchStr: '?focus=landmark-core',
+        },
+      },
+      navigate: navigateMock,
+      subscribe: vi.fn(() => () => {}),
+    } as never);
+    vi.mocked(useSearch).mockReturnValue({ focus: 'landmark-core' } as never);
+
+    render(
+      <SpatialEntityProvider>
+        <GalaxyView />
+      </SpatialEntityProvider>,
+    );
+
+    const detailsPanel = screen.getByTestId('details-panel');
+    expect(detailsPanel).toBeInTheDocument();
+    expect(detailsPanel).toHaveAttribute('data-entity-id', 'landmark-core');
+    expect(detailsPanel).toHaveAttribute('data-focused-kind', 'galaxy-region');
+    expect(screen.getByTestId('details-peek-name')).toHaveTextContent('Landmark Core');
+
+    expect(capturedCanvasProps?.centerId).toBe('landmark-core');
+    expect(capturedCanvasProps?.centerCoordinates).toEqual([8.178, 0, 0]);
+    expect(typeof capturedCanvasProps?.onFocusChange).toBe('function');
+    expect(typeof capturedCanvasProps?.onSelect).toBe('function');
+
+    act(() => {
+      (capturedCanvasProps?.onFocusChange as (id: string | null) => void)?.('origin-node');
+    });
+    expect(navigateMock).toHaveBeenCalledTimes(1);
+    const focusCall = navigateMock.mock.calls[0]?.[0] as {
+      to: string;
+      search: (prev: Record<string, string>) => Record<string, string>;
+      replace: boolean;
+    };
+    expect(focusCall.to).toBe('/galaxy');
+    expect(focusCall.search({ focus: 'landmark-core' })).toEqual({ focus: 'origin-node' });
+
+    act(() => {
+      (capturedCanvasProps?.onSelect as (id: string | null) => void)?.(null);
+    });
+    expect(navigateMock).toHaveBeenCalledTimes(2);
+    const clearCall = navigateMock.mock.calls[1]?.[0] as {
+      search: (prev: Record<string, string>) => Record<string, string>;
+    };
+    expect(clearCall.search({ focus: 'origin-node' })).toEqual({});
+  });
+
+  it('syncs hover state from BodiesPanel galaxy rows to the outer SpatialEntityStore', () => {
+    vi.spyOn(galaxyRepository, 'getCachedGalaxyRegionsCatalog').mockReturnValue(MOCK_REGIONS_CATALOG);
+    vi.mocked(useSearch).mockReturnValue({} as never);
+    const outerStore = createSpatialEntityStore({
+      apertureCenter: [0, 0, 0],
+      apertureRadius: 15,
+    });
+
+    render(
+      <SpatialEntityProvider store={outerStore}>
+        <GalaxyView />
+      </SpatialEntityProvider>,
+    );
+
+    const rows = screen.getAllByTestId('bodies-galaxy-region-item');
+    fireEvent.mouseEnter(rows[0]!);
+    expect(outerStore.getState().hoveredId).toBe('origin-node');
+
+    fireEvent.mouseLeave(rows[0]!);
+    expect(outerStore.getState().hoveredId).toBeNull();
   });
 
   it('seeds minimap markers synchronously from cached regions catalog and aborts pending load on unmount', () => {

@@ -206,4 +206,37 @@ describe('SpatialViewport Composition Root (Phase 4)', () => {
 
     await renderer.unmount();
   });
+
+  it('skips default ApertureEvaluator and initial point-only aperture seeding when disableDefaultApertureEvaluator is true', async () => {
+    const { createSpatialEntityStore } = await import('../entity');
+    const outerStore = createSpatialEntityStore();
+    const entitiesOutOfPointRadius: SpatialEntityDefinition[] = [
+      {
+        id: 'distant-cloud',
+        name: 'Distant Cloud',
+        classification: 'stellar-cluster',
+        position: [50, 0, 0],
+      },
+    ];
+
+    const renderer = await ReactThreeTest.create(
+      <SpatialViewport
+        frame={GALACTIC_FRAME}
+        entities={entitiesOutOfPointRadius}
+        outerStore={outerStore}
+        disableDefaultApertureEvaluator={true}
+      />,
+    );
+
+    await ReactThreeTest.act(async () => {
+      outerStore.getState().setApertureIds(new Set(['distant-cloud']));
+      await renderer.advanceFrames(2, 0.016);
+    });
+
+    expect(outerStore.getState().apertureIds.has('distant-cloud')).toBe(true);
+    expect(outerStore.getState().apertureCenter).toBeNull();
+    expect(outerStore.getState().apertureRadius).toBeNull();
+
+    await renderer.unmount();
+  });
 });

@@ -200,6 +200,8 @@ export function renderCommittedSpatialScene(committedProps: SpatialStageScenePro
     const GalaxySceneComponent = getLoadedGalaxyScene() ?? LazyGalaxySceneContent;
     return createElement(GalaxySceneComponent, {
       initialSelectedId: committedProps.centerId ?? null,
+      centerCoordinates: committedProps.centerCoordinates,
+      focusEntityId: committedProps.centerId ?? null,
       onInspectRegion: committedProps.onInspect,
       onSelectRegion: committedProps.onSelect,
       onFocusChange: committedProps.onFocusChange,

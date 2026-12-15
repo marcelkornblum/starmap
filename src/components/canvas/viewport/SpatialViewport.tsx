@@ -64,6 +64,8 @@ export interface SpatialViewportProps {
   journeyLegs?: readonly JourneyChordLeg[];
   /** Active transit method ID for visual chord styling */
   activeJourneyMethod?: string;
+  /** Disables the built-in point-only ApertureEvaluator and initial point-in-sphere seeding. Defaults to false */
+  disableDefaultApertureEvaluator?: boolean;
 }
 
 /**
@@ -115,7 +117,12 @@ const SpatialViewportComponent: React.FC<SpatialViewportProps> = (props) => {
     const initialAperture = new Set<string>();
 
     const { summaries, isHydrated } = useActiveStarsStore.getState();
-    if (props.entities && isHydrated && summaries.length <= getApertureActiveCutoffForViewportWidth()) {
+    if (
+      !props.disableDefaultApertureEvaluator &&
+      props.entities &&
+      isHydrated &&
+      summaries.length <= getApertureActiveCutoffForViewportWidth()
+    ) {
       for (const e of props.entities) {
         const p = e.position;
         const x = p instanceof THREE.Vector3 ? p.x : p[0];

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { OrbitControls } from '@react-three/drei';
 import { MACRO_GALAXY_FRAME } from '../../../config/referenceFrames';
 import { getCachedGalaxyRegionsCatalog } from '../../../data/galaxyRepository';
@@ -13,6 +13,8 @@ import { GalaxyScene } from './galaxy/GalaxyScene';
 
 export interface GalaxySceneContentProps {
   readonly initialSelectedId?: string | null;
+  readonly centerCoordinates?: readonly [number, number, number];
+  readonly focusEntityId?: string | null;
   readonly onInspectRegion?: (regionId: string) => void;
   readonly onSelectRegion?: (regionId: string | null) => void;
   readonly onFocusChange?: (regionId: string | null) => void;
@@ -29,6 +31,8 @@ const GALAXY_ORBIT_DAMPING_FACTOR = 0.08;
 
 export const GalaxySceneContent: React.FC<GalaxySceneContentProps> = React.memo(({
   initialSelectedId = null,
+  centerCoordinates,
+  focusEntityId = null,
   onInspectRegion,
   onSelectRegion,
   onFocusChange,
@@ -38,6 +42,15 @@ export const GalaxySceneContent: React.FC<GalaxySceneContentProps> = React.memo(
   const [regionsCatalog, setRegionsCatalog] = useState<GalaxyRegionsCatalog | null>(
     () => getCachedGalaxyRegionsCatalog(),
   );
+
+  const resolvedCenterCoordinates = useMemo(() => {
+    if (centerCoordinates) return centerCoordinates;
+    if (!focusEntityId || !regionsCatalog) return undefined;
+    const match = regionsCatalog.regions.find(
+      (region) => region.id === focusEntityId || region.slug === focusEntityId,
+    );
+    return match?.positionKpc;
+  }, [centerCoordinates, focusEntityId, regionsCatalog]);
 
   const initialPreset = regionsCatalog ? regionsCatalog.presets[initialPresetKey] : undefined;
   const arrivalPreset = regionsCatalog ? regionsCatalog.presets.solarQuadrant : undefined;
@@ -57,10 +70,12 @@ export const GalaxySceneContent: React.FC<GalaxySceneContentProps> = React.memo(
       <GalaxyCameraController
         initialPreset={initialPreset}
         arrivalPreset={arrivalPreset}
+        centerCoordinates={resolvedCenterCoordinates}
+        focusEntityId={focusEntityId}
       />
 
       <GalaxyScene
-        initialSelectedId={initialSelectedId}
+        initialSelectedId={focusEntityId ?? initialSelectedId}
         onInspectRegion={onInspectRegion}
         onSelectRegion={onSelectRegion}
         onFocusChange={onFocusChange}

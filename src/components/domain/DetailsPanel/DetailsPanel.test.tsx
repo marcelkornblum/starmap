@@ -3,6 +3,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { DetailsPanel } from './DetailsPanel';
 import { useUIStore } from '../../../stores/useUIStore';
 import type {
+  FocusedGalaxyRegionEntityDetails,
   FocusedPlanetEntityDetails,
   FocusedSystemEntityDetails,
 } from '../../../services/details/detailsEntityTypes';
@@ -499,5 +500,151 @@ describe('<DetailsPanel />', () => {
     expect(peekHeader?.querySelector('[data-testid="details-planet-type-link"]')).toBeNull();
     expect(habitableLink).not.toBeNull();
     expect(habitableLink?.textContent).toMatch(/habitable zone/i);
+  });
+
+  it('renders galaxy-region macro dossier with canonical confidence badge, summary, custom zoom label, and zero pc/system/hazard/astrometry leakage', () => {
+    const mockGalaxyRegionDetails: FocusedGalaxyRegionEntityDetails = {
+      id: 'reg-cloud',
+      systemId: 'reg-cloud',
+      name: 'Cygnus Complex',
+      systemName: 'Cygnus Complex',
+      focusedKind: 'galaxy-region',
+      reticleType: 'nebula',
+      starCount: 0,
+      planetCount: 0,
+      planetCompositionBreakdown: [],
+      planetCompositionSummary: '',
+      hasHabitableCandidate: false,
+      hazardCount: 0,
+      hazards: [],
+      hazardSummaryLabel: '0 hazards',
+      systemSummary: 'Massive star-forming molecular cloud complex along the local spiral segment.',
+      systemSummarySegments: [
+        {
+          kind: 'text',
+          text: 'Massive star-forming molecular cloud complex along the local spiral segment.',
+        },
+      ],
+      coordinatesPc: [0, 0, 0],
+      sectorId: '',
+      tags: [],
+      systemDetailsHref: '/neighbourhood',
+      directionsHref: '/galaxy?focus=cygnus-complex',
+      centerHref: '/galaxy?center=cygnus-complex&focus=cygnus-complex',
+      stars: [],
+      planets: [],
+      canonAnnotations: [],
+      galaxyRegionTelemetry: {
+        regionKind: 'cloud',
+        confidence: 'candidate',
+        regime: 'radio-kinematic',
+        provenance: 'Dame et al. CO survey + Reid et al. 2019',
+        summary: 'Massive star-forming molecular cloud complex along the local spiral segment.',
+        galactocentricRadius: { value: 8.05, unit: 'kpc' },
+        heliocentricDistance: { value: 1.45, unit: 'kpc' },
+        span: { value: 0.85, unit: 'kpc' },
+        hullCount: 1,
+        coordinatesKpc: [1.1, 0.94, 0.01],
+        diveTargetRoute: '/neighbourhood',
+        diveActionLabel: 'Zoom to Neighbourhood',
+      },
+    };
+
+    const { container } = render(
+      <DetailsPanel
+        details={mockGalaxyRegionDetails}
+        isOpen={true}
+        activeDetent="full"
+      />,
+    );
+
+    const panel = screen.getByTestId('details-panel');
+    expect(panel).toHaveAttribute('data-focused-kind', 'galaxy-region');
+
+    const peekHeader = container.querySelector('[data-testid="details-peek-header"]');
+    expect(peekHeader?.querySelector('[data-testid="details-reticle-type"]')).toHaveAttribute(
+      'data-celestial-badge',
+      'nebula',
+    );
+    const confidenceBadge = peekHeader?.querySelector('[data-testid="details-galaxy-confidence"]');
+    expect(confidenceBadge).toHaveAttribute('data-confidence', 'candidate');
+    expect(confidenceBadge?.textContent).toBe('Candidate');
+    expect(peekHeader?.querySelector('[data-testid="details-peek-system-name"]')).toBeNull();
+    expect(peekHeader?.querySelector('[data-testid="details-star-count"]')).toBeNull();
+    expect(peekHeader?.querySelector('[data-testid="details-system-summary"]')?.textContent).toBe(
+      'Massive star-forming molecular cloud complex along the local spiral segment.',
+    );
+
+    expect(screen.getByTestId('details-button-system-details')).toHaveTextContent(
+      'Zoom to Neighbourhood',
+    );
+    expect(screen.getByTestId('details-button-system-details')).toHaveAttribute(
+      'href',
+      '/neighbourhood',
+    );
+
+    expect(screen.queryByTestId('details-stars-section')).toBeNull();
+    expect(screen.queryByTestId('details-planets-section')).toBeNull();
+    expect(screen.queryByTestId('details-hazards-section')).toBeNull();
+    expect(screen.queryByTestId('details-quick-telemetry-section')).toBeNull();
+    expect(screen.queryByTestId('details-astrometry-section')).toBeNull();
+    expect(screen.queryByText('Coordinates (Galactic pc)')).toBeNull();
+    expect(screen.queryByText('System ID')).toBeNull();
+    expect(screen.queryByText('Sector')).toBeNull();
+
+    const fullDetent = container.querySelector('[data-testid="details-detent-full"]');
+    expect(fullDetent?.querySelector('[data-testid="details-galaxy-region-section"]')).not.toBeNull();
+  });
+
+  it('omits Zoom to button for galaxy-region without diveTargetRoute', () => {
+    const noDiveDetails: FocusedGalaxyRegionEntityDetails = {
+      id: 'reg-bar',
+      systemId: 'reg-bar',
+      name: 'Galactic Bar',
+      systemName: 'Galactic Bar',
+      focusedKind: 'galaxy-region',
+      reticleType: 'barycentre',
+      starCount: 0,
+      planetCount: 0,
+      planetCompositionBreakdown: [],
+      planetCompositionSummary: '',
+      hasHabitableCandidate: false,
+      hazardCount: 0,
+      hazards: [],
+      hazardSummaryLabel: '0 hazards',
+      systemSummary: 'Central stellar bar.',
+      systemSummarySegments: [{ kind: 'text', text: 'Central stellar bar.' }],
+      coordinatesPc: [0, 0, 0],
+      sectorId: '',
+      tags: [],
+      directionsHref: '/galaxy?focus=galactic-bar',
+      centerHref: '/galaxy?center=galactic-bar&focus=galactic-bar',
+      stars: [],
+      planets: [],
+      canonAnnotations: [],
+      galaxyRegionTelemetry: {
+        regionKind: 'bar',
+        confidence: 'projected',
+        regime: 'parametric',
+        provenance: 'Bland-Hawthorn & Gerhard 2016',
+        summary: 'Central stellar bar.',
+        galactocentricRadius: { value: 0, unit: 'kpc' },
+        heliocentricDistance: { value: 8.18, unit: 'kpc' },
+        hullCount: 1,
+        coordinatesKpc: [-8.18, 0, 0],
+      },
+    };
+
+    render(
+      <DetailsPanel
+        details={noDiveDetails}
+        isOpen={true}
+        activeDetent="peek"
+      />,
+    );
+
+    expect(screen.queryByTestId('details-button-system-details')).toBeNull();
+    expect(screen.getByTestId('details-galaxy-confidence')).toHaveTextContent('Projected');
+    expect(screen.getByTestId('details-button-center')).toBeInTheDocument();
   });
 });

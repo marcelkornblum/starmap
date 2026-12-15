@@ -1,0 +1,7 @@
+@layer blocks {
+  .provenanceText {
+    font-size: var(--type-scale-neg-1);
+    line-height: var(--leading-body);
+    color: var(--content-default);
+  }
+}

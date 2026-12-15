@@ -7,6 +7,11 @@ import type {
   PlanetaryRingRecord,
   SystemSummaryNode,
 } from '../../types/astro';
+import type {
+  GalaxyConfidenceTier,
+  GalaxyDataRegime,
+  GalaxyRegionKind,
+} from '../../types/galaxyField';
 import type { CompactSearchEntry } from '../../utils/compactDataTypes';
 import type { DecodedEntityAnnotation } from '../../utils/datasetLayerTypes';
 import type { SystemElementBodyItem } from './detailsHierarchyTypes';
@@ -39,7 +44,23 @@ export type FocusedEntityKind =
   | 'planet'
   | 'belt'
   | 'minor-body'
-  | 'structure';
+  | 'structure'
+  | 'galaxy-region';
+
+export interface FocusedGalaxyRegionTelemetry {
+  readonly regionKind: GalaxyRegionKind;
+  readonly confidence: GalaxyConfidenceTier;
+  readonly regime: GalaxyDataRegime;
+  readonly provenance: string;
+  readonly summary: string;
+  readonly galactocentricRadius: { readonly value: number; readonly unit: 'kpc' };
+  readonly heliocentricDistance: { readonly value: number; readonly unit: 'kpc' };
+  readonly span?: { readonly value: number; readonly unit: 'kpc' };
+  readonly hullCount: number;
+  readonly coordinatesKpc: readonly [number, number, number];
+  readonly diveTargetRoute?: string;
+  readonly diveActionLabel?: string;
+}
 
 export interface FocusedDiskDetail {
   readonly id: string;
@@ -146,6 +167,7 @@ export interface FocusedSystemEntityDetails extends FocusedEntityDetailsBase {
   readonly diskTelemetry?: undefined;
   readonly minorBodyTelemetry?: undefined;
   readonly structureTelemetry?: undefined;
+  readonly galaxyRegionTelemetry?: undefined;
 }
 
 export interface FocusedStarEntityDetails extends FocusedEntityDetailsBase {
@@ -155,6 +177,7 @@ export interface FocusedStarEntityDetails extends FocusedEntityDetailsBase {
   readonly diskTelemetry?: undefined;
   readonly minorBodyTelemetry?: undefined;
   readonly structureTelemetry?: undefined;
+  readonly galaxyRegionTelemetry?: undefined;
 }
 
 export interface FocusedPlanetEntityDetails extends FocusedEntityDetailsBase {
@@ -165,6 +188,7 @@ export interface FocusedPlanetEntityDetails extends FocusedEntityDetailsBase {
   readonly diskTelemetry?: undefined;
   readonly minorBodyTelemetry?: undefined;
   readonly structureTelemetry?: undefined;
+  readonly galaxyRegionTelemetry?: undefined;
 }
 
 export interface FocusedBeltEntityDetails extends FocusedEntityDetailsBase {
@@ -175,6 +199,7 @@ export interface FocusedBeltEntityDetails extends FocusedEntityDetailsBase {
   readonly planetTelemetry?: undefined;
   readonly minorBodyTelemetry?: undefined;
   readonly structureTelemetry?: undefined;
+  readonly galaxyRegionTelemetry?: undefined;
 }
 
 export interface FocusedMinorBodyEntityDetails extends FocusedEntityDetailsBase {
@@ -184,6 +209,7 @@ export interface FocusedMinorBodyEntityDetails extends FocusedEntityDetailsBase 
   readonly planetTelemetry?: undefined;
   readonly diskTelemetry?: undefined;
   readonly structureTelemetry?: undefined;
+  readonly galaxyRegionTelemetry?: undefined;
 }
 
 export interface FocusedStructureEntityDetails extends FocusedEntityDetailsBase {
@@ -193,6 +219,17 @@ export interface FocusedStructureEntityDetails extends FocusedEntityDetailsBase 
   readonly planetTelemetry?: undefined;
   readonly diskTelemetry?: undefined;
   readonly minorBodyTelemetry?: undefined;
+  readonly galaxyRegionTelemetry?: undefined;
+}
+
+export interface FocusedGalaxyRegionEntityDetails extends FocusedEntityDetailsBase {
+  readonly focusedKind: 'galaxy-region';
+  readonly galaxyRegionTelemetry: FocusedGalaxyRegionTelemetry;
+  readonly starTelemetry?: undefined;
+  readonly planetTelemetry?: undefined;
+  readonly diskTelemetry?: undefined;
+  readonly minorBodyTelemetry?: undefined;
+  readonly structureTelemetry?: undefined;
 }
 
 export type FocusedEntityDetails =
@@ -201,7 +238,8 @@ export type FocusedEntityDetails =
   | FocusedPlanetEntityDetails
   | FocusedBeltEntityDetails
   | FocusedMinorBodyEntityDetails
-  | FocusedStructureEntityDetails;
+  | FocusedStructureEntityDetails
+  | FocusedGalaxyRegionEntityDetails;
 
 export interface BuildFocusedEntityDetailsInput {
   readonly focusedEntity: SpatialEntityDefinition | null | undefined;

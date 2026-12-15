@@ -45,10 +45,27 @@ describe('detailsCamera', () => {
   });
 
   describe('buildCenterEntityHref', () => {
-    it('returns undefined if focusId is not provided or non-neighbourhood scope lacks scopeTargetId', () => {
+    it('returns undefined if focusId is not provided or non-neighbourhood/galaxy scope lacks scopeTargetId', () => {
       expect(buildCenterEntityHref('neighbourhood', 'sol', undefined)).toBeUndefined();
+      expect(buildCenterEntityHref('galaxy', undefined, undefined)).toBeUndefined();
       expect(buildCenterEntityHref('system', undefined, 'earth')).toBeUndefined();
       expect(buildCenterEntityHref('planet', undefined, 'moon')).toBeUndefined();
+    });
+
+    it('builds center href for galaxy scope without requiring scopeTargetId and preserves allowed search params', () => {
+      expect(buildCenterEntityHref('galaxy', undefined, 'galactic-bar')).toBe(
+        '/galaxy?center=galactic-bar&focus=galactic-bar',
+      );
+      expect(
+        buildCenterEntityHref(
+          'galaxy',
+          undefined,
+          'spiral-arm-alpha',
+          '?focus=other&x=1&y=2&z=3&layer=canon&select=layer:canon,tag:arm&route=a,b&q=arm',
+        ),
+      ).toBe(
+        '/galaxy?center=spiral-arm-alpha&focus=spiral-arm-alpha&select=tag:arm&route=a,b&q=arm',
+      );
     });
 
     it('builds center href for neighbourhood scope', () => {

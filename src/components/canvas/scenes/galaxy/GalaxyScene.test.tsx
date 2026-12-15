@@ -14,6 +14,7 @@ let capturedViewportProps: {
   frame?: ReferenceFrame;
   entities?: SpatialEntityDefinition[];
   enableFocusTransition?: boolean;
+  disableDefaultApertureEvaluator?: boolean;
   onInspect?: (id: string) => void;
   onSelect?: (id: string | null) => void;
   onFocusChange?: (id: string | null) => void;
@@ -24,12 +25,14 @@ let capturedViewportProps: {
 let capturedVolumetricProps: Record<string, unknown> | null = null;
 let capturedContourProps: Record<string, unknown> | null = null;
 let capturedHullsProps: Record<string, unknown> | null = null;
+let capturedApertureSyncProps: Record<string, unknown> | null = null;
 
 vi.mock('../../viewport/SpatialViewport', () => ({
   SpatialViewport: (props: {
     frame?: ReferenceFrame;
     entities?: SpatialEntityDefinition[];
     enableFocusTransition?: boolean;
+    disableDefaultApertureEvaluator?: boolean;
     onInspect?: (id: string) => void;
     onSelect?: (id: string | null) => void;
     onFocusChange?: (id: string | null) => void;
@@ -39,6 +42,13 @@ vi.mock('../../viewport/SpatialViewport', () => ({
   }) => {
     capturedViewportProps = props;
     return <div data-testid="spatial-viewport">{props.children}</div>;
+  },
+}));
+
+vi.mock('./GalaxyApertureSync', () => ({
+  GalaxyApertureSync: (props: Record<string, unknown>) => {
+    capturedApertureSyncProps = props;
+    return <div data-testid="galaxy-aperture-sync" />;
   },
 }));
 
@@ -210,6 +220,7 @@ describe('GalaxyScene', () => {
     capturedVolumetricProps = null;
     capturedContourProps = null;
     capturedHullsProps = null;
+    capturedApertureSyncProps = null;
   });
 
   afterEach(() => {
@@ -241,11 +252,14 @@ describe('GalaxyScene', () => {
     expect(getByTestId('relative-volumetric-layer')).toBeTruthy();
     expect(getByTestId('outer-galaxy-contour-layer')).toBeTruthy();
     expect(getByTestId('soft-feature-hulls-layer')).toBeTruthy();
+    expect(getByTestId('galaxy-aperture-sync')).toBeTruthy();
 
     expect(capturedViewportProps.frame).toBe(MACRO_GALAXY_FRAME);
     expect(capturedViewportProps.enableFocusTransition).toBe(false);
+    expect(capturedViewportProps.disableDefaultApertureEvaluator).toBe(true);
     expect(capturedViewportProps.minCameraDistance).toBe(0.55);
     expect(capturedViewportProps.maxCameraDistance).toBe(95);
+    expect(capturedApertureSyncProps?.regions).toBe(catalog.regions);
     expect(capturedVolumetricProps?.discOuterCutoffKpc).toBe(16.5);
     expect(capturedVolumetricProps?.galacticCenterKpc).toEqual([8.178, 0, 0]);
     expect(capturedContourProps?.discOuterCutoffKpc).toBe(16.5);
@@ -291,7 +305,7 @@ describe('GalaxyScene', () => {
     expect(onRegionsCatalogLoaded).toHaveBeenCalledWith(catalog);
   });
 
-  it('maps landmark regions at 1x positionKpc[2] and routes diveTargetRoute double-clicks via onDiveToRoute', () => {
+  it('maps all catalog regions (including clouds and bubbles) with expanded classifications and routes diveTargetRoute double-clicks via onDiveToRoute', () => {
     const discField = makeSyntheticField();
     const localField = makeSyntheticField();
     const catalog = makeSyntheticCatalog();
@@ -317,9 +331,16 @@ describe('GalaxyScene', () => {
       'landmark-node',
       'bar-node',
       'arm-node',
+      'cloud-node',
       'bubble-dive-node',
     ]);
-    expect(ids).not.toContain('cloud-node');
+
+    expect(entities.find((e) => e.id === 'origin-node')?.classification).toBe('star');
+    expect(entities.find((e) => e.id === 'landmark-node')?.classification).toBe('black-hole');
+    expect(entities.find((e) => e.id === 'bar-node')?.classification).toBe('barycentre');
+    expect(entities.find((e) => e.id === 'arm-node')?.classification).toBe('stellar-cluster');
+    expect(entities.find((e) => e.id === 'cloud-node')?.classification).toBe('nebula');
+    expect(entities.find((e) => e.id === 'bubble-dive-node')?.classification).toBe('ism');
 
     const landmark = entities.find((e) => e.id === 'landmark-node');
     expect(landmark?.position).toEqual([8.178, 0, -0.35]);

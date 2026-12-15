@@ -142,5 +142,75 @@ export function appendReticleBracketPoints(
       pushSegment(coords, rInner * cos45, rInner * sin45, rOuter * cos45, rOuter * sin45);
       break;
     }
+    case 'nebula': {
+      const lobeCenters: readonly [number, number, number][] = [
+        [0, 0.48 * s, Math.PI / 2],
+        [0.48 * s, 0, 0],
+        [0, -0.48 * s, -Math.PI / 2],
+        [-0.48 * s, 0, Math.PI],
+      ];
+      const lobeR = 0.42 * s;
+      const arcSegs = 6;
+      const halfSpan = Math.PI * 0.45;
+      for (const [cx, cy, baseAngle] of lobeCenters) {
+        for (let i = 0; i < arcSegs; i++) {
+          const a1 = baseAngle - halfSpan + (i / arcSegs) * halfSpan * 2;
+          const a2 = baseAngle - halfSpan + ((i + 1) / arcSegs) * halfSpan * 2;
+          pushSegment(
+            coords,
+            cx + Math.cos(a1) * lobeR,
+            cy + Math.sin(a1) * lobeR,
+            cx + Math.cos(a2) * lobeR,
+            cy + Math.sin(a2) * lobeR,
+          );
+        }
+      }
+      break;
+    }
+    case 'ism': {
+      const r = 0.78 * s;
+      const arcCount = 8;
+      const arcSpan = (Math.PI * 2) / arcCount;
+      const duty = 0.52;
+      for (let i = 0; i < arcCount; i++) {
+        const a1 = i * arcSpan + arcSpan * 0.12;
+        const a2 = a1 + arcSpan * duty;
+        pushSegment(coords, Math.cos(a1) * r, Math.sin(a1) * r, Math.cos(a2) * r, Math.sin(a2) * r);
+      }
+      const tickIn = 0.34 * s;
+      const tickOut = 0.52 * s;
+      const cos45 = Math.SQRT1_2;
+      pushSegment(coords, tickIn * cos45, tickIn * cos45, tickOut * cos45, tickOut * cos45);
+      pushSegment(coords, -tickIn * cos45, tickIn * cos45, -tickOut * cos45, tickOut * cos45);
+      pushSegment(coords, -tickIn * cos45, -tickIn * cos45, -tickOut * cos45, -tickOut * cos45);
+      pushSegment(coords, tickIn * cos45, -tickIn * cos45, tickOut * cos45, -tickOut * cos45);
+      break;
+    }
+    case 'supernova-remnant': {
+      const shellR = 0.75 * s;
+      const spikeOuter = 1.15 * s;
+      const segs = 8;
+      const step = (Math.PI * 2) / segs;
+      for (let i = 0; i < segs; i++) {
+        const a1 = i * step + step * 0.14;
+        const a2 = (i + 1) * step - step * 0.14;
+        pushSegment(
+          coords,
+          Math.cos(a1) * shellR,
+          Math.sin(a1) * shellR,
+          Math.cos(a2) * shellR,
+          Math.sin(a2) * shellR,
+        );
+        const rayAngle = i * step;
+        pushSegment(
+          coords,
+          Math.cos(rayAngle) * shellR,
+          Math.sin(rayAngle) * shellR,
+          Math.cos(rayAngle) * spikeOuter,
+          Math.sin(rayAngle) * spikeOuter,
+        );
+      }
+      break;
+    }
   }
 }

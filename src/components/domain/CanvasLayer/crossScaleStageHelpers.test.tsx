@@ -36,19 +36,30 @@ import {
 } from './crossScaleStageHelpers';
 
 vi.mock('../../canvas/scenes/GalaxySceneEntry', () => ({
-  default: (props: { initialSelectedId?: string | null; onDiveToRoute?: (route: string) => void }) =>
-    createElement('div', {
-      'data-testid': 'helper-galaxy',
-      'data-selected-id': props.initialSelectedId ?? '',
-      'data-has-dive': String(Boolean(props.onDiveToRoute)),
-    }),
-  GalaxySceneContent: (props: {
+  default: (props: {
     initialSelectedId?: string | null;
+    centerCoordinates?: readonly [number, number, number];
+    focusEntityId?: string | null;
     onDiveToRoute?: (route: string) => void;
   }) =>
     createElement('div', {
       'data-testid': 'helper-galaxy',
       'data-selected-id': props.initialSelectedId ?? '',
+      'data-focus-id': props.focusEntityId ?? '',
+      'data-center-coords': props.centerCoordinates ? props.centerCoordinates.join(',') : '',
+      'data-has-dive': String(Boolean(props.onDiveToRoute)),
+    }),
+  GalaxySceneContent: (props: {
+    initialSelectedId?: string | null;
+    centerCoordinates?: readonly [number, number, number];
+    focusEntityId?: string | null;
+    onDiveToRoute?: (route: string) => void;
+  }) =>
+    createElement('div', {
+      'data-testid': 'helper-galaxy',
+      'data-selected-id': props.initialSelectedId ?? '',
+      'data-focus-id': props.focusEntityId ?? '',
+      'data-center-coords': props.centerCoordinates ? props.centerCoordinates.join(',') : '',
       'data-has-dive': String(Boolean(props.onDiveToRoute)),
     }),
 }));
@@ -252,6 +263,7 @@ describe('crossScaleStageHelpers', () => {
         renderCommittedSpatialScene({
           scope: 'galaxy',
           centerId: 'origin-node',
+          centerCoordinates: [1.5, -0.5, 0.2],
           onDiveToRoute: vi.fn(),
           isSpatialSceneMounted: true,
         }),
@@ -259,6 +271,8 @@ describe('crossScaleStageHelpers', () => {
     );
     const galaxyScene = await screen.findByTestId('helper-galaxy');
     expect(galaxyScene).toHaveAttribute('data-selected-id', 'origin-node');
+    expect(galaxyScene).toHaveAttribute('data-focus-id', 'origin-node');
+    expect(galaxyScene).toHaveAttribute('data-center-coords', '1.5,-0.5,0.2');
     expect(galaxyScene).toHaveAttribute('data-has-dive', 'true');
 
     rerender(

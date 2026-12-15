@@ -142,6 +142,42 @@ describe('GalaxySceneEntry', () => {
     expect(capturedCameraControllerProps?.arrivalPreset).toBe(SAMPLE_CATALOG.presets.solarQuadrant);
   });
 
+  it('threads centerCoordinates and focusEntityId to GalaxyCameraController and resolves coordinates from catalog when omitted', () => {
+    const catalogWithRegion: GalaxyRegionsCatalog = {
+      ...SAMPLE_CATALOG,
+      regions: [
+        {
+          id: 'orion-spur',
+          slug: 'orion-spur',
+          name: 'Orion Spur',
+          kind: 'arm',
+          positionKpc: [1.2, -0.4, 0.05],
+          galactocentricRadiusKpc: 7.5,
+          heliocentricDistanceKpc: 1.27,
+          confidence: 'confirmed',
+          regime: 'empirical',
+          provenance: 'Test',
+          summary: 'Arm',
+        },
+      ],
+    };
+    vi.spyOn(galaxyRepository, 'getCachedGalaxyRegionsCatalog').mockReturnValue(catalogWithRegion);
+
+    const { rerender } = render(
+      <GalaxySceneContent
+        focusEntityId="orion-spur"
+        centerCoordinates={[1.2, -0.4, 0.05]}
+      />,
+    );
+
+    expect(capturedCameraControllerProps?.centerCoordinates).toEqual([1.2, -0.4, 0.05]);
+    expect(capturedCameraControllerProps?.focusEntityId).toBe('orion-spur');
+
+    rerender(<GalaxySceneContent focusEntityId="orion-spur" />);
+    expect(capturedCameraControllerProps?.centerCoordinates).toEqual([1.2, -0.4, 0.05]);
+    expect(capturedCameraControllerProps?.focusEntityId).toBe('orion-spur');
+  });
+
   it('renders GalaxyViewScene inside StandaloneSceneShell with MACRO_GALAXY_FRAME camera', () => {
     const { getByTestId } = render(
       <GalaxyViewScene variant="fullscreen" className="custom-galaxy-shell" />,

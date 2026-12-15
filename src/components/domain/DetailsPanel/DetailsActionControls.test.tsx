@@ -239,4 +239,42 @@ describe('<DetailsActionControls />', () => {
     });
     expect(onRender).toHaveBeenCalledTimes(rendersAfterMount);
   });
+
+  it('supports custom zoomToLabel and galaxy scope fallback coordinates in kpc', () => {
+    useCameraStore.getState().setCameraPose({
+      position: [1.5, -2.25, 10],
+      target: [1.5, -2.25, 0.05],
+    });
+
+    const centerHref = '/galaxy?center=test-arm&focus=test-arm';
+
+    render(
+      <DetailsActionControls
+        id="test-arm"
+        coordinatesPc={[1.5, -2.25, 0.05]}
+        centerHref={centerHref}
+        systemDetailsHref="/neighbourhood"
+        zoomToLabel="Zoom to Neighbourhood"
+        directionsHref="/galaxy?focus=test-arm"
+      />,
+    );
+
+    expect(screen.getByTestId('details-button-system-details')).toHaveTextContent(
+      'Zoom to Neighbourhood',
+    );
+    expect(screen.getByTestId('details-button-center')).toHaveTextContent('Centred on map');
+    expect(screen.getByTestId('details-button-center')).toHaveAttribute('aria-disabled', 'true');
+
+    act(() => {
+      useCameraStore.getState().setCameraPose({
+        position: [0, 0, 12],
+        target: [0, 0, 0],
+      });
+    });
+
+    const centreBtn = screen.getByTestId('details-button-center');
+    expect(centreBtn).toHaveTextContent('Centre on map');
+    expect(centreBtn).not.toHaveAttribute('aria-disabled');
+    expect(centreBtn.getAttribute('href')).toBe(centerHref);
+  });
 });

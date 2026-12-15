@@ -71,10 +71,10 @@ export function extractUrlJourneyOptionId(searchString: string): string | null {
  * Preserves the current top-level view pathname and existing search parameters.
  */
 export function buildDirectionsTriggerHref(input: {
-  readonly viewScope: 'neighbourhood' | 'system' | 'planet';
+  readonly viewScope: 'galaxy' | 'neighbourhood' | 'system' | 'planet';
   readonly focusedId: string;
   readonly systemId?: string;
-  readonly focusedKind?: 'system' | 'star' | 'planet' | 'belt' | 'minor-body' | 'structure';
+  readonly focusedKind?: 'system' | 'star' | 'planet' | 'belt' | 'minor-body' | 'structure' | 'galaxy-region';
   readonly currentPathname?: string;
   readonly currentSearch?: string;
   readonly hasExplicitFocus?: boolean;

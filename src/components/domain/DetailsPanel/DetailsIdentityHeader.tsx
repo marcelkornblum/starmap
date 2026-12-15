@@ -1,5 +1,6 @@
 import { memo, type ReactNode } from 'react';
 import type { CelestialClassification } from '../../../types/spatial';
+import type { GalaxyConfidenceTier } from '../../../types/galaxyField';
 import type { SystemSummarySegment } from '../../../services/details/detailsEntityTypes';
 import { buildStarTypeGuideHref } from '../../../content/guide';
 import { buildTagNeighbourhoodHref } from '../../../services/search/searchUrls';
@@ -26,6 +27,8 @@ export interface DetailsIdentityHeaderProps {
   readonly starCount?: number;
   readonly isHabitableCandidate?: boolean;
   readonly systemSummarySegments?: readonly SystemSummarySegment[];
+  readonly galaxyConfidence?: GalaxyConfidenceTier;
+  readonly galaxySummary?: string;
   readonly preview?: ReactNode;
 }
 
@@ -38,10 +41,15 @@ export const DetailsIdentityHeader = memo(function DetailsIdentityHeader({
   starCount,
   isHabitableCandidate,
   systemSummarySegments,
+  galaxyConfidence,
+  galaxySummary,
   preview,
 }: DetailsIdentityHeaderProps) {
   const isSystemFocus = focusedKind === 'system';
-  const hasMidStage = systemSummarySegments !== undefined || Boolean(preview);
+  const isGalaxyRegion = focusedKind === 'galaxy-region';
+  const hasMidStage = isGalaxyRegion
+    ? Boolean(galaxySummary || preview)
+    : systemSummarySegments !== undefined || Boolean(preview);
 
   return (
     <Block padding="loose" data-testid="details-peek-header">
@@ -57,26 +65,32 @@ export const DetailsIdentityHeader = memo(function DetailsIdentityHeader({
               symbolTestId="details-reticle-type"
             />
           </span>
-          {name !== systemName ? (
+          {isGalaxyRegion && galaxyConfidence ? (
+            <Badge
+              confidence={galaxyConfidence}
+              data-testid="details-galaxy-confidence"
+            />
+          ) : null}
+          {!isGalaxyRegion && name !== systemName ? (
             <Badge status="neutral" data-testid="details-peek-system-name">
               {systemName}
             </Badge>
           ) : null}
-          {(isSystemFocus || focusedKind === 'star') && spectralType ? (
+          {!isGalaxyRegion && (isSystemFocus || focusedKind === 'star') && spectralType ? (
             <SpectralBadge
               spectralType={spectralType}
               href={buildStarTypeGuideHref(spectralType)}
               data-testid="details-spectral-badge"
             />
           ) : null}
-          {isSystemFocus ? (
+          {!isGalaxyRegion && isSystemFocus ? (
             <Quantity
               data-testid="details-star-count"
               value={starCount}
               unit={starCount === 1 ? 'star' : 'stars'}
             />
           ) : null}
-          {isHabitableCandidate ? (
+          {!isGalaxyRegion && isHabitableCandidate ? (
             <CelestialBadge
               type="habitable-zone"
               href={buildTagNeighbourhoodHref('HabitableCandidate')}
@@ -88,7 +102,11 @@ export const DetailsIdentityHeader = memo(function DetailsIdentityHeader({
         {hasMidStage ? (
           <DetentSheetMidStage testId="details-overview-mid-stage">
             <Stack gap="fib-3">
-              {systemSummarySegments !== undefined ? (
+              {isGalaxyRegion && galaxySummary ? (
+                <p className={styles.summaryText} data-testid="details-system-summary">
+                  {galaxySummary}
+                </p>
+              ) : !isGalaxyRegion && systemSummarySegments !== undefined ? (
                 <p className={styles.summaryText} data-testid="details-system-summary">
                   {renderSystemSummarySegments(systemSummarySegments)}
                 </p>

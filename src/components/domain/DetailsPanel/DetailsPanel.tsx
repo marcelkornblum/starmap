@@ -75,6 +75,7 @@ export const DetailsPanel = memo(function DetailsPanel({
   } = details;
 
   const isSystemFocus = focusedKind === 'system';
+  const isGalaxyRegion = focusedKind === 'galaxy-region';
 
   const peekContent = (
     <DetailsIdentityHeader
@@ -86,6 +87,16 @@ export const DetailsPanel = memo(function DetailsPanel({
       starCount={starCount}
       isHabitableCandidate={planetTelemetry?.isHabitableCandidate}
       systemSummarySegments={systemSummarySegments}
+      galaxyConfidence={
+        details.focusedKind === 'galaxy-region'
+          ? details.galaxyRegionTelemetry.confidence
+          : undefined
+      }
+      galaxySummary={
+        details.focusedKind === 'galaxy-region'
+          ? details.galaxyRegionTelemetry.summary
+          : undefined
+      }
       preview={preview ? <PreviewPanel preview={preview} headingAs="h4" /> : undefined}
     />
   );
@@ -95,12 +106,25 @@ export const DetailsPanel = memo(function DetailsPanel({
       id={id}
       directionsHref={details.directionsHref}
       centerHref={details.centerHref}
-      systemDetailsHref={details.systemDetailsHref}
-      coordinatesPc={details.coordinatesPc}
+      systemDetailsHref={
+        details.focusedKind === 'galaxy-region'
+          ? details.galaxyRegionTelemetry.diveTargetRoute
+          : details.systemDetailsHref
+      }
+      zoomToLabel={
+        details.focusedKind === 'galaxy-region'
+          ? details.galaxyRegionTelemetry.diveActionLabel
+          : undefined
+      }
+      coordinatesPc={
+        details.focusedKind === 'galaxy-region'
+          ? details.galaxyRegionTelemetry.coordinatesKpc
+          : details.coordinatesPc
+      }
     />
   );
 
-  const partialContent = (
+  const partialContent = isGalaxyRegion ? undefined : (
     <>
       <DetailsDeferredPartialLower
         canonAnnotations={canonAnnotations}

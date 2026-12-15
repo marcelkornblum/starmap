@@ -15,6 +15,7 @@ export interface DetailsActionControlsProps {
   readonly directionsHref: string;
   readonly centerHref?: string;
   readonly systemDetailsHref?: string;
+  readonly zoomToLabel?: string;
   readonly coordinatesPc?: readonly [number, number, number];
 }
 
@@ -46,7 +47,7 @@ function resolveFallbackEntityCoordinates(
   ) {
     return [0, 0, 0];
   }
-  if (parsed.scope === 'neighbourhood' && coordinatesPc) {
+  if ((parsed.scope === 'neighbourhood' || parsed.scope === 'galaxy') && coordinatesPc) {
     return coordinatesPc;
   }
   return undefined;
@@ -57,6 +58,7 @@ export const DetailsActionControls = memo(function DetailsActionControls({
   directionsHref,
   centerHref,
   systemDetailsHref,
+  zoomToLabel = 'Zoom to',
   coordinatesPc,
 }: DetailsActionControlsProps) {
   const activeSceneStore = useCanvasStageStore((s) => s.activeSceneStore);
@@ -126,7 +128,7 @@ export const DetailsActionControls = memo(function DetailsActionControls({
           variant="primary"
           data-testid="details-button-system-details"
         >
-          Zoom to
+          {zoomToLabel}
         </Button>
       ) : null}
       {centerHref ? (

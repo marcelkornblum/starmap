@@ -17,6 +17,7 @@ import type {
 import type { CelestialClassification } from '../../../../types/spatial';
 import type { SpatialEntityDefinition } from '../../entity';
 import { SpatialViewport } from '../../viewport/SpatialViewport';
+import { GalaxyApertureSync } from './GalaxyApertureSync';
 import { OuterGalaxyContourLayer } from './OuterGalaxyContourLayer';
 import { RelativeVolumetricLayer } from './RelativeVolumetricLayer';
 import { SoftFeatureHullsLayer } from './SoftFeatureHullsLayer';
@@ -38,26 +39,14 @@ interface GalaxySceneDataState {
   readonly regionsCatalog: GalaxyRegionsCatalog | null;
 }
 
-const LANDMARK_REGION_KINDS = new Set<GalaxyRegionKind>([
-  'origin',
-  'landmark',
-  'bar',
-  'arm',
-]);
-
-function mapRegionKindToClassification(kind: GalaxyRegionKind): CelestialClassification {
-  switch (kind) {
-    case 'origin':
-      return 'star';
-    case 'landmark':
-      return 'barycentre';
-    case 'bar':
-    case 'arm':
-      return 'stellar-cluster';
-    default:
-      return 'stellar-system';
-  }
-}
+const REGION_KIND_TO_CLASSIFICATION: Readonly<Record<GalaxyRegionKind, CelestialClassification>> = {
+  origin: 'star',
+  landmark: 'black-hole',
+  bar: 'barycentre',
+  arm: 'stellar-cluster',
+  cloud: 'nebula',
+  bubble: 'ism',
+};
 
 function isAbortError(err: unknown): boolean {
   return err instanceof DOMException
@@ -73,9 +62,6 @@ function mapRegionsToEntities(
 ): SpatialEntityDefinition[] {
   const entities: SpatialEntityDefinition[] = [];
   for (const region of regions) {
-    if (!LANDMARK_REGION_KINDS.has(region.kind) && !region.diveTargetRoute) {
-      continue;
-    }
     entities.push({
       id: region.id,
       name: region.name,
@@ -84,7 +70,7 @@ function mapRegionsToEntities(
         region.positionKpc[1],
         region.positionKpc[2],
       ],
-      classification: mapRegionKindToClassification(region.kind),
+      classification: REGION_KIND_TO_CLASSIFICATION[region.kind],
       data: {
         regionKind: region.kind,
         slug: region.slug,
@@ -191,12 +177,14 @@ export const GalaxyScene: React.FC<GalaxySceneProps> = React.memo(({
       maxCameraDistance={maxCameraDistance}
       initialSelectedId={initialSelectedId}
       enableFocusTransition={false}
+      disableDefaultApertureEvaluator={true}
       onInspect={handleInspect}
       onSelect={onSelectRegion}
       onFocusChange={onFocusChange}
     >
       {isLoaded && discField && localField && regionsCatalog ? (
         <>
+          <GalaxyApertureSync regions={regionsCatalog.regions} />
           <RelativeVolumetricLayer
             discField={discField}
             localField={localField}

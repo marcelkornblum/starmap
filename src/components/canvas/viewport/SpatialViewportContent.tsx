@@ -52,6 +52,7 @@ export const SpatialViewportContent: React.FC<SpatialViewportContentProps> = Rea
   lighting,
   journeyLegs,
   activeJourneyMethod,
+  disableDefaultApertureEvaluator = false,
 }) => {
   const storeApi = useSpatialEntityStoreApi();
   const occlusionManager = useOcclusionManager();
@@ -92,7 +93,7 @@ export const SpatialViewportContent: React.FC<SpatialViewportContentProps> = Rea
       store.registerEntities(entities);
     }
 
-    if (frameCtx?.frameRef?.current) {
+    if (!disableDefaultApertureEvaluator && frameCtx?.frameRef?.current) {
       const { summaries, isHydrated } = useActiveStarsStore.getState();
       const activeCutoff = getApertureActiveCutoffForViewportWidth();
       if (isHydrated && summaries.length <= activeCutoff) {
@@ -120,7 +121,7 @@ export const SpatialViewportContent: React.FC<SpatialViewportContentProps> = Rea
       }
     }
     invalidate();
-  }, [entities, storeApi, frameCtx, invalidate]);
+  }, [entities, storeApi, frameCtx, invalidate, disableDefaultApertureEvaluator]);
 
   useViewportStoreSync({
     storeApi,
@@ -202,7 +203,7 @@ export const SpatialViewportContent: React.FC<SpatialViewportContentProps> = Rea
         onPointerMissed={handlePointerMissed}
       >
         <OcclusionPass enabled={true} />
-        <ApertureEvaluator />
+        {!disableDefaultApertureEvaluator && <ApertureEvaluator />}
         <EntityDotsBatch />
 
         <CameraRig />
