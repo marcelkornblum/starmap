@@ -1,0 +1,429 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { DEG_TO_RADIANS, equatorialToGalacticCartesian } from '../../src/utils/astroCoordinates';
+
+const MAX_GALACTIC_DISTANCE_KPC = 30;
+const ARCSEC_TO_RADIANS = Math.PI / (180 * 3600);
+const DEFAULT_HII_RADIUS_KPC = 0.04;
+const MIN_PHYSICAL_RADIUS_KPC = 0.015;
+const MAX_CO_RADIUS_KPC = 0.5;
+const MAX_HII_RADIUS_KPC = 0.4;
+
+/** Exact local filenames configured in `scripts/sources.config.ts` for empirical Galactic catalogues. */
+export const EMPIRICAL_GALAXY_CATALOG_FILENAMES = {
+  masers: 'reid_2019_masers.tsv',
+  molecularClouds: 'miville_deschenes_2017_co.tsv',
+  hiiRegions: 'anderson_2014_wise_hii.tsv',
+} as const;
+
+export const EMPIRICAL_GALAXY_SOURCE_IDS = {
+  masers: 'galactic-reid-2019-masers',
+  molecularClouds: 'galactic-miville-deschenes-2017-co',
+  hiiRegions: 'galactic-anderson-2014-wise-hii',
+} as const;
+
+export interface EmpiricalMaserRecord {
+  readonly id: string;
+  readonly name: string;
+  readonly arm: string;
+  readonly xKpc: number;
+  readonly yKpc: number;
+  readonly zKpc: number;
+  readonly distKpc: number;
+  readonly weight: number;
+}
+
+export interface EmpiricalMolecularCloudRecord {
+  readonly id: string;
+  readonly xKpc: number;
+  readonly yKpc: number;
+  readonly zKpc: number;
+  readonly distKpc: number;
+  readonly radiusKpc: number;
+  readonly massSolar: number;
+  readonly weight: number;
+}
+
+export interface EmpiricalHiiRegionRecord {
+  readonly id: string;
+  readonly name: string;
+  readonly classification: string;
+  readonly xKpc: number;
+  readonly yKpc: number;
+  readonly zKpc: number;
+  readonly distKpc: number;
+  readonly radiusKpc: number;
+  readonly weight: number;
+}
+
+export interface EmpiricalGalaxyCatalogs {
+  readonly masers: readonly EmpiricalMaserRecord[];
+  readonly molecularClouds: readonly EmpiricalMolecularCloudRecord[];
+  readonly hiiRegions: readonly EmpiricalHiiRegionRecord[];
+  readonly availableSources: readonly string[];
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return value < min ? min : value > max ? max : value;
+}
+
+function normalizeSignedZero(value: number): number {
+  return value === 0 ? 0 : value;
+}
+
+function parseFiniteNumber(raw: string | undefined): number | null {
+  if (raw === undefined) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function toRecordId(prefix: string, raw: string | undefined, fallbackIndex: number): string {
+  const trimmed = (raw ?? '').trim();
+  if (!trimmed) return `${prefix}-${fallbackIndex}`;
+  const slug = trimmed.toLowerCase().replace(/[^a-z0-9.+_-]+/g, '-').replace(/^-+|-+$/g, '');
+  return slug ? `${prefix}-${slug}` : `${prefix}-${fallbackIndex}`;
+}
+
+/**
+ * Parses a VizieR ASU-TSV text payload into header-keyed trimmed string records.
+ * Ignores `#` comments and blank lines, skipping the units and dashed separator rows.
+ */
+export function parseVizierAsuTsv(text: string): ReadonlyArray<Record<string, string>> {
+  const lines = text.split(/\r?\n/);
+  const contentLines: string[] = [];
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) {
+      continue;
+    }
+    contentLines.push(line);
+  }
+
+  if (contentLines.length < 3) {
+    return [];
+  }
+
+  const headerLine = contentLines[0];
+  if (headerLine === undefined) {
+    return [];
+  }
+  const headers = headerLine.split('\t').map((header) => header.trim());
+  const records: Array<Record<string, string>> = [];
+
+  for (let i = 3; i < contentLines.length; i++) {
+    const rowLine = contentLines[i];
+    if (rowLine === undefined) continue;
+    const cells = rowLine.split('\t');
+    const record: Record<string, string> = {};
+    for (let colIdx = 0; colIdx < headers.length; colIdx++) {
+      const header = headers[colIdx];
+      if (!header) continue;
+      record[header] = (cells[colIdx] ?? '').trim();
+    }
+    records.push(record);
+  }
+
+  return records;
+}
+
+/**
+ * Parses sexagesimal hours (`"HH MM SS.sss"` or `"HH:MM:SS.sss"`) into decimal hours `[0, 24)`.
+ */
+export function parseSexagesimalHours(value: string): number | null {
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.startsWith('-')) return null;
+
+  const unsigned = trimmed.startsWith('+') ? trimmed.slice(1).trim() : trimmed;
+  const parts = unsigned.split(/[\s:]+/);
+  if (parts.length !== 3) return null;
+
+  const [hhStr, mmStr, ssStr] = parts;
+  if (!hhStr || !mmStr || !ssStr) return null;
+  if (!/^\d+$/.test(hhStr) || !/^\d+$/.test(mmStr) || !/^\d+(?:\.\d+)?$/.test(ssStr)) {
+    return null;
+  }
+
+  const hh = Number(hhStr);
+  const mm = Number(mmStr);
+  const ss = Number(ssStr);
+  if (hh < 0 || hh >= 24 || mm < 0 || mm >= 60 || ss < 0 || ss >= 60) {
+    return null;
+  }
+
+  const hours = hh + mm / 60 + ss / 3600;
+  if (!Number.isFinite(hours) || hours < 0 || hours >= 24) {
+    return null;
+  }
+  return normalizeSignedZero(hours);
+}
+
+/**
+ * Parses sexagesimal degrees (`"+/-DD MM SS.ss"` or `"+/-DD:MM:SS.ss"`) into decimal degrees `[-90, 90]`,
+ * preserving negative signs on `-00 ...` values.
+ */
+export function parseSexagesimalDegrees(value: string): number | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+
+  const sign = trimmed.startsWith('-') ? -1 : 1;
+  const unsigned =
+    trimmed.startsWith('-') || trimmed.startsWith('+') ? trimmed.slice(1).trim() : trimmed;
+  const parts = unsigned.split(/[\s:]+/);
+  if (parts.length !== 3) return null;
+
+  const [ddStr, mmStr, ssStr] = parts;
+  if (!ddStr || !mmStr || !ssStr) return null;
+  if (!/^\d+$/.test(ddStr) || !/^\d+$/.test(mmStr) || !/^\d+(?:\.\d+)?$/.test(ssStr)) {
+    return null;
+  }
+
+  const dd = Number(ddStr);
+  const mm = Number(mmStr);
+  const ss = Number(ssStr);
+  if (mm < 0 || mm >= 60 || ss < 0 || ss >= 60) {
+    return null;
+  }
+
+  const degrees = sign * (dd + mm / 60 + ss / 3600);
+  if (!Number.isFinite(degrees) || degrees < -90 || degrees > 90) {
+    return null;
+  }
+  return normalizeSignedZero(degrees);
+}
+
+/**
+ * Converts Galactic spherical coordinates `(lDeg, bDeg, distKpc)` to Heliocentric Galactic
+ * Cartesian coordinates `[x, y, z]` in kpc (`+X` Galactic Centre, `+Y` l=90 deg, `+Z` b=+90 deg).
+ */
+export function galacticSphericalToCartesianKpc(
+  lDeg: number,
+  bDeg: number,
+  distKpc: number,
+): readonly [number, number, number] {
+  const lRad = lDeg * DEG_TO_RADIANS;
+  const bRad = bDeg * DEG_TO_RADIANS;
+  const cosB = Math.cos(bRad);
+
+  const x = distKpc * cosB * Math.cos(lRad);
+  const y = distKpc * cosB * Math.sin(lRad);
+  const z = distKpc * Math.sin(bRad);
+
+  return [normalizeSignedZero(x), normalizeSignedZero(y), normalizeSignedZero(z)];
+}
+
+/**
+ * Parses Reid et al. (2019) VLBI parallax maser rows (`J/ApJ/885/131/table1`) into Heliocentric Galactic kpc.
+ */
+export function parseReid2019MasersTsv(text: string): readonly EmpiricalMaserRecord[] {
+  const rows = parseVizierAsuTsv(text);
+  const records: EmpiricalMaserRecord[] = [];
+
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (!row) continue;
+
+    const plx = parseFiniteNumber(row.plx);
+    if (plx === null || plx <= 0) continue;
+
+    const distKpc = 1 / plx;
+    if (!Number.isFinite(distKpc) || distKpc <= 0 || distKpc > MAX_GALACTIC_DISTANCE_KPC) {
+      continue;
+    }
+
+    const raHours = parseSexagesimalHours(row.RAJ2000 ?? '');
+    const decDeg = parseSexagesimalDegrees(row.DEJ2000 ?? '');
+    if (raHours === null || decDeg === null) continue;
+
+    const [xKpc, yKpc, zKpc] = equatorialToGalacticCartesian(raHours, decDeg, distKpc);
+    const primaryName = (row.Name ?? '').trim();
+    const aliasName = (row.OName ?? '').trim();
+
+    records.push({
+      id: toRecordId('maser', primaryName || aliasName, i),
+      name: aliasName || primaryName || `maser-${i}`,
+      arm: (row.Arm ?? '').trim(),
+      xKpc,
+      yKpc,
+      zKpc,
+      distKpc,
+      weight: 1,
+    });
+  }
+
+  return records;
+}
+
+function computeCoWeight(massSolar: number, wco: number | null): number {
+  if (massSolar > 0) {
+    return clamp(Math.log10(Math.max(100, massSolar)) / 7, 0.05, 1);
+  }
+  if (wco !== null && wco > 0) {
+    return clamp(Math.log10(Math.max(1, wco) * 10) / 4, 0.05, 1);
+  }
+  return 0.1;
+}
+
+/**
+ * Parses Miville-Deschênes et al. (2017) 12CO molecular cloud rows (`J/ApJ/834/57/table1`)
+ * into Heliocentric Galactic kpc using the `INF` near/far distance ambiguity resolution flag.
+ */
+export function parseMivilleDeschenes2017CoTsv(
+  text: string,
+): readonly EmpiricalMolecularCloudRecord[] {
+  const rows = parseVizierAsuTsv(text);
+  const records: EmpiricalMolecularCloudRecord[] = [];
+
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (!row) continue;
+
+    const glon = parseFiniteNumber(row.GLON);
+    const glat = parseFiniteNumber(row.GLAT);
+    if (glon === null || glat === null) continue;
+
+    const infFlag = parseFiniteNumber(row.INF);
+    const isFar = infFlag === 1;
+
+    const distKpc = parseFiniteNumber(isFar ? row.Dfar : row.Dnear);
+    if (distKpc === null || distKpc <= 0 || distKpc > MAX_GALACTIC_DISTANCE_KPC) {
+      continue;
+    }
+
+    const radiusPc = parseFiniteNumber(isFar ? row.Rfar : row.Rnear);
+    const radiusKpc =
+      radiusPc !== null && radiusPc > 0
+        ? clamp(radiusPc * 0.001, MIN_PHYSICAL_RADIUS_KPC, MAX_CO_RADIUS_KPC)
+        : MIN_PHYSICAL_RADIUS_KPC;
+
+    const rawMass = parseFiniteNumber(isFar ? row.Mfar : row.Mnear);
+    const massSolar = rawMass !== null && rawMass > 0 ? rawMass : 0;
+    const wco = parseFiniteNumber(row.WCO);
+    const [xKpc, yKpc, zKpc] = galacticSphericalToCartesianKpc(glon, glat, distKpc);
+
+    records.push({
+      id: toRecordId('co', row.Cloud, i),
+      xKpc,
+      yKpc,
+      zKpc,
+      distKpc,
+      radiusKpc,
+      massSolar,
+      weight: computeCoWeight(massSolar, wco),
+    });
+  }
+
+  return records;
+}
+
+function resolveWiseClassificationWeight(classification: string): number {
+  switch (classification) {
+    case 'K':
+      return 1.0;
+    case 'G':
+      return 0.85;
+    case 'C':
+      return 0.6;
+    case 'Q':
+      return 0.45;
+    default:
+      return 0.5;
+  }
+}
+
+/**
+ * Parses Anderson et al. (2014) WISE H II region rows (`J/ApJS/212/1/wisecat`) into Heliocentric Galactic kpc.
+ */
+export function parseAnderson2014WiseHiiTsv(text: string): readonly EmpiricalHiiRegionRecord[] {
+  const rows = parseVizierAsuTsv(text);
+  const records: EmpiricalHiiRegionRecord[] = [];
+
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (!row) continue;
+
+    const glon = parseFiniteNumber(row.GLON);
+    const glat = parseFiniteNumber(row.GLAT);
+    const distKpc = parseFiniteNumber(row.Dist);
+    if (
+      glon === null ||
+      glat === null ||
+      distKpc === null ||
+      distKpc <= 0 ||
+      distKpc > MAX_GALACTIC_DISTANCE_KPC
+    ) {
+      continue;
+    }
+
+    const radArcsec = parseFiniteNumber(row.Rad);
+    const radiusKpc =
+      radArcsec !== null && radArcsec > 0
+        ? clamp(distKpc * radArcsec * ARCSEC_TO_RADIANS, MIN_PHYSICAL_RADIUS_KPC, MAX_HII_RADIUS_KPC)
+        : DEFAULT_HII_RADIUS_KPC;
+
+    const wiseDesignation = (row.WISE ?? '').trim();
+    const commonName = (row.Name ?? '').trim();
+    const classification = (row.Cl ?? '').trim();
+    const [xKpc, yKpc, zKpc] = galacticSphericalToCartesianKpc(glon, glat, distKpc);
+
+    records.push({
+      id: toRecordId('wise', wiseDesignation, i),
+      name: commonName || wiseDesignation || `wise-${i}`,
+      classification,
+      xKpc,
+      yKpc,
+      zKpc,
+      distKpc,
+      radiusKpc,
+      weight: resolveWiseClassificationWeight(classification),
+    });
+  }
+
+  return records;
+}
+
+function readOptionalCatalogFile(rawDir: string, filename: string): string | null {
+  const filePath = path.join(rawDir, filename);
+  if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
+    return null;
+  }
+  return fs.readFileSync(filePath, 'utf8');
+}
+
+/**
+ * Loads all available empirical Galactic catalogues from `rawDir`, returning empty arrays
+ * for any absent files without throwing.
+ */
+export function loadEmpiricalGalaxyCatalogs(rawDir: string): EmpiricalGalaxyCatalogs {
+  const availableSources: string[] = [];
+
+  const masersText = readOptionalCatalogFile(rawDir, EMPIRICAL_GALAXY_CATALOG_FILENAMES.masers);
+  const masers = masersText !== null ? parseReid2019MasersTsv(masersText) : [];
+  if (masersText !== null) {
+    availableSources.push(EMPIRICAL_GALAXY_SOURCE_IDS.masers);
+  }
+
+  const coText = readOptionalCatalogFile(
+    rawDir,
+    EMPIRICAL_GALAXY_CATALOG_FILENAMES.molecularClouds,
+  );
+  const molecularClouds = coText !== null ? parseMivilleDeschenes2017CoTsv(coText) : [];
+  if (coText !== null) {
+    availableSources.push(EMPIRICAL_GALAXY_SOURCE_IDS.molecularClouds);
+  }
+
+  const hiiText = readOptionalCatalogFile(rawDir, EMPIRICAL_GALAXY_CATALOG_FILENAMES.hiiRegions);
+  const hiiRegions = hiiText !== null ? parseAnderson2014WiseHiiTsv(hiiText) : [];
+  if (hiiText !== null) {
+    availableSources.push(EMPIRICAL_GALAXY_SOURCE_IDS.hiiRegions);
+  }
+
+  return {
+    masers,
+    molecularClouds,
+    hiiRegions,
+    availableSources,
+  };
+}

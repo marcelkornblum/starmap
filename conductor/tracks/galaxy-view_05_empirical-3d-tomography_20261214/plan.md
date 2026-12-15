@@ -7,8 +7,8 @@
 - [x] **Phase 0 Checkpoint**: Run `standards` cleanup over touched files; verify `npm run lint`, `npm run typecheck`, `npm run audit:guards`, and `npm run test:coverage`; commit Phase 0 gate checkpoint.
 
 ## Phase 1: Empirical Catalogue Ingestion & Galactic Coordinate Parsers
-- [ ] **Red/Green/Refactor**: Implement parser modules and Heliocentric `GALACTIC_FRAME` kpc coordinate transformations for empirical dust cubes (`Vergely`, `Edenhofer`), `Zucker/O'Neill` Local Bubble mesh, VLBI maser ridges (`Reid`), CO clouds (`Miville-Deschênes`), and WISE H II catalogues with colocated unit tests against compact synthetic fixtures.
-- [ ] **Phase 1 Checkpoint**: Run `standards` cleanup over touched files; verify `npm run lint`, `npm run typecheck`, `npm run audit:guards`, and `npm run test:coverage`; commit checkpoint.
+- [x] **Red/Green/Refactor**: Implement parser modules and Heliocentric `GALACTIC_FRAME` kpc coordinate transformations for empirical dust cubes (`Vergely`, `Edenhofer`), `Zucker/O'Neill` Local Bubble mesh, VLBI maser ridges (`Reid`), CO clouds (`Miville-Deschênes`), and WISE H II catalogues with colocated unit tests against compact synthetic fixtures.
+- [x] **Phase 1 Checkpoint**: Run `standards` cleanup over touched files; verify `npm run lint`, `npm run typecheck`, `npm run audit:guards`, and `npm run test:coverage`; commit checkpoint.
 
 ## Phase 2: Two-Regime 3D Field Fusion & Confidence/Provenance Upgrade
 - [ ] **Red/Green/Refactor**: Upgrade `scripts/pipeline/galaxyField.ts` to perform two-regime fusion (`<= 5 kpc` `Edenhofer`/`Vergely` dust & cavity tomography + `Zucker/O'Neill` Local Bubble shell, smoothly blended over `3.5–5.5 kpc` via `smoothstep` into `5–25 kpc` `Reid` VLBI + `Miville-Deschênes` CO + WISE H II + Gaia-calibrated Besançon disc/bar synthesis), emitting exact Track 02 unattenuated `RGBA8` binaries with header `channelScales` (`disc-density.bin`: `256×256×24`, `x: [-10, 26.5]`, `y: [-19, 19]`, `z: [-1.5, 1.5]` kpc; `local-cavity-density.bin`: `128×128×32`, `x: [-2.0, 2.0]`, `y: [-2.0, 2.0]`, `z: [-0.8, 0.8]` kpc).
