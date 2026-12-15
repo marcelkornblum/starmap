@@ -140,6 +140,7 @@ const SafeHtmlClient: React.FC<SafeHtmlProps> = ({
     div.style.position = 'absolute';
     div.style.top = '0';
     div.style.left = '0';
+    div.style.zIndex = '2';
     div.style.transformOrigin = '0 0';
     div.style.display = 'none';
     containerRef.current = div;
