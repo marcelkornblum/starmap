@@ -24,7 +24,10 @@ export interface NeighbourhoodViewProps {
   readonly locationSearch?: string;
 }
 
-const NEIGHBOURHOOD_BREADCRUMBS = [{ label: 'Neighbourhood' }];
+const NEIGHBOURHOOD_BREADCRUMBS = [
+  { label: 'Galaxy', href: '/galaxy' },
+  { label: 'Neighbourhood' },
+];
 const NEIGHBOURHOOD_BREADCRUMBS_NODE = <Breadcrumbs items={NEIGHBOURHOOD_BREADCRUMBS} />;
 
 const renderNeighbourhoodSearchResultItem = (

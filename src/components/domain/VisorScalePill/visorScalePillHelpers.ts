@@ -1,6 +1,5 @@
 import type {
   MinimapOrientationSummary,
-  MinimapScope,
 } from '../../../services/details/detailsNavigationTypes';
 import type { CameraProjectionMode } from '../../../stores/useCameraStore';
 import {
@@ -8,7 +7,7 @@ import {
   type EffectiveCameraOrientation,
   type Vec3Tuple,
 } from '../../../utils/orientationProjectionMath';
-import { STANDARD_CAMERA_DISTANCES } from '../../canvas/cartography/cartographyCamera';
+import { getCanonicalScopeResetPose } from '../../canvas/cartography/cartographyCamera';
 
 export type VisorPillAction = 'reorient' | 'reset-zoom' | 'reset-position' | 'all-ready';
 
@@ -20,24 +19,11 @@ export interface VisorPillPoseInput {
 }
 
 const ORIGIN_TUPLE: Vec3Tuple = [0, 0, 0];
-const CANONICAL_ELEVATION_DEG = 32;
-const CANONICAL_AZIMUTH_DEG = 14;
 const ELEVATION_TOLERANCE_DEG = 1.5;
 const AZIMUTH_TOLERANCE_DEG = 2.0;
 const RELATIVE_DISTANCE_TOLERANCE = 0.03;
 const ZOOM_TOLERANCE = 0.02;
 const ORIGIN_TOLERANCE = 0.05;
-
-function resolveStandardDistanceForScope(scope: MinimapScope): number {
-  switch (scope) {
-    case 'neighbourhood':
-      return STANDARD_CAMERA_DISTANCES.galactic;
-    case 'system':
-      return STANDARD_CAMERA_DISTANCES.system;
-    case 'planet':
-      return STANDARD_CAMERA_DISTANCES.planetary;
-  }
-}
 
 export function resolveEffectiveTargetCoords(
   orientation: MinimapOrientationSummary,
@@ -46,7 +32,7 @@ export function resolveEffectiveTargetCoords(
   if (!isInitialUntouchedPose(livePose.position, livePose.target, livePose.up)) {
     return livePose.target;
   }
-  if (orientation.scope === 'neighbourhood') {
+  if (orientation.scope === 'galaxy' || orientation.scope === 'neighbourhood') {
     return orientation.coordinatesPc ?? ORIGIN_TUPLE;
   }
   return ORIGIN_TUPLE;
@@ -78,6 +64,7 @@ export function resolveVisorPillNextAction(params: {
   readonly inFlightStep?: 'reorient' | 'reset-zoom' | 'reset-position' | null;
 }): VisorPillAction {
   const { orientation, effectiveCamera, livePose, isLocked, mode, inFlightStep } = params;
+  const canonical = getCanonicalScopeResetPose(orientation.scope);
   const isUntouchedFallback = isInitialUntouchedPose(
     livePose.position,
     livePose.target,
@@ -95,10 +82,10 @@ export function resolveVisorPillNextAction(params: {
     isCanonicalOrientation = true;
   } else {
     const elevOk =
-      Math.abs(effectiveCamera.basis.elevationDeg - CANONICAL_ELEVATION_DEG) <=
+      Math.abs(effectiveCamera.basis.elevationDeg - canonical.elevationDeg) <=
       ELEVATION_TOLERANCE_DEG;
     const azDiff = Math.abs(
-      ((((effectiveCamera.basis.azimuthDeg - CANONICAL_AZIMUTH_DEG) % 360) + 540) % 360) - 180,
+      ((((effectiveCamera.basis.azimuthDeg - canonical.azimuthDeg) % 360) + 540) % 360) - 180,
     );
     const azOk = azDiff <= AZIMUTH_TOLERANCE_DEG;
     const upOk =
@@ -111,7 +98,7 @@ export function resolveVisorPillNextAction(params: {
   if (isUntouchedFallback && orientation.cameraDistance === undefined) {
     isCanonicalZoom = true;
   } else {
-    const defaultDist = resolveStandardDistanceForScope(orientation.scope);
+    const defaultDist = canonical.distance;
     const distOk =
       Math.abs(effectiveCamera.distance - defaultDist) / defaultDist <=
       RELATIVE_DISTANCE_TOLERANCE;
@@ -121,8 +108,11 @@ export function resolveVisorPillNextAction(params: {
 
   const effectiveTarget = resolveEffectiveTargetCoords(orientation, livePose);
   let isCanonicalPosition =
-    Math.hypot(effectiveTarget[0], effectiveTarget[1], effectiveTarget[2]) <=
-    ORIGIN_TOLERANCE;
+    Math.hypot(
+      effectiveTarget[0] - canonical.target[0],
+      effectiveTarget[1] - canonical.target[1],
+      effectiveTarget[2] - canonical.target[2],
+    ) <= ORIGIN_TOLERANCE;
 
   if (inFlightStep === 'reorient') {
     isCanonicalOrientation = true;

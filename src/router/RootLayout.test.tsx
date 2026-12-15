@@ -26,6 +26,9 @@ vi.mock('@tanstack/react-router', () => ({
   useRouter: vi.fn(() => undefined),
   Outlet: () => (
     <div data-testid="router-outlet">
+      <a href="/galaxy" data-testid="galaxy-link">
+        Galaxy
+      </a>
       <a href="/neighbourhood?focus=sol" data-testid="test-link">
         Go to Sol
       </a>
@@ -191,6 +194,28 @@ describe('<RootLayout />', () => {
     expect(neighbourhoodViewMountSpy).not.toHaveBeenCalled();
   });
 
+  it('renders router-outlet with persistent RootCanvasHost on /galaxy rather than NeighbourhoodView', () => {
+    const routerState = {
+      matches: [{ routeId: '/galaxy' }],
+    };
+
+    vi.mocked(useRouter).mockReturnValue({
+      get state() {
+        return routerState;
+      },
+      subscribe: () => () => {},
+    } as never);
+
+    neighbourhoodViewMountSpy.mockClear();
+    window.history.pushState({}, '', '/galaxy');
+    render(<RootLayout />);
+
+    expect(screen.getByTestId('root-canvas-host')).toBeInTheDocument();
+    expect(screen.getByTestId('router-outlet')).toBeInTheDocument();
+    expect(screen.queryByTestId('mock-neighbourhood-view')).toBeNull();
+    expect(neighbourhoodViewMountSpy).not.toHaveBeenCalled();
+  });
+
   it('mounts NeighbourhoodView from Render 1 when routerState.matches starts empty []', async () => {
     const routerState = {
       matches: [],
@@ -267,6 +292,10 @@ describe('<RootLayout />', () => {
     const link = screen.getByTestId('test-link');
     fireEvent.mouseOver(link);
     expect(preloadSpy).toHaveBeenCalledWith('neighbourhood', undefined);
+
+    preloadSpy.mockClear();
+    fireEvent.mouseOver(screen.getByTestId('galaxy-link'));
+    expect(preloadSpy).toHaveBeenCalledWith('galaxy', undefined);
 
     preloadSpy.mockClear();
     fireEvent.pointerDown(screen.getByTestId('router-outlet'));

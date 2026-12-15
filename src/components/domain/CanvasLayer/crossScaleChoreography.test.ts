@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
+import {
+  GALACTIC_FRAME,
+  MACRO_GALAXY_FRAME,
+} from '../../../config/referenceFrames';
 import { useUIStore } from '../../../stores/useUIStore';
 import {
   DEFAULT_CROSS_SCALE_CHOREOGRAPHY_CONFIG,
@@ -242,5 +246,63 @@ describe('crossScaleChoreography', () => {
 
     nowSpy.mockReturnValue(1000 + config.preloadMaxHoldSec * 1000);
     expect(options?.isReadyToComplete?.()).toBe(true);
+  });
+
+  it('clamps departure target distances strictly to the active ReferenceFrame camera minDistance and maxDistance', async () => {
+    const config = DEFAULT_CROSS_SCALE_CHOREOGRAPHY_CONFIG;
+    const durations = computeCrossScaleStageDurations(config);
+    const activeCamera = new THREE.PerspectiveCamera(45, 1, 0.02, 600);
+    activeCamera.position.set(0, -1.0, 0);
+
+    const transitionToPose = vi.fn<
+      (pose: CameraTransitionPose, options?: CameraTransitionOptions) => void
+    >();
+
+    launchCrossScaleDeparture({
+      committedScope: 'galaxy',
+      requestedScope: 'neighbourhood',
+      activeCamera,
+      outerStore: null,
+      preloadPromise: Promise.resolve(),
+      transitionToPose,
+      isTokenCurrent: () => true,
+      detachBeat1Listener: vi.fn(),
+      setBeat1Cleanup: vi.fn(),
+      resolveFinalScope: () => 'neighbourhood',
+      onBeforeSwap: vi.fn(),
+      onCommitFinal: vi.fn(),
+      onAbortAndCommit: vi.fn(),
+    });
+
+    await Promise.resolve();
+    for (let elapsed = 0; elapsed <= durations.previewSec + 0.05; elapsed += 0.05) {
+      stepCrossScalePlanePreview(0.05);
+    }
+
+    expect(transitionToPose).toHaveBeenCalledTimes(1);
+    const [inPose] = transitionToPose.mock.calls[0];
+    expect(inPose.distance).toBe(MACRO_GALAXY_FRAME.camera.minDistance);
+
+    transitionToPose.mockClear();
+    activeCamera.position.set(0, -400, 0);
+    launchCrossScaleDeparture({
+      committedScope: 'neighbourhood',
+      requestedScope: 'galaxy',
+      activeCamera,
+      outerStore: null,
+      preloadPromise: Promise.resolve(),
+      transitionToPose,
+      isTokenCurrent: () => true,
+      detachBeat1Listener: vi.fn(),
+      setBeat1Cleanup: vi.fn(),
+      resolveFinalScope: () => 'galaxy',
+      onBeforeSwap: vi.fn(),
+      onCommitFinal: vi.fn(),
+      onAbortAndCommit: vi.fn(),
+    });
+
+    expect(transitionToPose).toHaveBeenCalledTimes(1);
+    const [outPose] = transitionToPose.mock.calls[0];
+    expect(outPose.distance).toBe(GALACTIC_FRAME.camera.maxDistance);
   });
 });

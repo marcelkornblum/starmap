@@ -5,7 +5,9 @@ import type { MinimapOrientationSummary } from '../../../services/details/detail
 import {
   FRAME_BY_SCOPE,
   formatDistanceValue,
+  isInitialUntouchedPose,
   resolveEffectiveCameraOrientation,
+  type Vec3Tuple,
 } from '../../../utils/orientationProjectionMath';
 import { resolveAppHref } from '../../../utils/url';
 import { Heading, Quantity, Unit } from '../../interface';
@@ -34,6 +36,14 @@ export const Minimap = memo(function Minimap({
     [orientation, livePose],
   );
 
+  const effectiveTarget: Vec3Tuple | undefined = useMemo(() => {
+    if (!orientation) return undefined;
+    if (!isInitialUntouchedPose(livePose.position, livePose.target, livePose.up)) {
+      return livePose.target;
+    }
+    return orientation.coordinatesPc;
+  }, [orientation, livePose]);
+
   const geometry = useMemo(
     () =>
       orientation && effectiveCamera
@@ -41,9 +51,10 @@ export const Minimap = memo(function Minimap({
             orientation,
             effectiveCamera.basis,
             effectiveCamera.distance,
+            effectiveTarget,
           )
         : null,
-    [orientation, effectiveCamera],
+    [orientation, effectiveCamera, effectiveTarget],
   );
 
   if (!orientation || !effectiveCamera || !geometry) {
@@ -77,7 +88,11 @@ export const Minimap = memo(function Minimap({
           viewBox={`0 0 ${SVG_WIDTH} ${SVG_HEIGHT}`}
           className={styles.hudSvg}
           role="img"
-          aria-label="Galactic frame orientation minimap"
+          aria-label={
+            scope === 'galaxy'
+              ? 'Galactic disc orientation minimap'
+              : 'Galactic frame orientation minimap'
+          }
         >
           {/* Zoomed-in Polar Sector of the Sparse Galactic Frame (origin at Galactic Core) */}
           <polygon points={geometry.sectorPolygon} className={styles.galacticSector} />
@@ -108,6 +123,12 @@ export const Minimap = memo(function Minimap({
           />
           {geometry.coreVecArrow ? (
             <polygon points={geometry.coreVecArrow} className={styles.toCoreArrow} />
+          ) : null}
+          {geometry.coreMarkerPos ? (
+            <circle cx={geometry.coreMarkerPos.x} cy={geometry.coreMarkerPos.y} r={2.0} className={styles.toCoreArrow} />
+          ) : null}
+          {geometry.solarReferencePos ? (
+            <circle cx={geometry.solarReferencePos.x} cy={geometry.solarReferencePos.y} r={2.2} className={styles.solarCircleArc} />
           ) : null}
           <text x={geometry.coreLabelPos.x} y={geometry.coreLabelPos.y} className={styles.coreLabel}>
             CORE

@@ -110,7 +110,9 @@ describe('<NeighbourhoodView />', () => {
     expect(screen.getByTestId('neighbourhood-view-root')).toBeInTheDocument();
     expect(screen.getByTestId('console-dock')).toBeInTheDocument();
     expect(screen.getByTestId('view-breadcrumbs')).toBeInTheDocument();
+    expect(screen.getByTestId('view-breadcrumbs').textContent).toContain('Galaxy');
     expect(screen.getByTestId('view-breadcrumbs').textContent).toContain('Neighbourhood');
+    expect(screen.getByRole('link', { name: 'Galaxy' })).toHaveAttribute('href', '/galaxy');
     expect(screen.getByTestId('visor-scale-pill')).toBeInTheDocument();
     expect(screen.getByTestId('search-root')).toBeInTheDocument();
     expect(screen.queryByTestId('control-bar')).toBeNull();

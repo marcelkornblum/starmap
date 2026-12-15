@@ -220,6 +220,76 @@ describe('minimapHudHelpers', () => {
         expect(Number.isFinite(res.northStalkTip.y)).toBe(true);
       }
     });
+
+    it('projects disc-centric galaxy mode with closed disc, Solar circle, core/bar marker, and kpc target coordinates', () => {
+      const topDownBasis = buildCameraBasis([0, 0, 50], [0, 0, 0], [0, 1, 0]);
+      const atCore = buildMinimapProjection(
+        makeOrientation({
+          scope: 'galaxy',
+          anchorId: 'galaxy',
+          anchorName: 'Milky Way',
+          coordinatesPc: [8.178, 0, 0],
+        }),
+        topDownBasis,
+        10.5,
+      );
+
+      // Closed full-disc polygon centred at Galactic Core (SVG_CX, SVG_CY)
+      const discVerts = parsePolygonVertices(atCore.sectorPolygon);
+      expect(discVerts.length).toBeGreaterThanOrEqual(32);
+      const xs = discVerts.map((v) => v.x);
+      const ys = discVerts.map((v) => v.y);
+      expect(Math.min(...xs)).toBeLessThan(SVG_CX - 30);
+      expect(Math.max(...xs)).toBeGreaterThan(SVG_CX + 30);
+      expect(Math.min(...ys)).toBeLessThan(SVG_CY - 30);
+      expect(Math.max(...ys)).toBeGreaterThan(SVG_CY + 30);
+
+      // Closed concentric rings (inner core, Solar circle, outer disc)
+      expect(atCore.midInnerArcPath.endsWith('Z')).toBe(true);
+      expect(atCore.midArcPath.endsWith('Z')).toBe(true);
+      expect(atCore.midOuterArcPath.endsWith('Z')).toBe(true);
+
+      // Core sits at disc centre
+      expect(atCore.observerPlaneFootprint.x).toBeCloseTo(SVG_CX, 2);
+      expect(atCore.observerPlaneFootprint.y).toBeCloseTo(SVG_CY, 2);
+      expect(atCore.coreMarkerPos?.x).toBeCloseTo(SVG_CX, 2);
+      expect(atCore.coreMarkerPos?.y).toBeCloseTo(SVG_CY, 2);
+      expect(Math.abs(atCore.coreLabelPos.x - SVG_CX)).toBeLessThan(12);
+
+      // Live target at Sol [0, 0, 0] kpc sits to the left (-X) of Galactic Core on the Solar circle
+      const atSol = buildMinimapProjection(
+        makeOrientation({ scope: 'galaxy', coordinatesPc: [8.178, 0, 0] }),
+        topDownBasis,
+        10.5,
+        [0, 0, 0],
+      );
+      expect(atSol.observerPlaneFootprint.x).toBeLessThan(SVG_CX - 15);
+      expect(atSol.observerPlaneFootprint.y).toBeCloseTo(SVG_CY, 2);
+
+      // Vertical Z offset in kpc uses clamp(-zCoord / 1.5, -0.4, 0.4)
+      const isoBasis = buildCameraBasis([0, -30, 18], [0, 0, 0], [0, 0, 1]);
+      const aboveMidplane = buildMinimapProjection(
+        makeOrientation({ scope: 'galaxy', coordinatesPc: [0, 0, 0.75] }),
+        isoBasis,
+        10.5,
+      );
+      expect(aboveMidplane.hasPlaneZOffset).toBe(true);
+      expect(aboveMidplane.observerPlaneFootprint.y).toBeGreaterThan(aboveMidplane.observerPos.y);
+
+      const extremeZ = buildMinimapProjection(
+        makeOrientation({ scope: 'galaxy', coordinatesPc: [0, 0, 5] }),
+        isoBasis,
+        10.5,
+      );
+      expect(extremeZ.observerPos.y).toBeCloseTo(aboveMidplane.observerPos.y, 4);
+
+      // Zoom ring couples to galaxy camera range [0.55, 95] kpc
+      const zoomedIn = buildMinimapProjection(makeOrientation({ scope: 'galaxy' }), topDownBasis, 0.55, [8.178, 0, 0]);
+      const zoomedOut = buildMinimapProjection(makeOrientation({ scope: 'galaxy' }), topDownBasis, 95, [8.178, 0, 0]);
+      const inR = Math.max(...parsePolygonVertices(zoomedIn.localViewportPolygon).map((v) => Math.hypot(v.x - SVG_CX, v.y - SVG_CY)));
+      const outR = Math.max(...parsePolygonVertices(zoomedOut.localViewportPolygon).map((v) => Math.hypot(v.x - SVG_CX, v.y - SVG_CY)));
+      expect(inR).toBeLessThan(outR);
+    });
   });
 
   describe('computeZoomBarFillWidth', () => {
@@ -236,6 +306,12 @@ describe('minimapHudHelpers', () => {
       const nearPlanet = computeZoomBarFillWidth('planet', 3);
       const farPlanet = computeZoomBarFillWidth('planet', 200);
       expect(nearPlanet).toBeGreaterThan(farPlanet);
+
+      expect(computeZoomBarFillWidth('galaxy', 0.55)).toBe(ZOOM_TRACK_WIDTH);
+      expect(computeZoomBarFillWidth('galaxy', 95)).toBe(Number((0.05 * ZOOM_TRACK_WIDTH).toFixed(1)));
+      const midGalaxy = computeZoomBarFillWidth('galaxy', 10.5);
+      expect(midGalaxy).toBeGreaterThan(Number((0.05 * ZOOM_TRACK_WIDTH).toFixed(1)));
+      expect(midGalaxy).toBeLessThan(ZOOM_TRACK_WIDTH);
     });
   });
 

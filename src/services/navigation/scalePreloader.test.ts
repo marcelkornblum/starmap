@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as detailsRepository from '../../data/detailsRepository';
+import * as galaxyRepository from '../../data/galaxyRepository';
 import * as searchRepository from '../../data/searchRepository';
 import {
+  preloadGalaxyData,
   preloadSceneEntry,
   preloadSpatialView,
   preloadSystemData,
@@ -132,5 +134,65 @@ describe('scalePreloader', () => {
 
     await preloadTargetScaleEntry('system', 'sol', true);
     expect(fetchSolPrimarySpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('preloads galaxy shards lazily via preloadGalaxyData and swallows failures', async () => {
+    const discSpy = vi
+      .spyOn(galaxyRepository, 'loadGalaxyDiscField')
+      .mockRejectedValue(new Error('disc failed'));
+    const localSpy = vi
+      .spyOn(galaxyRepository, 'loadGalaxyLocalCavityField')
+      .mockResolvedValue({} as never);
+    const catalogSpy = vi
+      .spyOn(galaxyRepository, 'loadGalaxyRegionsCatalog')
+      .mockResolvedValue({} as never);
+
+    await expect(preloadGalaxyData()).resolves.toBeUndefined();
+    expect(discSpy).not.toHaveBeenCalled();
+
+    await expect(preloadGalaxyData(true)).resolves.toBeUndefined();
+    expect(discSpy).toHaveBeenCalledTimes(1);
+    expect(localSpy).toHaveBeenCalledTimes(1);
+    expect(catalogSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('preloads galaxy scene entry, view chunk, and galaxy data when includeData is true, skipping data when false', async () => {
+    const scenePreloader = vi.fn().mockResolvedValue('galaxy-scene');
+    const viewPreloader = vi.fn().mockResolvedValue('galaxy-view');
+    registerSceneEntryPreloader(scenePreloader);
+    registerSpatialViewPreloader(viewPreloader);
+    const fetchDetailSpy = vi.spyOn(detailsRepository, 'fetchDetailRecord');
+    const fetchSummarySpy = vi.spyOn(detailsRepository, 'fetchSummaryNode');
+    const discSpy = vi
+      .spyOn(galaxyRepository, 'loadGalaxyDiscField')
+      .mockResolvedValue({} as never);
+    const localSpy = vi
+      .spyOn(galaxyRepository, 'loadGalaxyLocalCavityField')
+      .mockResolvedValue({} as never);
+    const catalogSpy = vi
+      .spyOn(galaxyRepository, 'loadGalaxyRegionsCatalog')
+      .mockResolvedValue({} as never);
+
+    await expect(preloadTargetScaleEntry('galaxy', undefined, true)).resolves.toEqual([
+      'galaxy-scene',
+      'galaxy-view',
+      undefined,
+    ]);
+    expect(scenePreloader).toHaveBeenCalledWith('galaxy');
+    expect(viewPreloader).toHaveBeenCalledWith('galaxy');
+    expect(discSpy).toHaveBeenCalledTimes(1);
+    expect(localSpy).toHaveBeenCalledTimes(1);
+    expect(catalogSpy).toHaveBeenCalledTimes(1);
+    expect(fetchDetailSpy).not.toHaveBeenCalled();
+    expect(fetchSummarySpy).not.toHaveBeenCalled();
+
+    vi.clearAllMocks();
+    await expect(preloadTargetScaleEntry('galaxy', undefined, true, false)).resolves.toEqual([
+      'galaxy-scene',
+      'galaxy-view',
+    ]);
+    expect(discSpy).not.toHaveBeenCalled();
+    expect(localSpy).not.toHaveBeenCalled();
+    expect(catalogSpy).not.toHaveBeenCalled();
   });
 });

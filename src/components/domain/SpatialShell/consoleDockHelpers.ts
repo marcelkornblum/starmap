@@ -7,8 +7,11 @@ import {
 import { filterSelectParamValue, serializeStarmapSearchParams } from '../../../utils/url';
 
 export function isSpatialMapPath(pathname: string): boolean {
-  const normalizedPathname = normalizeRoutePathname(pathname);
+  const pathOnly = (pathname.split('?')[0] ?? '').split('#')[0] ?? '';
+  const normalizedPathname = normalizeRoutePathname(pathOnly);
   return (
+    normalizedPathname === '/galaxy' ||
+    normalizedPathname.startsWith('/galaxy/') ||
     normalizedPathname === '/neighbourhood' ||
     normalizedPathname.startsWith('/system/') ||
     normalizedPathname.startsWith('/planet/')

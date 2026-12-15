@@ -7,20 +7,21 @@ import {
 } from './detailsBreadcrumbs';
 
 describe('detailsBreadcrumbs', () => {
-  it('constructs breadcrumbs for system view', () => {
+  it('constructs 3-segment Galaxy -> Neighbourhood -> System breadcrumbs for system view', () => {
     const breadcrumbs = buildSystemViewBreadcrumbs(null, 'tau-ceti');
-    expect(breadcrumbs).toHaveLength(2);
-    expect(breadcrumbs[0]?.label).toBe('Neighbourhood');
-    expect(breadcrumbs[0]?.href).toBe('/neighbourhood');
-    expect(breadcrumbs[1]?.label).toBe('Tau Ceti');
+    expect(breadcrumbs).toHaveLength(3);
+    expect(breadcrumbs[0]).toEqual({ label: 'Galaxy', href: '/galaxy' });
+    expect(breadcrumbs[1]).toEqual({ label: 'Neighbourhood', href: '/neighbourhood' });
+    expect(breadcrumbs[2]?.label).toBe('Tau Ceti');
   });
 
-  it('constructs breadcrumbs for planet view', () => {
+  it('constructs 4-segment Galaxy -> Neighbourhood -> System -> Planet breadcrumbs for planet view', () => {
     const breadcrumbs = buildPlanetViewBreadcrumbs(null, null, 'earth');
-    expect(breadcrumbs).toHaveLength(3);
-    expect(breadcrumbs[0]?.label).toBe('Neighbourhood');
-    expect(breadcrumbs[1]?.label).toBe('System');
-    expect(breadcrumbs[2]?.label).toBe('Earth');
+    expect(breadcrumbs).toHaveLength(4);
+    expect(breadcrumbs[0]).toEqual({ label: 'Galaxy', href: '/galaxy' });
+    expect(breadcrumbs[1]).toEqual({ label: 'Neighbourhood', href: '/neighbourhood' });
+    expect(breadcrumbs[2]?.label).toBe('System');
+    expect(breadcrumbs[3]?.label).toBe('Earth');
   });
 
   describe('buildDiscoverBreadcrumbs', () => {

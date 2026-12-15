@@ -35,6 +35,24 @@ import {
   type SpatialStageSceneProps,
 } from './crossScaleStageHelpers';
 
+vi.mock('../../canvas/scenes/GalaxySceneEntry', () => ({
+  default: (props: { initialSelectedId?: string | null; onDiveToRoute?: (route: string) => void }) =>
+    createElement('div', {
+      'data-testid': 'helper-galaxy',
+      'data-selected-id': props.initialSelectedId ?? '',
+      'data-has-dive': String(Boolean(props.onDiveToRoute)),
+    }),
+  GalaxySceneContent: (props: {
+    initialSelectedId?: string | null;
+    onDiveToRoute?: (route: string) => void;
+  }) =>
+    createElement('div', {
+      'data-testid': 'helper-galaxy',
+      'data-selected-id': props.initialSelectedId ?? '',
+      'data-has-dive': String(Boolean(props.onDiveToRoute)),
+    }),
+}));
+
 vi.mock('../../canvas/scenes/GalacticSceneEntry', () => ({
   default: (props: { centerId?: string }) =>
     createElement('div', { 'data-testid': 'helper-galactic', 'data-center-id': props.centerId }),
@@ -140,7 +158,9 @@ describe('crossScaleStageHelpers', () => {
     ]);
   });
 
-  it('matches scene targets by scope and targetId for non-galactic scopes', () => {
+  it('matches scene targets by scope and targetId for non-singleton scopes', () => {
+    expect(isMatchingSceneTarget('galaxy', 'region-a', 'galaxy', 'region-b')).toBe(true);
+    expect(isMatchingSceneTarget('galaxy', undefined, 'neighbourhood', undefined)).toBe(false);
     expect(isMatchingSceneTarget('neighbourhood', 'a', 'neighbourhood', 'b')).toBe(true);
     expect(isMatchingSceneTarget('system', 'sys-1', 'system', 'sys-1')).toBe(true);
     expect(isMatchingSceneTarget('system', 'sys-1', 'system', 'sys-2')).toBe(false);
@@ -226,6 +246,22 @@ describe('crossScaleStageHelpers', () => {
     ).toBeNull();
 
     const { rerender } = render(
+      createElement(
+        'div',
+        null,
+        renderCommittedSpatialScene({
+          scope: 'galaxy',
+          centerId: 'origin-node',
+          onDiveToRoute: vi.fn(),
+          isSpatialSceneMounted: true,
+        }),
+      ),
+    );
+    const galaxyScene = await screen.findByTestId('helper-galaxy');
+    expect(galaxyScene).toHaveAttribute('data-selected-id', 'origin-node');
+    expect(galaxyScene).toHaveAttribute('data-has-dive', 'true');
+
+    rerender(
       createElement(
         'div',
         null,

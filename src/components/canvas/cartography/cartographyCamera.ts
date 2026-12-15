@@ -1,8 +1,17 @@
+import type { SpatialScale } from '../../../utils/referenceFrameOrientation';
+
 export interface StandardCameraConfig {
   position: [number, number, number];
   target: [number, number, number];
   up: [number, number, number];
   fov: number;
+}
+
+export interface CanonicalScopeResetPose {
+  readonly target: readonly [number, number, number];
+  readonly distance: number;
+  readonly azimuthDeg: number;
+  readonly elevationDeg: number;
 }
 
 export const STANDARD_CAMERA_DISTANCES = {
@@ -12,6 +21,43 @@ export const STANDARD_CAMERA_DISTANCES = {
   planetary: 120,
   component: 12,
 } as const;
+
+/**
+ * Returns the canonical reset target, distance, azimuth, and elevation for a spatial scale.
+ * Matches the Solar Quadrant arrival framing on `/galaxy` and origin framing on deeper scopes.
+ */
+export function getCanonicalScopeResetPose(scope: SpatialScale): CanonicalScopeResetPose {
+  switch (scope) {
+    case 'galaxy':
+      return {
+        target: [0.4, 0.2, 0],
+        distance: STANDARD_CAMERA_DISTANCES.galaxy,
+        azimuthDeg: 24,
+        elevationDeg: 34,
+      };
+    case 'neighbourhood':
+      return {
+        target: [0, 0, 0],
+        distance: STANDARD_CAMERA_DISTANCES.galactic,
+        azimuthDeg: 14,
+        elevationDeg: 32,
+      };
+    case 'system':
+      return {
+        target: [0, 0, 0],
+        distance: STANDARD_CAMERA_DISTANCES.system,
+        azimuthDeg: 14,
+        elevationDeg: 32,
+      };
+    case 'planet':
+      return {
+        target: [0, 0, 0],
+        distance: STANDARD_CAMERA_DISTANCES.planetary,
+        azimuthDeg: 14,
+        elevationDeg: 32,
+      };
+  }
+}
 
 /**
  * Computes canonical camera position and orientation:

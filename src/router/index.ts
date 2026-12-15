@@ -21,11 +21,15 @@ import {
 import { RootLayout } from './RootLayout';
 
 registerSpatialViewPreloader((scope) => {
+  if (scope === 'galaxy') return import('../views/GalaxyView');
   if (scope === 'neighbourhood') return import('../views/NeighbourhoodView');
   if (scope === 'system') return import('../views/SystemView');
   return import('../views/PlanetView');
 });
 
+const GalaxyView = lazy(() =>
+  import('../views/GalaxyView').then((m) => ({ default: m.GalaxyView })),
+);
 const NeighbourhoodView = lazy(() =>
   import('../views/NeighbourhoodView').then((m) => ({ default: m.NeighbourhoodView })),
 );
@@ -159,6 +163,12 @@ export const mainSearchRoute = createRoute({
   component: SearchView,
 });
 
+export const mainGalaxyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/galaxy',
+  component: GalaxyView,
+});
+
 export const mainNeighbourhoodRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/neighbourhood',
@@ -252,6 +262,7 @@ export const legendGuideRoute = createRoute({
 export const routeTree = rootRoute.addChildren([
   indexRoute,
   mainSearchRoute,
+  mainGalaxyRoute,
   mainNeighbourhoodRoute,
   mainSystemRoute,
   mainPlanetRoute,

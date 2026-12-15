@@ -8,6 +8,10 @@ import {
 
 describe('consoleDockHelpers - isSpatialMapPath', () => {
   it('returns true only for map scale routes', () => {
+    expect(isSpatialMapPath('/galaxy')).toBe(true);
+    expect(isSpatialMapPath('/galaxy/')).toBe(true);
+    expect(isSpatialMapPath('/galaxy/sector-1')).toBe(true);
+    expect(isSpatialMapPath('/galaxy?region=core')).toBe(true);
     expect(isSpatialMapPath('/neighbourhood')).toBe(true);
     expect(isSpatialMapPath('/neighbourhood/')).toBe(true);
     expect(isSpatialMapPath('/system/sol')).toBe(true);
@@ -17,6 +21,7 @@ describe('consoleDockHelpers - isSpatialMapPath', () => {
 
   it('returns false for root, discover, guide, and search routes', () => {
     expect(isSpatialMapPath('/')).toBe(false);
+    expect(isSpatialMapPath('/galaxy-guide')).toBe(false);
     expect(isSpatialMapPath('/discover')).toBe(false);
     expect(isSpatialMapPath('/discover/system/tau-ceti')).toBe(false);
     expect(isSpatialMapPath('/discover/planet/earth')).toBe(false);
@@ -27,6 +32,35 @@ describe('consoleDockHelpers - isSpatialMapPath', () => {
 
 describe('consoleDockHelpers - resolveConsoleDockConfig', () => {
   it('resolves spatial map paths preserving current sanitised mapHref and suppressing active navigation', () => {
+    expect(
+      resolveConsoleDockConfig({
+        mode: 'spatial',
+        lastMapHref: '/neighbourhood',
+        pathname: '/galaxy',
+      }),
+    ).toEqual({
+      activeItem: 'map',
+      mapHref: '/galaxy',
+      discoverHref: '/discover',
+      guideHref: '/guide/star-types',
+      suppressActiveNavigation: true,
+    });
+
+    expect(
+      resolveConsoleDockConfig({
+        mode: 'document',
+        companionMapHref: '/neighbourhood?focus=sol',
+        lastMapHref: '/galaxy',
+        pathname: '/guide/star-types',
+      }),
+    ).toEqual({
+      activeItem: 'guide',
+      mapHref: '/galaxy',
+      discoverHref: '/discover',
+      guideHref: '/guide/star-types',
+      suppressActiveNavigation: true,
+    });
+
     expect(
       resolveConsoleDockConfig({
         mode: 'spatial',

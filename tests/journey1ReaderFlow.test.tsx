@@ -700,7 +700,7 @@ describe('Journey 1: Reader Flow - Details Service & Panel Decomposition', () =>
     expect(earthFocusRes!.container.querySelector('a[href="/planet/earth"]')).not.toBeNull();
     earthFocusRes!.unmount();
 
-    // PlanetView at /planet/earth renders Breadcrumbs (Neighbourhood -> Sol -> Earth), BodiesPanel, and OrbitalSchematicPanel
+    // PlanetView at /planet/earth renders Breadcrumbs (Galaxy -> Neighbourhood -> Sol -> Earth), BodiesPanel, and OrbitalSchematicPanel
     expect(buildPlanetDetailsHref('earth')).toBe('/planet/earth');
     expect(buildPlanetDetailsHref('')).toBe('/planet/earth');
     expect(buildPlanetElementFocusHref('jupiter', 'europa')).toBe(
@@ -709,6 +709,7 @@ describe('Journey 1: Reader Flow - Details Service & Panel Decomposition', () =>
     expect(buildPlanetElementFocusHref('jupiter', '')).toBe('/planet/jupiter');
     expect(buildPlanetaryBodiesSummary({ details: null })).toBeNull();
     expect(buildPlanetViewBreadcrumbs(null, null, 'earth', false)).toEqual([
+      { label: 'Galaxy', href: '/galaxy' },
       { label: 'Neighbourhood', href: '/neighbourhood' },
       { label: 'System', href: '/system/system', reticleType: 'stellar-system' },
       { label: 'Earth', reticleType: 'terrestrial' },
@@ -1100,14 +1101,17 @@ describe('Journey 1: Reader Flow - Details Service & Panel Decomposition', () =>
 
     // buildSystemViewBreadcrumbs covers both system root and sub-element focus (never includes focused entity)
     expect(buildSystemViewBreadcrumbs(starDetails, 'tau-ceti', true)).toEqual([
+      { label: 'Galaxy', href: '/galaxy' },
       { label: 'Neighbourhood', href: '/neighbourhood' },
       { label: 'Tau Ceti', reticleType: 'stellar-system' },
     ]);
     expect(buildSystemViewBreadcrumbs(null, 'tau-ceti', false)).toEqual([
+      { label: 'Galaxy', href: '/galaxy' },
       { label: 'Neighbourhood', href: '/neighbourhood' },
       { label: 'Tau Ceti', reticleType: 'stellar-system' },
     ]);
     expect(buildPlanetViewBreadcrumbs(null, null, 'earth', false)).toEqual([
+      { label: 'Galaxy', href: '/galaxy' },
       { label: 'Neighbourhood', href: '/neighbourhood' },
       { label: 'System', href: '/system/system', reticleType: 'stellar-system' },
       { label: 'Earth', reticleType: 'terrestrial' },

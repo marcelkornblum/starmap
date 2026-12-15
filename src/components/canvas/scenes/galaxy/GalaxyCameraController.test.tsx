@@ -243,12 +243,26 @@ describe('GalaxyCameraController', () => {
     expect(useCameraStore.getState().clampBump?.reason).toBe('zoom-out');
     expect(useCameraStore.getState().clampBump?.edges).toEqual(ALL_CANVAS_CLAMP_EDGES);
 
-    // Suppresses clamp and store sync while isCameraTransitioning is true
+    // Suppresses clamp while isCameraTransitioning is true
     useCameraStore.getState().reset();
     useUIStore.getState().setCameraTransitioning(true);
     mockControls.target.set(80, 0, 0);
     for (const cb of mockControls.listeners['change'] ?? []) cb();
     expect(mockControls.target.x).toBe(80);
     expect(useCameraStore.getState().clampBump).toBeNull();
+  });
+
+  it('attaches only the change listener (no duplicate end listener or store pose sync on change)', () => {
+    render(withTransitionProvider(createElement(GalaxyCameraController)));
+
+    expect(mockControls.listeners['change']).toHaveLength(1);
+    expect(mockControls.listeners['end']).toBeUndefined();
+
+    const setPoseSpy = vi.spyOn(useCameraStore.getState(), 'setCameraPose');
+    mockControls.target.set(10, 5, 0);
+    mockCamera.position.set(10, -20, 15);
+    for (const cb of mockControls.listeners['change'] ?? []) cb();
+
+    expect(setPoseSpy).not.toHaveBeenCalled();
   });
 });

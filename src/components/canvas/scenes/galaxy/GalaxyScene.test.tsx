@@ -13,6 +13,7 @@ import * as galaxyRepository from '../../../../data/galaxyRepository';
 let capturedViewportProps: {
   frame?: ReferenceFrame;
   entities?: SpatialEntityDefinition[];
+  enableFocusTransition?: boolean;
   onInspect?: (id: string) => void;
   onSelect?: (id: string | null) => void;
   onFocusChange?: (id: string | null) => void;
@@ -28,6 +29,7 @@ vi.mock('../../viewport/SpatialViewport', () => ({
   SpatialViewport: (props: {
     frame?: ReferenceFrame;
     entities?: SpatialEntityDefinition[];
+    enableFocusTransition?: boolean;
     onInspect?: (id: string) => void;
     onSelect?: (id: string | null) => void;
     onFocusChange?: (id: string | null) => void;
@@ -241,6 +243,7 @@ describe('GalaxyScene', () => {
     expect(getByTestId('soft-feature-hulls-layer')).toBeTruthy();
 
     expect(capturedViewportProps.frame).toBe(MACRO_GALAXY_FRAME);
+    expect(capturedViewportProps.enableFocusTransition).toBe(false);
     expect(capturedViewportProps.minCameraDistance).toBe(0.55);
     expect(capturedViewportProps.maxCameraDistance).toBe(95);
     expect(capturedVolumetricProps?.discOuterCutoffKpc).toBe(16.5);

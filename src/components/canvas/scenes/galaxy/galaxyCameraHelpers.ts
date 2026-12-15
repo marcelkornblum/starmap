@@ -204,24 +204,26 @@ export function clampGalaxyControlsPose(params: {
     mutated = true;
   }
 
-  _scratchOffset.subVectors(camera.position, target);
-  const dist = _scratchOffset.length();
-  if (dist > maxDistance + 1e-6) {
-    const excess = dist - maxDistance;
-    _scratchOffset.multiplyScalar(maxDistance / dist);
-    camera.position.copy(target).add(_scratchOffset);
-    const zoomImpulse = Math.min(
-      MAX_CLAMP_IMPULSE,
-      Math.max(MIN_CLAMP_IMPULSE, excess / ZOOM_CLAMP_IMPULSE_SCALE_KPC),
-    );
-    useCameraStore
-      .getState()
-      .triggerClampBump(ALL_CANVAS_CLAMP_EDGES, 'zoom-out', zoomImpulse);
-    mutated = true;
-  } else if (dist > 1e-8 && dist < minDistance - 1e-6) {
-    _scratchOffset.multiplyScalar(minDistance / dist);
-    camera.position.copy(target).add(_scratchOffset);
-    mutated = true;
+  if (camera instanceof THREE.PerspectiveCamera) {
+    _scratchOffset.subVectors(camera.position, target);
+    const dist = _scratchOffset.length();
+    if (dist > maxDistance + 1e-6) {
+      const excess = dist - maxDistance;
+      _scratchOffset.multiplyScalar(maxDistance / dist);
+      camera.position.copy(target).add(_scratchOffset);
+      const zoomImpulse = Math.min(
+        MAX_CLAMP_IMPULSE,
+        Math.max(MIN_CLAMP_IMPULSE, excess / ZOOM_CLAMP_IMPULSE_SCALE_KPC),
+      );
+      useCameraStore
+        .getState()
+        .triggerClampBump(ALL_CANVAS_CLAMP_EDGES, 'zoom-out', zoomImpulse);
+      mutated = true;
+    } else if (dist > 1e-8 && dist < minDistance - 1e-6) {
+      _scratchOffset.multiplyScalar(minDistance / dist);
+      camera.position.copy(target).add(_scratchOffset);
+      mutated = true;
+    }
   }
 
   if (mutated) {

@@ -1,4 +1,10 @@
 {
+  "/galaxy": {
+    "fps": 40.0,
+    "meanFrameTimeMs": 25.0,
+    "p95FrameTimeMs": 50.0,
+    "maxDrawCalls": 60
+  },
   "/neighbourhood": {
     "fps": 40.0,
     "meanFrameTimeMs": 25.0,

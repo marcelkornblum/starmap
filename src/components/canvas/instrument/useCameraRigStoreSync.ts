@@ -6,27 +6,39 @@ import { useCameraStore } from '../../../stores/useCameraStore';
 import { useSettingsStore } from '../../../stores/useSettingsStore';
 import { useUIStore } from '../../../stores/useUIStore';
 import type { CardinalDirection, ReferenceFrame } from '../../../types/spatial';
+import { DEG_TO_RADIANS } from '../../../utils/astroCoordinates';
+import type { SpatialScale } from '../../../utils/referenceFrameOrientation';
 import { getCameraZoom } from '../scenes/cameraControllerUtils';
 import { handleDiscreteSnapOnEnd } from './cameraRigControls';
 import { isOrbitControlsLike, type OrbitControlsLike } from './cameraRigZoomAndPan';
-import {
-  STANDARD_CAMERA_DISTANCES,
-  getStandardInitialCamera,
-} from '../cartography/cartographyCamera';
+import { getCanonicalScopeResetPose } from '../cartography/cartographyCamera';
 import { useCameraTransition } from './useCameraTransition';
 import type { CameraRigThreeState } from './useCameraRigProjection';
 
 const FALLBACK_TARGET = new THREE.Vector3(0, 0, 0);
 
-const SCOPE_STANDARD_DISTANCES: Record<string, number> = {
-  galaxy: STANDARD_CAMERA_DISTANCES.galaxy,
-  galactic: STANDARD_CAMERA_DISTANCES.galactic,
-  system: STANDARD_CAMERA_DISTANCES.system,
-  planetary: STANDARD_CAMERA_DISTANCES.planetary,
+const FRAME_ID_TO_SPATIAL_SCALE: Readonly<Record<string, SpatialScale>> = {
+  galaxy: 'galaxy', galactic: 'neighbourhood', system: 'system', planetary: 'planet',
 };
 
+export function resolveSpatialScaleForFrame(frameId: string): SpatialScale {
+  return FRAME_ID_TO_SPATIAL_SCALE[frameId] ?? 'neighbourhood';
+}
+
 export function resolveScopeStandardDistance(frameId: string): number {
-  return SCOPE_STANDARD_DISTANCES[frameId] ?? STANDARD_CAMERA_DISTANCES.galactic;
+  return getCanonicalScopeResetPose(resolveSpatialScaleForFrame(frameId)).distance;
+}
+
+function computeCanonicalCameraPosition(
+  distance: number,
+  target: readonly [number, number, number],
+  azimuthDeg: number,
+  elevationDeg: number,
+): [number, number, number] {
+  const az = azimuthDeg * DEG_TO_RADIANS;
+  const el = elevationDeg * DEG_TO_RADIANS;
+  const rXy = distance * Math.cos(el);
+  return [target[0] - rXy * Math.cos(az), target[1] - rXy * Math.sin(az), target[2] + distance * Math.sin(el)];
 }
 
 function persistGalacticSavedPose(
@@ -53,9 +65,8 @@ function resolvePerspectivePresetPose(
   frame: ReferenceFrame,
   perspCam: THREE.PerspectiveCamera,
   activeTarget: THREE.Vector3,
-  fov: number,
 ) {
-  const defaultDist = resolveScopeStandardDistance(frame.id);
+  const canonical = getCanonicalScopeResetPose(resolveSpatialScaleForFrame(frame.id));
   const currentTarget: [number, number, number] = [activeTarget.x, activeTarget.y, activeTarget.z];
   const resetTarget: [number, number, number] = frame.camera.defaultTarget
     ? [frame.camera.defaultTarget[0], frame.camera.defaultTarget[1], frame.camera.defaultTarget[2]]
@@ -64,20 +75,21 @@ function resolvePerspectivePresetPose(
   if (preset === 'reset') {
     const defPos = frame.camera.defaultPosition;
     const position: [number, number, number] = defPos ? [defPos[0], defPos[1], defPos[2]] : [0, -35, 20];
-    return { target: resetTarget, position, resetZoom: true, saveGalacticMode: 'none' as const, defaultDist };
+    return { target: resetTarget, position, resetZoom: true, saveGalacticMode: 'none' as const, defaultDist: canonical.distance };
   }
   if (preset === 'radial') {
     const dist = Math.max(frame.camera.minDistance, perspCam.position.distanceTo(activeTarget));
-    const cam = getStandardInitialCamera(dist, currentTarget, fov);
-    return { target: cam.target, position: cam.position, resetZoom: false, saveGalacticMode: 'if-present' as const, defaultDist };
+    const position = computeCanonicalCameraPosition(dist, currentTarget, canonical.azimuthDeg, canonical.elevationDeg);
+    return { target: currentTarget, position, resetZoom: false, saveGalacticMode: 'if-present' as const, defaultDist: canonical.distance };
   }
   if (preset === 'reset-zoom') {
-    const cam = getStandardInitialCamera(defaultDist, currentTarget, fov);
-    return { target: cam.target, position: cam.position, resetZoom: true, saveGalacticMode: 'if-present' as const, defaultDist };
+    const position = computeCanonicalCameraPosition(canonical.distance, currentTarget, canonical.azimuthDeg, canonical.elevationDeg);
+    return { target: currentTarget, position, resetZoom: true, saveGalacticMode: 'if-present' as const, defaultDist: canonical.distance };
   }
   useCameraStore.getState().setPendingCenterSlug(null);
-  const cam = getStandardInitialCamera(defaultDist, resetTarget, fov);
-  return { target: resetTarget, position: cam.position, resetZoom: true, saveGalacticMode: 'always' as const, defaultDist };
+  const canonicalTarget: [number, number, number] = [canonical.target[0], canonical.target[1], canonical.target[2]];
+  const position = computeCanonicalCameraPosition(canonical.distance, canonicalTarget, canonical.azimuthDeg, canonical.elevationDeg);
+  return { target: canonicalTarget, position, resetZoom: true, saveGalacticMode: 'always' as const, defaultDist: canonical.distance };
 }
 
 function ensurePerspectiveMode(
@@ -165,12 +177,8 @@ export function useCameraRigStoreSync({
     const currentCamera = state.camera;
     const perspCam = perspCamRef.current ?? (currentCamera instanceof THREE.PerspectiveCamera ? currentCamera : null);
 
-    if (preset === 'top-down') {
-      if (isOrthoAllowed()) glideToCardinal('top');
-      return;
-    }
-    if (preset === 'orbital-lock') {
-      if (isOrthoAllowed()) glideToCardinal('front');
+    if (preset === 'top-down' || preset === 'orbital-lock') {
+      if (isOrthoAllowed()) glideToCardinal(preset === 'top-down' ? 'top' : 'front');
       return;
     }
 
@@ -178,7 +186,7 @@ export function useCameraRigStoreSync({
     if (!perspCam) return;
 
     const activeTarget = activeControls?.target ?? persistentTargetRef.current ?? FALLBACK_TARGET;
-    const plan = resolvePerspectivePresetPose(preset, frame, perspCam, activeTarget, configuredBaseFov);
+    const plan = resolvePerspectivePresetPose(preset, frame, perspCam, activeTarget);
     justUnlockedRef.current = false;
     persistentTargetRef.current.set(plan.target[0], plan.target[1], plan.target[2]);
 
@@ -192,23 +200,14 @@ export function useCameraRigStoreSync({
           }
           syncPoseToStore();
           if (frame.id === 'galactic' && plan.saveGalacticMode !== 'none') {
-            persistGalacticSavedPose(
-              perspCam,
-              plan.target,
-              plan.saveGalacticMode === 'if-present',
-              plan.saveGalacticMode === 'always' ? plan.defaultDist : undefined,
-            );
+            persistGalacticSavedPose(perspCam, plan.target, plan.saveGalacticMode === 'if-present', plan.saveGalacticMode === 'always' ? plan.defaultDist : undefined);
           }
           state.invalidate?.();
         },
         onCancel: () => syncPoseToStore(),
       },
     );
-  }, [
-    pendingPresetRequest, get, isOrthoAllowed, glideToCardinal, unlockFromOrthographic,
-    transitionToPose, syncPoseToStore, frame, configuredBaseFov, perspCamRef, orthoCamRef,
-    persistentTargetRef, justUnlockedRef,
-  ]);
+  }, [pendingPresetRequest, get, isOrthoAllowed, glideToCardinal, unlockFromOrthographic, transitionToPose, syncPoseToStore, frame, configuredBaseFov, perspCamRef, orthoCamRef, persistentTargetRef, justUnlockedRef]);
 
   useEffect(() => {
     if (!isOrthoProjectionActive && (useCameraStore.getState().isLocked || get().camera === orthoCamRef.current)) {
@@ -231,9 +230,7 @@ export function useCameraRigStoreSync({
 
   useEffect(() => {
     let prevInFlight = useUIStore.getState().isCameraTransitioning;
-    if (!prevInFlight) {
-      syncPoseToStore();
-    }
+    if (!prevInFlight) syncPoseToStore();
     return useUIStore.subscribe((state) => {
       if (prevInFlight && !state.isCameraTransitioning) {
         prevInFlight = false;
@@ -247,28 +244,18 @@ export function useCameraRigStoreSync({
   useEffect(() => {
     if (!controls || typeof controls.addEventListener !== 'function') return;
     const handleChange = () => {
-      if (!useUIStore.getState().isCameraTransitioning) {
-        syncPoseToStore();
-      }
+      if (!useUIStore.getState().isCameraTransitioning) syncPoseToStore();
     };
     const handleEnd = () => {
       if (useUIStore.getState().isCameraTransitioning) return;
       syncPoseToStore();
       if (!snapOnRelease || !isOrthoAllowed() || useCameraStore.getState().isLocked) return;
-      const currentCamera = get().camera;
-      const perspCam = perspCamRef.current ?? currentCamera;
-      const target = controls.target ?? FALLBACK_TARGET;
-      handleDiscreteSnapOnEnd(perspCam, target, snapThresholdRad, (cardinal) => {
-        glideToCardinal(cardinal);
-      });
+      const perspCam = perspCamRef.current ?? get().camera;
+      handleDiscreteSnapOnEnd(perspCam, controls.target ?? FALLBACK_TARGET, snapThresholdRad, glideToCardinal);
     };
-
     controls.addEventListener('change', handleChange);
     controls.addEventListener('end', handleEnd);
-    if (!useUIStore.getState().isCameraTransitioning) {
-      syncPoseToStore();
-    }
-
+    if (!useUIStore.getState().isCameraTransitioning) syncPoseToStore();
     return () => {
       controls.removeEventListener?.('change', handleChange);
       controls.removeEventListener?.('end', handleEnd);
@@ -277,11 +264,8 @@ export function useCameraRigStoreSync({
 
   const isCameraTransitioning = useUIStore((s) => s.isCameraTransitioning);
   const wasTransitioningRef = useRef(isCameraTransitioning);
-
   useEffect(() => {
-    if (wasTransitioningRef.current && !isCameraTransitioning) {
-      syncPoseToStore();
-    }
+    if (wasTransitioningRef.current && !isCameraTransitioning) syncPoseToStore();
     wasTransitioningRef.current = isCameraTransitioning;
   }, [isCameraTransitioning, syncPoseToStore]);
 
@@ -298,7 +282,6 @@ export function useCameraRigStoreSync({
         persistentTargetRef.current.copy(activeControls.target);
       }
     }
-
     if (isLocked && isOrthoProjectionActive && activeControls) {
       if (activeControls.enableRotate) activeControls.enableRotate = false;
       if ('enablePan' in activeControls && !activeControls.enablePan) activeControls.enablePan = true;

@@ -1,9 +1,25 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { MACRO_GALAXY_FRAME } from '../../../config/referenceFrames';
 import type { MinimapOrientationSummary } from '../../../services/details/detailsNavigationTypes';
 import { Minimap } from './Minimap';
 import { Stack } from '../../interface/layouts/Stack/Stack';
 
 import storyStyles from '../domainStories.module.css';
+
+const galaxyOrientationFixture: MinimapOrientationSummary = {
+  scope: 'galaxy',
+  anchorId: MACRO_GALAXY_FRAME.id,
+  anchorName: MACRO_GALAXY_FRAME.name,
+  systemId: MACRO_GALAXY_FRAME.id,
+  systemName: MACRO_GALAXY_FRAME.name,
+  coordinatesPc: MACRO_GALAXY_FRAME.camera.defaultTarget,
+  cameraAzimuthDeg: 22,
+  cameraElevationDeg: 38,
+  cameraDistance: 52,
+  focusedMarker: null,
+  selectedMarkers: [],
+  markers: [],
+};
 
 const neighbourhoodOrientationFixture: MinimapOrientationSummary = {
   scope: 'neighbourhood',
@@ -147,7 +163,7 @@ const planetOrientationFixture: MinimapOrientationSummary = {
 };
 
 interface MinimapStoryArgs {
-  scope: 'neighbourhood' | 'system' | 'planet';
+  scope: 'galaxy' | 'neighbourhood' | 'system' | 'planet';
 }
 
 const meta: Meta<MinimapStoryArgs> = {
@@ -158,7 +174,7 @@ const meta: Meta<MinimapStoryArgs> = {
   argTypes: {
     scope: {
       control: 'radio',
-      options: ['neighbourhood', 'system', 'planet'],
+      options: ['galaxy', 'neighbourhood', 'system', 'planet'],
       description: 'Spatial scope for the minimap orientation instrument',
     },
   },
@@ -174,11 +190,13 @@ export const MinimapStory: Story = {
   },
   render: (args) => {
     const fixture =
-      args.scope === 'system'
-        ? systemOrientationFixture
-        : args.scope === 'planet'
-          ? planetOrientationFixture
-          : neighbourhoodOrientationFixture;
+      args.scope === 'galaxy'
+        ? galaxyOrientationFixture
+        : args.scope === 'system'
+          ? systemOrientationFixture
+          : args.scope === 'planet'
+            ? planetOrientationFixture
+            : neighbourhoodOrientationFixture;
 
     return (
       <div className={storyStyles.storyWrapper}>
@@ -196,6 +214,13 @@ export const MinimapStory: Story = {
             </h2>
             <div className={storyStyles.panelContainer}>
               <Minimap orientation={fixture} />
+            </div>
+          </section>
+
+          <section className={storyStyles.section}>
+            <h2 className={storyStyles.sectionTitle}>Galaxy Orientation (kpc)</h2>
+            <div className={storyStyles.panelContainer}>
+              <Minimap orientation={galaxyOrientationFixture} />
             </div>
           </section>
 

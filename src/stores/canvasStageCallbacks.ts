@@ -3,6 +3,7 @@ export interface CanvasStageCallbacks {
   readonly onSelect?: (id: string | null) => void;
   readonly onFocusChange?: (id: string | null) => void;
   readonly onTouchPointerMissed?: () => boolean;
+  readonly onDiveToRoute?: (route: string) => void;
 }
 
 const EMPTY_STAGE_CALLBACKS: CanvasStageCallbacks = {};
@@ -21,7 +22,8 @@ export function setStageCallbacks(callbacks: CanvasStageCallbacks): void {
     currentCallbacks.onInspect === callbacks.onInspect &&
     currentCallbacks.onSelect === callbacks.onSelect &&
     currentCallbacks.onFocusChange === callbacks.onFocusChange &&
-    currentCallbacks.onTouchPointerMissed === callbacks.onTouchPointerMissed
+    currentCallbacks.onTouchPointerMissed === callbacks.onTouchPointerMissed &&
+    currentCallbacks.onDiveToRoute === callbacks.onDiveToRoute
   ) {
     return;
   }

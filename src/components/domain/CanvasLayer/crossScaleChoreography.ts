@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 import { useUIStore } from '../../../stores/useUIStore';
 import { easeInQuad } from '../../../utils/cameraEasing';
+import { FRAME_BY_SCOPE } from '../../../utils/orientationProjectionMath';
 import {
   DEFAULT_CROSS_SCALE_CHOREOGRAPHY_CONFIG,
   computeCrossScaleDepartureFade,
@@ -110,10 +111,23 @@ export function launchCrossScaleDeparture(params: LaunchCrossScaleDepartureParam
     activeCamera.position.y - departureTarget[1],
     activeCamera.position.z - departureTarget[2],
   );
+  const activeFrame = FRAME_BY_SCOPE[committedScope];
   const targetDistance =
     direction === 'in'
-      ? Math.max(0.8, currentDist * config.departureInDistanceMultiplier)
-      : Math.max(4, currentDist * config.departureOutDistanceMultiplier);
+      ? Math.max(
+          activeFrame.camera.minDistance,
+          Math.min(
+            activeFrame.camera.maxDistance,
+            currentDist * config.departureInDistanceMultiplier,
+          ),
+        )
+      : Math.min(
+          activeFrame.camera.maxDistance,
+          Math.max(
+            activeFrame.camera.minDistance,
+            currentDist * config.departureOutDistanceMultiplier,
+          ),
+        );
 
   const commitSwap = () => {
     if (!isTokenCurrent()) return;

@@ -198,8 +198,9 @@ export const GalacticCameraController: React.FC<GalacticCameraControllerProps> =
 
     if (arrival) {
       isArrivalInFlightRef.current = true;
+      const landingSaved = arrival.direction === 'in' ? null : saved;
       const landing = resolveGalacticLandingPose(
-        saved, targetX, targetY, targetZ, distance, hasExplicitCenter,
+        landingSaved, targetX, targetY, targetZ, distance, hasExplicitCenter,
       );
       startCrossScaleArrivalGlide({
         camera,

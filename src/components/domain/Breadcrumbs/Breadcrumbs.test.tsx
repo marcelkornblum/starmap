@@ -72,4 +72,30 @@ describe('<Breadcrumbs />', () => {
     expect(currentItem).toHaveTextContent('Earth (Terra)');
     expect(screen.queryByRole('link', { name: /Earth/ })).toBeNull();
   });
+
+  it('renders 4-scale Galaxy -> Neighbourhood -> System -> Planet hierarchy cleanly', () => {
+    render(
+      <Breadcrumbs
+        items={[
+          { label: 'Galaxy', href: '/galaxy' },
+          { label: 'Neighbourhood', href: '/neighbourhood' },
+          { label: 'Alpha Centauri', href: '/system/alpha-centauri', reticleType: 'stellar-system' },
+          { label: 'Proxima Centauri b', reticleType: 'terrestrial' },
+        ]}
+      />,
+    );
+
+    const renderedItems = screen.getAllByTestId('breadcrumb-item');
+    expect(renderedItems).toHaveLength(4);
+
+    const links = screen.getAllByTestId('breadcrumb-link');
+    expect(links).toHaveLength(3);
+    expect(links[0]).toHaveAttribute('href', expect.stringContaining('/galaxy'));
+    expect(links[1]).toHaveAttribute('href', expect.stringContaining('/neighbourhood'));
+    expect(links[2]).toHaveAttribute('href', expect.stringContaining('/system/alpha-centauri'));
+
+    const current = screen.getByTestId('breadcrumb-current');
+    expect(current).toHaveAttribute('aria-current', 'page');
+    expect(current).toHaveTextContent('Proxima Centauri b');
+  });
 });

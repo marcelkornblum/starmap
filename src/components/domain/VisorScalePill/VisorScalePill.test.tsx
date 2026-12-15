@@ -8,8 +8,27 @@ import {
   CanvasRouterBridgeContext,
   type AppRouterAdapter,
 } from '../../../hooks/useSpaLocation';
-import { STANDARD_CAMERA_DISTANCES, getStandardInitialCamera } from '../../canvas/cartography/cartographyCamera';
+import {
+  STANDARD_CAMERA_DISTANCES,
+  getCanonicalScopeResetPose,
+  getStandardInitialCamera,
+} from '../../canvas/cartography/cartographyCamera';
 import { VisorScalePill } from './VisorScalePill';
+
+const mockGalaxyOrientation: MinimapOrientationSummary = {
+  scope: 'galaxy',
+  anchorId: 'galaxy',
+  anchorName: 'Macro Galaxy Frame',
+  systemId: 'galaxy',
+  systemName: 'Macro Galaxy Frame',
+  coordinatesPc: [0.4, 0.2, 0],
+  cameraAzimuthDeg: 24,
+  cameraElevationDeg: 34,
+  cameraDistance: 10.5,
+  focusedMarker: null,
+  selectedMarkers: [],
+  markers: [],
+};
 
 const mockNeighbourhoodOrientation: MinimapOrientationSummary = {
   scope: 'neighbourhood',
@@ -455,5 +474,48 @@ describe('<VisorScalePill />', () => {
     useCameraStore.getState().clearPresetRequest();
     fireEvent.click(pill);
     expect(useCameraStore.getState().pendingPresetRequest).toBe('radial');
+  });
+
+  it('displays kpc units and evaluates standard galaxy camera distance (10.5 kpc) when scope is galaxy', () => {
+    let rafCallback: FrameRequestCallback | null = null;
+    const origRaf = window.requestAnimationFrame;
+    window.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+      rafCallback = cb;
+      return 1;
+    }) as typeof window.requestAnimationFrame;
+
+    try {
+      render(<VisorScalePill orientation={mockGalaxyOrientation} />);
+
+      expect(screen.getByTestId('visor-position')).toHaveTextContent('0.4,0.2,0');
+      expect(screen.getByTestId('visor-focal-distance')).toHaveTextContent('10.5kpc');
+      expect(screen.getByTestId('visor-attitude-cue')).toHaveTextContent('N▲ 34°');
+
+      const canonicalPose = getCanonicalScopeResetPose('galaxy');
+      const azRad = (canonicalPose.azimuthDeg * Math.PI) / 180;
+      const elRad = (canonicalPose.elevationDeg * Math.PI) / 180;
+      const cosEl = Math.cos(elRad);
+      act(() => {
+        useCameraStore.getState().setCameraPose({
+          position: [
+            canonicalPose.target[0] - canonicalPose.distance * cosEl * Math.cos(azRad),
+            canonicalPose.target[1] - canonicalPose.distance * cosEl * Math.sin(azRad),
+            canonicalPose.target[2] + canonicalPose.distance * Math.sin(elRad),
+          ],
+          target: [...canonicalPose.target],
+          up: [0, 0, 1],
+        });
+      });
+
+      act(() => {
+        rafCallback?.(performance.now());
+      });
+
+      const pill = screen.getByTestId('visor-scale-pill');
+      expect(pill).toHaveAttribute('data-next-action', 'all-ready');
+      expect(screen.getByTestId('visor-focal-distance')).toHaveTextContent('10.5kpc');
+    } finally {
+      window.requestAnimationFrame = origRaf;
+    }
   });
 });

@@ -177,4 +177,31 @@ describe('galaxyCameraHelpers', () => {
     expect(useCameraStore.getState().target).toEqual([8, 0, 0]);
     expect(useCameraStore.getState().position).toEqual([0, -20, 15]);
   });
+
+  it('skips radial min/maxDistance clamping for OrthographicCamera while still clamping pan bounds', () => {
+    const ortho = new THREE.OrthographicCamera(-20, 20, 20, -20, 0.02, 600);
+    ortho.position.set(70, 0, 250);
+    ortho.up.set(0, 1, 0);
+    ortho.lookAt(75, 0, 0);
+    ortho.updateMatrixWorld();
+
+    const controls = {
+      target: new THREE.Vector3(75, 0, 0),
+      update: vi.fn(),
+    };
+
+    const clamped = clampGalaxyControlsPose({
+      camera: ortho,
+      controls,
+      panHalfExtent: 60,
+      minDistance: 0.55,
+      maxDistance: 95,
+    });
+
+    expect(clamped).toBe(true);
+    expect(controls.target.x).toBe(60);
+    expect(ortho.position.x).toBeCloseTo(55, 6);
+    expect(ortho.position.z).toBe(250);
+    expect(useCameraStore.getState().clampBump?.reason).toBe('pan');
+  });
 });

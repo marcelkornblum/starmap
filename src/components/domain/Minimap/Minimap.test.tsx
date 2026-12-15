@@ -122,6 +122,21 @@ const mockPlanetOrientation: MinimapOrientationSummary = {
   ],
 };
 
+const mockGalaxyOrientation: MinimapOrientationSummary = {
+  scope: 'galaxy',
+  anchorId: 'galaxy',
+  anchorName: 'Milky Way',
+  systemId: 'sol',
+  systemName: 'Sol',
+  coordinatesPc: [0.4, 0.2, 0],
+  cameraAzimuthDeg: 24,
+  cameraElevationDeg: 34,
+  cameraDistance: 10.5,
+  focusedMarker: null,
+  selectedMarkers: [],
+  markers: [],
+};
+
 describe('<Minimap />', () => {
   beforeEach(() => {
     useCameraStore.getState().reset();
@@ -276,6 +291,50 @@ describe('<Minimap />', () => {
       expect(screen.getByTestId('minimap-focal-distance').textContent).toBe('80.0pc');
       expect(updatedNorthY2).not.toBe(initialNorthY2);
       expect(updatedCoreX2).not.toBe(initialCoreX2);
+    } finally {
+      window.requestAnimationFrame = origRaf;
+    }
+  });
+
+  it('renders disc-centric galaxy scope with kpc unit and Galactic disc aria-label', () => {
+    let rafCallback: FrameRequestCallback | null = null;
+    const origRaf = window.requestAnimationFrame;
+    window.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+      rafCallback = cb;
+      return 1;
+    }) as typeof window.requestAnimationFrame;
+
+    try {
+      render(<Minimap orientation={mockGalaxyOrientation} />);
+
+      const panel = screen.getByTestId('minimap-panel');
+      expect(panel.getAttribute('data-scope')).toBe('galaxy');
+
+      const slot = screen.getByTestId('minimap-viewport-slot');
+      const svg = slot.querySelector('svg[viewBox="0 0 196 128"]');
+      expect(svg?.getAttribute('aria-label')).toBe('Galactic disc orientation minimap');
+      expect(svg?.textContent).toContain('CORE');
+      expect(svg?.textContent).toContain('ORB');
+      expect(svg?.textContent).toContain('N');
+      expect(screen.getByTestId('minimap-focal-distance').textContent).toBe('10.5kpc');
+
+      const initialObserverCx = slot.querySelector(`.${styles.observerDot}`)?.getAttribute('cx');
+
+      act(() => {
+        useCameraStore.getState().setCameraPose({
+          position: [8.178, -20, 12],
+          target: [8.178, 0, 0],
+          up: [0, 0, 1],
+        });
+      });
+
+      act(() => {
+        rafCallback?.(performance.now());
+      });
+
+      const updatedObserverCx = slot.querySelector(`.${styles.observerDot}`)?.getAttribute('cx');
+      expect(updatedObserverCx).not.toBe(initialObserverCx);
+      expect(screen.getByTestId('minimap-focal-distance').textContent).toBe('23.3kpc');
     } finally {
       window.requestAnimationFrame = origRaf;
     }

@@ -10,16 +10,25 @@
     justify-content: flex-start;
     gap: var(--breadcrumbs-gap);
     flex-wrap: nowrap;
+    max-inline-size: 100%;
+    min-inline-size: 0;
     margin: 0;
     font-family: var(--font-interface);
     font-size: var(--breadcrumbs-font-size);
     line-height: var(--leading-control);
   }
 
+  .breadcrumbsNav > ol {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
   .breadcrumbItem {
     display: inline-flex;
     align-items: center;
     gap: var(--space-fib-1);
+    min-inline-size: 0;
+    max-inline-size: 100%;
     white-space: nowrap;
     color: var(--content-default);
   }
@@ -50,6 +59,52 @@
     .breadcrumbsNav {
       --breadcrumbs-font-size: var(--type-scale-neg-1);
       --breadcrumbs-gap: var(--space-fib-1);
+
+      display: flex;
+      flex-wrap: wrap;
+      max-inline-size: 100%;
+      min-inline-size: 0;
+    }
+
+    .breadcrumbsNav > ol {
+      gap: var(--breadcrumbs-gap);
+      min-inline-size: 0;
+      max-inline-size: 100%;
+    }
+
+    .breadcrumbItem {
+      min-inline-size: 0;
+      max-inline-size: 100%;
+    }
+
+    .breadcrumbItem a {
+      display: inline-flex;
+      align-items: center;
+      min-inline-size: 0;
+      max-inline-size: 100%;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    .breadcrumbItem [aria-current="page"] {
+      display: inline-flex;
+      align-items: center;
+      min-inline-size: 0;
+      max-inline-size: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .breadcrumbItem [data-celestial-title] {
+      min-inline-size: 0;
+      max-inline-size: 100%;
+    }
+
+    .breadcrumbItem [data-celestial-title] > :last-child {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
   }
 

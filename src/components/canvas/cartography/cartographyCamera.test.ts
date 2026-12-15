@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  getCanonicalScopeResetPose,
   getStandardInitialCamera,
   STANDARD_CAMERA_DISTANCES,
 } from './cartographyCamera';
@@ -21,5 +22,32 @@ describe('cartographyCamera', () => {
     expect(cam.position[2]).toBeGreaterThan(0); // elevated
     expect(cam.position[0]).toBeLessThan(0); // facing +X
     expect(cam.position[1]).toBeLessThan(0); // offset towards -Y
+  });
+
+  it('returns canonical scope reset poses for galaxy, neighbourhood, system, and planet', () => {
+    expect(getCanonicalScopeResetPose('galaxy')).toEqual({
+      target: [0.4, 0.2, 0],
+      distance: STANDARD_CAMERA_DISTANCES.galaxy,
+      azimuthDeg: 24,
+      elevationDeg: 34,
+    });
+    expect(getCanonicalScopeResetPose('neighbourhood')).toEqual({
+      target: [0, 0, 0],
+      distance: STANDARD_CAMERA_DISTANCES.galactic,
+      azimuthDeg: 14,
+      elevationDeg: 32,
+    });
+    expect(getCanonicalScopeResetPose('system')).toEqual({
+      target: [0, 0, 0],
+      distance: STANDARD_CAMERA_DISTANCES.system,
+      azimuthDeg: 14,
+      elevationDeg: 32,
+    });
+    expect(getCanonicalScopeResetPose('planet')).toEqual({
+      target: [0, 0, 0],
+      distance: STANDARD_CAMERA_DISTANCES.planetary,
+      azimuthDeg: 14,
+      elevationDeg: 32,
+    });
   });
 });

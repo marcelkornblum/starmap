@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type { MinimapOrientationSummary } from '../../../services/details/detailsNavigationTypes';
 import {
   STANDARD_CAMERA_DISTANCES,
+  getCanonicalScopeResetPose,
   getStandardInitialCamera,
 } from '../../canvas/cartography/cartographyCamera';
 import {
@@ -19,6 +20,18 @@ import {
   resolveVisorPillAriaLabel,
   resolveVisorPillNextAction,
 } from './visorScalePillHelpers';
+
+const baseGalaxyOrientation: MinimapOrientationSummary = {
+  scope: 'galaxy',
+  anchorId: 'galaxy',
+  anchorName: 'Macro Galaxy Frame',
+  systemId: 'galaxy',
+  systemName: 'Macro Galaxy Frame',
+  coordinatesPc: [0.4, 0.2, 0],
+  focusedMarker: null,
+  selectedMarkers: [],
+  markers: [],
+};
 
 const baseNeighbourhoodOrientation: MinimapOrientationSummary = {
   scope: 'neighbourhood',
@@ -81,6 +94,23 @@ function makeLivePose(
   };
 }
 
+function makeCanonicalPoseForOrientation(
+  distance: number,
+  target: Vec3Tuple,
+  azimuthDeg: number,
+  elevationDeg: number,
+) {
+  const azRad = (azimuthDeg * Math.PI) / 180;
+  const elRad = (elevationDeg * Math.PI) / 180;
+  const cosEl = Math.cos(elRad);
+  const position: Vec3Tuple = [
+    target[0] - distance * cosEl * Math.cos(azRad),
+    target[1] - distance * cosEl * Math.sin(azRad),
+    target[2] + distance * Math.sin(elRad),
+  ];
+  return makeLivePose(distance, target, { position, up: [0, 0, 1] });
+}
+
 function evaluateAction(
   orientation: MinimapOrientationSummary,
   livePose: ReturnType<typeof makeLivePose>,
@@ -134,6 +164,18 @@ describe('visorScalePillHelpers', () => {
       };
       expect(
         resolveEffectiveTargetCoords(
+          { ...baseGalaxyOrientation, coordinatesPc: [0.4, 0.2, 0] },
+          untouched,
+        ),
+      ).toEqual([0.4, 0.2, 0]);
+      expect(
+        resolveEffectiveTargetCoords(
+          { ...baseGalaxyOrientation, coordinatesPc: undefined },
+          untouched,
+        ),
+      ).toEqual([0, 0, 0]);
+      expect(
+        resolveEffectiveTargetCoords(
           { ...baseNeighbourhoodOrientation, coordinatesPc: [-0.9, 2.4, -2.9] },
           untouched,
         ),
@@ -148,6 +190,7 @@ describe('visorScalePillHelpers', () => {
       const untouched = {
         ...INITIAL_CAMERA_STATE,
       };
+      expect(evaluateAction(baseGalaxyOrientation, untouched)).toBe('all-ready');
       expect(evaluateAction(baseNeighbourhoodOrientation, untouched)).toBe('all-ready');
       expect(evaluateAction(baseSystemOrientation, untouched)).toBe('all-ready');
       expect(evaluateAction(basePlanetOrientation, untouched)).toBe('all-ready');
@@ -203,6 +246,52 @@ describe('visorScalePillHelpers', () => {
         evaluateAction(basePlanetOrientation, makeLivePose(STANDARD_CAMERA_DISTANCES.planetary)),
       ).toBe('all-ready');
       expect(evaluateAction(basePlanetOrientation, makeLivePose(60))).toBe('reset-zoom');
+
+      const galaxyCanonical = getCanonicalScopeResetPose('galaxy');
+      expect(
+        evaluateAction(
+          baseGalaxyOrientation,
+          makeCanonicalPoseForOrientation(
+            galaxyCanonical.distance,
+            galaxyCanonical.target,
+            galaxyCanonical.azimuthDeg,
+            galaxyCanonical.elevationDeg,
+          ),
+        ),
+      ).toBe('all-ready');
+      expect(
+        evaluateAction(
+          baseGalaxyOrientation,
+          makeCanonicalPoseForOrientation(
+            25,
+            galaxyCanonical.target,
+            galaxyCanonical.azimuthDeg,
+            galaxyCanonical.elevationDeg,
+          ),
+        ),
+      ).toBe('reset-zoom');
+      expect(
+        evaluateAction(
+          baseGalaxyOrientation,
+          makeCanonicalPoseForOrientation(
+            galaxyCanonical.distance,
+            [0, 0, 0],
+            galaxyCanonical.azimuthDeg,
+            galaxyCanonical.elevationDeg,
+          ),
+        ),
+      ).toBe('reset-position');
+      expect(
+        evaluateAction(
+          baseGalaxyOrientation,
+          makeCanonicalPoseForOrientation(
+            52,
+            [8.178, 0, 0],
+            22,
+            38,
+          ),
+        ),
+      ).toBe('reorient');
     });
 
     it('returns reset-position when orientation and zoom are canonical but target is panned off origin', () => {
@@ -238,6 +327,19 @@ describe('visorScalePillHelpers', () => {
       });
       expect(
         evaluateAction(baseNeighbourhoodOrientation, onlyOffOrientation, false, 'perspective', 'reorient'),
+      ).toBe('all-ready');
+
+      // Galaxy scope also steps cleanly through reorient -> reset-zoom -> reset-position -> all-ready
+      const galaxyOffEverything = makeCanonicalPoseForOrientation(52, [8.178, 0, 0], 22, 38);
+      expect(evaluateAction(baseGalaxyOrientation, galaxyOffEverything)).toBe('reorient');
+      expect(
+        evaluateAction(baseGalaxyOrientation, galaxyOffEverything, false, 'perspective', 'reorient'),
+      ).toBe('reset-zoom');
+      expect(
+        evaluateAction(baseGalaxyOrientation, galaxyOffEverything, false, 'perspective', 'reset-zoom'),
+      ).toBe('reset-position');
+      expect(
+        evaluateAction(baseGalaxyOrientation, galaxyOffEverything, false, 'perspective', 'reset-position'),
       ).toBe('all-ready');
     });
   });

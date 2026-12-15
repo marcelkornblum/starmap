@@ -113,7 +113,7 @@ describe('SpatialShell Domain Component', () => {
       expect(document.querySelector('[data-spatial-region="bodies"]')).not.toBeNull();
     });
 
-    it('renders base regions and omits bodies trigger and VisorScalePill when optional slots are omitted', () => {
+    it('renders base regions and omits bodies drawer, trigger, and VisorScalePill when optional slots are omitted', () => {
       render(<SpatialShell testId="empty-shell" />);
 
       const root = screen.getByTestId('empty-shell');
@@ -124,7 +124,8 @@ describe('SpatialShell Domain Component', () => {
       expect(document.querySelector('[data-spatial-region="top-bar"]')).not.toBeNull();
       expect(document.querySelector('[data-spatial-region="floating-left"]')).not.toBeNull();
       expect(document.querySelector('[data-spatial-region="minimap"]')).not.toBeNull();
-      expect(document.querySelector('[data-spatial-region="bodies"]')).not.toBeNull();
+      expect(document.querySelector('[data-spatial-region="bodies"]')).toBeNull();
+      expect(screen.queryByTestId('spatial-shell-bodies-backdrop')).toBeNull();
       expect(screen.queryByTestId('spatial-shell-bodies-toggle')).toBeNull();
       expect(screen.queryByTestId('visor-scale-pill')).toBeNull();
     });

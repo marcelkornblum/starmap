@@ -27,6 +27,19 @@ vi.mock('@react-three/drei', async (importOriginal) => {
   };
 });
 
+vi.mock('../../canvas/scenes/GalaxySceneEntry', () => ({
+  default: (props: { onDiveToRoute?: (route: string) => void }) =>
+    createElement('div', {
+      'data-testid': 'mock-galaxy-scene',
+      'data-has-dive': String(Boolean(props.onDiveToRoute)),
+    }),
+  GalaxySceneContent: (props: { onDiveToRoute?: (route: string) => void }) =>
+    createElement('div', {
+      'data-testid': 'mock-galaxy-scene',
+      'data-has-dive': String(Boolean(props.onDiveToRoute)),
+    }),
+}));
+
 vi.mock('../../canvas/scenes/GalacticSceneEntry', () => ({
   default: () => createElement('div', { 'data-testid': 'mock-galactic-scene' }),
   GalacticSceneContent: () => createElement('div', { 'data-testid': 'mock-galactic-scene' }),
@@ -525,5 +538,27 @@ describe('RootCanvasHost Domain Component', () => {
 
     expect(host.getAttribute('data-view-offset')).toBe('192.00,28.00');
     expect(host.getAttribute('data-safe-center')).toBe('448.00,332.00');
+  });
+
+  it('threads onDiveToRoute callback from slot CanvasLayer through RootCanvasHost to GalaxySceneEntry', async () => {
+    HTMLCanvasElement.prototype.getContext = vi.fn().mockImplementation((contextId: string) => {
+      if (contextId === 'webgl2' || contextId === 'webgl') {
+        return {} as WebGLRenderingContext;
+      }
+      return null;
+    });
+    _resetWebGLSupportedForTesting();
+    const onDiveToRoute = vi.fn();
+
+    render(
+      <div>
+        <RootCanvasHost />
+        <CanvasLayer scope="galaxy" onDiveToRoute={onDiveToRoute} />
+      </div>,
+    );
+
+    const galaxyScene = await screen.findByTestId('mock-galaxy-scene');
+    expect(galaxyScene).toHaveAttribute('data-has-dive', 'true');
+    expect(getStageCallbacks().onDiveToRoute).toBe(onDiveToRoute);
   });
 });

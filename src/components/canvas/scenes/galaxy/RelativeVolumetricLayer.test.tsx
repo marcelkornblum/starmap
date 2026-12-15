@@ -100,10 +100,10 @@ describe('galaxyVolumetricShaders', () => {
     expect(RELATIVE_FRAGMENT_SHADER).not.toContain('floor(rawD * 7.0)');
   });
 
-  it('defines device tier raymarch steps (16/22/26) and DPR caps (1.0/1.5/2.0)', () => {
-    expect(VOLUMETRIC_TIER_QUALITY.tier1).toEqual({ steps: 16, maxPixelRatio: 1.0 });
-    expect(VOLUMETRIC_TIER_QUALITY.tier2).toEqual({ steps: 22, maxPixelRatio: 1.5 });
-    expect(VOLUMETRIC_TIER_QUALITY.tier3).toEqual({ steps: 26, maxPixelRatio: 2.0 });
+  it('defines device tier raymarch steps (16/22/26) without artificial DPR caps', () => {
+    expect(VOLUMETRIC_TIER_QUALITY.tier1).toEqual({ steps: 16 });
+    expect(VOLUMETRIC_TIER_QUALITY.tier2).toEqual({ steps: 22 });
+    expect(VOLUMETRIC_TIER_QUALITY.tier3).toEqual({ steps: 26 });
   });
 });
 
@@ -233,7 +233,7 @@ describe('RelativeVolumetricLayer', () => {
     await renderer.unmount();
   });
 
-  it('scales step count and DPR cap dynamically with deviceTierService updates', async () => {
+  it('scales step count dynamically with deviceTierService updates while preserving actual renderer DPR on uPixelRatio', async () => {
     const budgetSpy = vi.spyOn(deviceTierService, 'getDeviceTierBudget').mockReturnValue(makeTierBudget('tier3'));
 
     const renderer = await ReactThreeTest.create(
@@ -245,6 +245,7 @@ describe('RelativeVolumetricLayer', () => {
           galacticCenterKpc={galacticCenterKpc}
         />
       </SpatialFrameProvider>,
+      { dpr: 2 },
     );
 
     const mesh = renderer.scene.find((node) => node.type === 'Mesh').instance as THREE.Mesh;
@@ -258,7 +259,7 @@ describe('RelativeVolumetricLayer', () => {
 
     await renderer.advanceFrames(1, 0.016);
     expect(mat.uniforms.uSteps.value).toBe(16);
-    expect(mat.uniforms.uPixelRatio.value).toBeLessThanOrEqual(1.0);
+    expect(mat.uniforms.uPixelRatio.value).toBe(2);
 
     await renderer.unmount();
   });
@@ -296,7 +297,7 @@ describe('RelativeVolumetricLayer', () => {
     await renderer.advanceFrames(1, 0.016);
     expect(sampleSpy).toHaveBeenCalledTimes(1);
 
-    // Move inside localField bounds
+    // Move inside localField bounds: samples both discField and localField with distinct scratch objects
     await renderer.update(
       <SpatialFrameProvider frame={MACRO_GALAXY_FRAME} focusPoint={[0.1, 0.1, 0]}>
         <group scale={[2, 2, 2]}>
@@ -310,8 +311,93 @@ describe('RelativeVolumetricLayer', () => {
       </SpatialFrameProvider>,
     );
     await renderer.advanceFrames(1, 0.016);
-    expect(sampleSpy).toHaveBeenCalledTimes(2);
-    expect(sampleSpy.mock.calls[1][0]).toBe(localField);
+    expect(sampleSpy).toHaveBeenCalledTimes(3);
+    expect(sampleSpy.mock.calls[1][0]).toBe(discField);
+    expect(sampleSpy.mock.calls[2][0]).toBe(localField);
+    expect(sampleSpy.mock.calls[1][4]).not.toBe(sampleSpy.mock.calls[2][4]);
+
+    await renderer.unmount();
+  });
+
+  it('smoothstep-blends uBaselineDensity between localField and discField across the [0.82, 0.99] local edge zone without a step jump', async () => {
+    const denseDisc = makeSyntheticField(
+      4,
+      4,
+      4,
+      [-10, -10, -2],
+      [10, 10, 2],
+      [1, 1, 1, 1],
+      [255, 0, 0, 0],
+    );
+    const sparseLocal = makeSyntheticField(
+      4,
+      4,
+      4,
+      [-2, -2, -0.8],
+      [2, 2, 0.8],
+      [1, 1, 1, 1],
+      [0, 0, 0, 0],
+    );
+
+    const renderer = await ReactThreeTest.create(
+      <SpatialFrameProvider frame={MACRO_GALAXY_FRAME} focusPoint={[0, 0, 0]}>
+        <RelativeVolumetricLayer
+          discField={denseDisc}
+          localField={sparseLocal}
+          discOuterCutoffKpc={16.5}
+          galacticCenterKpc={galacticCenterKpc}
+        />
+      </SpatialFrameProvider>,
+    );
+
+    const mesh = renderer.scene.find((node) => node.type === 'Mesh').instance as THREE.Mesh;
+    const mat = mesh.material as THREE.ShaderMaterial;
+
+    // Interior (edgeMax = 0 <= 0.82): pure localField -> 0
+    await renderer.advanceFrames(1, 0.016);
+    expect(mat.uniforms.uBaselineDensity.value).toBeCloseTo(0, 5);
+
+    // Mid-edge band (x = 1.81 -> edgeMax = 0.905): smoothstep(0.82, 0.99, 0.905) = 0.5
+    await renderer.update(
+      <SpatialFrameProvider frame={MACRO_GALAXY_FRAME} focusPoint={[1.81, 0, 0]}>
+        <RelativeVolumetricLayer
+          discField={denseDisc}
+          localField={sparseLocal}
+          discOuterCutoffKpc={16.5}
+          galacticCenterKpc={galacticCenterKpc}
+        />
+      </SpatialFrameProvider>,
+    );
+    await renderer.advanceFrames(1, 0.016);
+    expect(mat.uniforms.uBaselineDensity.value).toBeCloseTo(0.275, 4);
+
+    // Boundary just inside (x = 1.99 -> edgeMax = 0.995 >= 0.99): 100% discField -> 0.55
+    await renderer.update(
+      <SpatialFrameProvider frame={MACRO_GALAXY_FRAME} focusPoint={[1.99, 0, 0]}>
+        <RelativeVolumetricLayer
+          discField={denseDisc}
+          localField={sparseLocal}
+          discOuterCutoffKpc={16.5}
+          galacticCenterKpc={galacticCenterKpc}
+        />
+      </SpatialFrameProvider>,
+    );
+    await renderer.advanceFrames(1, 0.016);
+    expect(mat.uniforms.uBaselineDensity.value).toBeCloseTo(0.55, 5);
+
+    // Just outside (x = 2.01): matches boundary continuously
+    await renderer.update(
+      <SpatialFrameProvider frame={MACRO_GALAXY_FRAME} focusPoint={[2.01, 0, 0]}>
+        <RelativeVolumetricLayer
+          discField={denseDisc}
+          localField={sparseLocal}
+          discOuterCutoffKpc={16.5}
+          galacticCenterKpc={galacticCenterKpc}
+        />
+      </SpatialFrameProvider>,
+    );
+    await renderer.advanceFrames(1, 0.016);
+    expect(mat.uniforms.uBaselineDensity.value).toBeCloseTo(0.55, 5);
 
     await renderer.unmount();
   });

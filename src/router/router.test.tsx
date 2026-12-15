@@ -18,6 +18,7 @@ import {
   stringifyStarmapSearch,
   indexRoute,
   mainSearchRoute,
+  mainGalaxyRoute,
   mainNeighbourhoodRoute,
   mainSystemRoute,
   mainPlanetRoute,
@@ -35,6 +36,7 @@ import {
   legendGuideRoute,
   resolveSpaLocation,
 } from './index';
+import { GalaxyView } from '../views/GalaxyView';
 import { NeighbourhoodView } from '../views/NeighbourhoodView';
 import { PlanetView } from '../views/PlanetView';
 import { SearchView } from '../views/SearchView';
@@ -59,6 +61,7 @@ describe('TanStack Router Architecture', () => {
 
     expect(flatRoutes['/']).toBeDefined();
     expect(flatRoutes['/search']).toBeDefined();
+    expect(flatRoutes['/galaxy']).toBeDefined();
     expect(flatRoutes['/neighbourhood']).toBeDefined();
     expect((flatRoutes as Record<string, unknown>)['/neighbourhood/$systemId']).toBeUndefined();
     expect(flatRoutes['/system/$systemId']).toBeDefined();
@@ -86,7 +89,7 @@ describe('TanStack Router Architecture', () => {
   it('contains expected route tree structure', () => {
     expect(routeTree).toBeDefined();
     expect(routeTree.children).toBeDefined();
-    expect(routeTree.children?.length).toBe(17);
+    expect(routeTree.children?.length).toBe(18);
   });
 
   it('validates search parameters correctly on rootRoute across all branches and keeps : and , unencoded in stringifyStarmapSearch', () => {
@@ -172,6 +175,7 @@ describe('TanStack Router Architecture', () => {
   it('maps route definitions to lazy-loaded view components correctly', () => {
     const REACT_LAZY_TYPE = Symbol.for('react.lazy');
     const spatialRouteComponents = [
+      mainGalaxyRoute.options.component,
       mainNeighbourhoodRoute.options.component,
       mainSystemRoute.options.component,
       mainPlanetRoute.options.component,
@@ -303,6 +307,13 @@ describe('TanStack Router Architecture', () => {
     expect(screen.getByTestId('search-view-root')).toBeInTheDocument();
     expect(screen.getByTestId('search-panel')).toBeInTheDocument();
     expect(screen.queryByTestId('search-results-panel')).toBeNull();
+
+    rerender(
+      <SpatialEntityProvider>
+        <GalaxyView />
+      </SpatialEntityProvider>,
+    );
+    expect(screen.getByTestId('galaxy-view-root')).toBeInTheDocument();
 
     rerender(
       <SpatialEntityProvider>

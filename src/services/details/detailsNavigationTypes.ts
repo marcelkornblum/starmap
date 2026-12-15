@@ -1,3 +1,4 @@
+import type { SpatialScale } from '../../utils/referenceFrameOrientation';
 import type {
   CelestialClassification,
   SpatialEntityDefinition,
@@ -58,7 +59,7 @@ export interface FocusedPreviewSummary {
   readonly orbitElements: readonly PreviewOrbitElement[];
 }
 
-export type MinimapScope = 'neighbourhood' | 'system' | 'planet';
+export type MinimapScope = SpatialScale;
 
 export interface MinimapMarkerItem {
   readonly id: string;

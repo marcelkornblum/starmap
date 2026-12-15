@@ -85,6 +85,10 @@ export function parseSpatialRouteTarget(pathname: string): SpatialRouteTarget | 
     return parseScopeAndSlug(secondSegment, thirdSegment);
   }
 
+  if (rootSegment === 'galaxy') {
+    return { scope: 'galaxy' };
+  }
+
   if (rootSegment === 'neighbourhood') {
     return { scope: 'neighbourhood' };
   }
@@ -121,9 +125,9 @@ export function parseSpatialNavigationTarget(pathname: string): SpatialNavigatio
 
 /**
  * Returns `true` when `pathname` corresponds to a spatial 3D route
- * (`/`, `/neighbourhood`, `/neighbourhood/...`, `/system/...`, `/planet/...`, `/discover`,
- * `/discover/system/...`, `/discover/planet/...`), ignoring trailing slashes,
- * query strings, and hash fragments.
+ * (`/`, `/galaxy`, `/galaxy/...`, `/neighbourhood`, `/neighbourhood/...`, `/system/...`,
+ * `/planet/...`, `/discover`, `/discover/system/...`, `/discover/planet/...`), ignoring
+ * trailing slashes, query strings, and hash fragments.
  */
 export function isSpatialRoutePathname(pathname: string): boolean {
   return parseSpatialRouteTarget(pathname) !== null;

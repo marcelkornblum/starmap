@@ -190,6 +190,7 @@ export const GalaxyScene: React.FC<GalaxySceneProps> = React.memo(({
       minCameraDistance={minCameraDistance}
       maxCameraDistance={maxCameraDistance}
       initialSelectedId={initialSelectedId}
+      enableFocusTransition={false}
       onInspect={handleInspect}
       onSelect={onSelectRegion}
       onFocusChange={onFocusChange}

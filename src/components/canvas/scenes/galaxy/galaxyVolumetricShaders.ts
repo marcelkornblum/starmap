@@ -6,11 +6,11 @@ export const DEFAULT_VOLUMETRIC_OUTSIDE_SCALE = 0.07;
 export const MAX_VOLUMETRIC_STEPS = 26;
 
 export const VOLUMETRIC_TIER_QUALITY: Readonly<
-  Record<DevicePerformanceTier, { readonly steps: number; readonly maxPixelRatio: number }>
+  Record<DevicePerformanceTier, { readonly steps: number }>
 > = {
-  tier1: { steps: 16, maxPixelRatio: 1.0 },
-  tier2: { steps: 22, maxPixelRatio: 1.5 },
-  tier3: { steps: 26, maxPixelRatio: 2.0 },
+  tier1: { steps: 16 },
+  tier2: { steps: 22 },
+  tier3: { steps: 26 },
 };
 
 export interface RelativeVolumetricUniforms {

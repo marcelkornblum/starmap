@@ -517,4 +517,45 @@ describe('useCameraRigStoreSync', () => {
     expect(useCameraStore.getState().target).toEqual([12, -4, 7]);
     setPoseSpy.mockRestore();
   });
+
+  it('uses canonical Solar Quadrant target, distance, azimuth, and elevation for MACRO_GALAXY_FRAME on radial, reset-zoom, and reset-position', () => {
+    setReducedMotion(true);
+    target.set(8.178, 0, 0);
+    persistentTargetRef.current.set(8.178, 0, 0);
+    camera.position.set(8.178, 0, 50);
+    camera.up.set(0, 1, 0);
+    camera.zoom = 1.6;
+    camera.updateProjectionMatrix();
+
+    renderSyncHook(MACRO_GALAXY_FRAME);
+
+    act(() => { useCameraStore.getState().applyPreset('radial'); });
+    expect(target.toArray()).toEqual([8.178, 0, 0]);
+    expect(camera.up.toArray()).toEqual([0, 0, 1]);
+    let basis = buildCameraBasis(
+      [camera.position.x, camera.position.y, camera.position.z],
+      [target.x, target.y, target.z],
+      [camera.up.x, camera.up.y, camera.up.z],
+    );
+    expect(basis.azimuthDeg).toBeCloseTo(24, 1);
+    expect(basis.elevationDeg).toBeCloseTo(34, 1);
+
+    act(() => { useCameraStore.getState().resetZoom(); });
+    expect(target.toArray()).toEqual([8.178, 0, 0]);
+    expect(camera.zoom).toBe(1.0);
+    expect(camera.position.distanceTo(target)).toBeCloseTo(STANDARD_CAMERA_DISTANCES.galaxy, 2);
+
+    act(() => { useCameraStore.getState().resetPosition(); });
+    expect(target.x).toBeCloseTo(0.4, 5);
+    expect(target.y).toBeCloseTo(0.2, 5);
+    expect(target.z).toBeCloseTo(0, 5);
+    expect(camera.position.distanceTo(target)).toBeCloseTo(STANDARD_CAMERA_DISTANCES.galaxy, 2);
+    basis = buildCameraBasis(
+      [camera.position.x, camera.position.y, camera.position.z],
+      [target.x, target.y, target.z],
+      [camera.up.x, camera.up.y, camera.up.z],
+    );
+    expect(basis.azimuthDeg).toBeCloseTo(24, 1);
+    expect(basis.elevationDeg).toBeCloseTo(34, 1);
+  });
 });

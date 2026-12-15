@@ -93,12 +93,33 @@ export function preloadSystemData(
 }
 
 /**
- * Preloads the target scene chunk, route view chunk, and (for system transitions) backing data in parallel.
+ * Lazily preloads galaxy volumetric fields and regions catalogue so `/galaxy`
+ * scene entry mounts synchronously without pulling `galaxyRepository` into the entry chunk.
+ */
+export function preloadGalaxyData(forceInTest = false): Promise<void> {
+  if (!forceInTest && import.meta.env.MODE === 'test') {
+    return Promise.resolve();
+  }
+  return import('../../data/galaxyRepository')
+    .then((repo) =>
+      Promise.all([
+        repo.loadGalaxyDiscField().catch(() => undefined),
+        repo.loadGalaxyLocalCavityField().catch(() => undefined),
+        repo.loadGalaxyRegionsCatalog().catch(() => undefined),
+      ]),
+    )
+    .then(() => undefined)
+    .catch(() => undefined);
+}
+
+/**
+ * Preloads the target scene chunk, route view chunk, and (for system/galaxy transitions) backing data in parallel.
  */
 export function preloadTargetScaleEntry(
   scope: SpatialScale,
   targetId?: string,
   forceInTest = false,
+  includeData = true,
 ): Promise<unknown> {
   const scenePromise = preloadSceneEntry(scope);
   if (!forceInTest && import.meta.env.MODE === 'test') {
@@ -110,6 +131,9 @@ export function preloadTargetScaleEntry(
     if (needsSystemDataPreload(resolvedId)) {
       return Promise.all([scenePromise, viewPromise, preloadSystemData(targetId, forceInTest)]);
     }
+  }
+  if (scope === 'galaxy' && includeData) {
+    return Promise.all([scenePromise, viewPromise, preloadGalaxyData(forceInTest)]);
   }
   return Promise.all([scenePromise, viewPromise]);
 }

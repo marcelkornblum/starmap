@@ -14,9 +14,11 @@ import {
 import type { OrbitControlsLike } from '../../canvas/scenes/cameraControllerUtils';
 import { computeCameraPoseSnapshot } from '../../canvas/scenes/galacticCameraHelpers';
 import {
+  getLoadedGalaxyScene,
   getLoadedGalacticScene,
   getLoadedPlanetaryScene,
   getLoadedSystemScene,
+  LazyGalaxySceneContent,
   LazyGalacticSceneContent,
   LazyPlanetarySceneContent,
   LazySystemSceneContent,
@@ -33,6 +35,7 @@ export interface SpatialStageSceneProps {
   readonly onInspect?: (id: string) => void;
   readonly onSelect?: (id: string | null) => void;
   readonly onFocusChange?: (id: string | null) => void;
+  readonly onDiveToRoute?: (route: string) => void;
 }
 
 function toFiniteNumber(value: unknown): number | undefined {
@@ -128,7 +131,10 @@ export function isMatchingSceneTarget(
   bScope: SpatialScale,
   bTargetId: string | undefined,
 ): boolean {
-  return aScope === bScope && (aScope === 'neighbourhood' || aTargetId === bTargetId);
+  return (
+    aScope === bScope &&
+    (aScope === 'galaxy' || aScope === 'neighbourhood' || aTargetId === bTargetId)
+  );
 }
 
 /**
@@ -189,6 +195,17 @@ export function resolveStageSwapProps<T extends SpatialStageSceneProps>(
  */
 export function renderCommittedSpatialScene(committedProps: SpatialStageSceneProps): ReactNode {
   if (!committedProps.isSpatialSceneMounted) return null;
+
+  if (committedProps.scope === 'galaxy') {
+    const GalaxySceneComponent = getLoadedGalaxyScene() ?? LazyGalaxySceneContent;
+    return createElement(GalaxySceneComponent, {
+      initialSelectedId: committedProps.centerId ?? null,
+      onInspectRegion: committedProps.onInspect,
+      onSelectRegion: committedProps.onSelect,
+      onFocusChange: committedProps.onFocusChange,
+      onDiveToRoute: committedProps.onDiveToRoute,
+    });
+  }
 
   if (committedProps.scope === 'neighbourhood') {
     const GalacticSceneComponent = getLoadedGalacticScene() ?? LazyGalacticSceneContent;

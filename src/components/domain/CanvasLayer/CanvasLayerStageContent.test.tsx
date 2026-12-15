@@ -86,6 +86,19 @@ function setMockReducedMotion(reduced: boolean) {
   });
 }
 
+vi.mock('../../canvas/scenes/GalaxySceneEntry', () => ({
+  default: (props: { onDiveToRoute?: (route: string) => void }) =>
+    createElement('div', {
+      'data-testid': 'mock-galaxy-scene',
+      'data-has-dive': String(Boolean(props.onDiveToRoute)),
+    }),
+  GalaxySceneContent: (props: { onDiveToRoute?: (route: string) => void }) =>
+    createElement('div', {
+      'data-testid': 'mock-galaxy-scene',
+      'data-has-dive': String(Boolean(props.onDiveToRoute)),
+    }),
+}));
+
 vi.mock('../../canvas/scenes/GalacticSceneEntry', () => ({
   default: (props: { centerId?: string }) => {
     galacticSceneRenderCenters.push(props.centerId);
@@ -1391,6 +1404,86 @@ describe('CrossScaleStageHost', () => {
     );
     expect(screen.getByTestId('mock-galactic-scene').getAttribute('data-center-id')).toBe('sol');
     expect(useUIStore.getState().isCameraTransitioning).toBe(false);
+    unmount();
+  });
+
+  it('orchestrates 3-beat dive from galaxy into neighbourhood and zoom-out from neighbourhood to galaxy while forwarding onDiveToRoute', async () => {
+    const durations = computeCrossScaleStageDurations(DEFAULT_CROSS_SCALE_CHOREOGRAPHY_CONFIG);
+    const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(20000);
+    const preloadSpy = vi
+      .spyOn(scalePreloader, 'preloadTargetScaleEntry')
+      .mockResolvedValue(undefined);
+    const onDiveToRoute = vi.fn();
+
+    mockCamera.position.set(0, -10, 6);
+    mockControls.target.set(0, 0, 0);
+
+    const { rerender, unmount } = render(
+      <CameraTransitionProvider>
+        <CrossScaleStageHost
+          scope="galaxy"
+          isSpatialSceneMounted
+          onDiveToRoute={onDiveToRoute}
+        />
+      </CameraTransitionProvider>,
+    );
+
+    const galaxyScene = await screen.findByTestId('mock-galaxy-scene');
+    expect(galaxyScene).toHaveAttribute('data-has-dive', 'true');
+
+    // Dive IN from galaxy -> neighbourhood
+    rerender(
+      <CameraTransitionProvider>
+        <CrossScaleStageHost
+          scope="neighbourhood"
+          centerId="sol"
+          isSpatialSceneMounted
+          onDiveToRoute={onDiveToRoute}
+        />
+      </CameraTransitionProvider>,
+    );
+
+    expect(preloadSpy).toHaveBeenCalledWith('neighbourhood', undefined);
+    expect(getCrossScalePlanePreviewState().mode).toBe('expanding');
+
+    let t = 20000;
+    await act(async () => {
+      await Promise.resolve();
+      t = advanceDuration(t, durations.previewSec * 1000, nowSpy);
+      t = advanceDuration(t, durations.departureSec * 1000, nowSpy);
+    });
+
+    expect(consumePendingCrossScaleArrival('neighbourhood')).toMatchObject({
+      direction: 'in',
+      targetScope: 'neighbourhood',
+    });
+    expect(await screen.findByTestId('mock-galactic-scene')).toBeInTheDocument();
+
+    // Zoom OUT from neighbourhood -> galaxy
+    mockCamera.position.set(0, -35, 20);
+    mockControls.target.set(0, 0, 0);
+    rerender(
+      <CameraTransitionProvider>
+        <CrossScaleStageHost
+          scope="galaxy"
+          isSpatialSceneMounted
+          onDiveToRoute={onDiveToRoute}
+        />
+      </CameraTransitionProvider>,
+    );
+
+    expect(preloadSpy).toHaveBeenCalledWith('galaxy', undefined);
+
+    await act(async () => {
+      await Promise.resolve();
+      advanceDuration(t, durations.departureSec * 1000, nowSpy);
+    });
+
+    expect(consumePendingCrossScaleArrival('galaxy')).toMatchObject({
+      direction: 'out',
+      targetScope: 'galaxy',
+    });
+    expect(await screen.findByTestId('mock-galaxy-scene')).toBeInTheDocument();
     unmount();
   });
 });

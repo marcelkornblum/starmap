@@ -55,6 +55,7 @@ export const RootCanvasHost: React.FC = () => {
     let idleHandle: number | null = null;
     const idleTimer = setTimeout(() => {
       const runPreload = () => {
+        void preloadTargetScaleEntry('galaxy');
         void preloadTargetScaleEntry('system');
         void preloadTargetScaleEntry('planet');
       };
@@ -71,7 +72,7 @@ export const RootCanvasHost: React.FC = () => {
       }
     };
   }, [hasActivatedSpatialCanvas]);
-  const { onInspect, onSelect, onFocusChange } = useSyncExternalStore(
+  const { onInspect, onSelect, onFocusChange, onDiveToRoute } = useSyncExternalStore(
     subscribeStageCallbacks,
     getStageCallbacks,
     getStageCallbacks,
@@ -193,6 +194,7 @@ export const RootCanvasHost: React.FC = () => {
         onInspect={onInspect}
         onSelect={onSelect}
         onFocusChange={onFocusChange}
+        onDiveToRoute={onDiveToRoute}
       />
     ),
     [
@@ -212,6 +214,7 @@ export const RootCanvasHost: React.FC = () => {
       onInspect,
       onSelect,
       onFocusChange,
+      onDiveToRoute,
     ],
   );
 

@@ -1082,4 +1082,44 @@ describe('GalacticCameraController Camera Ownership & Choreography', () => {
 
     expect(orthoCam.up.toArray()).toEqual([0, 1, 0]);
   });
+
+  it('bypasses stale savedNeighbourhoodCamera when arriving via direction="in" from galaxy so Sol dives land cleanly on Sol', () => {
+    const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(27000);
+    useCameraStore.getState().setSavedNeighbourhoodCamera({
+      position: [12, -28, 16],
+      target: [12, 4, -2],
+      up: [0, 0, 1],
+      zoom: 1,
+      focalDistance: 35,
+      centerKey: '12,4,-2',
+    });
+
+    setPendingCrossScaleArrival({
+      direction: 'in',
+      targetScope: 'neighbourhood',
+      durationSec: 0.9,
+    });
+
+    render(
+      withTransitionProvider(
+        createElement(GalacticCameraController, {
+          target: [0, 0, 0],
+          hasExplicitCenter: false,
+        }),
+      ),
+    );
+
+    expect(hasPendingCrossScaleArrival()).toBe(false);
+    expect(useUIStore.getState().isCameraTransitioning).toBe(true);
+
+    act(() => {
+      advanceTransitionFrames([27000, 27900], nowSpy);
+    });
+
+    expect(useUIStore.getState().isCameraTransitioning).toBe(false);
+    expect(mockControls.target.x).toBeCloseTo(0, 4);
+    expect(mockControls.target.y).toBeCloseTo(0, 4);
+    expect(mockControls.target.z).toBeCloseTo(0, 4);
+    expect(useCameraStore.getState().savedNeighbourhoodCamera?.target).toEqual([0, 0, 0]);
+  });
 });

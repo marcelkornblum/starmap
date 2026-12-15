@@ -272,12 +272,14 @@ export const SpatialShell = memo(function SpatialShell({
               >
                 {minimap}
               </div>
-              <SpatialShellBodiesDrawer
-                bodies={bodies}
-                bodiesRegionRef={bodiesRegionRef}
-                isBodiesDrawerOpen={isBodiesDrawerOpen}
-                onClose={handleClose}
-              />
+              {bodies ? (
+                <SpatialShellBodiesDrawer
+                  bodies={bodies}
+                  bodiesRegionRef={bodiesRegionRef}
+                  isBodiesDrawerOpen={isBodiesDrawerOpen}
+                  onClose={handleClose}
+                />
+              ) : null}
             </div>
             <div
               ref={controlsRegionRef}

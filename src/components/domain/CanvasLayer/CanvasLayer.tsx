@@ -32,6 +32,7 @@ export interface CanvasLayerProps {
   readonly onSelect?: (id: string | null) => void;
   readonly onFocusChange?: (id: string | null) => void;
   readonly onTouchPointerMissed?: () => boolean;
+  readonly onDiveToRoute?: (route: string) => void;
 }
 
 const useIsomorphicLayoutEffect =
@@ -58,6 +59,7 @@ export const CanvasLayer: React.FC<CanvasLayerProps> = React.memo((props) => {
     onSelect,
     onFocusChange,
     onTouchPointerMissed,
+    onDiveToRoute,
   } = props;
 
   const router = useOptionalRouter();
@@ -92,7 +94,13 @@ export const CanvasLayer: React.FC<CanvasLayerProps> = React.memo((props) => {
 
   useIsomorphicLayoutEffect(() => {
     if (!isRootHost) {
-      setStageCallbacks({ onInspect, onSelect, onFocusChange, onTouchPointerMissed });
+      setStageCallbacks({
+        onInspect,
+        onSelect,
+        onFocusChange,
+        onTouchPointerMissed,
+        onDiveToRoute,
+      });
       setStageProps({
         scope,
         targetId,
@@ -128,6 +136,7 @@ export const CanvasLayer: React.FC<CanvasLayerProps> = React.memo((props) => {
     onSelect,
     onFocusChange,
     onTouchPointerMissed,
+    onDiveToRoute,
     setStageProps,
   ]);
 
@@ -199,6 +208,7 @@ export const CanvasLayer: React.FC<CanvasLayerProps> = React.memo((props) => {
             onInspect={onInspect}
             onSelect={onSelect}
             onFocusChange={onFocusChange}
+            onDiveToRoute={onDiveToRoute}
           />
         </Suspense>
       )}

@@ -32,6 +32,11 @@ export interface RelativeVolumetricLayerProps {
 
 const FOCUS_DIRTY_EPSILON = 1e-4;
 
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
 const getDeviceTierSnapshot = (): DevicePerformanceTier => getDeviceTierBudget().tier;
 
 function createFieldTexture3D(field: DecodedGalaxyField): THREE.Data3DTexture {
@@ -110,7 +115,12 @@ export const RelativeVolumetricLayer: React.FC<RelativeVolumetricLayerProps> = (
     gasDensity: 0,
     bubbleVoid: 0,
   }));
-  const maxPixelRatioRef = useRef(VOLUMETRIC_TIER_QUALITY[deviceTier].maxPixelRatio);
+  const discSampleScratchRef = useLazyRef<GalaxyFieldSample>(() => ({
+    armDisc: 0,
+    barDensity: 0,
+    gasDensity: 0,
+    bubbleVoid: 0,
+  }));
 
   useIsomorphicLayoutEffect(() => {
     matRef.current = material;
@@ -133,7 +143,7 @@ export const RelativeVolumetricLayer: React.FC<RelativeVolumetricLayerProps> = (
     u.uApertureRadius.value = frameRef.current.apertureRadius;
     u.uInstrumentFade.value = frameRef.current.instrumentFade;
     const rawDpr = typeof gl?.getPixelRatio === 'function' ? gl.getPixelRatio() : 1;
-    u.uPixelRatio.value = Math.min(maxPixelRatioRef.current, rawDpr);
+    u.uPixelRatio.value = Math.max(1, rawDpr);
 
     const localFocus = scratchLocalFocusRef.current
       .copy(fp)
@@ -147,6 +157,19 @@ export const RelativeVolumetricLayer: React.FC<RelativeVolumetricLayerProps> = (
 
     if (!(deltaSum <= FOCUS_DIRTY_EPSILON)) {
       lastFocus.copy(localFocus);
+      const discSample = sampleGalaxyFieldTrilinear(
+        discFieldRef.current,
+        localFocus.x,
+        localFocus.y,
+        localFocus.z,
+        discSampleScratchRef.current,
+      );
+
+      let armDisc = discSample.armDisc;
+      let barDensity = discSample.barDensity;
+      let gasDensity = discSample.gasDensity;
+      let bubbleVoid = discSample.bubbleVoid;
+
       const local = localFieldRef.current;
       const lbMin = local.header.boundsMin;
       const lbMax = local.header.boundsMax;
@@ -158,16 +181,33 @@ export const RelativeVolumetricLayer: React.FC<RelativeVolumetricLayerProps> = (
         localFocus.z >= lbMin[2] &&
         localFocus.z <= lbMax[2];
 
-      const sample = sampleGalaxyFieldTrilinear(
-        inLocal ? local : discFieldRef.current,
-        localFocus.x,
-        localFocus.y,
-        localFocus.z,
-        sampleScratchRef.current,
-      );
-      const carvedArm = sample.armDisc * (1 - sample.bubbleVoid);
-      const carvedGas = sample.gasDensity * (1 - sample.bubbleVoid);
-      const totalDensity = Math.max(carvedArm + sample.barDensity, carvedGas * 0.95);
+      if (inLocal) {
+        const localSample = sampleGalaxyFieldTrilinear(
+          local,
+          localFocus.x,
+          localFocus.y,
+          localFocus.z,
+          sampleScratchRef.current,
+        );
+        const spanX = Math.max(lbMax[0] - lbMin[0], 1e-5);
+        const spanY = Math.max(lbMax[1] - lbMin[1], 1e-5);
+        const spanZ = Math.max(lbMax[2] - lbMin[2], 1e-5);
+        const edgeX = Math.abs((localFocus.x - lbMin[0]) / spanX - 0.5) * 2;
+        const edgeY = Math.abs((localFocus.y - lbMin[1]) / spanY - 0.5) * 2;
+        const edgeZ = Math.abs((localFocus.z - lbMin[2]) / spanZ - 0.5) * 2;
+        const edgeMax = Math.max(edgeX, edgeY, edgeZ);
+        const blendToDisc = smoothstep(0.82, 0.99, edgeMax);
+        const localWeight = 1 - blendToDisc;
+
+        armDisc = localSample.armDisc * localWeight + discSample.armDisc * blendToDisc;
+        barDensity = localSample.barDensity * localWeight + discSample.barDensity * blendToDisc;
+        gasDensity = localSample.gasDensity * localWeight + discSample.gasDensity * blendToDisc;
+        bubbleVoid = localSample.bubbleVoid * localWeight + discSample.bubbleVoid * blendToDisc;
+      }
+
+      const carvedArm = armDisc * (1 - bubbleVoid);
+      const carvedGas = gasDensity * (1 - bubbleVoid);
+      const totalDensity = Math.max(carvedArm + barDensity, carvedGas * 0.95);
       u.uBaselineDensity.value = Math.min(0.65, totalDensity * 0.55);
     }
   });
@@ -221,7 +261,6 @@ export const RelativeVolumetricLayer: React.FC<RelativeVolumetricLayerProps> = (
 
   useEffect(() => {
     const quality = VOLUMETRIC_TIER_QUALITY[deviceTier];
-    maxPixelRatioRef.current = quality.maxPixelRatio;
     matRef.current.typedUniforms.uSteps.value = quality.steps;
     invalidate();
   }, [deviceTier, invalidate]);

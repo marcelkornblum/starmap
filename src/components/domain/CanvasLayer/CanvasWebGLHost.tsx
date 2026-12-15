@@ -38,6 +38,7 @@ export interface CanvasWebGLHostProps {
   readonly onInspect?: (id: string) => void;
   readonly onSelect?: (id: string | null) => void;
   readonly onFocusChange?: (id: string | null) => void;
+  readonly onDiveToRoute?: (route: string) => void;
 }
 
 const initialPersistentCam = getStandardInitialCamera(
@@ -76,6 +77,7 @@ export const CanvasWebGLHost: React.FC<CanvasWebGLHostProps> = React.memo(({
   onInspect,
   onSelect,
   onFocusChange,
+  onDiveToRoute,
 }) => {
   const outerStore = useOptionalSpatialEntityStoreApi();
   const outerRouter = useOptionalRouter();
@@ -114,6 +116,7 @@ export const CanvasWebGLHost: React.FC<CanvasWebGLHostProps> = React.memo(({
                   onInspect={onInspect}
                   onSelect={onSelect}
                   onFocusChange={onFocusChange}
+                  onDiveToRoute={onDiveToRoute}
                 />
               </CrossScaleChoreographyProvider>
             </CameraTransitionProvider>

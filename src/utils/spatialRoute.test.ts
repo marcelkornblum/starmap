@@ -44,6 +44,13 @@ describe('isDiscoverPathname', () => {
 });
 
 describe('isSpatialRoutePathname', () => {
+  it('returns true for galaxy routes, ignoring trailing slashes and query strings', () => {
+    expect(isSpatialRoutePathname('/galaxy')).toBe(true);
+    expect(isSpatialRoutePathname('/galaxy/')).toBe(true);
+    expect(isSpatialRoutePathname('/galaxy?region=core')).toBe(true);
+    expect(isSpatialRoutePathname('/galaxy/sector-alpha')).toBe(true);
+  });
+
   it('returns true for root and neighbourhood routes, ignoring trailing slashes and query strings', () => {
     expect(isSpatialRoutePathname('/')).toBe(true);
     expect(isSpatialRoutePathname('/?focus=sol')).toBe(true);
@@ -84,6 +91,8 @@ describe('isSpatialRoutePathname', () => {
     expect(isSpatialRoutePathname('/search/sol')).toBe(false);
     expect(isSpatialRoutePathname('/about')).toBe(false);
     expect(isSpatialRoutePathname('/neighbourhood-guide')).toBe(false);
+    expect(isSpatialRoutePathname('/galaxy-guide')).toBe(false);
+    expect(isSpatialRoutePathname('/discover/galaxy')).toBe(false);
     expect(isSpatialRoutePathname('/system')).toBe(false);
     expect(isSpatialRoutePathname('/system/')).toBe(false);
     expect(isSpatialRoutePathname('/planet')).toBe(false);
@@ -98,6 +107,15 @@ describe('isSpatialRoutePathname', () => {
 });
 
 describe('parseSpatialRouteTarget', () => {
+  it('parses galaxy paths to galaxy scope without targetId', () => {
+    expect(parseSpatialRouteTarget('/galaxy')).toEqual({ scope: 'galaxy' });
+    expect(parseSpatialRouteTarget('/galaxy/')).toEqual({ scope: 'galaxy' });
+    expect(parseSpatialRouteTarget('/galaxy?region=core')).toEqual({ scope: 'galaxy' });
+    expect(parseSpatialRouteTarget('/galaxy/sector-1')).toEqual({ scope: 'galaxy' });
+    expect(parseSpatialRouteTarget('/galaxy-guide')).toBeNull();
+    expect(parseSpatialRouteTarget('/discover/galaxy')).toBeNull();
+  });
+
   it('parses root and neighbourhood paths to neighbourhood scope', () => {
     expect(parseSpatialRouteTarget('/')).toEqual({ scope: 'neighbourhood' });
     expect(parseSpatialRouteTarget('/neighbourhood')).toEqual({ scope: 'neighbourhood' });
@@ -222,13 +240,20 @@ describe('pending spatial navigation intent', () => {
     });
     expect(listener).toHaveBeenCalledTimes(5);
 
+    setPendingSpatialNavigationHref('/galaxy');
+    expect(getPendingSpatialNavigationTarget()).toEqual({
+      scope: 'galaxy',
+      workspace: 'map',
+    });
+    expect(listener).toHaveBeenCalledTimes(6);
+
     setPendingSpatialNavigationHref(null);
     expect(getPendingSpatialNavigationTarget()).toBeNull();
-    expect(listener).toHaveBeenCalledTimes(6);
+    expect(listener).toHaveBeenCalledTimes(7);
 
     unsubscribe();
     setPendingSpatialNavigationHref('/system/sol');
-    expect(listener).toHaveBeenCalledTimes(6);
+    expect(listener).toHaveBeenCalledTimes(7);
   });
 
   it('tracks workspace on pending navigation targets and notifies when workspace changes on identical scope', () => {
@@ -268,6 +293,7 @@ describe('parseSpatialWorkspace and parseSpatialNavigationTarget', () => {
     expect(parseSpatialWorkspace('/discover')).toBe('discover');
     expect(parseSpatialWorkspace('/discover/system/tau-ceti')).toBe('discover');
     expect(parseSpatialWorkspace('/discover/planet/earth?focus=moon')).toBe('discover');
+    expect(parseSpatialWorkspace('/galaxy')).toBe('map');
     expect(parseSpatialWorkspace('/neighbourhood')).toBe('map');
     expect(parseSpatialWorkspace('/system/sol')).toBe('map');
     expect(parseSpatialWorkspace('/planet/earth')).toBe('map');
@@ -278,6 +304,10 @@ describe('parseSpatialWorkspace and parseSpatialNavigationTarget', () => {
     expect(parseSpatialNavigationTarget('/')).toEqual({
       scope: 'neighbourhood',
       workspace: 'discover',
+    });
+    expect(parseSpatialNavigationTarget('/galaxy')).toEqual({
+      scope: 'galaxy',
+      workspace: 'map',
     });
     expect(parseSpatialNavigationTarget('/system/sol')).toEqual({
       scope: 'system',

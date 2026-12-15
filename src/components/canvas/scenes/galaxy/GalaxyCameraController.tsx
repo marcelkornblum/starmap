@@ -100,28 +100,11 @@ export const GalaxyCameraController: React.FC<GalaxyCameraControllerProps> = ({
         minDistance: MACRO_GALAXY_FRAME.camera.minDistance,
         maxDistance: MACRO_GALAXY_FRAME.camera.maxDistance,
       });
-      syncGalaxyCameraPoseToStore(camera, controls, landingTargetRef.current);
-    };
-
-    const handleEnd = () => {
-      if (useUIStore.getState().isCameraTransitioning || isArrivalInFlightRef.current) {
-        return;
-      }
-      clampGalaxyControlsPose({
-        camera,
-        controls,
-        panHalfExtent: GALAXY_PAN_HALF_EXTENT_KPC,
-        minDistance: MACRO_GALAXY_FRAME.camera.minDistance,
-        maxDistance: MACRO_GALAXY_FRAME.camera.maxDistance,
-      });
-      syncGalaxyCameraPoseToStore(camera, controls, landingTargetRef.current, true);
     };
 
     controls.addEventListener('change', handleChange);
-    controls.addEventListener('end', handleEnd);
     return () => {
       controls.removeEventListener?.('change', handleChange);
-      controls.removeEventListener?.('end', handleEnd);
     };
   }, [camera, controls]);
 

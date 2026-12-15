@@ -37,8 +37,11 @@ describe('<SearchView />', () => {
 
     const breadcrumbs = screen.getByTestId('view-breadcrumbs');
     expect(breadcrumbs).toBeTruthy();
+    expect(breadcrumbs.textContent).toContain('Galaxy');
     expect(breadcrumbs.textContent).toContain('Neighbourhood');
     expect(breadcrumbs.textContent).toContain('Search');
+    expect(screen.getByRole('link', { name: 'Galaxy' }).getAttribute('href')).toBe('/galaxy');
+    expect(screen.getByRole('link', { name: 'Neighbourhood' }).getAttribute('href')).toBe('/neighbourhood');
 
     const searchRoot = screen.getByTestId('search-root');
     expect(searchRoot).toBeTruthy();

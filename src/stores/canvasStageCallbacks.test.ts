@@ -22,14 +22,19 @@ describe('canvasStageCallbacks', () => {
     const onSelect = vi.fn();
     const onFocusChange = vi.fn();
     const onTouchPointerMissed = vi.fn(() => true);
+    const onDiveToRoute = vi.fn();
 
-    setStageCallbacks({ onInspect, onSelect, onFocusChange, onTouchPointerMissed });
+    setStageCallbacks({ onInspect, onSelect, onFocusChange, onTouchPointerMissed, onDiveToRoute });
 
     const callbacks = getStageCallbacks();
     expect(callbacks.onInspect).toBe(onInspect);
     expect(callbacks.onSelect).toBe(onSelect);
     expect(callbacks.onFocusChange).toBe(onFocusChange);
     expect(callbacks.onTouchPointerMissed).toBe(onTouchPointerMissed);
+    expect(callbacks.onDiveToRoute).toBe(onDiveToRoute);
+
+    callbacks.onDiveToRoute?.('/neighbourhood?center=sol');
+    expect(onDiveToRoute).toHaveBeenCalledWith('/neighbourhood?center=sol');
 
     callbacks.onInspect?.('alpha-centauri');
     expect(onInspect).toHaveBeenCalledWith('alpha-centauri');
