@@ -62,7 +62,11 @@ export const syncUrlFocusToStore = (
   corpus: readonly CompactSearchEntry[],
   fallbackFocusIdRef?: { current: string | null },
   activeSearch = '',
+  activeScope: SpatialScale = 'neighbourhood',
 ): void => {
+  if (activeScope !== 'neighbourhood') {
+    return;
+  }
   const state = store.getState();
   const routeStops = extractUrlRouteStops(activeSearch);
   const firstRouteStop = routeStops && routeStops.length > 0 ? routeStops[0] : null;

@@ -90,19 +90,19 @@ export const runSearchCorpusPrewarm = async ({
       : corpus;
 
   const initialFocusSlug = resolveCurrentFocusSlug(activeSearch);
-  if (initialFocusSlug && !findFocusedEntryInCorpus(initialFocusSlug, focusCorpus)) {
-    escalateSearchBackgroundWarmup();
-    const planetsShard = await fetchSearchShard('planets').catch(() => undefined);
-    if (isCancelled()) return undefined;
-    if (planetsShard) {
-      focusCorpus = mergeSearchShards([focusCorpus, planetsShard]);
-    }
-  }
-  if (initialFocusSlug && !findFocusedEntryInCorpus(initialFocusSlug, focusCorpus)) {
-    const starsShard = await fetchSearchShard('stars').catch(() => undefined);
-    if (isCancelled()) return undefined;
-    if (starsShard) {
-      focusCorpus = mergeSearchShards([focusCorpus, starsShard]);
+  if (activeScope === 'neighbourhood' && initialFocusSlug) {
+    for (const shardName of ['planets', 'stars', 'structures'] as const) {
+      if (findFocusedEntryInCorpus(initialFocusSlug, focusCorpus)) {
+        break;
+      }
+      if (shardName === 'planets') {
+        escalateSearchBackgroundWarmup();
+      }
+      const shard = await fetchSearchShard(shardName).catch(() => undefined);
+      if (isCancelled()) return undefined;
+      if (shard) {
+        focusCorpus = mergeSearchShards([focusCorpus, shard]);
+      }
     }
   }
 
@@ -134,7 +134,7 @@ export const runSearchCorpusPrewarm = async ({
     );
   }
 
-  if (initialFocusSlug) {
+  if (initialFocusSlug && activeScope === 'neighbourhood') {
     const combinedFocusCorpus = mergeActiveStarsIntoCorpus(
       focusCorpus,
       useActiveStarsStore.getState().summaries,
@@ -145,6 +145,7 @@ export const runSearchCorpusPrewarm = async ({
       combinedFocusCorpus,
       fallbackFocusIdRef,
       activeSearch,
+      activeScope,
     );
   }
 

@@ -43,7 +43,8 @@ describe('<DetailsGalaxyRegionSection />', () => {
     expect(span.textContent).toContain('3.2');
     expect(span.textContent).toContain('kpc');
 
-    const coords = screen.getByTestId('details-galaxy-region-coords');
+    const coords = screen.getByTestId('galaxy-region-coordinates');
+    expect(coords).toHaveAttribute('data-quantity', 'true');
     expect(coords.textContent).toContain('0.32, -0.31, 0.02');
     expect(coords.textContent).toContain('kpc');
 

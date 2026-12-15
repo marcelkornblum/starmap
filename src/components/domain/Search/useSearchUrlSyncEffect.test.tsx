@@ -270,5 +270,45 @@ describe('useSearchUrlSyncEffect', () => {
         expect(updateResultsAndSelection).toHaveBeenCalledTimes(1);
       });
     });
+
+    it('does not clobber non-neighbourhood store focus when activePathname is /galaxy', () => {
+      const store = createSpatialEntityStore();
+      store.getState().registerEntity({
+        id: 'test-galaxy-region',
+        name: 'Test Galaxy Region',
+        position: [8.178, 0, 0],
+        classification: 'stellar-cluster',
+      });
+      store.getState().setFocused('test-galaxy-region');
+
+      const results = executeCatalogSearch([], { query: '', filter: 'all' });
+      const { rerender } = renderHook(
+        ({ activeSearch }: { activeSearch: string }) =>
+          useSearchUrlSyncEffect({
+            activePathname: '/galaxy',
+            activeSearch,
+            syncUrl: true,
+            initialQuery: '',
+            initialFilter: 'all',
+            initialCorpus: [{ i: 'tau-ceti', n: 'Tau Ceti', p: [-3.1, -0.4, -2.0] }],
+            store,
+            layerIndex: [],
+            loadedLayers: [],
+            results,
+            filter: 'all',
+            setQueryState: vi.fn(),
+            setFilterState: vi.fn(),
+            setStatus: vi.fn(),
+            submitSearch: vi.fn().mockResolvedValue(undefined),
+            updateResultsAndSelection: vi.fn(),
+          }),
+        { initialProps: { activeSearch: '?focus=test-galaxy-region' } },
+      );
+
+      expect(store.getState().focusedId).toBe('test-galaxy-region');
+
+      rerender({ activeSearch: '?focus=other-region' });
+      expect(store.getState().focusedId).toBe('test-galaxy-region');
+    });
   });
 });

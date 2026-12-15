@@ -132,4 +132,35 @@ describe('<SearchPanel />', () => {
     expect(setIsFocused).not.toHaveBeenCalled();
     expect(mockNavigate).not.toHaveBeenCalled();
   });
+
+  it('supports scope="galaxy" and navigates to /search?q=… on submit', () => {
+    const submitSearch = vi.fn().mockResolvedValue(undefined);
+    const setIsFocused = vi.fn();
+    render(
+      <SearchContext.Provider
+        value={{
+          query: 'test region',
+          filter: 'structures',
+          status: 'ready',
+          errorMessage: null,
+          results: executeCatalogSearch([], { query: 'test region', filter: 'structures' }),
+          setQuery: vi.fn(),
+          setFilter: vi.fn(),
+          submitSearch,
+          isFocused: true,
+          setIsFocused,
+        }}
+      >
+        <SearchPanel scope="galaxy" />
+      </SearchContext.Provider>,
+    );
+
+    const panel = screen.getByTestId('search-panel');
+    expect(panel.getAttribute('data-scope')).toBe('galaxy');
+    fireEvent.click(screen.getByTestId('search-submit-button'));
+    expect(submitSearch).toHaveBeenCalledWith('test region', 'structures');
+    expect(mockNavigate).toHaveBeenCalledWith({
+      href: '/search?q=test+region&searchCategory=structures',
+    });
+  });
 });

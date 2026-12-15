@@ -3,6 +3,7 @@ import type { GalaxyRegionHull, GalaxyRegionRecord } from '../../types/galaxyFie
 import {
   GALAXY_APERTURE_QUANTISATION_KPC,
   collectGalaxyApertureRegionIds,
+  computeGalaxyRegionSpanKpc,
   doesSphereIntersectEllipsoidHull,
   doesSphereIntersectGalaxyRegion,
   extractGalaxyBodiesSummary,
@@ -366,6 +367,19 @@ describe('galaxyBodiesExtractor', () => {
       expect(summary.scope).toBe('galaxy');
       expect(summary.regions).toEqual([]);
       expect(summary.focusedRegionId).toBeUndefined();
+    });
+  });
+
+  describe('computeGalaxyRegionSpanKpc', () => {
+    it('computes pairwise bounding extent rounded to 2 d.p. and returns undefined for empty or undefined hulls', () => {
+      expect(computeGalaxyRegionSpanKpc(undefined)).toBeUndefined();
+      expect(computeGalaxyRegionSpanKpc([])).toBeUndefined();
+      expect(
+        computeGalaxyRegionSpanKpc([
+          { id: 'h1', positionKpc: [0, 1, 0], semiAxesKpc: [0.4, 1.113, 0.2], yawDeg: 10, renderHull: true },
+          { id: 'h2', positionKpc: [1, 2, 0], semiAxesKpc: [1.824, 0.5, 0.3], yawDeg: -15, renderHull: true },
+        ]),
+      ).toBe(4.35);
     });
   });
 });

@@ -29,7 +29,11 @@ import { loadAllGalacticStructures } from './galacticStructures';
 import { resolveBuildTimestampIso } from './seedCatalogs';
 import { loadAllSolarSystemBodies } from './solarBodies';
 import { buildSolSystemManifest } from './solAndSummary';
-import { writeGalaxyFieldArtifacts } from './galaxyField';
+import {
+  buildGalaxyRegionsCatalog,
+  loadGalaxyRegionsSeed,
+  writeGalaxyFieldArtifacts,
+} from './galaxyField';
 import { writeGuideAndBaselinesArtifacts } from './guideAndBaselinesEmitter';
 import {
   cleanStaleDataArtifacts,
@@ -195,6 +199,12 @@ export function writePipelineArtifacts(params: WritePipelineArtifactsParams): {
     }
   }
 
+  const galaxyRegionsSeed =
+    options?.searchDir || options?.dataDir ? loadGalaxyRegionsSeed() : undefined;
+  const galaxyRegionsCatalog = galaxyRegionsSeed
+    ? buildGalaxyRegionsCatalog(galaxyRegionsSeed)
+    : undefined;
+
   // 7. Write Dual-Tier & Category-Sharded Search Indices
   if (options?.searchDir) {
     const dir = path.resolve(options.searchDir);
@@ -217,6 +227,7 @@ export function writePipelineArtifacts(params: WritePipelineArtifactsParams): {
     const indices = buildSearchIndices({
       systems: cataloguedSummaries, manifests: allSystemManifests,
       structures: allStructures, solarBodies: allSolarBodies,
+      galaxyRegions: galaxyRegionsCatalog?.regions,
       starAliasesById, layerEntries, referencedLayerIds,
     }, nowIso);
 
@@ -244,6 +255,7 @@ export function writePipelineArtifacts(params: WritePipelineArtifactsParams): {
       generatedAt: nowIso,
     });
     writeGalaxyFieldArtifacts(path.join(resolvedDataDir, 'galaxy'), {
+      seed: galaxyRegionsSeed,
       allStructures,
       gridProfile: options.galaxyGridProfile ?? 'production',
     });

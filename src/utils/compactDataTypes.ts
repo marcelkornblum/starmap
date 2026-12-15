@@ -213,6 +213,8 @@ export type SearchSummaryTuple = [
 export interface CompactSearchEntry {
   i: string;
   k?: number;
+  /** Compact spatial scale discriminator ('g' = galaxy kpc scale; omitted = neighbourhood pc scale). */
+  S?: 'g';
   n: string;
   s?: string;
   p?: [number, number, number];
@@ -261,4 +263,5 @@ export interface DecodedSearchEntry {
   subCategory?: string;
   reticleType?: CelestialSymbolType;
   semiMajorAxisAu?: number;
+  scale?: 'galaxy' | 'neighbourhood';
 }

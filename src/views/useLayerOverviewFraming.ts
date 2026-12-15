@@ -246,7 +246,9 @@ export function useLayerOverviewFraming({
       };
     }
 
-    applyNeighbourhoodFraming(action);
+    if (action.kind === 'frame-neighbourhood') {
+      applyNeighbourhoodFraming(action);
+    }
   }, [
     isDiscover,
     activeMode,

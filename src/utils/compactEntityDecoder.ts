@@ -219,5 +219,6 @@ export function decodeCompactSearchEntry(entry: CompactSearchEntry): DecodedSear
     subCategory: entry.c,
     reticleType: entry.u,
     semiMajorAxisAu: entry.A,
+    ...(entry.S === 'g' ? { scale: 'galaxy' as const } : {}),
   };
 }

@@ -12,6 +12,7 @@ import type {
   GalacticStructureRecord,
   SolarSystemBodyRecord,
 } from '../../src/types/astroStructures';
+import type { GalaxyRegionRecord } from '../../src/types/galaxyField';
 
 describe('searchIndexBuilder', () => {
   const dummyOrbit = (semiMajorAxis: number): KeplerianOrbit => ({
@@ -327,5 +328,226 @@ describe('searchIndexBuilder', () => {
     expect(indices.startup.d.some((e) => e.i === 'HYG_1234')).toBe(true);
     // Startup entries still strip raw aliases
     expect(indices.startup.d.every((e) => e.a === undefined)).toBe(true);
+  });
+
+  it('indexes galaxyRegions into structures and core with S: "g", k: 5, and clean ownership for sol, local-bubble, and sagittarius-a-star', () => {
+    const systems: SystemSummaryNode[] = [
+      {
+        id: 'sol',
+        name: 'Sol',
+        properName: 'Sun',
+        x: 0,
+        y: 0,
+        z: 0,
+        dist: 0,
+        mag: -26.74,
+        absmag: 4.83,
+        spect: 'G2V',
+        starCount: 1,
+        planetCount: 8,
+        hasHabitableCandidate: true,
+        sectorId: 'sector_+000_+000_+000',
+      },
+    ];
+
+    const structures: GalacticStructureRecord[] = [
+      {
+        id: 'local-bubble',
+        name: 'Local Bubble (Local Hot Bubble / LHB)',
+        type: 'InterstellarMedium',
+        x: 20,
+        y: 10,
+        z: 20,
+        dist: 30,
+        radiusPc: 165,
+        designations: ['Local Bubble', 'Local Hot Bubble', 'LHB', "Gould's Belt Cavity"],
+        description: 'Local cavity',
+      },
+      {
+        id: 'sagittarius-a-star',
+        name: 'Sagittarius A* (Galactic Center)',
+        type: 'DeepSkyLandmark',
+        x: 8178,
+        y: 0,
+        z: 0,
+        dist: 8178,
+        radiusPc: 0.01,
+        designations: [
+          'Sagittarius A*',
+          'Sgr A*',
+          'Sagittarius A',
+          'Galactic Center',
+          'Milky Way Supermassive Black Hole',
+        ],
+        description: 'Supermassive black hole',
+      },
+    ];
+
+    const galaxyRegions: GalaxyRegionRecord[] = [
+      {
+        id: 'sol',
+        slug: 'sol',
+        name: 'Sol System',
+        kind: 'origin',
+        positionKpc: [0, 0, 0],
+        galactocentricRadiusKpc: 8.178,
+        heliocentricDistanceKpc: 0,
+        confidence: 'confirmed',
+        regime: 'empirical',
+        provenance: 'IAU',
+        summary: 'Heliocentric origin',
+        diveTargetRoute: '/neighbourhood?center=sol',
+      },
+      {
+        id: 'local-bubble',
+        slug: 'local-bubble',
+        name: 'Local Bubble',
+        kind: 'bubble',
+        positionKpc: [0.02, 0.01, 0.02],
+        galactocentricRadiusKpc: 8.158,
+        heliocentricDistanceKpc: 0.03,
+        confidence: 'confirmed',
+        regime: 'empirical',
+        provenance: 'Zucker',
+        summary: 'Local Bubble cavity',
+      },
+      {
+        id: 'sagittarius-a-star',
+        slug: 'sagittarius-a-star',
+        name: 'Sagittarius A* (Galactic Centre)',
+        kind: 'landmark',
+        positionKpc: [8.1784, 0, -0.0002],
+        galactocentricRadiusKpc: 0,
+        heliocentricDistanceKpc: 8.178,
+        confidence: 'confirmed',
+        regime: 'empirical',
+        provenance: 'GRAVITY',
+        summary: 'Supermassive black hole',
+      },
+      {
+        id: 'galactic-bar',
+        slug: 'galactic-bar',
+        name: 'Galactic Bar',
+        kind: 'bar',
+        positionKpc: [8.178, 0, 0],
+        galactocentricRadiusKpc: 0,
+        heliocentricDistanceKpc: 8.178,
+        confidence: 'confirmed',
+        regime: 'parametric',
+        provenance: 'Wegg',
+        summary: 'Stellar bar',
+      },
+      {
+        id: 'scutum-centaurus',
+        slug: 'scutum-centaurus',
+        name: 'Scutum-Centaurus Arm',
+        kind: 'arm',
+        positionKpc: [3.278, 0, 0],
+        galactocentricRadiusKpc: 4.9,
+        heliocentricDistanceKpc: 3.278,
+        confidence: 'confirmed',
+        regime: 'radio-kinematic',
+        provenance: 'Reid',
+        summary: 'Spiral arm',
+      },
+      {
+        id: 'radcliffe-wave',
+        slug: 'radcliffe-wave',
+        name: 'Radcliffe Wave',
+        kind: 'cloud',
+        positionKpc: [-0.28, 0.42, 0.1],
+        galactocentricRadiusKpc: 8.4684,
+        heliocentricDistanceKpc: 0.5146,
+        confidence: 'confirmed',
+        regime: 'empirical',
+        provenance: 'Alves',
+        summary: 'Gas filament',
+      },
+      {
+        id: 'orion-eridanus',
+        slug: 'orion-eridanus',
+        name: 'Orion-Eridanus Superbubble',
+        kind: 'bubble',
+        positionKpc: [-0.3004, -0.1706, -0.1401],
+        galactocentricRadiusKpc: 8.481,
+        heliocentricDistanceKpc: 0.372,
+        confidence: 'confirmed',
+        regime: 'empirical',
+        provenance: 'Ochsendorf',
+        summary: 'Expanding ionised shell',
+      },
+    ];
+
+    const indices = buildSearchIndices({
+      systems,
+      manifests: [],
+      structures,
+      solarBodies: [],
+      galaxyRegions,
+      referencedLayerIds: new Set(['sagittarius-a-star', 'local-bubble', 'radcliffe-wave']),
+    });
+
+    // Sol origin is NOT indexed in structures; stays canonical star system in stars
+    expect(indices.structures.d.some((e) => e.i === 'sol')).toBe(false);
+    expect(indices.stars.d.filter((e) => e.i === 'sol')).toHaveLength(1);
+
+    // local-bubble remains owned by Neighbourhood indexStructures (pc scale, S omitted)
+    const localBubbleMatches = indices.structures.d.filter((e) => e.i === 'local-bubble');
+    expect(localBubbleMatches).toHaveLength(1);
+    expect(localBubbleMatches[0]?.S).toBeUndefined();
+    expect(localBubbleMatches[0]?.p).toEqual([20, 10, 20]);
+
+    // sagittarius-a-star has canonical galaxy ownership, S: 'g', k: 5, u: 'black-hole', and merged aliases
+    const sgrMatches = indices.structures.d.filter((e) => e.i === 'sagittarius-a-star');
+    expect(sgrMatches).toHaveLength(1);
+    const sgr = sgrMatches[0]!;
+    expect(sgr.k).toBe(5);
+    expect(sgr.S).toBe('g');
+    expect(sgr.p).toEqual([8.178, 0, 0]);
+    expect(sgr.u).toBe('black-hole');
+    expect(sgr.a?.split(' ')).toContain('sgra');
+    expect(sgr.a?.split(' ')).toContain('galacticcenter');
+    expect(sgr.a?.split(' ')).toContain('milkywaysupermassiveblackhole');
+
+    // Macro region kinds map cleanly and coordinates round to 3 decimal places
+    expect(indices.structures.d.find((e) => e.i === 'galactic-bar')).toMatchObject({
+      k: 5,
+      S: 'g',
+      u: 'barycentre',
+      p: [8.178, 0, 0],
+    });
+    expect(indices.structures.d.find((e) => e.i === 'scutum-centaurus')).toMatchObject({
+      k: 5,
+      S: 'g',
+      u: 'stellar-cluster',
+      p: [3.278, 0, 0],
+    });
+    expect(indices.structures.d.find((e) => e.i === 'radcliffe-wave')).toMatchObject({
+      k: 5,
+      S: 'g',
+      u: 'nebula',
+      p: [-0.28, 0.42, 0.1],
+    });
+    expect(indices.structures.d.find((e) => e.i === 'orion-eridanus')).toMatchObject({
+      k: 5,
+      S: 'g',
+      u: 'ism',
+      p: [-0.3, -0.171, -0.14],
+    });
+
+    // Macro regions appear in BOTH structures and core
+    for (const regionId of ['sagittarius-a-star', 'galactic-bar', 'scutum-centaurus', 'radcliffe-wave', 'orion-eridanus']) {
+      expect(indices.core.d.filter((e) => e.i === regionId)).toHaveLength(1);
+      expect(indices.core.d.find((e) => e.i === regionId)?.S).toBe('g');
+    }
+
+    // Zero duplicate entry.i across structures, core, and startup
+    const assertUniqueIds = (entries: { i: string }[]) => {
+      const ids = entries.map((e) => e.i);
+      expect(new Set(ids).size).toBe(ids.length);
+    };
+    assertUniqueIds(indices.structures.d);
+    assertUniqueIds(indices.core.d);
+    assertUniqueIds(indices.startup.d);
   });
 });

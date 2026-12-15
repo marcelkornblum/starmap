@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GalaxyRegionKind, GalaxyRegionRecord } from '../../types/galaxyField';
 import type { CelestialClassification } from '../../types/spatial';
+import { extractGalaxyBodiesSummary } from './galaxyBodiesExtractor';
 import { buildFocusedGalaxyRegionDetails } from './galaxyRegionDetails';
 
 function makeRegion(
@@ -39,26 +40,31 @@ describe('buildFocusedGalaxyRegionDetails', () => {
     }
   });
 
-  it('computes kpc distances, hullCount, and max(2 * max(hull.semiAxesKpc)) rounded to 2 d.p.', () => {
-    const withHulls = buildFocusedGalaxyRegionDetails(
-      makeRegion({
-        id: 'test-arm',
-        slug: 'test-arm',
-        name: 'Test Arm',
-        kind: 'arm',
-        positionKpc: [0.5, 1.25, -0.02],
-        galactocentricRadiusKpc: 7.1234,
-        heliocentricDistanceKpc: 1.3456,
-        hulls: [
-          { id: 'h1', positionKpc: [0, 1, 0], semiAxesKpc: [0.4, 1.113, 0.2], yawDeg: 10, renderHull: true },
-          { id: 'h2', positionKpc: [1, 2, 0], semiAxesKpc: [1.824, 0.5, 0.3], yawDeg: -15, renderHull: true },
-        ],
-      }),
-    );
+  it('computes kpc distances, hullCount, and pairwise bounding span rounded to 2 d.p. with BodiesPanel parity', () => {
+    const multiHullRegion = makeRegion({
+      id: 'test-arm',
+      slug: 'test-arm',
+      name: 'Test Arm',
+      kind: 'arm',
+      positionKpc: [0.5, 1.25, -0.02],
+      galactocentricRadiusKpc: 7.1234,
+      heliocentricDistanceKpc: 1.3456,
+      hulls: [
+        { id: 'h1', positionKpc: [0, 1, 0], semiAxesKpc: [0.4, 1.113, 0.2], yawDeg: 10, renderHull: true },
+        { id: 'h2', positionKpc: [1, 2, 0], semiAxesKpc: [1.824, 0.5, 0.3], yawDeg: -15, renderHull: true },
+      ],
+    });
+    const withHulls = buildFocusedGalaxyRegionDetails(multiHullRegion);
+    const bodiesSummary = extractGalaxyBodiesSummary({
+      regions: [multiHullRegion],
+      focusPoint: [0.5, 1.25, -0.02],
+      apertureRadiusKpc: 5,
+    });
 
     expect(withHulls.galaxyRegionTelemetry.galactocentricRadius).toEqual({ value: 7.123, unit: 'kpc' });
     expect(withHulls.galaxyRegionTelemetry.heliocentricDistance).toEqual({ value: 1.346, unit: 'kpc' });
-    expect(withHulls.galaxyRegionTelemetry.span).toEqual({ value: 3.65, unit: 'kpc' });
+    expect(withHulls.galaxyRegionTelemetry.span).toEqual({ value: 4.35, unit: 'kpc' });
+    expect(bodiesSummary.regions[0]?.span).toEqual(withHulls.galaxyRegionTelemetry.span);
     expect(withHulls.galaxyRegionTelemetry.hullCount).toBe(2);
     expect(withHulls.galaxyRegionTelemetry.coordinatesKpc).toEqual([0.5, 1.25, -0.02]);
 

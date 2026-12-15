@@ -2,6 +2,7 @@ import type { FormEvent, ReactNode } from 'react';
 import { Heading } from '../../../interface';
 import { useOptionalRouter } from '../../../../hooks/useSpaLocation';
 import { buildSearchViewHref } from '../../../../services/search/searchUrls';
+import type { SpatialScale } from '../../../../utils/referenceFrameOrientation';
 import { resolveAppHref } from '../../../../utils/url';
 import { useSearchContext } from '../SearchContext';
 import { SearchInput } from '../SearchInput';
@@ -11,7 +12,7 @@ import styles from './SearchPanel.module.css';
 export interface SearchPanelProps {
   readonly heading?: string;
   readonly children?: ReactNode;
-  readonly scope?: 'neighbourhood' | 'system' | 'planet' | 'search';
+  readonly scope?: SpatialScale | 'search';
 }
 
 export const SearchPanel = ({

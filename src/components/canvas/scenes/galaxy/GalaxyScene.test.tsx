@@ -357,4 +357,22 @@ describe('GalaxyScene', () => {
     expect(onInspectRegion).toHaveBeenCalledWith('landmark-node');
     expect(onDiveToRoute).toHaveBeenCalledTimes(1);
   });
+
+  it('falls back to onFocusChange when inspecting a non-dive region without onInspectRegion', () => {
+    const discField = makeSyntheticField();
+    const localField = makeSyntheticField();
+    const catalog = makeSyntheticCatalog();
+
+    vi.spyOn(galaxyRepository, 'getCachedGalaxyDiscField').mockReturnValue(discField);
+    vi.spyOn(galaxyRepository, 'getCachedGalaxyLocalCavityField').mockReturnValue(localField);
+    vi.spyOn(galaxyRepository, 'getCachedGalaxyRegionsCatalog').mockReturnValue(catalog);
+
+    const onFocusChange = vi.fn();
+    render(<GalaxyScene onFocusChange={onFocusChange} />);
+
+    act(() => {
+      capturedViewportProps.onInspect?.('landmark-node');
+    });
+    expect(onFocusChange).toHaveBeenCalledWith('landmark-node');
+  });
 });

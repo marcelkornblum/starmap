@@ -265,5 +265,23 @@ describe('searchStoreSync', () => {
       expect(state.focusedId).toBe('gliese-581');
       expect(state.entities['gliese-581'].position).toEqual([20, 1, 0]);
     });
+
+    it('is a no-op when activeScope is not neighbourhood', () => {
+      const store = createSpatialEntityStore();
+      store.getState().registerEntity({
+        id: 'test-galaxy-region',
+        name: 'Test Galaxy Region',
+        position: [8.178, 0, 0],
+        classification: 'stellar-cluster',
+      });
+      store.getState().setFocused('test-galaxy-region');
+
+      syncUrlFocusToStore(store, 'tau-ceti', TEST_CORPUS, undefined, '', 'galaxy');
+      expect(store.getState().focusedId).toBe('test-galaxy-region');
+      expect(store.getState().entities['tau-ceti']).toBeUndefined();
+
+      syncUrlFocusToStore(store, null, TEST_CORPUS, undefined, '', 'system');
+      expect(store.getState().focusedId).toBe('test-galaxy-region');
+    });
   });
 });

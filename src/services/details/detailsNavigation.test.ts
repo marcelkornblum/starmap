@@ -6,6 +6,7 @@ import {
   buildPlanetElementFocusHref,
   buildSystemDetailsHref,
   buildSystemElementFocusHref,
+  type OrbitTargetView,
 } from './detailsNavigation';
 import { DEFAULT_ORIGIN_TARGETS } from '../../config/referenceTargets';
 
@@ -136,6 +137,55 @@ describe('detailsNavigation', () => {
       expect(structRes).toEqual({
         targetView: 'neighbourhood',
         href: '/neighbourhood?focus=great-hercules-cluster',
+      });
+    });
+
+    it('routes galaxy-scale structures to /galaxy?focus=<slug> while preserving /neighbourhood for neighbourhood scale', () => {
+      const galaxyView: OrbitTargetView = 'galaxy';
+      expect(galaxyView).toBe('galaxy');
+
+      const galaxyStructRes = buildEntityOrbitTargetHref({
+        id: 'test-galaxy-region-a',
+        name: 'Test Galaxy Region A',
+        entityKind: 'galactic-structure',
+        scale: 'galaxy',
+      });
+      expect(galaxyStructRes).toEqual({
+        targetView: 'galaxy',
+        href: '/galaxy?focus=test-galaxy-region-a',
+      });
+
+      const genericStructRes = buildEntityOrbitTargetHref({
+        id: 'test-galaxy-region-b',
+        name: 'Test Galaxy Region B',
+        entityKind: 'structure',
+        scale: 'galaxy',
+      });
+      expect(genericStructRes).toEqual({
+        targetView: 'galaxy',
+        href: '/galaxy?focus=test-galaxy-region-b',
+      });
+
+      const neighbourhoodStructRes = buildEntityOrbitTargetHref({
+        id: 'test-neighbourhood-cluster',
+        name: 'Test Neighbourhood Cluster',
+        entityKind: 'galactic-structure',
+        scale: 'neighbourhood',
+      });
+      expect(neighbourhoodStructRes).toEqual({
+        targetView: 'neighbourhood',
+        href: '/neighbourhood?focus=test-neighbourhood-cluster',
+      });
+
+      const canonicalSlugRes = buildEntityOrbitTargetHref({
+        id: 'test-core-slug',
+        name: 'Test Core (Full Display Name)',
+        entityKind: 'galactic-structure',
+        scale: 'galaxy',
+      });
+      expect(canonicalSlugRes).toEqual({
+        targetView: 'galaxy',
+        href: '/galaxy?focus=test-core-slug',
       });
     });
 

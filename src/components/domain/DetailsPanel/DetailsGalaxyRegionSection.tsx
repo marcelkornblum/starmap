@@ -8,6 +8,7 @@ import {
   Datum,
   Quantity,
   Stack,
+  Unit,
 } from '../../interface';
 import styles from './DetailsGalaxyRegionSection.module.css';
 
@@ -74,13 +75,9 @@ export const DetailsGalaxyRegionSection = memo(function DetailsGalaxyRegionSecti
           ) : null}
           <Datum
             label="Coordinates (Galactic kpc)"
-            value={
-              <Quantity
-                data-testid="details-galaxy-region-coords"
-                value={`${telemetry.coordinatesKpc[0]}, ${telemetry.coordinatesKpc[1]}, ${telemetry.coordinatesKpc[2]}`}
-                unit="kpc"
-              />
-            }
+            valueTestId="galaxy-region-coordinates"
+            value={`${telemetry.coordinatesKpc[0]}, ${telemetry.coordinatesKpc[1]}, ${telemetry.coordinatesKpc[2]}`}
+            unit={<Unit>kpc</Unit>}
           />
           <Datum
             label="Data Regime"

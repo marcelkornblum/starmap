@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { CardinalDirection } from '../types/spatial';
+import type { SpatialScale } from '../utils/referenceFrameOrientation';
 import { setPendingSpatialNavigationHref } from '../utils/spatialRoute';
 
 export type CameraProjectionMode = 'perspective' | 'orthographic';
@@ -19,6 +20,7 @@ export interface PreSearchOrigin {
   readonly target: readonly [number, number, number];
   readonly distance: number;
   readonly up?: readonly [number, number, number];
+  readonly scope?: SpatialScale;
 }
 
 export interface SavedNeighbourhoodCameraPose {
@@ -34,6 +36,7 @@ export interface SearchFrameRequestOptions {
   readonly direction?: readonly [number, number, number];
   readonly up?: readonly [number, number, number];
   readonly unlockOrthographic?: boolean;
+  readonly scope?: SpatialScale;
 }
 
 export interface SearchFrameRequest {
@@ -42,6 +45,7 @@ export interface SearchFrameRequest {
   readonly direction?: [number, number, number];
   readonly up?: [number, number, number];
   readonly unlockOrthographic?: boolean;
+  readonly scope?: SpatialScale;
   readonly tick: number;
 }
 
@@ -232,6 +236,7 @@ export const useCameraStore = create<CameraStore>()((set, get) => ({
         ...(direction !== undefined ? { direction } : {}),
         ...(up !== undefined ? { up } : {}),
         ...(options?.unlockOrthographic !== undefined ? { unlockOrthographic: options.unlockOrthographic } : {}),
+        ...(options?.scope !== undefined ? { scope: options.scope } : {}),
         tick: nextSearchFrameTick,
       },
     });
@@ -256,6 +261,7 @@ export const useCameraStore = create<CameraStore>()((set, get) => ({
         target: cloneTuple(origin.target),
         distance: origin.distance,
         ...(origin.up !== undefined ? { up: cloneTuple(origin.up) } : {}),
+        ...(origin.scope !== undefined ? { scope: origin.scope } : {}),
       },
     }),
   clearPreSearchOrigin: () =>

@@ -1,9 +1,10 @@
 
 import { toCanonicalLayerSlug, toUrlSlug } from '../../utils/datasetLayerSlugs';
 import { DEFAULT_ORIGIN_TARGETS } from '../../config/referenceTargets';
+import type { SpatialScale } from '../../utils/referenceFrameOrientation';
 import { filterNonLayerSelectValue } from './detailsCamera';
 
-export type OrbitTargetView = 'neighbourhood' | 'system' | 'planet';
+export type OrbitTargetView = SpatialScale;
 
 const encodeQueryParam = (v: string): string =>
   encodeURIComponent(v)
@@ -43,6 +44,7 @@ export interface EntityOrbitTargetInput {
   readonly tagSlug?: string;
   readonly isSolarSystem?: boolean;
   readonly currentPathname?: string;
+  readonly scale?: 'galaxy' | 'neighbourhood';
 }
 
 export interface EntityOrbitTargetResult {
@@ -63,6 +65,7 @@ export function buildEntityOrbitTargetHref(
     layerId,
     tagSlug,
     currentPathname,
+    scale,
   } = input;
 
   const isParentLayer =
@@ -97,11 +100,21 @@ export function buildEntityOrbitTargetHref(
     };
   }
 
+  const isStructureKind =
+    entityKind === 'structure' || entityKind === 'galactic-structure';
+
+  if (scale === 'galaxy' && isStructureKind) {
+    const galaxySlug = toUrlSlug(cleanId || id || name || '') || cleanId || id;
+    return {
+      targetView: 'galaxy',
+      href: `/galaxy?focus=${encodeURIComponent(galaxySlug)}`,
+    };
+  }
+
   const isSystemOrStructure =
     entityKind === 'system' ||
     entityKind === 'star-system' ||
-    entityKind === 'structure' ||
-    entityKind === 'galactic-structure' ||
+    isStructureKind ||
     id === systemId ||
     id.endsWith(`:${systemId}`) ||
     (!systemId && !parentBodyId && entityKind !== 'planet' && entityKind !== 'star');

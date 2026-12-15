@@ -1122,4 +1122,19 @@ describe('GalacticCameraController Camera Ownership & Choreography', () => {
     expect(mockControls.target.z).toBeCloseTo(0, 4);
     expect(useCameraStore.getState().savedNeighbourhoodCamera?.target).toEqual([0, 0, 0]);
   });
+
+  it('ignores pendingSearchFrame when scope is galaxy so kpc frames are not consumed in parsecs', () => {
+    render(withTransitionProvider(createElement(GalacticCameraController, { target: [0, 0, 0] })));
+
+    act(() => {
+      useCameraStore.getState().requestSearchFrame([8.178, 0, 0], 10.5, { scope: 'galaxy' });
+    });
+
+    expect(useCameraStore.getState().pendingSearchFrame).toMatchObject({
+      target: [8.178, 0, 0],
+      distance: 10.5,
+      scope: 'galaxy',
+    });
+    expect(useUIStore.getState().isCameraTransitioning).toBe(false);
+  });
 });

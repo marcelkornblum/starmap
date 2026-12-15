@@ -95,6 +95,67 @@ describe('searchCorpusPrewarm', () => {
     expect(result).toBeDefined();
   });
 
+  it('falls back to structures shard on neighbourhood when initialFocusSlug stays unmatched after planets and stars, and skips shard fallback off-neighbourhood', async () => {
+    vi.spyOn(searchRepo, 'loadSearchCorpusForFilter').mockResolvedValue([SAMPLE_ENTRIES[0]]);
+    const structureEntry: CompactSearchEntry = {
+      i: 'test-nebula-cluster',
+      n: 'Test Nebula Cluster',
+      k: 5,
+      p: [12, 4, 1],
+    };
+    const fetchShardSpy = vi
+      .spyOn(searchRepo, 'fetchSearchShard')
+      .mockImplementation(async (shardName) => {
+        if (shardName === 'structures') {
+          return [structureEntry];
+        }
+        return [];
+      });
+
+    const store = createSpatialEntityStore();
+    const result = await runSearchCorpusPrewarm({
+      initialFilter: 'all',
+      activeSearch: '?focus=test-nebula-cluster',
+      initialQuery: '',
+      syncUrl: true,
+      activeScope: 'neighbourhood',
+      store,
+      layerIndex: [],
+      loadedLayers: [],
+      resolveCurrentFocusSlug: () => 'test-nebula-cluster',
+      updateResultsAndSelection: vi.fn(),
+      setStatus: vi.fn(),
+      fallbackFocusIdRef: { current: null },
+      isCancelled: () => false,
+    });
+
+    expect(fetchShardSpy).toHaveBeenCalledWith('planets');
+    expect(fetchShardSpy).toHaveBeenCalledWith('stars');
+    expect(fetchShardSpy).toHaveBeenCalledWith('structures');
+    expect(result?.some((entry) => entry.i === 'test-nebula-cluster')).toBe(true);
+    expect(store.getState().focusedId).toBe('test-nebula-cluster');
+
+    // Off-neighbourhood route (e.g. galaxy) does not fetch neighbourhood shards for focus
+    fetchShardSpy.mockClear();
+    const galaxyStore = createSpatialEntityStore();
+    await runSearchCorpusPrewarm({
+      initialFilter: 'all',
+      activeSearch: '?focus=test-galaxy-region',
+      initialQuery: '',
+      syncUrl: true,
+      activeScope: 'galaxy',
+      store: galaxyStore,
+      layerIndex: [],
+      loadedLayers: [],
+      resolveCurrentFocusSlug: () => 'test-galaxy-region',
+      updateResultsAndSelection: vi.fn(),
+      setStatus: vi.fn(),
+      fallbackFocusIdRef: { current: null },
+      isCancelled: () => false,
+    });
+    expect(fetchShardSpy).not.toHaveBeenCalled();
+  });
+
   it('loads only startup shard on passive mount with empty query and non-search route', async () => {
     const loadSpy = vi
       .spyOn(searchRepo, 'loadSearchCorpusForFilter')

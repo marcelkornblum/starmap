@@ -1,10 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { SOL_REFERENCE_TARGET } from '../../config/referenceTargets';
+import { MACRO_GALAXY_FRAME } from '../../config/referenceFrames';
 import {
   DEFAULT_SINGLE_RESULT_DISTANCE_PC,
   MIN_SEARCH_FRAMING_DISTANCE_PC,
 } from '../../utils/searchFraming';
 import {
+  DEFAULT_SINGLE_RESULT_DISTANCE_KPC,
+  extractUniqueSpatialPositions,
   resolveSearchFramingAction,
   type SearchFramingItem,
 } from './searchFramingPolicy';
@@ -307,6 +310,102 @@ describe('searchFramingPolicy', () => {
         target: [0, 0, 0],
         distance: DEFAULT_SINGLE_RESULT_DISTANCE_PC,
         matchCount: 2,
+      });
+    });
+
+    it('returns frame-galaxy for single and multi galaxy-scale results using MACRO_GALAXY_FRAME kpc bounds', () => {
+      const singleRegion: SearchFramingItem = {
+        id: 'test-galaxy-region-a',
+        category: 'structures',
+        entityKind: 'galactic-structure',
+        scale: 'galaxy',
+        targetView: 'galaxy',
+        href: '/galaxy?focus=test-galaxy-region-a',
+        position: [8.178, 0, 0],
+      };
+
+      expect(resolveSearchFramingAction([singleRegion])).toEqual({
+        kind: 'frame-galaxy',
+        target: [8.178, 0, 0],
+        distance: DEFAULT_SINGLE_RESULT_DISTANCE_KPC,
+        matchCount: 1,
+        targetId: 'test-galaxy-region-a',
+        href: '/galaxy?focus=test-galaxy-region-a',
+      });
+
+      const multiRegions: readonly SearchFramingItem[] = [
+        singleRegion,
+        {
+          id: 'test-galaxy-region-b',
+          category: 'structures',
+          entityKind: 'galactic-structure',
+          scale: 'galaxy',
+          targetView: 'galaxy',
+          href: '/galaxy?focus=test-galaxy-region-b',
+          position: [-8.178, 0, 0],
+        },
+      ];
+
+      const multiAction = resolveSearchFramingAction(multiRegions, {
+        viewportWidth: 1440,
+        viewportHeight: 900,
+        maxDistance: 500,
+      });
+      expect(multiAction.kind).toBe('frame-galaxy');
+      if (multiAction.kind === 'frame-galaxy') {
+        expect(multiAction.target).toEqual([0, 0, 0]);
+        expect(multiAction.matchCount).toBe(2);
+        expect(multiAction.href).toBe('/galaxy');
+        expect(multiAction.distance).toBeGreaterThanOrEqual(MACRO_GALAXY_FRAME.camera.minDistance);
+        expect(multiAction.distance).toBeLessThanOrEqual(MACRO_GALAXY_FRAME.camera.maxDistance);
+      }
+    });
+
+    it('never mixes kpc and pc coordinates in extractUniqueSpatialPositions or mixed-scale framing', () => {
+      const galaxyItem: SearchFramingItem = {
+        id: 'test-galaxy-region-a',
+        category: 'structures',
+        entityKind: 'galactic-structure',
+        scale: 'galaxy',
+        targetView: 'galaxy',
+        href: '/galaxy?focus=test-galaxy-region-a',
+        position: [8.178, 0, 0],
+      };
+      const neighbourhoodItem: SearchFramingItem = {
+        id: 'test-star-a',
+        category: 'stars',
+        entityKind: 'star-system',
+        scale: 'neighbourhood',
+        targetView: 'neighbourhood',
+        href: '/neighbourhood?focus=test-star-a',
+        position: [10, 0, 0],
+      };
+
+      expect(extractUniqueSpatialPositions([neighbourhoodItem, galaxyItem])).toEqual([[10, 0, 0]]);
+      expect(extractUniqueSpatialPositions([galaxyItem, neighbourhoodItem])).toEqual([[8.178, 0, 0]]);
+      expect(extractUniqueSpatialPositions([neighbourhoodItem, galaxyItem], 'galaxy')).toEqual([[8.178, 0, 0]]);
+      expect(extractUniqueSpatialPositions([galaxyItem, neighbourhoodItem], 'neighbourhood')).toEqual([[10, 0, 0]]);
+
+      const onGalaxyAction = resolveSearchFramingAction([neighbourhoodItem, galaxyItem], {
+        currentScope: 'galaxy',
+      });
+      expect(onGalaxyAction).toEqual({
+        kind: 'frame-galaxy',
+        target: [8.178, 0, 0],
+        distance: DEFAULT_SINGLE_RESULT_DISTANCE_KPC,
+        matchCount: 1,
+        targetId: 'test-galaxy-region-a',
+        href: '/galaxy?focus=test-galaxy-region-a',
+      });
+
+      const onNeighbourhoodAction = resolveSearchFramingAction([neighbourhoodItem, galaxyItem], {
+        currentScope: 'neighbourhood',
+      });
+      expect(onNeighbourhoodAction).toEqual({
+        kind: 'frame-neighbourhood',
+        target: [10, 0, 0],
+        distance: DEFAULT_SINGLE_RESULT_DISTANCE_PC,
+        matchCount: 1,
       });
     });
   });

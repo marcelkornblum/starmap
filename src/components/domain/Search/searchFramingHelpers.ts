@@ -5,6 +5,7 @@ import type {
 } from '../../../services/search/searchTypes';
 import type { SearchCategoryFilter } from '../../../types/search';
 import { toUrlSlug } from '../../../utils/datasetLayerSlugs';
+import type { SpatialScale } from '../../../utils/referenceFrameOrientation';
 import { setPendingSpatialNavigationHref } from '../../../utils/spatialRoute';
 
 const FRAMING_GROUP_KEYS = [
@@ -16,6 +17,8 @@ const FRAMING_GROUP_KEYS = [
 
 const TARGET_MATCH_TOLERANCE_PC = 0.25;
 const DISTANCE_MATCH_TOLERANCE_PC = 0.5;
+const TARGET_MATCH_TOLERANCE_KPC = 0.01;
+const DISTANCE_MATCH_TOLERANCE_KPC = 0.01;
 
 export interface FramedBounds {
   readonly target: [number, number, number];
@@ -85,18 +88,23 @@ export function isWithinFramedBounds(
   prev: FramedBounds | null,
   target: readonly [number, number, number],
   distance: number,
+  scale?: SpatialScale,
 ): boolean {
   if (!prev) {
     return false;
   }
+  const targetTolerance =
+    scale === 'galaxy' ? TARGET_MATCH_TOLERANCE_KPC : TARGET_MATCH_TOLERANCE_PC;
+  const distanceTolerance =
+    scale === 'galaxy' ? DISTANCE_MATCH_TOLERANCE_KPC : DISTANCE_MATCH_TOLERANCE_PC;
   const targetDelta = Math.hypot(
     target[0] - prev.target[0],
     target[1] - prev.target[1],
     target[2] - prev.target[2],
   );
   return (
-    targetDelta <= TARGET_MATCH_TOLERANCE_PC &&
-    Math.abs(distance - prev.distance) <= DISTANCE_MATCH_TOLERANCE_PC
+    targetDelta <= targetTolerance &&
+    Math.abs(distance - prev.distance) <= distanceTolerance
   );
 }
 

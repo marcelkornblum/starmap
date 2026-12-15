@@ -95,6 +95,11 @@ export default defineConfig(({ mode }) => {
                 test: /node_modules[\\/](@react-three[\\/]fiber|@react-three[\\/]drei|camera-controls|maath|meshline|troika-.*|three-mesh-bvh)[\\/]/,
                 priority: 10,
               },
+              {
+                name: 'starmap-data',
+                test: /[\\/]src[\\/](data|utils[\\/](compactData|compactEntity|galaxyField))[\\/]?/,
+                priority: 5,
+              },
             ],
           },
         },

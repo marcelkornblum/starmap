@@ -4,6 +4,8 @@ import { Breadcrumbs } from '../components/domain/Breadcrumbs';
 import { CanvasLayer } from '../components/domain/CanvasLayer';
 import { DetailsPanel } from '../components/domain/DetailsPanel';
 import { Minimap } from '../components/domain/Minimap';
+import { Search } from '../components/domain/Search';
+import { SearchResultItem } from '../components/domain/SearchResultItem';
 import { SpatialShell } from '../components/domain/SpatialShell';
 import { handleSpatialTouchPointerMissed } from './spatialTouchMiss';
 import { useGalaxyViewModel } from './useGalaxyViewModel';
@@ -15,6 +17,10 @@ export interface GalaxyViewProps {
 
 const GALAXY_BREADCRUMBS = [{ label: 'Galaxy' }] as const;
 const GALAXY_BREADCRUMBS_NODE = <Breadcrumbs items={GALAXY_BREADCRUMBS} />;
+
+const renderGalaxySearchResultItem = (
+  result: React.ComponentProps<typeof SearchResultItem>['result'],
+) => <SearchResultItem key={result.id} result={result} />;
 
 /**
  * Kiloparsec-scale Milky Way overview route (`/galaxy`) hosted inside the persistent SpatialShell.
@@ -60,11 +66,22 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       }
       breadcrumbs={GALAXY_BREADCRUMBS_NODE}
       minimapOrientation={minimapOrientation}
+      search={
+        <Search.Root
+          limitPerCategory={3}
+          locationPathname={locationPathname}
+          locationSearch={locationSearch}
+        >
+          <Search.Panel scope="galaxy" />
+          <Search.Results
+            searchViewPath="/search"
+            renderItem={renderGalaxySearchResultItem}
+          />
+        </Search.Root>
+      }
       minimap={minimapNode}
       detailsPanel={
-        focusedDetails ? (
-          <DetailsPanel details={focusedDetails} isOpen={Boolean(focusedDetails)} />
-        ) : null
+        focusedDetails ? <DetailsPanel details={focusedDetails} /> : null
       }
       hasActiveBodies={hasActiveBodiesSummary(galaxyBodies)}
       bodies={

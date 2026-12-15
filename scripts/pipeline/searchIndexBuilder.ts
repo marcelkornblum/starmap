@@ -6,6 +6,7 @@ import type {
   GalacticStructureRecord,
   SolarSystemBodyRecord,
 } from '../../src/types/astroStructures';
+import type { GalaxyRegionRecord } from '../../src/types/galaxyField';
 import { COMPACT_SCHEMA_VERSION } from '../../src/utils/compactDataConstants';
 import type {
   CompactSearchEntry,
@@ -14,8 +15,10 @@ import type {
 import { toUrlSlug } from '../../src/utils/datasetLayerSlugs';
 import {
   indexExoplanets,
+  indexGalaxyRegions,
   indexStarSystems,
   indexStructures,
+  resolveGalaxyRegionOverrideIds,
 } from './searchEntryIndexers';
 import { indexSolarBodies } from './solarSearchIndexer';
 
@@ -43,12 +46,24 @@ function stripSearchAliases(entry: CompactSearchEntry): CompactSearchEntry {
   return rest;
 }
 
+function dedupeSearchEntriesById(entries: CompactSearchEntry[]): CompactSearchEntry[] {
+  const seen = new Set<string>();
+  const deduped: CompactSearchEntry[] = [];
+  for (const entry of entries) {
+    if (seen.has(entry.i)) continue;
+    seen.add(entry.i);
+    deduped.push(entry);
+  }
+  return deduped;
+}
+
 export function buildSearchIndices(
   input: {
     systems: SystemSummaryNode[];
     manifests: SystemManifest[];
     structures: GalacticStructureRecord[];
     solarBodies: SolarSystemBodyRecord[];
+    galaxyRegions?: readonly GalaxyRegionRecord[];
     starAliasesById?: Map<string, string[]>;
     layerEntries?: CompactSearchEntry[];
     referencedLayerIds?: ReadonlySet<string>;
@@ -70,15 +85,23 @@ export function buildSearchIndices(
   const structuresEntries: CompactSearchEntry[] = [];
   const minorBodiesEntries: CompactSearchEntry[] = [];
   const layerEntries: CompactSearchEntry[] = input.layerEntries ? [...input.layerEntries] : [];
+  const galaxyRegions = input.galaxyRegions ?? [];
+  const galaxyRegionOverrideIds = resolveGalaxyRegionOverrideIds(galaxyRegions);
 
   indexStarSystems(input.systems, input.starAliasesById, coreEntries, starsEntries);
   indexExoplanets(input.manifests, input.starAliasesById, coreEntries, planetsEntries);
   indexSolarBodies(input.solarBodies, coreEntries, planetsEntries, minorBodiesEntries);
-  indexStructures(input.structures, coreEntries, structuresEntries);
+  indexStructures(input.structures, coreEntries, structuresEntries, galaxyRegionOverrideIds);
+  if (galaxyRegions.length > 0) {
+    indexGalaxyRegions(galaxyRegions, input.structures, structuresEntries, coreEntries);
+  }
 
   for (const layerEntry of layerEntries) {
     coreEntries.push(layerEntry);
   }
+
+  const uniqueCoreEntries = dedupeSearchEntriesById(coreEntries);
+  const uniqueStructuresEntries = dedupeSearchEntriesById(structuresEntries);
 
   const startupEntries: CompactSearchEntry[] = [];
   const seenStartupIds = new Set<string>();
@@ -122,7 +145,7 @@ export function buildSearchIndices(
       addStartupEntry(entry);
     }
   }
-  for (const entry of structuresEntries) {
+  for (const entry of uniqueStructuresEntries) {
     if (isReferencedByLayer(entry)) {
       addStartupEntry(entry);
     }
@@ -133,10 +156,10 @@ export function buildSearchIndices(
 
   return {
     startup: buildSearchIndexEnvelope('search-startup', 'Starmap Startup Focus & Layers Index', startupEntries, nowIso),
-    core: buildSearchIndexEnvelope('search-core', 'Starmap Core Search Index', coreEntries, nowIso),
+    core: buildSearchIndexEnvelope('search-core', 'Starmap Core Search Index', uniqueCoreEntries, nowIso),
     stars: buildSearchIndexEnvelope('search-stars', 'Stars & Stellar Systems Search Index', starsEntries, nowIso),
     planets: buildSearchIndexEnvelope('search-planets', 'Planets, Exoplanets & Moons Search Index', planetsEntries, nowIso),
-    structures: buildSearchIndexEnvelope('search-structures', 'Galactic Structures & Deep Sky Search Index', structuresEntries, nowIso),
+    structures: buildSearchIndexEnvelope('search-structures', 'Galactic Structures & Deep Sky Search Index', uniqueStructuresEntries, nowIso),
     minorBodies: buildSearchIndexEnvelope('search-minor-bodies', 'Solar System Minor Bodies Search Index', minorBodiesEntries, nowIso),
     layers: buildSearchIndexEnvelope('search-layers', 'Curated Layers & Canons Search Index', layerEntries, nowIso),
   };

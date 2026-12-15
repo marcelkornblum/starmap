@@ -12,6 +12,7 @@ import type {
   CompactDetailRecord,
   CompactSummaryNode,
   DetailsRoutingIndex,
+  SearchIndexEnvelope,
   ShardedBucketEnvelope,
 } from '../../src/utils/compactDataTypes';
 import { formatSectorId } from '../../src/utils/sectorMath';
@@ -279,5 +280,55 @@ describe('Precalculated Hybrid Shard Contract (H2 / M10 / M16 / P-03)', () => {
     expect(sol?.diveTargetRoute).toBe('/neighbourhood?center=sol');
     expect(sol?.heliocentricDistanceKpc).toBe(0);
     expect(sol?.galactocentricRadiusKpc).toBe(8.178);
+  });
+
+  it('indexes galaxy/regions.json macro regions into search/structures.json and search/core.json with S: "g" and zero duplicate IDs', () => {
+    const manifest = loadDataManifest();
+    const structuresPath = resolveManifestDiskPath(manifest, 'search/structures.json');
+    const corePath = resolveManifestDiskPath(manifest, 'search/core.json');
+    const regionsPath = resolveManifestDiskPath(manifest, 'galaxy/regions.json');
+
+    const structuresEnv = JSON.parse(fs.readFileSync(structuresPath, 'utf8')) as SearchIndexEnvelope;
+    const coreEnv = JSON.parse(fs.readFileSync(corePath, 'utf8')) as SearchIndexEnvelope;
+    const catalog = JSON.parse(fs.readFileSync(regionsPath, 'utf8')) as GalaxyRegionsCatalog;
+
+    assertSchemaVersion(structuresEnv, COMPACT_SCHEMA_VERSION, 'search structures index');
+    assertSchemaVersion(coreEnv, COMPACT_SCHEMA_VERSION, 'search core index');
+
+    expect(new Set(structuresEnv.d.map((e) => e.i)).size).toBe(structuresEnv.d.length);
+    expect(new Set(coreEnv.d.map((e) => e.i)).size).toBe(coreEnv.d.length);
+
+    expect(structuresEnv.d.some((e) => e.i === 'sol')).toBe(false);
+
+    const localBubble = structuresEnv.d.find((e) => e.i === 'local-bubble');
+    expect(localBubble).toBeDefined();
+    expect(localBubble?.S).toBeUndefined();
+
+    const sgrA = structuresEnv.d.find((e) => e.i === 'sagittarius-a-star');
+    expect(sgrA).toMatchObject({
+      i: 'sagittarius-a-star',
+      k: 5,
+      S: 'g',
+      p: [8.178, 0, 0],
+      u: 'black-hole',
+    });
+    expect(sgrA?.a?.split(' ')).toContain('sgra');
+
+    const expectedMacroRegions = catalog.regions.filter(
+      (r) => r.kind !== 'origin' && r.slug !== 'local-bubble',
+    );
+    expect(expectedMacroRegions.length).toBeGreaterThanOrEqual(25);
+    for (const region of expectedMacroRegions) {
+      const structEntry = structuresEnv.d.find((e) => e.i === region.slug);
+      const coreEntry = coreEnv.d.find((e) => e.i === region.slug);
+      expect(structEntry, `Missing macro region ${region.slug} in search/structures.json`).toMatchObject({
+        k: 5,
+        S: 'g',
+      });
+      expect(coreEntry, `Missing macro region ${region.slug} in search/core.json`).toMatchObject({
+        k: 5,
+        S: 'g',
+      });
+    }
   });
 });

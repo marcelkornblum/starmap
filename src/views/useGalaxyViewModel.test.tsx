@@ -202,6 +202,51 @@ describe('useGalaxyViewModel', () => {
     expect(useCameraStore.getState().recenterTick).toBe(initialTick + 1);
   });
 
+  it('triggers recenterTick on a new location navigation when ?center= is already in URL and camera target is off-centre, without recentering on panning alone', () => {
+    let onResolvedCallback: (() => void) | undefined;
+    const mockRouter = {
+      state: {
+        location: {
+          pathname: '/galaxy',
+          searchStr: '?focus=orion-cloud&center=orion-cloud',
+          key: 'loc-1',
+        },
+      },
+      navigate: vi.fn(),
+      subscribe: vi.fn((event: string, cb: () => void) => {
+        if (event === 'onResolved') onResolvedCallback = cb;
+        return () => {};
+      }),
+    };
+    vi.mocked(useRouter).mockReturnValue(mockRouter as never);
+    vi.mocked(useSearch).mockReturnValue({
+      focus: 'orion-cloud',
+      center: 'orion-cloud',
+    } as never);
+
+    const store = createSpatialEntityStore();
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <SpatialEntityProvider store={store}>{children}</SpatialEntityProvider>
+    );
+
+    renderHook(() => useGalaxyViewModel({}), { wrapper });
+
+    // User pans away: apertureCenter updates and hook re-renders without a new location event.
+    const initialTick = useCameraStore.getState().recenterTick;
+    act(() => {
+      useCameraStore.getState().setCameraTransform([5, 5, 10], [4.5, 4.5, 0]);
+      store.getState().setApertureFrame([4.5, 4.5, 0], 5);
+    });
+    expect(useCameraStore.getState().recenterTick).toBe(initialTick);
+
+    // Clicking "Centre on map" navigates to the same URL and fires router onResolved.
+    act(() => {
+      mockRouter.state.location.key = 'loc-2';
+      onResolvedCallback?.();
+    });
+    expect(useCameraStore.getState().recenterTick).toBe(initialTick + 1);
+  });
+
   it('subscribes to outer SpatialEntityStore apertureCenter, apertureRadius, and hoveredId to compute galaxyBodies', () => {
     const store = createSpatialEntityStore({
       apertureCenter: [0, 0, 0],

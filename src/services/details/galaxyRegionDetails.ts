@@ -1,5 +1,4 @@
 import type {
-  GalaxyRegionHull,
   GalaxyRegionKind,
   GalaxyRegionRecord,
 } from '../../types/galaxyField';
@@ -9,6 +8,7 @@ import type {
   FocusedGalaxyRegionEntityDetails,
   FocusedGalaxyRegionTelemetry,
 } from './detailsEntityTypes';
+import { computeGalaxyRegionSpanKpc } from './galaxyBodiesExtractor';
 
 const GALAXY_REGION_RETICLE_MAP: Readonly<Record<GalaxyRegionKind, CelestialClassification>> = {
   origin: 'star',
@@ -28,29 +28,6 @@ function roundKpc(value: number, decimals: 2 | 3): number {
   return rounded === 0 ? 0 : rounded;
 }
 
-function computeRegionExtentKpc(
-  hulls: readonly GalaxyRegionHull[] | undefined,
-): { readonly value: number; readonly unit: 'kpc' } | undefined {
-  if (!hulls || hulls.length === 0) return undefined;
-
-  let maxSpan = 0;
-  for (let i = 0; i < hulls.length; i++) {
-    const hull = hulls[i];
-    if (!hull) continue;
-    const maxSemiAxis = Math.max(
-      hull.semiAxesKpc[0],
-      hull.semiAxesKpc[1],
-      hull.semiAxesKpc[2],
-    );
-    const diameter = 2 * maxSemiAxis;
-    if (diameter > maxSpan) {
-      maxSpan = diameter;
-    }
-  }
-
-  return maxSpan > 0 ? { value: roundKpc(maxSpan, 2), unit: 'kpc' } : undefined;
-}
-
 /**
  * Builds a complete `FocusedGalaxyRegionEntityDetails` dossier for `<DetailsPanel />`
  * from a galactic macro-region record.
@@ -61,7 +38,8 @@ export function buildFocusedGalaxyRegionDetails(
 ): FocusedGalaxyRegionEntityDetails {
   const reticleType = GALAXY_REGION_RETICLE_MAP[region.kind];
   const centerHref = buildCenterEntityHref('galaxy', undefined, region.slug, currentSearch);
-  const span = computeRegionExtentKpc(region.hulls);
+  const spanKpc = computeGalaxyRegionSpanKpc(region.hulls);
+  const span = spanKpc !== undefined ? { value: spanKpc, unit: 'kpc' as const } : undefined;
   const hullCount = region.hulls?.length ?? 0;
   const diveTargetRoute = region.diveTargetRoute;
   const diveActionLabel = diveTargetRoute ? DIVE_ACTION_LABEL : undefined;

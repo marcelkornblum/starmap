@@ -99,5 +99,10 @@ describe('searchFramingHelpers', () => {
     expect(isWithinFramedBounds(prev, [10.1, -5, 2], 30.4)).toBe(true);
     expect(isWithinFramedBounds(prev, [11, -5, 2], 30)).toBe(false);
     expect(isWithinFramedBounds(prev, [10, -5, 2], 31)).toBe(false);
+
+    // Galaxy scale uses tighter 0.01 kpc tolerances
+    expect(isWithinFramedBounds(prev, [10.005, -5, 2], 30.005, 'galaxy')).toBe(true);
+    expect(isWithinFramedBounds(prev, [10.05, -5, 2], 30, 'galaxy')).toBe(false);
+    expect(isWithinFramedBounds(prev, [10, -5, 2], 30.05, 'galaxy')).toBe(false);
   });
 });

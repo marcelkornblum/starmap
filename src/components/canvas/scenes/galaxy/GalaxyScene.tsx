@@ -162,9 +162,13 @@ export const GalaxyScene: React.FC<GalaxySceneProps> = React.memo(({
         onDiveToRoute?.(region.diveTargetRoute);
         return;
       }
-      onInspectRegion?.(id);
+      if (onInspectRegion) {
+        onInspectRegion(id);
+      } else {
+        onFocusChange?.(id);
+      }
     },
-    [regionById, onDiveToRoute, onInspectRegion],
+    [regionById, onDiveToRoute, onInspectRegion, onFocusChange],
   );
 
   const isLoaded = Boolean(discField && localField && regionsCatalog);

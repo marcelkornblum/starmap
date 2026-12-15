@@ -26,44 +26,33 @@ export interface UseGalaxyViewModelParams {
 
 const EMPTY_REGIONS: readonly GalaxyRegionRecord[] = [];
 const DEFAULT_GALAXY_LANDING_DISTANCE_KPC = 52;
+const RECENTER_TARGET_TOLERANCE_KPC = 1e-2;
 const NOOP_UNSUBSCRIBE = () => {};
 const SNAPSHOT_NULL = () => null;
 
 function isThenable(value: unknown): value is PromiseLike<unknown> {
-  return (
-    value !== null &&
-    (typeof value === 'object' || typeof value === 'function') &&
-    typeof (value as PromiseLike<unknown>).then === 'function'
-  );
+  return value !== null && (typeof value === 'object' || typeof value === 'function') && typeof (value as PromiseLike<unknown>).then === 'function';
 }
 
-function findRegionBySlugOrId(
-  regions: readonly GalaxyRegionRecord[],
-  rawKey: string | undefined,
-): GalaxyRegionRecord | null {
-  if (!rawKey) return null;
-  const trimmed = rawKey.trim();
+function findRegionBySlugOrId(regions: readonly GalaxyRegionRecord[], rawKey: string | undefined): GalaxyRegionRecord | null {
+  const trimmed = rawKey?.trim();
   if (!trimmed) return null;
   const slugKey = toUrlSlug(trimmed);
   for (const region of regions) {
-    if (
-      region.slug === trimmed ||
-      region.id === trimmed ||
-      (slugKey.length > 0 && (region.slug === slugKey || toUrlSlug(region.id) === slugKey))
-    ) {
+    if (region.slug === trimmed || region.id === trimmed || (slugKey.length > 0 && (region.slug === slugKey || toUrlSlug(region.id) === slugKey))) {
       return region;
     }
   }
   return null;
 }
 
-function areCoordsEqual(
-  a?: readonly [number, number, number],
-  b?: readonly [number, number, number],
-): boolean {
-  if (a === b) return true;
-  if (!a || !b) return false;
-  return a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+function areCoordsEqual(a?: readonly [number, number, number], b?: readonly [number, number, number]): boolean {
+  return a === b || Boolean(a && b && a[0] === b[0] && a[1] === b[1] && a[2] === b[2]);
+}
+
+function isCameraTargetOffCenter(target: readonly [number, number, number], centerCoordinates: readonly [number, number, number]): boolean {
+  const distance = Math.hypot(target[0] - centerCoordinates[0], target[1] - centerCoordinates[1], target[2] - centerCoordinates[2]);
+  return !Number.isFinite(distance) || distance > RECENTER_TARGET_TOLERANCE_KPC;
 }
 
 /**
@@ -89,80 +78,78 @@ export function useGalaxyViewModel({
     (isExplicitLocation ? searchParams.get('center') : (routeSearch?.center ?? searchParams.get('center'))) ??
     undefined;
 
-  const [regionsCatalog, setRegionsCatalog] = useState<GalaxyRegionsCatalog | null>(
-    () => getCachedGalaxyRegionsCatalog(),
-  );
+  const [regionsCatalog, setRegionsCatalog] = useState<GalaxyRegionsCatalog | null>(() => getCachedGalaxyRegionsCatalog());
   const [fallbackHoveredId, setFallbackHoveredId] = useState<string | null>(null);
 
   useEffect(() => {
     if (regionsCatalog !== null) return;
     const controller = new AbortController();
     void loadGalaxyRegionsCatalog(controller.signal)
-      .then((catalog) => {
-        if (!controller.signal.aborted) setRegionsCatalog(catalog);
-      })
-      .catch(() => {
-        // Non-fatal fallback: minimap and panels use frame defaults while offline/aborted.
-      });
-    return () => {
-      controller.abort();
-    };
+      .then((catalog) => { if (!controller.signal.aborted) setRegionsCatalog(catalog); })
+      .catch(() => { /* Non-fatal fallback: minimap and panels use frame defaults while offline/aborted. */ });
+    return () => controller.abort();
   }, [regionsCatalog]);
 
   const subscribeStore = useCallback(
     (onStoreChange: () => void) => (storeApi ? storeApi.subscribe(onStoreChange) : NOOP_UNSUBSCRIBE),
     [storeApi],
   );
-  const apertureCenter = useSyncExternalStore(
-    subscribeStore,
-    () => storeApi?.getState().apertureCenter ?? null,
-    SNAPSHOT_NULL,
-  );
-  const apertureRadius = useSyncExternalStore(
-    subscribeStore,
-    () => storeApi?.getState().apertureRadius ?? null,
-    SNAPSHOT_NULL,
-  );
-  const storeHoveredId = useSyncExternalStore(
-    subscribeStore,
-    () => storeApi?.getState().hoveredId ?? null,
-    SNAPSHOT_NULL,
-  );
+  const apertureCenter = useSyncExternalStore(subscribeStore, () => storeApi?.getState().apertureCenter ?? null, SNAPSHOT_NULL);
+  const apertureRadius = useSyncExternalStore(subscribeStore, () => storeApi?.getState().apertureRadius ?? null, SNAPSHOT_NULL);
+  const storeHoveredId = useSyncExternalStore(subscribeStore, () => storeApi?.getState().hoveredId ?? null, SNAPSHOT_NULL);
   const hoveredId = storeApi ? storeHoveredId : fallbackHoveredId;
 
   const regions = regionsCatalog?.regions ?? EMPTY_REGIONS;
-  const focusedRegion = useMemo(
-    () => findRegionBySlugOrId(regions, focusParam),
-    [regions, focusParam],
-  );
-  const explicitCenterRegion = useMemo(
-    () => findRegionBySlugOrId(regions, centerParam),
-    [regions, centerParam],
-  );
-  const parsedCenterCoords = useMemo(
-    () => parseCenterCoordinatesString(centerParam),
-    [centerParam],
-  );
+  const focusedRegion = useMemo(() => findRegionBySlugOrId(regions, focusParam), [regions, focusParam]);
+  const explicitCenterRegion = useMemo(() => findRegionBySlugOrId(regions, centerParam), [regions, centerParam]);
+  const parsedCenterCoords = useMemo(() => parseCenterCoordinatesString(centerParam), [centerParam]);
   const centerRegion = explicitCenterRegion ?? (parsedCenterCoords ? null : focusedRegion);
   const centerId = centerRegion?.id;
   const centerCoordinates = centerRegion?.positionKpc ?? parsedCenterCoords;
 
+  const [navTick, setNavTick] = useState(0);
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const bumpNavigationTick = () => setNavTick((n) => n + 1);
+    const unsubRouter = router?.subscribe?.('onResolved', bumpNavigationTick);
+    const unsubHistory = unsubRouter ? undefined : router?.history?.subscribe?.(bumpNavigationTick);
+    window.addEventListener('popstate', bumpNavigationTick);
+    window.addEventListener('starmap:locationchange', bumpNavigationTick);
+    return () => {
+      unsubRouter?.();
+      unsubHistory?.();
+      window.removeEventListener('popstate', bumpNavigationTick);
+      window.removeEventListener('starmap:locationchange', bumpNavigationTick);
+    };
+  }, [router]);
+
+  const routerLocation = router?.state?.location as
+    | { readonly key?: string; readonly state?: { readonly __TSR_key?: string } }
+    | undefined;
+  const routerLocationKey = routerLocation?.state?.__TSR_key ?? routerLocation?.key ?? '';
+  const locationKey = `${search}|${routerLocationKey}|${navTick}`;
+
   const prevCenterParamRef = useRef<string | undefined>(centerParam);
   const prevCenterCoordsRef = useRef<readonly [number, number, number] | undefined>(centerCoordinates);
+  const prevLocationKeyRef = useRef<string>(locationKey);
   useEffect(() => {
     const prevParam = prevCenterParamRef.current;
     const prevCoords = prevCenterCoordsRef.current;
+    const prevLocationKey = prevLocationKeyRef.current;
     prevCenterParamRef.current = centerParam;
     prevCenterCoordsRef.current = centerCoordinates;
-    if (
-      centerParam &&
-      centerParam !== prevParam &&
-      centerCoordinates &&
-      areCoordsEqual(prevCoords, centerCoordinates)
-    ) {
+    prevLocationKeyRef.current = locationKey;
+    if (!centerParam || !centerCoordinates) return;
+    const isNewCenterSameCoords =
+      centerParam !== prevParam && areCoordsEqual(prevCoords, centerCoordinates);
+    const isOffCenterOnNewLocation =
+      Boolean(centerRegion) &&
+      locationKey !== prevLocationKey &&
+      isCameraTargetOffCenter(useCameraStore.getState().target, centerCoordinates);
+    if (isNewCenterSameCoords || isOffCenterOnNewLocation) {
       useCameraStore.getState().triggerRecenter();
     }
-  }, [centerParam, centerCoordinates]);
+  }, [centerParam, centerRegion, centerCoordinates, locationKey]);
 
   useEffect(() => {
     if (!storeApi) return;
@@ -176,29 +163,16 @@ export function useGalaxyViewModel({
     }
   }, [storeApi, focusParam, regionsCatalog, focusedRegion]);
 
-  const focusedDetails = useMemo(
-    () => (focusedRegion ? buildFocusedGalaxyRegionDetails(focusedRegion, search) : null),
-    [focusedRegion, search],
-  );
-
-  const minimapOrientation = useMemo(
-    () => buildGalaxyMinimapOrientation(regionsCatalog),
-    [regionsCatalog],
-  );
-
+  const focusedDetails = useMemo(() => (focusedRegion ? buildFocusedGalaxyRegionDetails(focusedRegion, search) : null), [focusedRegion, search]);
+  const minimapOrientation = useMemo(() => buildGalaxyMinimapOrientation(regionsCatalog), [regionsCatalog]);
+  const hasLiveAperture = apertureRadius !== null && Number.isFinite(apertureRadius) && apertureRadius > 0;
   const focusPoint = useMemo<readonly [number, number, number]>(
-    () =>
-      apertureCenter ??
-      centerCoordinates ??
-      regionsCatalog?.presets.landing.targetKpc ??
-      MACRO_GALAXY_FRAME.camera.defaultTarget,
-    [apertureCenter, centerCoordinates, regionsCatalog],
+    () => (hasLiveAperture && apertureCenter ? apertureCenter : undefined) ?? centerCoordinates ?? regionsCatalog?.presets.landing.targetKpc ?? MACRO_GALAXY_FRAME.camera.defaultTarget,
+    [hasLiveAperture, apertureCenter, centerCoordinates, regionsCatalog],
   );
 
   const apertureRadiusKpc = useMemo(() => {
-    if (apertureRadius !== null && Number.isFinite(apertureRadius)) {
-      return apertureRadius;
-    }
+    if (hasLiveAperture) return apertureRadius;
     const fallbackDist = centerCoordinates
       ? STANDARD_CAMERA_DISTANCES.galaxy
       : (regionsCatalog?.presets.landing.distanceKpc ?? DEFAULT_GALAXY_LANDING_DISTANCE_KPC);
@@ -209,17 +183,10 @@ export function useGalaxyViewModel({
       MACRO_GALAXY_FRAME.screenConstant,
       MACRO_GALAXY_FRAME.minApertureClampDistance,
     );
-  }, [apertureRadius, centerCoordinates, regionsCatalog]);
+  }, [hasLiveAperture, apertureRadius, centerCoordinates, regionsCatalog]);
 
   const galaxyBodies = useMemo(
-    () =>
-      extractGalaxyBodiesSummary({
-        regions,
-        focusPoint,
-        apertureRadiusKpc,
-        focusedRegionId: focusedRegion?.id ?? null,
-        hoveredRegionId: hoveredId,
-      }),
+    () => extractGalaxyBodiesSummary({ regions, focusPoint, apertureRadiusKpc, focusedRegionId: focusedRegion?.id ?? null, hoveredRegionId: hoveredId }),
     [regions, focusPoint, apertureRadiusKpc, focusedRegion?.id, hoveredId],
   );
 
@@ -235,7 +202,6 @@ export function useGalaxyViewModel({
     (id: string | null) => {
       const matched = id ? findRegionBySlugOrId(regions, id) : null;
       const slug = id ? (matched?.slug ?? toUrlSlug(id)) : null;
-
       if (router && typeof router.navigate === 'function') {
         const navPromise = router.navigate({
           to: '/galaxy',
@@ -251,17 +217,11 @@ export function useGalaxyViewModel({
           },
           replace: true,
         });
-        if (isThenable(navPromise)) {
-          void Promise.resolve(navPromise).catch(() => {});
-        }
+        if (isThenable(navPromise)) void Promise.resolve(navPromise).catch(() => {});
         return;
       }
-
       if (router?.history?.replace) {
-        const params = new URLSearchParams(
-          router.state?.location?.searchStr ??
-            (typeof window !== 'undefined' ? window.location.search : ''),
-        );
+        const params = new URLSearchParams(router.state?.location?.searchStr ?? (typeof window !== 'undefined' ? window.location.search : ''));
         if (slug) {
           params.set('focus', slug);
           params.delete('center');
@@ -282,6 +242,7 @@ export function useGalaxyViewModel({
       // Clear any stale saved neighbourhood pose so cross-scale dives always honour target framing.
       useCameraStore.getState().setSavedNeighbourhoodCamera(null);
       setPendingSpatialNavigationHref(resolved);
+      const clearPendingMicrotask = () => queueMicrotask(() => setPendingSpatialNavigationHref(null));
 
       if (router && typeof router.navigate === 'function') {
         let navResult: unknown;
@@ -292,23 +253,15 @@ export function useGalaxyViewModel({
           throw error;
         }
         if (isThenable(navResult)) {
-          void Promise.resolve(navResult)
-            .finally(() => {
-              setPendingSpatialNavigationHref(null);
-            })
-            .catch(() => {});
+          void Promise.resolve(navResult).finally(() => setPendingSpatialNavigationHref(null)).catch(() => {});
         } else {
-          queueMicrotask(() => {
-            setPendingSpatialNavigationHref(null);
-          });
+          clearPendingMicrotask();
         }
       } else if (router?.history?.push) {
         try {
           router.history.push(resolved);
         } finally {
-          queueMicrotask(() => {
-            setPendingSpatialNavigationHref(null);
-          });
+          clearPendingMicrotask();
         }
       }
     },
@@ -316,15 +269,7 @@ export function useGalaxyViewModel({
   );
 
   return {
-    focusedRegion,
-    centerId,
-    centerCoordinates,
-    focusedDetails,
-    minimapOrientation,
-    galaxyBodies,
-    hoveredId,
-    handleHoverEntity,
-    handleFocusChange,
-    handleDiveToRoute,
+    focusedRegion, centerId, centerCoordinates, focusedDetails, minimapOrientation,
+    galaxyBodies, hoveredId, handleHoverEntity, handleFocusChange, handleDiveToRoute,
   };
 }

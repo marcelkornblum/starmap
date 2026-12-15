@@ -320,4 +320,33 @@ describe('useViewportStoreSync hook', () => {
     expect(outerStore.getState().selectedIds).toEqual(new Set(['tau-ceti', 'star-2']));
     expect(localStore.getState().selectedIds).toEqual(new Set(['tau-ceti', 'star-2']));
   });
+
+  it('forwards 0.02 quantised apertureCenter and apertureRadius updates to outerStore while ignoring <= 0.005 jitter', () => {
+    renderHook(() =>
+      useViewportStoreSync({
+        storeApi: localStore,
+        outerStore,
+      }),
+    );
+
+    act(() => {
+      localStore.getState().setApertureFrame([1.0, 2.0, 0.0], 4.0);
+    });
+    expect(outerStore.getState().apertureCenter).toEqual([1.0, 2.0, 0.0]);
+    expect(outerStore.getState().apertureRadius).toBe(4.0);
+
+    // Sub-threshold jitter (0.002 <= 0.005) does not trigger redundant outerStore sync
+    act(() => {
+      localStore.getState().setApertureFrame([1.002, 2.0, 0.0], 4.002);
+    });
+    expect(outerStore.getState().apertureCenter).toEqual([1.0, 2.0, 0.0]);
+    expect(outerStore.getState().apertureRadius).toBe(4.0);
+
+    // 0.02 kpc quantised step forwards cleanly
+    act(() => {
+      localStore.getState().setApertureFrame([1.02, 2.0, 0.0], 4.02);
+    });
+    expect(outerStore.getState().apertureCenter).toEqual([1.02, 2.0, 0.0]);
+    expect(outerStore.getState().apertureRadius).toBe(4.02);
+  });
 });

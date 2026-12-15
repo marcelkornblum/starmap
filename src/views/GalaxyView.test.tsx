@@ -217,6 +217,35 @@ describe('<GalaxyView />', () => {
     expect(clearCall.search({ focus: 'origin-node' })).toEqual({});
   });
 
+  it('collapses DetailsPanel cleanly when useUIStore detailsDetent is set to collapsed', () => {
+    vi.spyOn(galaxyRepository, 'getCachedGalaxyRegionsCatalog').mockReturnValue(MOCK_REGIONS_CATALOG);
+    vi.mocked(useRouter).mockReturnValue({
+      state: {
+        location: {
+          pathname: '/galaxy',
+          searchStr: '?focus=landmark-core',
+        },
+      },
+      navigate: vi.fn().mockResolvedValue(undefined),
+      subscribe: vi.fn(() => () => {}),
+    } as never);
+    vi.mocked(useSearch).mockReturnValue({ focus: 'landmark-core' } as never);
+
+    render(
+      <SpatialEntityProvider>
+        <GalaxyView />
+      </SpatialEntityProvider>,
+    );
+
+    expect(screen.getByTestId('details-panel')).toBeInTheDocument();
+
+    act(() => {
+      useUIStore.getState().setDetailsDetent('collapsed');
+    });
+
+    expect(screen.queryByTestId('details-panel')).toBeNull();
+  });
+
   it('syncs hover state from BodiesPanel galaxy rows to the outer SpatialEntityStore', () => {
     vi.spyOn(galaxyRepository, 'getCachedGalaxyRegionsCatalog').mockReturnValue(MOCK_REGIONS_CATALOG);
     vi.mocked(useSearch).mockReturnValue({} as never);

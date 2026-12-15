@@ -85,6 +85,47 @@ describe('searchScoring', () => {
 
     expect(compareSearchResultItems(itemC, itemA)).toBeLessThan(0);
     expect(compareSearchResultItems(itemA, itemB)).toBeLessThan(0);
+
+    const galaxyNear: SearchResultItem = {
+      id: 'g-near',
+      name: 'Zulu Region',
+      category: 'structures',
+      entityKind: 'galactic-structure',
+      reticleType: 'stellar-cluster',
+      scale: 'galaxy',
+      targetView: 'galaxy',
+      href: '/galaxy?focus=g-near',
+      distanceKpc: 0.4,
+      score: 750,
+    };
+    const galaxyFar: SearchResultItem = {
+      id: 'g-far',
+      name: 'Alpha Region',
+      category: 'structures',
+      entityKind: 'galactic-structure',
+      reticleType: 'stellar-cluster',
+      scale: 'galaxy',
+      targetView: 'galaxy',
+      href: '/galaxy?focus=g-far',
+      distanceKpc: 8.178,
+      score: 750,
+    };
+    const neighbourhoodMid: SearchResultItem = {
+      id: 'n-mid',
+      name: 'Mid Cluster',
+      category: 'structures',
+      entityKind: 'galactic-structure',
+      reticleType: 'stellar-cluster',
+      scale: 'neighbourhood',
+      targetView: 'neighbourhood',
+      href: '/neighbourhood?focus=n-mid',
+      distancePc: 120,
+      score: 750,
+    };
+
+    expect(compareSearchResultItems(galaxyNear, galaxyFar)).toBeLessThan(0);
+    // 120 pc < 0.4 kpc (400 pc) when comparing neighbourhood vs galaxy items
+    expect(compareSearchResultItems(neighbourhoodMid, galaxyNear)).toBeLessThan(0);
   });
 
   it('prepares and caches compact search entries in a WeakMap', () => {

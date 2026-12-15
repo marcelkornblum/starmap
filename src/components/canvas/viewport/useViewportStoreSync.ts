@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef } from 'react';
 import type { SpatialEntityDefinition } from '../../../types/spatial';
 import { areSetsEqual, type SpatialEntityStore } from '../entity';
 
+const APERTURE_SYNC_EPSILON = 0.005;
+
 export interface ViewportStoreSyncOptions {
   readonly storeApi: SpatialEntityStore;
   readonly outerStore?: SpatialEntityStore;
@@ -189,14 +191,14 @@ export function useViewportStoreSync({
             (curCenter === null) !== (nextCenter === null) ||
             (curCenter !== null &&
               nextCenter !== null &&
-              (Math.abs(curCenter[0] - nextCenter[0]) > 0.05 ||
-                Math.abs(curCenter[1] - nextCenter[1]) > 0.05 ||
-                Math.abs(curCenter[2] - nextCenter[2]) > 0.05));
+              (Math.abs(curCenter[0] - nextCenter[0]) > APERTURE_SYNC_EPSILON ||
+                Math.abs(curCenter[1] - nextCenter[1]) > APERTURE_SYNC_EPSILON ||
+                Math.abs(curCenter[2] - nextCenter[2]) > APERTURE_SYNC_EPSILON));
           const radiusChanged =
             (currentOuter.apertureRadius === null) !== (state.apertureRadius === null) ||
             (currentOuter.apertureRadius !== null &&
               state.apertureRadius !== null &&
-              Math.abs(currentOuter.apertureRadius - state.apertureRadius) > 0.05);
+              Math.abs(currentOuter.apertureRadius - state.apertureRadius) > APERTURE_SYNC_EPSILON);
 
           if (centerChanged || radiusChanged) {
             outerStore.getState().setApertureFrame(state.apertureCenter, state.apertureRadius);

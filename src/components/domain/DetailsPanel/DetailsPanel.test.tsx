@@ -560,6 +560,7 @@ describe('<DetailsPanel />', () => {
 
     const panel = screen.getByTestId('details-panel');
     expect(panel).toHaveAttribute('data-focused-kind', 'galaxy-region');
+    expect(panel).not.toHaveAttribute('data-system-id');
 
     const peekHeader = container.querySelector('[data-testid="details-peek-header"]');
     expect(peekHeader?.querySelector('[data-testid="details-reticle-type"]')).toHaveAttribute(

@@ -184,12 +184,18 @@ export function collectGalaxyApertureRegionIds(
 }
 
 function roundKpc(value: number, decimals: 2 | 3 = 2): number {
+  if (!Number.isFinite(value)) return 0;
   const factor = decimals === 3 ? 1000 : 100;
   const rounded = Math.round(value * factor) / factor;
   return rounded === 0 ? 0 : rounded;
 }
 
-function computeRegionSpan(hulls: readonly GalaxyRegionHull[] | undefined): GalaxyKpcQuantity | undefined {
+/**
+ * Computes the pairwise bounding extent (in kpc, rounded to 2 d.p.) across a region's hulls.
+ */
+export function computeGalaxyRegionSpanKpc(
+  hulls?: readonly GalaxyRegionHull[],
+): number | undefined {
   if (!hulls || hulls.length === 0) return undefined;
 
   let maxSpan = 0;
@@ -211,7 +217,7 @@ function computeRegionSpan(hulls: readonly GalaxyRegionHull[] | undefined): Gala
     }
   }
 
-  return maxSpan > 0 ? { value: roundKpc(maxSpan, 2), unit: 'kpc' } : undefined;
+  return maxSpan > 0 && Number.isFinite(maxSpan) ? roundKpc(maxSpan, 2) : undefined;
 }
 
 /**
@@ -246,7 +252,9 @@ export function extractGalaxyBodiesSummary(
       region.positionKpc[1] - qFocusY,
       region.positionKpc[2] - qFocusZ,
     );
-    const span = computeRegionSpan(region.hulls);
+    const spanKpc = computeGalaxyRegionSpanKpc(region.hulls);
+    const span: GalaxyKpcQuantity | undefined =
+      spanKpc !== undefined ? { value: spanKpc, unit: 'kpc' } : undefined;
 
     items.push({
       id: region.id,

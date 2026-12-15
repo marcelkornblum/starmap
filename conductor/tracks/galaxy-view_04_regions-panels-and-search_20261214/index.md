@@ -1,7 +1,7 @@
 # Track 04: Interactive Galactic Regions, Panels & Search (`galaxy-view_04_regions-panels-and-search_20261214`)
 
 - **Initiative**: [Galaxy View (`galaxy-view`)](../../initiatives/galaxy-view/index.md)
-- **Status**: `in_progress`
+- **Status**: `completed`
 - **Depends On**: [`galaxy-view_03_route-scene-and-scale-transitions_20261214`](../galaxy-view_03_route-scene-and-scale-transitions_20261214/index.md) (`[x]` completed)
 
 ## Track Documents

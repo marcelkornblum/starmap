@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
+import { MACRO_GALAXY_FRAME } from '../../../config/referenceFrames';
 import {
   getCachedCorpusForFilter,
   mergeSearchShards,
@@ -115,10 +116,14 @@ export const useSearchFraming = ({
       const origin = camStore.preSearchOrigin;
       if (origin !== null) {
         camStore.clearPreSearchOrigin();
+        const frameOptions = {
+          ...(origin.up ? { up: origin.up } : {}),
+          ...(origin.scope ? { scope: origin.scope } : {}),
+        };
         camStore.requestSearchFrame(
           origin.target,
           origin.distance,
-          origin.up ? { up: origin.up } : undefined,
+          Object.keys(frameOptions).length > 0 ? frameOptions : undefined,
         );
         if (origin.pathname !== activePathname) {
           const returnHref = buildPreSearchReturnHref(
@@ -196,29 +201,58 @@ export const useSearchFraming = ({
       const snapshotPreSearchPose = (): void => {
         const cam = useCameraStore.getState();
         if (cam.preSearchOrigin === null) {
+          const minOriginDistance =
+            currentScope === 'galaxy'
+              ? MACRO_GALAXY_FRAME.camera.minDistance
+              : MIN_SEARCH_FRAMING_DISTANCE_PC;
           cam.setPreSearchOrigin({
             pathname: currentPathname,
             search: currentSearch,
             target: [cam.target[0], cam.target[1], cam.target[2]],
-            distance: Math.max(cam.focalDistance, MIN_SEARCH_FRAMING_DISTANCE_PC),
+            distance: Math.max(cam.focalDistance, minOriginDistance),
             up: [cam.up[0], cam.up[1], cam.up[2]],
+            ...(currentScope ? { scope: currentScope } : {}),
           });
         }
       };
 
+      const navigateToTargetHref = (rawTargetHref: string): void => {
+        if (isAlreadyAtTarget(currentPathname, currentSearch, rawTargetHref)) {
+          return;
+        }
+        snapshotPreSearchPose();
+        const targetHref = appendSearchParamsToHref(rawTargetHref, query, filter);
+        const resolvedHref = resolveAppHref(targetHref) ?? targetHref;
+        const parsedTarget = parseEnterScaleHref(resolvedHref);
+        if (parsedTarget.pathname !== currentPathname) {
+          useCameraStore.getState().markSearchFocusForViewTransition();
+        } else if (parsedTarget.focusSlug && currentScope !== 'galaxy') {
+          useCameraStore.getState().focusFromSearch(parsedTarget.focusSlug);
+        }
+        navigateWithPendingClear(currentRouter, resolvedHref);
+      };
+
       if (action.kind === 'enter-scale') {
         lastFramedBoundsRef.current = null;
-        if (!isAlreadyAtTarget(currentPathname, currentSearch, action.href)) {
-          snapshotPreSearchPose();
-          const targetHref = appendSearchParamsToHref(action.href, query, filter);
-          const resolvedHref = resolveAppHref(targetHref) ?? targetHref;
-          const parsedTarget = parseEnterScaleHref(resolvedHref);
-          if (parsedTarget.pathname !== currentPathname) {
-            useCameraStore.getState().markSearchFocusForViewTransition();
-          } else if (parsedTarget.focusSlug) {
-            useCameraStore.getState().focusFromSearch(parsedTarget.focusSlug);
-          }
-          navigateWithPendingClear(currentRouter, resolvedHref);
+        navigateToTargetHref(action.href);
+        return;
+      }
+
+      if (action.kind === 'frame-galaxy') {
+        if (currentScope !== 'galaxy' || parseEnterScaleHref(action.href).focusSlug) {
+          lastFramedBoundsRef.current = null;
+          navigateToTargetHref(action.href);
+          return;
+        }
+        snapshotPreSearchPose();
+        if (!isWithinFramedBounds(lastFramedBoundsRef.current, action.target, action.distance, 'galaxy')) {
+          lastFramedBoundsRef.current = {
+            target: [action.target[0], action.target[1], action.target[2]],
+            distance: action.distance,
+          };
+          useCameraStore.getState().requestSearchFrame(action.target, action.distance, {
+            scope: 'galaxy',
+          });
         }
         return;
       }
@@ -234,7 +268,9 @@ export const useSearchFraming = ({
             target: [action.target[0], action.target[1], action.target[2]],
             distance: action.distance,
           };
-          useCameraStore.getState().requestSearchFrame(action.target, action.distance);
+          useCameraStore.getState().requestSearchFrame(action.target, action.distance, {
+            scope: 'neighbourhood',
+          });
         }
 
         if (currentScope !== 'neighbourhood') {

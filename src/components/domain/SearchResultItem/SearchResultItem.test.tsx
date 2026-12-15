@@ -9,6 +9,10 @@ import type { SearchResultItem as SearchResultItemModel } from '../../../service
 import { useCameraStore } from '../../../stores/useCameraStore';
 import { createSpatialEntityStore } from '../../canvas/entity/SpatialEntityStore';
 import { SpatialEntityStoreContext } from '../../canvas/entity/SpatialEntityContext';
+import {
+  getPendingSpatialNavigationTarget,
+  setPendingSpatialNavigationHref,
+} from '../../../utils/spatialRoute';
 import * as prefetchModule from '../../../services/details/prefetchEntitySelection';
 
 function makeResult(overrides: Partial<SearchResultItemModel>): SearchResultItemModel {
@@ -60,6 +64,7 @@ describe('<SearchResultItem />', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     useCameraStore.getState().reset();
+    setPendingSpatialNavigationHref(null);
     window.history.pushState({}, '', '/');
   });
   describe('formatPlanetCountSummary', () => {
@@ -154,6 +159,7 @@ describe('<SearchResultItem />', () => {
   });
 
   it('invokes focusFromSearch when clicking a neighbourhood-targeted result with a focus param', () => {
+    window.history.pushState({}, '', '/neighbourhood');
     const focusFromSearchSpy = vi.fn();
     vi.spyOn(useCameraStore, 'getState').mockReturnValue({
       focusFromSearch: focusFromSearchSpy,
@@ -185,6 +191,7 @@ describe('<SearchResultItem />', () => {
   });
 
   it('registers entity coordinates in SpatialEntityStore (replacing [0,0,0] fallback), invokes focusFromSearch, and preserves focused state after dismissSearch', () => {
+    window.history.pushState({}, '', '/neighbourhood');
     const focusFromSearchSpy = vi.fn();
     vi.spyOn(useCameraStore, 'getState').mockReturnValue({
       focusFromSearch: focusFromSearchSpy,
@@ -247,6 +254,7 @@ describe('<SearchResultItem />', () => {
   });
 
   it('normalises non-slug focusParam with toUrlSlug before calling focusFromSearch', () => {
+    window.history.pushState({}, '', '/neighbourhood');
     const focusFromSearchSpy = vi.fn();
     vi.spyOn(useCameraStore, 'getState').mockReturnValue({
       focusFromSearch: focusFromSearchSpy,
@@ -312,5 +320,138 @@ describe('<SearchResultItem />', () => {
     renderWithSearchContext(<SearchResultItem result={centeredPlanet} />);
     fireEvent.click(screen.getByRole('link', { name: /earth/i }));
     expect(focusFromSearchSpy).toHaveBeenCalledWith('earth', { triggerRecenter: false });
+  });
+
+  it('renders kpc distance for galaxy structures and pc distance for neighbourhood structures', () => {
+    const galaxyStructure = makeResult({
+      id: 'test-galaxy-region-a',
+      name: 'Test Galaxy Region A',
+      category: 'structures',
+      entityKind: 'galactic-structure',
+      reticleType: 'stellar-cluster',
+      scale: 'galaxy',
+      targetView: 'galaxy',
+      href: '/galaxy?focus=test-galaxy-region-a',
+      distanceKpc: 8.178,
+    });
+    const { rerender } = render(<SearchResultItem result={galaxyStructure} />);
+    const galaxyVariation = screen.getByTestId('result-variation-structures');
+    expect(galaxyVariation).toHaveTextContent('8.18kpc');
+    expect(galaxyVariation).not.toHaveTextContent('pc8.18');
+
+    const neighbourhoodStructure = makeResult({
+      id: 'test-neighbourhood-cluster',
+      name: 'Test Neighbourhood Cluster',
+      category: 'structures',
+      entityKind: 'galactic-structure',
+      reticleType: 'stellar-cluster',
+      targetView: 'neighbourhood',
+      href: '/neighbourhood?focus=test-neighbourhood-cluster',
+      distancePc: 120,
+    });
+    rerender(<SearchResultItem result={neighbourhoodStructure} />);
+    expect(screen.getByTestId('result-variation-structures')).toHaveTextContent('120pc');
+  });
+
+  it('handles targetView galaxy clicks for cross-scale navigation and intra-view focus updates', () => {
+    const focusFromSearchSpy = vi.fn();
+    vi.spyOn(useCameraStore, 'getState').mockReturnValue({
+      focusFromSearch: focusFromSearchSpy,
+      triggerRecenter: vi.fn(),
+    } as unknown as ReturnType<typeof useCameraStore.getState>);
+
+    const galaxyResult = makeResult({
+      id: 'test-galaxy-region-a',
+      name: 'Test Galaxy Region A',
+      category: 'structures',
+      entityKind: 'galactic-structure',
+      reticleType: 'stellar-cluster',
+      scale: 'galaxy',
+      targetView: 'galaxy',
+      href: '/galaxy?focus=test-galaxy-region-a',
+      position: [8.178, 0, 0],
+      distanceKpc: 8.178,
+    });
+
+    // Cross-scale from /neighbourhood -> sets pending galaxy navigation and does not pollute neighbourhood store
+    window.history.pushState({}, '', '/neighbourhood');
+    const neighbourhoodStore = createSpatialEntityStore();
+    const { unmount } = renderWithSearchContext(
+      <SearchResultItem result={galaxyResult} />,
+      { query: 'test galaxy' },
+      neighbourhoodStore,
+    );
+    fireEvent.click(screen.getByRole('link', { name: /test galaxy region a/i }));
+    expect(getPendingSpatialNavigationTarget()).toEqual({
+      scope: 'galaxy',
+      workspace: 'map',
+    });
+    expect(neighbourhoodStore.getState().entities['test-galaxy-region-a']).toBeUndefined();
+    expect(neighbourhoodStore.getState().focusedId).toBeNull();
+    expect(focusFromSearchSpy).not.toHaveBeenCalled();
+    unmount();
+
+    // Intra-view on /galaxy -> updates focus in-place without calling focusFromSearch
+    setPendingSpatialNavigationHref(null);
+    window.history.pushState({}, '', '/galaxy');
+    const galaxyStore = createSpatialEntityStore();
+    galaxyStore.getState().registerEntity({
+      id: 'test-galaxy-region-a',
+      name: 'Test Galaxy Region A',
+      position: [8.178, 0, 0],
+      classification: 'stellar-cluster',
+    });
+    renderWithSearchContext(
+      <SearchResultItem result={galaxyResult} />,
+      { query: 'test galaxy' },
+      galaxyStore,
+    );
+    fireEvent.click(screen.getByRole('link', { name: /test galaxy region a/i }));
+    expect(focusFromSearchSpy).not.toHaveBeenCalled();
+    expect(galaxyStore.getState().focusedId).toBe('test-galaxy-region-a');
+  });
+
+  it('does not register neighbourhood positions, mutate galaxyStore focus, or call focusFromSearch when clicking a neighbourhood result from /galaxy, and skips hover prefetch for galaxy results', () => {
+    const focusFromSearchSpy = vi.fn();
+    vi.spyOn(useCameraStore, 'getState').mockReturnValue({
+      focusFromSearch: focusFromSearchSpy,
+      triggerRecenter: vi.fn(),
+    } as unknown as ReturnType<typeof useCameraStore.getState>);
+    const scheduleSpy = vi.spyOn(prefetchModule, 'scheduleHoverPrefetch').mockReturnValue();
+
+    window.history.pushState({}, '', '/galaxy');
+    const galaxyStore = createSpatialEntityStore();
+    const neighbourhoodResult = makeResult({
+      id: 'sirius',
+      name: 'Sirius',
+      position: [-1.61, 2.09, -0.45],
+    });
+    const { unmount } = renderWithSearchContext(
+      <SearchResultItem result={neighbourhoodResult} />,
+      { query: 'sirius' },
+      galaxyStore,
+    );
+    fireEvent.click(screen.getByRole('link', { name: /sirius/i }));
+    expect(focusFromSearchSpy).not.toHaveBeenCalled();
+    expect(galaxyStore.getState().entities['sirius']).toBeUndefined();
+    expect(galaxyStore.getState().focusedId).toBeNull();
+    unmount();
+
+    const galaxyResult = makeResult({
+      id: 'test-galaxy-region-a',
+      name: 'Test Galaxy Region A',
+      category: 'structures',
+      entityKind: 'galactic-structure',
+      reticleType: 'stellar-cluster',
+      scale: 'galaxy',
+      targetView: 'galaxy',
+      href: '/galaxy?focus=test-galaxy-region-a',
+      distanceKpc: 8.178,
+    });
+    renderWithSearchContext(<SearchResultItem result={galaxyResult} />);
+    const link = screen.getByRole('link', { name: /test galaxy region a/i });
+    fireEvent.mouseEnter(link);
+    fireEvent.focus(link);
+    expect(scheduleSpy).not.toHaveBeenCalled();
   });
 });

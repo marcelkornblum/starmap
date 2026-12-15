@@ -116,28 +116,11 @@ export const useSearchUrlSyncEffect = ({
       getCachedCorpusForFilter('startup') ??
       [];
     syncSelectedSystemsToStore(
-      store,
-      initialResultsRef.current,
-      activeSearch,
-      focusCorpus,
-      layerIndex,
-      loadedLayers,
-      activeScope,
+      store, initialResultsRef.current, activeSearch, focusCorpus, layerIndex, loadedLayers, activeScope,
     );
 
-    if (
-      syncUrl ||
-      locationPathname !== undefined ||
-      locationSearch !== undefined
-    ) {
-      const initialFocusSlug = resolveCurrentFocusSlug(activeSearch);
-      syncUrlFocusToStore(
-        store,
-        initialFocusSlug,
-        focusCorpus,
-        undefined,
-        activeSearch,
-      );
+    if (activeScope === 'neighbourhood' && (syncUrl || locationPathname !== undefined || locationSearch !== undefined)) {
+      syncUrlFocusToStore(store, resolveCurrentFocusSlug(activeSearch), focusCorpus, undefined, activeSearch, activeScope);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -262,6 +245,11 @@ export const useSearchUrlSyncEffect = ({
 
   // Synchronise URL focus changes to store
   useEffect(() => {
+    if (activeScope !== 'neighbourhood') {
+      prevFocusSlugRef.current = null;
+      return;
+    }
+
     const focusSlug =
       syncUrl ||
       locationPathname !== undefined ||
@@ -291,13 +279,7 @@ export const useSearchUrlSyncEffect = ({
 
     prevFocusSlugRef.current = focusSlug;
 
-    syncUrlFocusToStore(
-      store,
-      focusSlug,
-      availableCorpus,
-      fallbackFocusIdRef,
-      activeSearch,
-    );
+    syncUrlFocusToStore(store, focusSlug, availableCorpus, fallbackFocusIdRef, activeSearch, activeScope);
   }, [
     activePathname,
     activeScope,

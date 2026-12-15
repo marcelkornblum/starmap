@@ -4,6 +4,11 @@ import type {
 } from '../../src/types/astro';
 import type { GalacticStructureRecord } from '../../src/types/astroStructures';
 import type {
+  GalaxyRegionKind,
+  GalaxyRegionRecord,
+} from '../../src/types/galaxyField';
+import type { CelestialClassification } from '../../src/types/spatial';
+import type {
   CompactSearchEntry,
   SearchSummaryTuple,
 } from '../../src/utils/compactDataTypes';
@@ -167,12 +172,58 @@ export function indexExoplanets(
   }
 }
 
+const NEIGHBOURHOOD_OWNED_REGION_IDS: ReadonlySet<string> = new Set(['local-bubble']);
+
+const GALAXY_REGION_KIND_TO_CLASSIFICATION: Readonly<
+  Record<Exclude<GalaxyRegionKind, 'origin'>, CelestialClassification>
+> = {
+  landmark: 'black-hole',
+  bar: 'barycentre',
+  arm: 'stellar-cluster',
+  cloud: 'nebula',
+  bubble: 'ism',
+};
+
+function round3(value: number): number {
+  const rounded = Math.round(value * 1000) / 1000;
+  return rounded === 0 ? 0 : rounded;
+}
+
+export function mapGalaxyRegionKindToClassification(
+  kind: GalaxyRegionKind,
+): CelestialClassification {
+  if (kind === 'origin') {
+    return 'stellar-system';
+  }
+  return GALAXY_REGION_KIND_TO_CLASSIFICATION[kind];
+}
+
+export function resolveGalaxyRegionOverrideIds(
+  galaxyRegions: readonly GalaxyRegionRecord[],
+): Set<string> {
+  const overrideIds = new Set<string>();
+  for (const region of galaxyRegions) {
+    if (region.kind === 'origin') continue;
+    if (
+      NEIGHBOURHOOD_OWNED_REGION_IDS.has(region.id) ||
+      NEIGHBOURHOOD_OWNED_REGION_IDS.has(region.slug)
+    ) {
+      continue;
+    }
+    overrideIds.add(region.id);
+    overrideIds.add(region.slug);
+  }
+  return overrideIds;
+}
+
 export function indexStructures(
   structures: GalacticStructureRecord[],
   coreEntries: CompactSearchEntry[],
   structuresEntries: CompactSearchEntry[],
+  galaxyRegionOverrideIds?: ReadonlySet<string>,
 ): void {
   for (const struct of structures) {
+    if (galaxyRegionOverrideIds?.has(struct.id)) continue;
     const cleanKeys = pruneDerivableAliases(
       struct.id,
       struct.name,
@@ -193,5 +244,61 @@ export function indexStructures(
 
     structuresEntries.push(entry);
     if (isCoreSearchStructure(struct)) coreEntries.push(entry);
+  }
+}
+
+export function indexGalaxyRegions(
+  galaxyRegions: readonly GalaxyRegionRecord[],
+  allStructures: readonly GalacticStructureRecord[],
+  structuresEntries: CompactSearchEntry[],
+  coreEntries: CompactSearchEntry[],
+): void {
+  const structureById = new Map<string, GalacticStructureRecord>();
+  for (const struct of allStructures) {
+    structureById.set(struct.id, struct);
+  }
+
+  const seenStructureIds = new Set(structuresEntries.map((entry) => entry.i));
+  const seenCoreIds = new Set(coreEntries.map((entry) => entry.i));
+
+  for (const region of galaxyRegions) {
+    if (region.kind === 'origin') continue;
+    if (
+      NEIGHBOURHOOD_OWNED_REGION_IDS.has(region.id) ||
+      NEIGHBOURHOOD_OWNED_REGION_IDS.has(region.slug)
+    ) {
+      continue;
+    }
+
+    const matchingStruct = structureById.get(region.id) ?? structureById.get(region.slug);
+    const rawTerms = [
+      region.name,
+      ...(matchingStruct ? [matchingStruct.name, ...matchingStruct.designations] : []),
+    ];
+    const cleanKeys = pruneDerivableAliases(
+      region.slug,
+      region.name,
+      buildCleanKeys(rawTerms),
+    );
+
+    const [x, y, z] = region.positionKpc;
+    const entry: CompactSearchEntry = {
+      i: region.slug,
+      k: 5,
+      S: 'g',
+      n: region.name,
+      p: [round3(x), round3(y), round3(z)],
+      u: mapGalaxyRegionKindToClassification(region.kind),
+      ...(cleanKeys ? { a: cleanKeys } : {}),
+    };
+
+    if (!seenStructureIds.has(entry.i)) {
+      seenStructureIds.add(entry.i);
+      structuresEntries.push(entry);
+    }
+    if (!seenCoreIds.has(entry.i)) {
+      seenCoreIds.add(entry.i);
+      coreEntries.push(entry);
+    }
   }
 }

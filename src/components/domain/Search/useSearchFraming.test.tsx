@@ -949,6 +949,7 @@ describe('useSearchFraming', () => {
       target: [5, -2, 3],
       distance: 42,
       up: [0, 1, 0],
+      scope: 'neighbourhood',
     });
 
     // Unmount Neighbourhood SearchRoot and mount System SearchRoot (cross-scale transition)
@@ -1427,5 +1428,322 @@ describe('useSearchFraming', () => {
       distance: 23,
       up: [0.2, 0.8, 0.5],
     });
+  });
+
+  it('navigates from /neighbourhood to /galaxy?focus=<slug> on single galaxy-scale match without setting kpc pendingSearchFrame', () => {
+    const galaxyCorpus: readonly (CompactSearchEntry & { readonly S?: 'g' })[] = [
+      ...FRAMING_CORPUS,
+      {
+        i: 'test-galaxy-region-a',
+        k: 5,
+        n: 'Test Galaxy Region A',
+        p: [8.178, 0, 0],
+        u: 'stellar-cluster',
+        S: 'g',
+        a: 'test-galaxy-region-a',
+      },
+    ];
+    const { router, navigate } = createMockRouter('/neighbourhood', '');
+    useCameraStore.getState().setCameraPose({
+      position: [1, 2, 18],
+      target: [1, 2, 0],
+      focalDistance: 18,
+    });
+
+    const galaxyResults = searchCatalog(galaxyCorpus, {
+      query: 'Test Galaxy Region A',
+      filter: 'all',
+    });
+
+    const { result, rerender } = renderHook(
+      (props: UseSearchFramingOptions) => useSearchFraming(props),
+      {
+        initialProps: {
+          enabled: true,
+          activePathname: '/neighbourhood',
+          activeSearch: '',
+          query: '',
+          filter: 'all',
+          status: 'idle',
+          results: searchCatalog([], { query: '', filter: 'all' }),
+          initialCorpus: galaxyCorpus,
+          router,
+        } as UseSearchFramingOptions,
+      },
+    );
+
+    act(() => {
+      result.current.markUserSearchActivity();
+    });
+    rerender({
+      enabled: true,
+      activePathname: '/neighbourhood',
+      activeSearch: '?q=Test+Galaxy+Region+A',
+      query: 'Test Galaxy Region A',
+      filter: 'all',
+      status: 'ready',
+      results: galaxyResults,
+      initialCorpus: galaxyCorpus,
+      router,
+    });
+
+    act(() => {
+      vi.advanceTimersByTime(SEARCH_FRAMING_SETTLE_MS);
+    });
+
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith({
+      href: '/galaxy?focus=test-galaxy-region-a&q=Test+Galaxy+Region+A',
+    });
+    expect(useCameraStore.getState().consumeSearchFocusForViewTransition()).toBe(true);
+    expect(useCameraStore.getState().pendingSearchFrame).toBeNull();
+    expect(useCameraStore.getState().preSearchOrigin).toMatchObject({
+      pathname: '/neighbourhood',
+      target: [1, 2, 0],
+      distance: 18,
+    });
+  });
+
+  it('updates ?focus=<slug> without calling focusFromSearch on /galaxy for single galaxy match, and frames kpc bounds with scope galaxy for multi-match', () => {
+    const galaxyCorpus: readonly (CompactSearchEntry & { readonly S?: 'g' })[] = [
+      {
+        i: 'test-spiral-alpha',
+        k: 5,
+        n: 'Test Spiral Alpha',
+        p: [4, 0, 0],
+        u: 'stellar-cluster',
+        S: 'g',
+        a: 'test-spiral-alpha',
+      },
+      {
+        i: 'test-spiral-beta',
+        k: 5,
+        n: 'Test Spiral Beta',
+        p: [-4, 0, 0],
+        u: 'stellar-cluster',
+        S: 'g',
+        a: 'test-spiral-beta',
+      },
+    ];
+    const { router, navigate } = createMockRouter('/galaxy', '');
+    const singleResults = searchCatalog(galaxyCorpus, {
+      query: 'Test Spiral Alpha',
+      filter: 'all',
+    });
+
+    const { result, rerender } = renderHook(
+      (props: UseSearchFramingOptions) => useSearchFraming(props),
+      {
+        initialProps: {
+          enabled: true,
+          activePathname: '/galaxy',
+          activeSearch: '',
+          query: '',
+          filter: 'all',
+          status: 'idle',
+          results: searchCatalog([], { query: '', filter: 'all' }),
+          initialCorpus: galaxyCorpus,
+          router,
+        } as UseSearchFramingOptions,
+      },
+    );
+
+    act(() => {
+      result.current.markUserSearchActivity();
+    });
+    rerender({
+      enabled: true,
+      activePathname: '/galaxy',
+      activeSearch: '?q=Test+Spiral+Alpha',
+      query: 'Test Spiral Alpha',
+      filter: 'all',
+      status: 'ready',
+      results: singleResults,
+      initialCorpus: galaxyCorpus,
+      router,
+    });
+
+    act(() => {
+      vi.advanceTimersByTime(SEARCH_FRAMING_SETTLE_MS);
+    });
+
+    expect(navigate).toHaveBeenCalledWith({
+      href: '/galaxy?focus=test-spiral-alpha&q=Test+Spiral+Alpha',
+    });
+    expect(useCameraStore.getState().pendingCenterSlug).toBeNull();
+    expect(useCameraStore.getState().pendingViewTransitionFocus).toBe(false);
+
+    // Already at /galaxy?focus=test-spiral-alpha -> do not redundantly navigate
+    navigate.mockClear();
+    act(() => {
+      result.current.markUserSearchActivity();
+    });
+    rerender({
+      enabled: true,
+      activePathname: '/galaxy',
+      activeSearch: '?focus=test-spiral-alpha&q=Test+Spiral+Alpha',
+      query: 'Test Spiral Alpha',
+      filter: 'all',
+      status: 'ready',
+      results: singleResults,
+      initialCorpus: galaxyCorpus,
+      router,
+    });
+    act(() => {
+      vi.advanceTimersByTime(SEARCH_FRAMING_SETTLE_MS);
+    });
+    expect(navigate).not.toHaveBeenCalled();
+
+    // Multi-match on /galaxy -> frames kpc bounding sphere via requestSearchFrame
+    const multiResults = searchCatalog(galaxyCorpus, {
+      query: 'Test Spiral',
+      filter: 'all',
+    });
+    act(() => {
+      result.current.markUserSearchActivity();
+    });
+    rerender({
+      enabled: true,
+      activePathname: '/galaxy',
+      activeSearch: '?q=Test+Spiral',
+      query: 'Test Spiral',
+      filter: 'all',
+      status: 'ready',
+      results: multiResults,
+      initialCorpus: galaxyCorpus,
+      router,
+    });
+    act(() => {
+      vi.advanceTimersByTime(SEARCH_FRAMING_SETTLE_MS);
+    });
+
+    const multiFrame = useCameraStore.getState().pendingSearchFrame;
+    expect(multiFrame).not.toBeNull();
+    expect(multiFrame?.scope).toBe('galaxy');
+    expect(multiFrame?.target).toEqual([0, 0, 0]);
+    expect(multiFrame?.distance).toBeGreaterThan(0.55);
+    expect(multiFrame?.distance).toBeLessThanOrEqual(95);
+  });
+
+  it('snapshots galaxy preSearchOrigin using kpc minDistance (0.55 kpc) and returns with scope galaxy across cross-scale search clear', () => {
+    const mixedCorpus: readonly (CompactSearchEntry & { readonly S?: 'g' })[] = [
+      ...FRAMING_CORPUS,
+      {
+        i: 'test-spiral-alpha',
+        k: 5,
+        n: 'Test Spiral Alpha',
+        p: [4, 0, 0],
+        u: 'stellar-cluster',
+        S: 'g',
+        a: 'test-spiral-alpha',
+      },
+    ];
+    const { router: galaxyRouter, navigate: galaxyNavigate } = createMockRouter('/galaxy', '');
+    useCameraStore.getState().setCameraPose({
+      position: [8.178, -2, 2.8],
+      target: [8.178, 0, 0],
+      up: [0, 0, 1],
+      focalDistance: 3.5,
+    });
+
+    const keplerResults = searchCatalog(mixedCorpus, {
+      query: 'Kepler',
+      filter: 'all',
+    });
+
+    const galaxyHook = renderHook(
+      (props: UseSearchFramingOptions) => useSearchFraming(props),
+      {
+        initialProps: {
+          enabled: true,
+          activePathname: '/galaxy',
+          activeSearch: '',
+          query: '',
+          filter: 'all',
+          status: 'idle',
+          results: searchCatalog([], { query: '', filter: 'all' }),
+          initialCorpus: mixedCorpus,
+          router: galaxyRouter,
+        } as UseSearchFramingOptions,
+      },
+    );
+
+    act(() => {
+      galaxyHook.result.current.markUserSearchActivity();
+    });
+    galaxyHook.rerender({
+      enabled: true,
+      activePathname: '/galaxy',
+      activeSearch: '?q=Kepler',
+      query: 'Kepler',
+      filter: 'all',
+      status: 'ready',
+      results: keplerResults,
+      initialCorpus: mixedCorpus,
+      router: galaxyRouter,
+    });
+
+    act(() => {
+      vi.advanceTimersByTime(SEARCH_FRAMING_SETTLE_MS);
+    });
+
+    expect(galaxyNavigate).toHaveBeenCalledWith({
+      href: '/neighbourhood?q=Kepler',
+    });
+    // Preserves 3.5 kpc without clamping up to MIN_SEARCH_FRAMING_DISTANCE_PC (8)
+    expect(useCameraStore.getState().preSearchOrigin).toEqual({
+      pathname: '/galaxy',
+      search: '?q=Kepler',
+      target: [8.178, 0, 0],
+      distance: 3.5,
+      up: [0, 0, 1],
+      scope: 'galaxy',
+    });
+
+    galaxyHook.unmount();
+    useCameraStore.getState().clearSearchFrame();
+    setPendingSpatialNavigationHref(null);
+
+    const { router: neighbourhoodRouter, navigate: neighbourhoodNavigate } = createMockRouter(
+      '/neighbourhood',
+      '?q=Kepler',
+    );
+    const neighbourhoodHook = renderHook(
+      (props: UseSearchFramingOptions) => useSearchFraming(props),
+      {
+        initialProps: {
+          enabled: true,
+          activePathname: '/neighbourhood',
+          activeSearch: '?q=Kepler',
+          query: 'Kepler',
+          filter: 'all',
+          status: 'ready',
+          results: keplerResults,
+          initialCorpus: mixedCorpus,
+          router: neighbourhoodRouter,
+        } as UseSearchFramingOptions,
+      },
+    );
+
+    neighbourhoodHook.rerender({
+      enabled: true,
+      activePathname: '/neighbourhood',
+      activeSearch: '',
+      query: '',
+      filter: 'all',
+      status: 'idle',
+      results: searchCatalog([], { query: '', filter: 'all' }),
+      initialCorpus: mixedCorpus,
+      router: neighbourhoodRouter,
+    });
+
+    expect(useCameraStore.getState().preSearchOrigin).toBeNull();
+    expect(useCameraStore.getState().pendingSearchFrame).toMatchObject({
+      target: [8.178, 0, 0],
+      distance: 3.5,
+      up: [0, 0, 1],
+      scope: 'galaxy',
+    });
+    expect(neighbourhoodNavigate).toHaveBeenCalledWith({ href: '/galaxy' });
   });
 });

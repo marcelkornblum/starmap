@@ -2,11 +2,9 @@ import type { FocusedDiskTelemetry } from '../../../services/details/detailsTele
 import { buildMetricGuideHref } from '../../../content/guide';
 import {
   Badge,
-  type BadgeConfidence,
   Block,
   CelestialBadge,
   CollapsibleSection,
-  type ConfidenceLevel,
   Datum,
   Stack,
   Unit,
@@ -48,10 +46,8 @@ export const DetailsDiskTelemetrySection = ({
             <Datum
               label="Observational Confidence"
               valueTestId="details-disk-telemetry-confidence"
-              confidence={diskTelemetry.confidence as ConfidenceLevel}
-              value={
-                <Badge confidence={diskTelemetry.confidence as BadgeConfidence} />
-              }
+              confidence={diskTelemetry.confidence}
+              value={<Badge confidence={diskTelemetry.confidence} />}
             />
           ) : null}
           <Datum

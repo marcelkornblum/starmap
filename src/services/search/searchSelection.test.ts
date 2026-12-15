@@ -246,4 +246,89 @@ describe('searchSelection', () => {
       new Set(['station-orbital', 'outpost-deep']),
     );
   });
+
+  it('converts galaxy-scale (S: g) entries with distanceKpc, scale: galaxy, /galaxy?focus href, and undefined distancePc', () => {
+    const galaxyLink = buildResultTargetLink({
+      id: 'test-galaxy-region-a',
+      name: 'Test Galaxy Region A',
+      entityKind: 'galactic-structure',
+      scale: 'galaxy',
+    });
+    expect(galaxyLink).toEqual({
+      targetView: 'galaxy',
+      href: '/galaxy?focus=test-galaxy-region-a',
+    });
+
+    const galaxyEntry: CompactSearchEntry & { readonly S?: 'g' } = {
+      i: 'test-galaxy-region-a',
+      k: 5,
+      n: 'Test Galaxy Region A',
+      p: [3, 4, 0],
+      u: 'stellar-cluster',
+      S: 'g',
+    };
+    const item = toSearchResultItem(galaxyEntry, 850);
+    expect(item.scale).toBe('galaxy');
+    expect(item.targetView).toBe('galaxy');
+    expect(item.href).toBe('/galaxy?focus=test-galaxy-region-a');
+    expect(item.distanceKpc).toBe(5);
+    expect(item.distancePc).toBeUndefined();
+    expect(item.position).toEqual([3, 4, 0]);
+
+    const neighbourhoodStruct: CompactSearchEntry = {
+      i: 'test-neighbourhood-cluster',
+      k: 5,
+      n: 'Test Neighbourhood Cluster',
+      p: [0, 0, 120],
+      u: 'stellar-cluster',
+    };
+    const neighbourhoodItem = toSearchResultItem(neighbourhoodStruct, 850);
+    expect(neighbourhoodItem.scale).toBeUndefined();
+    expect(neighbourhoodItem.targetView).toBe('neighbourhood');
+    expect(neighbourhoodItem.href).toBe('/neighbourhood?focus=test-neighbourhood-cluster');
+    expect(neighbourhoodItem.distancePc).toBe(120);
+    expect(neighbourhoodItem.distanceKpc).toBeUndefined();
+  });
+
+  it('resolves galaxy-scoped entity IDs cleanly in resolveSelectedEntitiesForScope and isolates kpc entries from pc scopes', () => {
+    const mixedCorpus: readonly (CompactSearchEntry & { readonly S?: 'g' })[] = [
+      {
+        i: 'test-spiral-arm',
+        k: 5,
+        n: 'Test Spiral Arm',
+        p: [2.1, -1.2, 0],
+        u: 'stellar-cluster',
+        S: 'g',
+        a: 'test-spiral',
+      },
+      {
+        i: 'test-spiral-star',
+        k: 1,
+        n: 'Test Spiral Star',
+        p: [12, 3, -4],
+        m: [5.4, 'G2V', 1],
+        a: 'test-spiral',
+      },
+      {
+        i: 'test-spiral-layer',
+        k: 7,
+        n: 'Test Spiral Layer',
+        w: 'test-spiral-layer',
+        a: 'test-spiral',
+      },
+    ];
+
+    const results = executeCatalogSearch(mixedCorpus, {
+      query: 'test-spiral',
+      filter: 'all',
+    });
+
+    expect(resolveSelectedEntitiesForScope(results, 'galaxy')).toEqual(['test-spiral-arm']);
+    expect(resolveSelectedEntitiesForScope(results, 'neighbourhood')).toEqual(['test-spiral-star']);
+    expect(resolveSelectedEntitiesForScope(results, 'system')).toEqual(['test-spiral-star']);
+    expect(resolveSelectedEntitiesForScope(results, 'planet')).toEqual(['test-spiral-star']);
+    expect(resolveSelectedSystemsFromSearchResults(results).map((s) => s.id)).toEqual([
+      'test-spiral-star',
+    ]);
+  });
 });

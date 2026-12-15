@@ -252,18 +252,102 @@ describe('GalaxyCameraController', () => {
     expect(useCameraStore.getState().clampBump).toBeNull();
   });
 
-  it('attaches only the change listener (no duplicate end listener or store pose sync on change)', () => {
+  it('attaches change and end listeners and syncs live galaxy pose to useCameraStore when idle', () => {
     render(withTransitionProvider(createElement(GalaxyCameraController)));
 
     expect(mockControls.listeners['change']).toHaveLength(1);
-    expect(mockControls.listeners['end']).toBeUndefined();
+    expect(mockControls.listeners['end']).toHaveLength(1);
 
-    const setPoseSpy = vi.spyOn(useCameraStore.getState(), 'setCameraPose');
     mockControls.target.set(10, 5, 0);
     mockCamera.position.set(10, -20, 15);
     for (const cb of mockControls.listeners['change'] ?? []) cb();
 
+    expect(useCameraStore.getState().target).toEqual([10, 5, 0]);
+    expect(useCameraStore.getState().position).toEqual([10, -20, 15]);
+    expect(useCameraStore.getState().focalDistance).toBeCloseTo(Math.hypot(0, -25, 15), 5);
+
+    mockControls.target.set(12, 6, 1);
+    mockCamera.position.set(12, -18, 16);
+    for (const cb of mockControls.listeners['end'] ?? []) cb();
+
+    expect(useCameraStore.getState().target).toEqual([12, 6, 1]);
+    expect(useCameraStore.getState().position).toEqual([12, -18, 16]);
+
+    // Suppresses pose sync while isCameraTransitioning is true
+    const setPoseSpy = vi.spyOn(useCameraStore.getState(), 'setCameraPose');
+    useUIStore.getState().setCameraTransitioning(true);
+    mockControls.target.set(15, 0, 0);
+    for (const cb of mockControls.listeners['change'] ?? []) cb();
+    for (const cb of mockControls.listeners['end'] ?? []) cb();
     expect(setPoseSpy).not.toHaveBeenCalled();
+  });
+
+  it('consumes pendingSearchFrame with scope galaxy via transitionToPose, clamps distance to 0.55–95 kpc, and ignores non-galaxy frames', () => {
+    const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(9000);
+    render(withTransitionProvider(createElement(GalaxyCameraController)));
+
+    // Neighbourhood-scoped frame must be ignored
+    act(() => {
+      useCameraStore.getState().requestSearchFrame([12, -6, 3], 32, { scope: 'neighbourhood' });
+    });
+    expect(useCameraStore.getState().pendingSearchFrame).not.toBeNull();
+    expect(useUIStore.getState().isCameraTransitioning).toBe(false);
+
+    // Galaxy-scoped frame below minDistance (0.1 < 0.55 kpc) clamps to 0.55 kpc
+    act(() => {
+      useCameraStore.getState().requestSearchFrame([4, -2, 0.5], 0.1, { scope: 'galaxy' });
+    });
+
+    expect(useCameraStore.getState().pendingSearchFrame).toBeNull();
+    expect(useUIStore.getState().isCameraTransitioning).toBe(true);
+
+    act(() => {
+      advanceTransitionFrames([9000, 10500], nowSpy);
+    });
+
+    expect(useUIStore.getState().isCameraTransitioning).toBe(false);
+    expect(mockControls.target.x).toBeCloseTo(4, 3);
+    expect(mockControls.target.y).toBeCloseTo(-2, 3);
+    expect(mockControls.target.z).toBeCloseTo(0.5, 3);
+    expect(mockCamera.position.distanceTo(mockControls.target)).toBeCloseTo(0.55, 3);
+    expect(useCameraStore.getState().target[0]).toBeCloseTo(4, 3);
+
+    // Galaxy-scoped frame above maxDistance (150 > 95 kpc) clamps to 95 kpc
+    act(() => {
+      useCameraStore.getState().requestSearchFrame([0, 0, 0], 150, { scope: 'galaxy' });
+    });
+    act(() => {
+      advanceTransitionFrames([10500, 12000], nowSpy);
+    });
+    expect(mockCamera.position.distanceTo(mockControls.target)).toBeCloseTo(95, 2);
+  });
+
+  it('lands directly on galaxy-scoped pendingSearchFrame during Stage 2 cross-scale arrival', () => {
+    const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(13000);
+    useCameraStore.getState().requestSearchFrame([6, -3, 0.2], 14, {
+      scope: 'galaxy',
+      up: [0, 0, 1],
+    });
+    setPendingCrossScaleArrival({
+      direction: 'out',
+      targetScope: 'galaxy',
+      durationSec: 1.0,
+    });
+
+    render(withTransitionProvider(createElement(GalaxyCameraController)));
+
+    expect(useCameraStore.getState().pendingSearchFrame).toBeNull();
+    expect(useUIStore.getState().isCameraTransitioning).toBe(true);
+
+    act(() => {
+      advanceTransitionFrames([13000, 14000], nowSpy);
+    });
+
+    expect(useUIStore.getState().isCameraTransitioning).toBe(false);
+    expect(mockControls.target.x).toBeCloseTo(6, 3);
+    expect(mockControls.target.y).toBeCloseTo(-3, 3);
+    expect(mockControls.target.z).toBeCloseTo(0.2, 3);
+    expect(mockCamera.position.distanceTo(mockControls.target)).toBeCloseTo(14, 2);
   });
 
   it('smoothly frames centerCoordinates via transitionToPose when focusEntityId/centerCoordinates change, preserving azimuth/elevation and zooming to comfortable distance from overview', () => {

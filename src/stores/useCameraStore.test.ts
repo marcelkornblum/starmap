@@ -355,11 +355,13 @@ describe('Camera Store: useCameraStore.ts', () => {
 
       useCameraStore.getState().requestSearchFrame([1, 2, 3], 10, {
         unlockOrthographic: false,
+        scope: 'galaxy',
       });
       expect(useCameraStore.getState().pendingSearchFrame).toEqual({
         target: [1, 2, 3],
         distance: 10,
         unlockOrthographic: false,
+        scope: 'galaxy',
         tick: 2,
       });
     });
@@ -401,6 +403,7 @@ describe('Camera Store: useCameraStore.ts', () => {
         target: [4, 5, 6],
         distance: 35,
         up: upSource,
+        scope: 'neighbourhood',
       };
       useCameraStore.getState().setPreSearchOrigin(originWithUp);
       expect(useCameraStore.getState().preSearchOrigin).toEqual(originWithUp);

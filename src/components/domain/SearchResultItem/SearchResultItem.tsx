@@ -15,6 +15,8 @@ import { useCameraStore } from '../../../stores/useCameraStore';
 import type { SpatialEntityDefinition } from '../../../types/spatial';
 import { resolveAppHref } from '../../../utils/url';
 import { toUrlSlug } from '../../../utils/datasetLayerSlugs';
+import { formatDistanceValue } from '../../../utils/orientationProjectionMath';
+import { setPendingSpatialNavigationHref } from '../../../utils/spatialRoute';
 import { useSpaLinkClick } from '../../../hooks/spaNavigation';
 import { resolveSpaLocation, useOptionalRouter } from '../../../hooks/useSpaLocation';
 import {
@@ -68,8 +70,22 @@ const renderVariationContent = (
         />
       );
 
-    case 'structures':
-      return <span data-testid="result-variation-structures" />;
+    case 'structures': {
+      const unit =
+        data.scale === 'galaxy' && data.distanceKpc !== undefined ? 'kpc' : 'pc';
+      const rawDistance = unit === 'kpc' ? data.distanceKpc : data.distancePc;
+      return (
+        <span data-testid="result-variation-structures">
+          {rawDistance !== undefined ? (
+            <Quantity
+              data-testid="result-structure-distance"
+              value={formatDistanceValue(rawDistance)}
+              unit={unit}
+            />
+          ) : null}
+        </span>
+      );
+    }
 
     case 'minor-bodies':
       return <span data-testid="result-variation-minor-bodies" />;
@@ -161,49 +177,48 @@ export const SearchResultItem = ({ result, onSelect }: SearchResultItemProps) =>
       router?.state,
     ).pathname;
     const targetPathname = resolveSpaLocation(parsedHref.pathname).pathname;
-    const isIntraViewSystemOrPlanet =
-      (targetView === 'system' || targetView === 'planet') &&
-      currentPathname === targetPathname;
+    const isIntraViewScope = currentPathname === targetPathname;
+    const isCrossScaleGalaxy =
+      targetView === 'galaxy' && currentPathname !== targetPathname;
 
-    if (targetView === 'neighbourhood') {
-      if (spatialStore && result.position) {
-        const state = spatialStore.getState();
-        const existing = state.entities[id];
-        if (
-          !existing ||
-          (isZeroSpatialPosition(existing.position) &&
-            !isZeroSpatialPosition(result.position))
-        ) {
-          state.registerEntity({
-            id,
-            name,
-            position: [
-              result.position[0],
-              result.position[1],
-              result.position[2],
-            ],
-            classification: reticleType,
-            ...(result.spectralType ? { spectralType: result.spectralType } : {}),
-          });
-        }
+    const shouldRegisterPosition =
+      isIntraViewScope && (targetView === 'neighbourhood' || targetView === 'galaxy');
+    const shouldFocusCamera = isIntraViewScope && targetView !== 'galaxy';
+
+    if (shouldRegisterPosition && spatialStore && result.position) {
+      const state = spatialStore.getState();
+      const existing = state.entities[id];
+      if (
+        !existing ||
+        (isZeroSpatialPosition(existing.position) &&
+          !isZeroSpatialPosition(result.position))
+      ) {
+        state.registerEntity({
+          id,
+          name,
+          position: [
+            result.position[0],
+            result.position[1],
+            result.position[2],
+          ],
+          classification: reticleType,
+          ...(result.spectralType ? { spectralType: result.spectralType } : {}),
+        });
       }
+    }
+
+    if (shouldFocusCamera) {
       if (focusSlug) {
         if (parsedHref.hasCenter) {
           useCameraStore.getState().focusFromSearch(focusSlug, { triggerRecenter: false });
         } else {
           useCameraStore.getState().focusFromSearch(focusSlug);
         }
-      }
-    } else if (isIntraViewSystemOrPlanet) {
-      if (focusSlug) {
-        if (parsedHref.hasCenter) {
-          useCameraStore.getState().focusFromSearch(focusSlug, { triggerRecenter: false });
-        } else {
-          useCameraStore.getState().focusFromSearch(focusSlug);
-        }
-      } else if (!parsedHref.hasCenter) {
+      } else if (isIntraViewScope && !parsedHref.hasCenter) {
         useCameraStore.getState().triggerRecenter();
       }
+    } else if (isCrossScaleGalaxy) {
+      setPendingSpatialNavigationHref(resolveAppHref(href) ?? href);
     }
 
     if (searchCtx.dismissSearch) {
@@ -212,7 +227,7 @@ export const SearchResultItem = ({ result, onSelect }: SearchResultItemProps) =>
       searchCtx.setQuery('');
       searchCtx.setIsFocused?.(false);
     }
-    if ((targetView === 'neighbourhood' || isIntraViewSystemOrPlanet) && focusSlug && spatialStore) {
+    if (isIntraViewScope && focusSlug && spatialStore) {
       const state = spatialStore.getState();
       const focusTargetId =
         state.resolveEntityId(id) ??
@@ -243,8 +258,16 @@ export const SearchResultItem = ({ result, onSelect }: SearchResultItemProps) =>
         href={resolveAppHref(href)}
         className={styles.resultLink}
         onClick={handleClick}
-        onMouseEnter={() => scheduleHoverPrefetch(id, systemId)}
-        onFocus={() => scheduleHoverPrefetch(id, systemId)}
+        onMouseEnter={
+          result.scale === 'galaxy'
+            ? undefined
+            : () => scheduleHoverPrefetch(id, systemId)
+        }
+        onFocus={
+          result.scale === 'galaxy'
+            ? undefined
+            : () => scheduleHoverPrefetch(id, systemId)
+        }
         onMouseLeave={cancelHoverPrefetch}
         onBlur={cancelHoverPrefetch}
       >

@@ -98,9 +98,16 @@ export const GalacticCameraController: React.FC<GalacticCameraControllerProps> =
   }, [controls, persistNeighbourhoodPose, router, saveCurrentNeighbourhoodPose]);
 
   useEffect(() => {
-    if (!pendingSearchFrame || isArrivalInFlightRef.current || !controls) return;
+    if (
+      !pendingSearchFrame ||
+      pendingSearchFrame.scope === 'galaxy' ||
+      isArrivalInFlightRef.current ||
+      !controls
+    ) {
+      return;
+    }
     const liveRequest = useCameraStore.getState().pendingSearchFrame;
-    if (!liveRequest) return;
+    if (!liveRequest || liveRequest.scope === 'galaxy') return;
     if (
       liveRequest.unlockOrthographic &&
       (isLocked ||

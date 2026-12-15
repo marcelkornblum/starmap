@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { useThree } from '@react-three/fiber';
 import { MACRO_GALAXY_FRAME } from '../../../../config/referenceFrames';
 import { useIsomorphicLayoutEffect } from '../../../../hooks/useIsomorphicLayoutEffect';
-import { useCameraStore } from '../../../../stores/useCameraStore';
+import { useCameraStore, type SearchFrameRequest } from '../../../../stores/useCameraStore';
 import { useUIStore } from '../../../../stores/useUIStore';
 import type { GalaxyCameraPreset } from '../../../../types/galaxyField';
 import { useOptionalSpatialEntityStoreApi } from '../../entity/SpatialEntityContext';
@@ -80,6 +80,32 @@ function resolveRegionFocusDistance(
   return !Number.isFinite(dist) || dist > REGION_FOCUS_ZOOM_THRESHOLD_KPC ? REGION_FOCUS_DISTANCE_KPC : undefined;
 }
 
+function clampGalaxyDistance(distance: number): number {
+  const minDist = MACRO_GALAXY_FRAME.camera.minDistance;
+  const maxDist = MACRO_GALAXY_FRAME.camera.maxDistance;
+  if (!Number.isFinite(distance)) return minDist;
+  return Math.max(minDist, Math.min(maxDist, distance));
+}
+
+function resolveGalaxySearchLandingPose(request: SearchFrameRequest, fallback: GalaxyLandingPose): GalaxyLandingPose {
+  const target: [number, number, number] = [...request.target];
+  const dist = clampGalaxyDistance(request.distance);
+  const rawDir = request.direction ?? [
+    fallback.position[0] - fallback.target[0],
+    fallback.position[1] - fallback.target[1],
+    fallback.position[2] - fallback.target[2],
+  ];
+  const len = Math.hypot(rawDir[0], rawDir[1], rawDir[2]);
+  const [dx, dy, dz] = Number.isFinite(len) && len > 1e-6 ? [rawDir[0] / len, rawDir[1] / len, rawDir[2] / len] : [0, -1, 0];
+  return {
+    position: [target[0] + dx * dist, target[1] + dy * dist, target[2] + dz * dist],
+    target,
+    up: request.up ? [...request.up] : [...DEFAULT_GALACTIC_UP],
+    zoom: 1,
+    fov: MACRO_GALAXY_FRAME.camera.baseFov,
+  };
+}
+
 function isPoseWithinEpsilon(
   cameraPos: { readonly x: number; readonly y: number; readonly z: number },
   targetPos: { readonly x: number; readonly y: number; readonly z: number },
@@ -109,6 +135,7 @@ export const GalaxyCameraController: React.FC<GalaxyCameraControllerProps> = ({
   const outerStore = useOptionalSpatialEntityStoreApi();
   const { transitionToPose } = useCameraTransition();
   const recenterTick = useCameraStore((s) => s.recenterTick);
+  const pendingSearchFrame = useCameraStore((s) => s.pendingSearchFrame);
 
   const hasMountedRef = useRef(false);
   const hasAppliedControlsRef = useRef(false);
@@ -130,16 +157,47 @@ export const GalaxyCameraController: React.FC<GalaxyCameraControllerProps> = ({
     const handleChange = () => {
       if (useUIStore.getState().isCameraTransitioning || isArrivalInFlightRef.current) return;
       clampGalaxyControlsPose({
-        camera,
-        controls,
-        panHalfExtent: GALAXY_PAN_HALF_EXTENT_KPC,
-        minDistance: MACRO_GALAXY_FRAME.camera.minDistance,
-        maxDistance: MACRO_GALAXY_FRAME.camera.maxDistance,
+        camera, controls, panHalfExtent: GALAXY_PAN_HALF_EXTENT_KPC,
+        minDistance: MACRO_GALAXY_FRAME.camera.minDistance, maxDistance: MACRO_GALAXY_FRAME.camera.maxDistance,
       });
+      syncGalaxyCameraPoseToStore(camera, controls, landingTargetRef.current);
+    };
+    const handleEnd = () => {
+      if (!useUIStore.getState().isCameraTransitioning && !isArrivalInFlightRef.current) {
+        syncGalaxyCameraPoseToStore(camera, controls, landingTargetRef.current, true);
+      }
     };
     controls.addEventListener('change', handleChange);
-    return () => controls.removeEventListener?.('change', handleChange);
+    controls.addEventListener('end', handleEnd);
+    return () => {
+      controls.removeEventListener?.('change', handleChange);
+      controls.removeEventListener?.('end', handleEnd);
+    };
   }, [camera, controls]);
+
+  useEffect(() => {
+    if (!pendingSearchFrame || pendingSearchFrame.scope !== 'galaxy' || isArrivalInFlightRef.current || !controls) return;
+    const liveRequest = useCameraStore.getState().pendingSearchFrame;
+    if (!liveRequest || liveRequest.scope !== 'galaxy') return;
+    useCameraStore.getState().clearSearchFrame();
+    const targetTuple: [number, number, number] = [...liveRequest.target];
+    const restorePose = liveRequest.up
+      ? { up: liveRequest.up, ...(liveRequest.direction ? { direction: liveRequest.direction } : {}) }
+      : isCameraTiltedOffGalacticUp(camera)
+        ? resolveGalacticRestorePose(camera, targetTuple, liveRequest.direction)
+        : { up: DEFAULT_GALACTIC_UP, ...(liveRequest.direction ? { direction: liveRequest.direction } : {}) };
+    landingTargetRef.current = targetTuple;
+    transitionToPose(
+      { target: targetTuple, distance: clampGalaxyDistance(liveRequest.distance), ...restorePose },
+      {
+        onComplete: () => {
+          hasAppliedControlsRef.current = true;
+          syncGalaxyCameraPoseToStore(camera, prevStateRef.current.controls ?? controls, targetTuple, true);
+          invalidate?.();
+        },
+      },
+    );
+  }, [pendingSearchFrame, camera, controls, invalidate, transitionToPose]);
 
   useIsomorphicLayoutEffect(() => {
     const syncPrevState = () => {
@@ -157,7 +215,7 @@ export const GalaxyCameraController: React.FC<GalaxyCameraControllerProps> = ({
     if (!hasMountedRef.current) {
       hasMountedRef.current = true;
       const arrival = consumePendingCrossScaleArrival('galaxy');
-      const landing =
+      const baseLanding =
         !arrival && centerCoordinates
           ? resolveInitialRegionFocusPose(centerCoordinates, initialPreset)
           : resolveGalaxyLandingPose({
@@ -166,6 +224,14 @@ export const GalaxyCameraController: React.FC<GalaxyCameraControllerProps> = ({
               hasPendingArrival: Boolean(arrival),
               fov: MACRO_GALAXY_FRAME.camera.baseFov,
             });
+      const liveSearchOnMount = arrival ? useCameraStore.getState().pendingSearchFrame : null;
+      const galaxySearchOnMount = liveSearchOnMount?.scope === 'galaxy' ? liveSearchOnMount : null;
+      if (galaxySearchOnMount) {
+        useCameraStore.getState().clearSearchFrame();
+      }
+      const landing = galaxySearchOnMount
+        ? resolveGalaxySearchLandingPose(galaxySearchOnMount, baseLanding)
+        : baseLanding;
       landingTargetRef.current = [...landing.target];
 
       if (arrival) {

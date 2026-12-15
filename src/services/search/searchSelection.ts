@@ -32,11 +32,16 @@ export const buildResultTargetLink = (
   return buildEntityOrbitTargetHref(input);
 };
 
+type SearchEntryWithScale = CompactSearchEntry & { readonly S?: 'g' };
+
+const isGalaxyResultItem = (item: Pick<SearchResultItem, 'scale' | 'targetView'>): boolean =>
+  item.scale === 'galaxy' || item.targetView === 'galaxy';
+
 /**
  * Pure conversion from a CompactSearchEntry + match score into a domain SearchResultItem.
  */
 export const toSearchResultItem = (
-  entry: CompactSearchEntry,
+  entry: SearchEntryWithScale,
   score: number,
   systemName?: string,
   tagSlug?: string,
@@ -46,15 +51,22 @@ export const toSearchResultItem = (
   const category = resolveEntryCategory(entry);
   const entityKind = resolveEntityKind(entry);
   const reticleType = resolveReticleType(entry);
+  const isGalaxyScale = entry.S === 'g';
+  const scale: 'galaxy' | undefined = isGalaxyScale ? 'galaxy' : undefined;
 
   let distancePc: number | undefined;
+  let distanceKpc: number | undefined;
   let position: readonly [number, number, number] | undefined;
   const resolvedCoords = entry.p ?? hostPosition;
   if (resolvedCoords) {
     const [x, y, z] = resolvedCoords;
     position = [x, y, z];
-    distancePc = Math.round(computeDistance3D(resolvedCoords, ORIGIN_3D) * 100) / 100;
-  } else if (entry.h === 1) {
+    if (isGalaxyScale) {
+      distanceKpc = Math.hypot(x, y, z);
+    } else {
+      distancePc = Math.round(computeDistance3D(resolvedCoords, ORIGIN_3D) * 100) / 100;
+    }
+  } else if (entry.h === 1 && !isGalaxyScale) {
     position = ORIGIN_3D;
     distancePc = 0;
   }
@@ -69,6 +81,7 @@ export const toSearchResultItem = (
     id: entry.i,
     name: displayName,
     entityKind,
+    ...(scale ? { scale } : {}),
     parentBodyId: entry.o,
     systemId: entry.s,
     systemName,
@@ -85,11 +98,13 @@ export const toSearchResultItem = (
     reticleType,
     targetView,
     href,
+    ...(scale ? { scale } : {}),
     ...(entry.s ? { systemId: entry.s } : {}),
     ...(systemName ? { systemName } : {}),
     ...(entry.o ? { parentBodyId: entry.o } : {}),
     ...(position ? { position } : {}),
     ...(distancePc !== undefined ? { distancePc } : {}),
+    ...(distanceKpc !== undefined ? { distanceKpc } : {}),
     ...(magnitude !== undefined ? { magnitude } : {}),
     ...(spectralType !== undefined ? { spectralType } : {}),
     ...(planetCount !== undefined ? { planetCount } : {}),
@@ -126,6 +141,9 @@ export const resolveSelectedSystemsFromSearchResults = (
   for (const meta of SEARCH_CATEGORIES) {
     const group = results.groups[meta.key];
     for (const item of group.items) {
+      if (isGalaxyResultItem(item)) {
+        continue;
+      }
       if (item.category === 'stars') {
         systemsById.set(item.id, {
           id: item.id,
@@ -177,7 +195,7 @@ export const resolveSelectedSystemsFromSearchResults = (
 
 /**
  * Resolves deduplicated entity IDs/slugs that should be marked `selected` in
- * `SpatialEntityStore` for the active spatial scale (`neighbourhood`, `system`, or `planet`).
+ * `SpatialEntityStore` for the active spatial scale (`galaxy`, `neighbourhood`, `system`, or `planet`).
  */
 export const resolveSelectedEntitiesForScope = (
   results: GroupedSearchResults,
@@ -192,6 +210,20 @@ export const resolveSelectedEntitiesForScope = (
     const group = results.groups[meta.key];
     for (const item of group.items) {
       if (item.entityKind === 'layer') {
+        continue;
+      }
+      const isGalaxy = isGalaxyResultItem(item);
+      if (scope === 'galaxy') {
+        if (!isGalaxy) {
+          continue;
+        }
+        const slug = toUrlSlug(item.id) || item.id;
+        if (slug) {
+          ids.add(slug);
+        }
+        continue;
+      }
+      if (isGalaxy) {
         continue;
       }
       const rawId =

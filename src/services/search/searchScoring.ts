@@ -226,7 +226,7 @@ export const scoreSearchEntry = (
 /**
  * Pure comparator for deterministic search result ranking:
  * 1. Descending match score
- * 2. Ascending distance from Sol (`distancePc`)
+ * 2. Ascending distance from Sol (`distanceKpc` when both are galaxy-scale, otherwise `distancePc` / `distanceKpc * 1000`)
  * 3. Alphabetical display name
  */
 export const compareSearchResultItems = (
@@ -236,8 +236,16 @@ export const compareSearchResultItems = (
   if (b.score !== a.score) {
     return b.score - a.score;
   }
-  const distA = a.distancePc ?? Number.POSITIVE_INFINITY;
-  const distB = b.distancePc ?? Number.POSITIVE_INFINITY;
+  const distA =
+    a.scale === 'galaxy' && b.scale === 'galaxy'
+      ? (a.distanceKpc ?? Number.POSITIVE_INFINITY)
+      : (a.distancePc ??
+        (a.distanceKpc !== undefined ? a.distanceKpc * 1000 : Number.POSITIVE_INFINITY));
+  const distB =
+    a.scale === 'galaxy' && b.scale === 'galaxy'
+      ? (b.distanceKpc ?? Number.POSITIVE_INFINITY)
+      : (b.distancePc ??
+        (b.distanceKpc !== undefined ? b.distanceKpc * 1000 : Number.POSITIVE_INFINITY));
   if (distA !== distB) {
     return distA - distB;
   }

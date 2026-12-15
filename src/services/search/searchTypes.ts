@@ -5,6 +5,7 @@ import {
   type SearchCategoryKey,
 } from '../../types/search';
 import type { CompactSearchEntry } from '../../utils/compactDataTypes';
+import type { SpatialScale } from '../../utils/referenceFrameOrientation';
 
 const VALID_CATEGORY_KEYS = new Set<string>(SEARCH_CATEGORIES.map((c) => c.key));
 
@@ -29,7 +30,7 @@ export type SearchEntityKind =
   | 'fictional-entry'
   | 'layer';
 
-export type SearchTargetView = 'neighbourhood' | 'system' | 'planet';
+export type SearchTargetView = SpatialScale;
 
 export interface SearchResultItem {
   readonly id: string;
@@ -39,11 +40,13 @@ export interface SearchResultItem {
   readonly reticleType: CelestialClassification;
   readonly targetView: SearchTargetView;
   readonly href: string;
+  readonly scale?: 'galaxy' | 'neighbourhood';
   readonly systemId?: string;
   readonly systemName?: string;
   readonly parentBodyId?: string;
   readonly position?: readonly [number, number, number];
   readonly distancePc?: number;
+  readonly distanceKpc?: number;
   readonly magnitude?: number;
   readonly spectralType?: string;
   readonly planetCount?: number;
@@ -90,6 +93,7 @@ export interface ResultLinkInput {
   readonly id: string;
   readonly name: string;
   readonly entityKind?: SearchEntityKind | string;
+  readonly scale?: 'galaxy' | 'neighbourhood';
   readonly parentBodyId?: string;
   readonly systemId?: string;
   readonly systemName?: string;
