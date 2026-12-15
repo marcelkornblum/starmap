@@ -1,7 +1,21 @@
-import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { describe, it, expect, afterEach } from 'vitest';
+import { equatorialToCartesian, equatorialToGalacticCartesian } from '../../src/utils/astroCoordinates';
 import { loadAllGalacticStructures } from './galacticStructures';
+import { FULL_GALACTIC_STRUCTURES } from './seedCatalogs';
 
 describe('Galactic Structures & Distance Verification (AUD-044, AUD-051, DEC-R026)', () => {
+  const tempDirs: string[] = [];
+
+  afterEach(() => {
+    for (const dir of tempDirs.splice(0)) {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('produces real measured distances and populates reticleType without placeholder values', () => {
     const structures = loadAllGalacticStructures();
     expect(structures.length).toBeGreaterThan(0);
@@ -13,5 +27,182 @@ describe('Galactic Structures & Distance Verification (AUD-044, AUD-051, DEC-R02
     expect(bulkSnrPlaceholders.length).toBe(0);
     const bulkBarnardPlaceholders = structures.filter((s) => s.id.startsWith('barnard-') && s.dist === 300);
     expect(bulkBarnardPlaceholders.length).toBe(0);
+  });
+
+  it('ensures every entry in FULL_GALACTIC_STRUCTURES has Math.hypot(x, y, z) within 2% of dist', () => {
+    expect(FULL_GALACTIC_STRUCTURES.length).toBe(45);
+    for (const entry of FULL_GALACTIC_STRUCTURES) {
+      const norm = Math.hypot(entry.x, entry.y, entry.z);
+      const relDiff = Math.abs(norm - entry.dist) / entry.dist;
+      expect(relDiff, `${entry.id}: norm=${norm}, dist=${entry.dist}`).toBeLessThanOrEqual(0.02);
+    }
+  });
+
+  it('places Galactic landmarks in true Heliocentric Galactic J2000 coordinates', () => {
+    const byId = new Map(FULL_GALACTIC_STRUCTURES.map((entry) => [entry.id, entry]));
+
+    const sgrA = byId.get('sagittarius-a-star');
+    expect(sgrA).toBeDefined();
+    expect([sgrA?.x, sgrA?.y, sgrA?.z]).toEqual([8178, 0, 0]);
+    expect(sgrA?.dist).toBe(8178);
+
+    const localBubble = byId.get('local-bubble');
+    expect(localBubble).toBeDefined();
+    expect([localBubble?.x, localBubble?.y, localBubble?.z]).toEqual([20, 10, 20]);
+    expect(localBubble?.dist).toBe(30);
+    expect(localBubble?.radiusPc).toBe(165);
+    expect(localBubble?.description).toContain('~300 pc');
+
+    const antiCentreIds = [
+      'orion-nebula',
+      'taurus-molecular-cloud',
+      'hyades',
+      'pleiades',
+      'crab-nebula',
+      'crab-pulsar',
+      'geminga',
+      'alpha-persei-cluster',
+      'praesepe',
+    ];
+    for (const id of antiCentreIds) {
+      const entry = byId.get(id);
+      expect(entry, `missing ${id}`).toBeDefined();
+      expect(entry!.x, `${id} should be in -X (anti-centre)`).toBeLessThan(0);
+    }
+
+    const innerGalaxyIds = [
+      'm4-globular',
+      'ngc-6397',
+      'lagoon-nebula',
+      'eagle-nebula',
+      'rho-ophiuchi-cloud',
+      'pipe-nebula',
+      'lupus-molecular-cloud',
+      '47-tucanae',
+      'omega-centauri',
+      'm13-hercules',
+    ];
+    for (const id of innerGalaxyIds) {
+      const entry = byId.get(id);
+      expect(entry, `missing ${id}`).toBeDefined();
+      expect(entry!.x, `${id} should be in +X (inner-Galaxy)`).toBeGreaterThan(0);
+    }
+
+    const coma = byId.get('coma-star-cluster');
+    const uma = byId.get('ursa-major-moving-group');
+    const psrJ0108 = byId.get('psr-j0108-1431');
+    expect(coma?.z).toBeGreaterThan(0);
+    expect(uma?.z).toBeGreaterThan(0);
+    expect(psrJ0108?.z).toBeLessThan(0);
+  });
+
+  it('matches equatorialToGalacticCartesian within 2 pc for key catalogue entries', () => {
+    const byId = new Map(FULL_GALACTIC_STRUCTURES.map((entry) => [entry.id, entry]));
+
+    const expectedEntries: Array<{ id: string; raHours: number; decDeg: number; dist: number }> = [
+      { id: 'pleiades', raHours: 56.601 / 15, decDeg: 24.114, dist: 135.5 },
+      { id: 'taurus-molecular-cloud', raHours: 4.5, decDeg: 26.0, dist: 140 },
+      { id: 'rho-ophiuchi-cloud', raHours: 16 + 28 / 60, decDeg: -24.5, dist: 138 },
+      { id: 'orion-nebula', raHours: 5 + 35 / 60 + 16.48 / 3600, decDeg: -(5 + 23 / 60 + 22.8 / 3600), dist: 412 },
+      { id: 'crab-nebula', raHours: 5 + 34 / 60 + 31.97 / 3600, decDeg: 22 + 52.1 / 3600, dist: 2000 },
+    ];
+
+    for (const spec of expectedEntries) {
+      const entry = byId.get(spec.id);
+      expect(entry, `missing ${spec.id}`).toBeDefined();
+      const [gx, gy, gz] = equatorialToGalacticCartesian(spec.raHours, spec.decDeg, spec.dist);
+      const sep = Math.hypot(entry!.x - gx, entry!.y - gy, entry!.z - gz);
+      expect(sep, `${spec.id} separation from equatorialToGalacticCartesian`).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it('projects raw Cantat-Gaudin, Harris, ATNF, and OpenNGC rows through equatorialToGalacticCartesian', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'starmap-galactic-test-'));
+    tempDirs.push(tmpDir);
+
+    // 1. Cantat-Gaudin mock row (18+ whitespace-separated columns)
+    const cgPath = path.join(tmpDir, 'cg.dat');
+    const cgRaDeg = 83.818667;
+    const cgDecDeg = -5.389667;
+    const cgDist = 412;
+    const cgTokens = [
+      'Mock_CG_Cluster',
+      cgRaDeg.toFixed(6),
+      cgDecDeg.toFixed(6),
+      '0', '0', '0', '120', '0', '0', '0', '0', '2.427', '0', '0', '7.5', '0', '0',
+      cgDist.toFixed(1),
+    ];
+    fs.writeFileSync(cgPath, `${cgTokens.join(' ')}\n`, 'utf-8');
+
+    // 2. Harris Globular mock row (fixed-width, gzipped)
+    const harrisPath = path.join(tmpDir, 'harris.dat.gz');
+    const harrisLine =
+      ' NGC 9998  MockGlob    16 23 35.4 -26 31 32' +
+      ' '.repeat(12) +
+      '  1.90  0.00  0.00';
+    fs.writeFileSync(harrisPath, zlib.gzipSync(`${harrisLine}\n`));
+
+    // 3. ATNF Pulsar mock row (fixed-width)
+    const atnfPath = path.join(tmpDir, 'atnf.dat');
+    const atnfLine =
+      'J0534+2209  ' +
+      ' '.repeat(12) +
+      '83.63322      ' +
+      ' '.repeat(22) +
+      '22.01446        ' +
+      ' '.repeat(38) +
+      '2.00    ';
+    fs.writeFileSync(atnfPath, `${atnfLine}\n`, 'utf-8');
+
+    // 4. OpenNGC mock row (semicolon-delimited CSV, 29+ columns)
+    const openNgcPath = path.join(tmpDir, 'open_ngc.csv');
+    const header = Array.from({ length: 29 }, (_, idx) => `col${idx}`).join(';');
+    const rowCols = Array.from({ length: 29 }, () => '');
+    rowCols[0] = 'NGC9997';
+    rowCols[1] = 'OCl';
+    rowCols[2] = '05:35:16.5';
+    rowCols[3] = '-05:23:23';
+    rowCols[15] = '2.5'; // distPc = 1000 / 2.5 = 400
+    rowCols[28] = 'Mock NGC Cluster';
+    fs.writeFileSync(openNgcPath, `${header}\n${rowCols.join(';')}\n`, 'utf-8');
+
+    const loaded = loadAllGalacticStructures({
+      cantatGaudinPath: cgPath,
+      harrisGlobularsPath: harrisPath,
+      atnfPulsarsPath: atnfPath,
+      openNgcPath,
+    });
+
+    const assertGalacticProjection = (
+      id: string,
+      raHours: number,
+      decDeg: number,
+      dist: number,
+    ) => {
+      const record = loaded.find((item) => item.id === id);
+      expect(record, `missing ${id}`).toBeDefined();
+      const [gx, gy, gz] = equatorialToGalacticCartesian(raHours, decDeg, dist);
+      const [ex, ey, ez] = equatorialToCartesian(raHours, decDeg, dist);
+      expect(record!.x).toBeCloseTo(gx, 6);
+      expect(record!.y).toBeCloseTo(gy, 6);
+      expect(record!.z).toBeCloseTo(gz, 6);
+      // Confirm it is NOT equatorial
+      expect(Math.hypot(record!.x - ex, record!.y - ey, record!.z - ez)).toBeGreaterThan(10);
+    };
+
+    assertGalacticProjection('cluster-mock-cg-cluster', cgRaDeg / 15, cgDecDeg, cgDist);
+    assertGalacticProjection(
+      'globular-ngc-9998',
+      16 + 23 / 60 + 35.4 / 3600,
+      -(26 + 31 / 60 + 32 / 3600),
+      1900,
+    );
+    assertGalacticProjection('pulsar-j0534-2209', 83.63322 / 15, 22.01446, 2000);
+    assertGalacticProjection(
+      'ngc-ngc9997',
+      5 + 35 / 60 + 16.5 / 3600,
+      -(5 + 23 / 60 + 23 / 3600),
+      400,
+    );
   });
 });

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import type { GalacticStructureRecord } from '../../src/types/astroStructures';
-import { equatorialToCartesian } from '../../src/utils/astroCoordinates';
+import { equatorialToGalacticCartesian } from '../../src/utils/astroCoordinates';
 import {
   resolveDefaultStructureDescription,
   resolveStructureReticleType,
@@ -72,7 +72,7 @@ export function loadAllGalacticStructures(paths?: GalacticStructureSourcePaths):
         continue;
       }
 
-      const [x, y, z] = equatorialToCartesian(ra / 15, dec, dist);
+      const [x, y, z] = equatorialToGalacticCartesian(ra / 15, dec, dist);
       addSeen(structId);
       addSeen(name);
       structures.push({
@@ -120,7 +120,7 @@ export function loadAllGalacticStructures(paths?: GalacticStructureSourcePaths):
 
       const raHours = raH + raM / 60 + raS / 3600;
       const decDeg = decSign * (decD + decM / 60 + decS / 3600);
-      const [x, y, z] = equatorialToCartesian(raHours, decDeg, distPc);
+      const [x, y, z] = equatorialToGalacticCartesian(raHours, decDeg, distPc);
 
       addSeen(structId);
       addSeen(id);
@@ -163,7 +163,7 @@ export function loadAllGalacticStructures(paths?: GalacticStructureSourcePaths):
         continue;
       }
 
-      const [x, y, z] = equatorialToCartesian(raDeg / 15, decDeg, distPc);
+      const [x, y, z] = equatorialToGalacticCartesian(raDeg / 15, decDeg, distPc);
       addSeen(structId);
       addSeen(jname);
 
@@ -229,7 +229,7 @@ export function loadAllGalacticStructures(paths?: GalacticStructureSourcePaths):
 
       const raHours = raH + raM / 60 + (raS || 0) / 3600;
       const decDeg = decSign * (decD + decM / 60 + decS / 3600);
-      const [x, y, z] = equatorialToCartesian(raHours, decDeg, distPc);
+      const [x, y, z] = equatorialToGalacticCartesian(raHours, decDeg, distPc);
 
       addSeen(structId);
       for (const d of allDesigs) addSeen(d);

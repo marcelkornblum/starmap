@@ -6,10 +6,10 @@
 - [x] **Phase 1 Checkpoint**: Run `standards` cleanup over touched files; verify `npm run lint`, `npm run typecheck`, `npm run audit:guards`, and `npm run test:coverage`; commit checkpoint.
 
 ## Phase 2: Pipeline, Seed Unification & Shard Regeneration
-- [~] **Red/Green/Refactor**: Audit and reconcile all 45 entries in `data/seed/galactic-structures.json` into unified Heliocentric Galactic J2000 pc (converting Equatorial-frame ISM/cloud entries, verifying `sagittarius-a-star` at `[8178, 0, 0]`, and reconciling `local-bubble` centre/radius to Zucker et al. 2022), updating colocated seed validation tests.
-- [~] **Red/Green/Refactor**: Wire Equatorial → Galactic coordinate and velocity rotation into `scripts/pipeline/gaiaPipeline.ts`, `scripts/pipeline/galacticStructures.ts`, `scripts/pipeline/gaiaSeedIngest.ts`, `scripts/pipeline/standaloneExoHostIngest.ts`, and `scripts/pipeline/exoplanetHosts.ts`, updating pipeline unit tests.
-- [~] **Red/Green/Refactor**: Regenerate full production shards (`npm run data:build`) and deterministic CI fixtures (`npm run data:fixture` + `tests/fixtures/*`), and verify `npm run audit:budgets`.
-- [ ] **Phase 2 Checkpoint**: Run `standards` cleanup over touched files; verify `npm run lint`, `npm run typecheck`, `npm run audit:guards`, `npm run audit:budgets`, and `npm run test:coverage`; commit checkpoint.
+- [x] **Red/Green/Refactor**: Audit and reconcile all 45 entries in `data/seed/galactic-structures.json` into unified Heliocentric Galactic J2000 pc (converting Equatorial-frame ISM/cloud entries, verifying `sagittarius-a-star` at `[8178, 0, 0]`, and reconciling `local-bubble` centre/radius to Zucker et al. 2022), updating colocated seed validation tests.
+- [x] **Red/Green/Refactor**: Wire Equatorial → Galactic coordinate and velocity rotation into `scripts/pipeline/gaiaPipeline.ts`, `scripts/pipeline/galacticStructures.ts`, `scripts/pipeline/gaiaSeedIngest.ts`, `scripts/pipeline/standaloneExoHostIngest.ts`, and `scripts/pipeline/exoplanetHosts.ts`, updating pipeline unit tests.
+- [x] **Red/Green/Refactor**: Regenerate full production shards (`npm run data:build`) and deterministic CI fixtures (`npm run data:fixture` + `tests/fixtures/*`), and verify `npm run audit:budgets`.
+- [x] **Phase 2 Checkpoint**: Run `standards` cleanup over touched files; verify `npm run lint`, `npm run typecheck`, `npm run audit:guards`, `npm run audit:budgets`, and `npm run test:coverage`; commit checkpoint.
 
 ## Phase 3: Earth-Sky Framing, UI Label & Full Verification
 - [ ] **Red/Green/Refactor**: Update `computeEarthSkyFraming` (`src/utils/earthSkyFraming.ts` + `earthSkyFraming.test.ts`) to orient constellation views around `NCP_GALACTIC_UNIT` with polar fallback so constellations stay upright in Galactic XYZ.

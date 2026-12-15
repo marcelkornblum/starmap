@@ -1,6 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { ExoplanetRecord, SystemManifest, SystemSummaryNode } from '../../src/types/astro';
+import { equatorialToGalacticCartesian } from '../../src/utils/astroCoordinates';
+import { formatSectorId } from '../../src/utils/sectorMath';
 import type { ExoplanetHostGroup } from './exoplanetHosts';
+import { round3 } from './gaiaSeedIngest';
 import {
   attachPlanetsToCataloguedSystem,
   buildCataloguedKeySet,
@@ -56,12 +59,14 @@ describe('standaloneExoHostIngest', () => {
   });
 
   it('emits standalone distant confirmed hosts while spatially matching duplicates onto existing systems', () => {
+    const [rawGx, rawGy, rawGz] = equatorialToGalacticCartesian(90 / 15, 0, 250);
+    const [gx, gy, gz] = [round3(rawGx), round3(rawGy), round3(rawGz)];
     const existing: SystemSummaryNode = {
       id: 'hip-99901',
       name: 'Distant Anchor',
-      x: 0,
-      y: 250,
-      z: 0,
+      x: gx,
+      y: gy,
+      z: gz,
       dist: 250,
       mag: 5.2,
       absmag: -1.8,
@@ -69,7 +74,7 @@ describe('standaloneExoHostIngest', () => {
       starCount: 1,
       planetCount: 0,
       hasHabitableCandidate: false,
-      sectorId: 'sector_+000_+250_+000',
+      sectorId: formatSectorId(gx, gy, gz),
     };
 
     const matchedGroup: ExoplanetHostGroup = {
@@ -115,6 +120,84 @@ describe('standaloneExoHostIngest', () => {
     expect(attachPlanetsToExisting.mock.calls[0]?.[0].id).toBe('hip-99901');
     expect(emitHost).toHaveBeenCalledTimes(1);
     expect(emitHost.mock.calls[0]?.[0]).toBe('exo-kepler-62');
+  });
+
+  it('attaches >100 pc hosts onto catalogued Galactic systems and rejects Equatorial-only collisions', () => {
+    const equatorialOnly: SystemSummaryNode = {
+      id: 'hip-eq-only',
+      name: 'Equatorial Phantom',
+      x: 0,
+      y: 250,
+      z: 0,
+      dist: 250,
+      mag: 5.4,
+      absmag: -1.6,
+      spect: 'K0III',
+      starCount: 1,
+      planetCount: 0,
+      hasHabitableCandidate: false,
+      sectorId: formatSectorId(0, 250, 0),
+    };
+    const [rawGx, rawGy, rawGz] = equatorialToGalacticCartesian(90 / 15, 0, 250);
+    const [gx, gy, gz] = [round3(rawGx), round3(rawGy), round3(rawGz)];
+    const galacticAnchor: SystemSummaryNode = {
+      id: 'hip-gal-anchor',
+      name: 'Galactic Anchor',
+      x: gx,
+      y: gy,
+      z: gz,
+      dist: 250,
+      mag: 5.2,
+      absmag: -1.8,
+      spect: 'G8III',
+      starCount: 1,
+      planetCount: 0,
+      hasHabitableCandidate: false,
+      sectorId: formatSectorId(gx, gy, gz),
+    };
+
+    const candidateGroup: ExoplanetHostGroup = {
+      host: {
+        hostName: 'Galactic Probe',
+        canonicalKey: 'galacticprobe',
+        raDeg: 90.0,
+        decDeg: 0.0,
+        distPc: 250.0,
+        confirmed: true,
+      },
+      planets: [{ id: 'galactic-probe-b', name: 'Galactic Probe b', letter: 'b', equilibriumTempK: 300 }],
+      aliases: ['Galactic Probe'],
+    };
+
+    // 1. Equatorial-only coordinates [0, 250, 0] must NOT match (raDeg: 90, decDeg: 0, distPc: 250)
+    const emitHostEqOnly = vi.fn();
+    const attachEqOnly = vi.fn();
+    emitStandaloneExoplanetHosts({
+      canonicalHosts: [candidateGroup],
+      matchedExoplanetIds: new Set<string>(),
+      cataloguedSummaries: [equatorialOnly],
+      starAliasesById: new Map(),
+      emitHost: emitHostEqOnly,
+      attachPlanetsToExisting: attachEqOnly,
+    });
+    expect(attachEqOnly).not.toHaveBeenCalled();
+    expect(emitHostEqOnly).toHaveBeenCalledTimes(1);
+    expect(emitHostEqOnly.mock.calls[0]?.[0]).toBe('exo-galactic-probe');
+
+    // 2. When both exist, candidate attaches onto the Galactic anchor and never the Equatorial phantom
+    const emitHostBoth = vi.fn();
+    const attachBoth = vi.fn();
+    emitStandaloneExoplanetHosts({
+      canonicalHosts: [candidateGroup],
+      matchedExoplanetIds: new Set<string>(),
+      cataloguedSummaries: [equatorialOnly, galacticAnchor],
+      starAliasesById: new Map(),
+      emitHost: emitHostBoth,
+      attachPlanetsToExisting: attachBoth,
+    });
+    expect(attachBoth).toHaveBeenCalledTimes(1);
+    expect(attachBoth.mock.calls[0]?.[0].id).toBe('hip-gal-anchor');
+    expect(emitHostBoth).not.toHaveBeenCalled();
   });
 
   it('attaches planets to catalogued system summary and creates manifest when details enabled', () => {
