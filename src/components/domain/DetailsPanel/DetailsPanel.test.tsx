@@ -469,6 +469,7 @@ describe('<DetailsPanel />', () => {
     const fullDetent = container.querySelector('[data-testid="details-detent-full"]');
     expect(fullDetent?.querySelector('[data-testid="details-planet-composition"]')).toBeNull();
     expect(fullDetent?.querySelector('[data-testid="details-astrometry-section"]')).not.toBeNull();
+    expect(screen.getByText('Coordinates (Galactic pc)')).toBeInTheDocument();
 
     const hazardsList = screen.getByTestId('details-hazards-list');
     expect(hazardsList.tagName).toBe('UL');

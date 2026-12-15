@@ -57,6 +57,8 @@ Shared maths (coordinates, sector ids, hazards, composition, habitability) lives
 
 ## 4. Outputs (`public/data/`)
 
+All exported star positions, 3D space velocity vectors (`vx`, `vy`, `vz`), and Layer 3 galactic structures use Heliocentric Galactic J2000 Cartesian pc (`+X` → `Sgr A*`, `+Y` → `l = 90°`, `+Z` → NGP).
+
 | Path | Content |
 | :--- | :--- |
 | `partitions/sector_<x>_<y>_<z>.bin` | Binary star positions per 25 pc sector (all stars ≤100 pc, including uncatalogued). |

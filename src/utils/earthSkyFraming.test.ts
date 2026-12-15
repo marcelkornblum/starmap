@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { GALACTIC_FRAME } from '../config/referenceFrames';
 import {
+  NCP_GALACTIC_UNIT,
+  equatorialToGalacticCartesian,
+} from './astroCoordinates';
+import {
   DEFAULT_SEARCH_FRAMING_PADDING,
   MIN_SEARCH_FRAMING_DISTANCE_PC,
 } from './searchFraming';
@@ -154,7 +158,7 @@ describe('earthSkyFraming utility', () => {
     if (!result) return;
 
     expect(result.matchCount).toBe(3);
-    expect(result.up).toEqual([0, 0, 1]);
+    expect(result.up).toEqual(NCP_GALACTIC_UNIT);
     // direction points from target toward camera (-lookDir)
     expect(result.direction[0]).toBeLessThan(-0.99);
     expect(Math.hypot(...result.direction)).toBeCloseTo(1, 6);
@@ -284,17 +288,29 @@ describe('earthSkyFraming utility', () => {
     expectAllStarsInsideFrustum(stars, insetResult, { safeRect: insetSafeRect });
   });
 
-  it('uses fallback up [0, 1, 0] without NaN for near-polar constellations', () => {
+  it('uses fallback up [0, 0, 1] without NaN for near-celestial-polar constellations', () => {
     const northPoleStars: Vec3[] = [
-      [0.4, 0.2, 50],
-      [-0.4, 0.3, 60],
-      [0, -0.5, 55],
+      [
+        NCP_GALACTIC_UNIT[0] * 50 + 0.3,
+        NCP_GALACTIC_UNIT[1] * 50 + 0.2,
+        NCP_GALACTIC_UNIT[2] * 50 - 0.1,
+      ],
+      [
+        NCP_GALACTIC_UNIT[0] * 60 - 0.3,
+        NCP_GALACTIC_UNIT[1] * 60 - 0.1,
+        NCP_GALACTIC_UNIT[2] * 60 + 0.2,
+      ],
+      [
+        NCP_GALACTIC_UNIT[0] * 55,
+        NCP_GALACTIC_UNIT[1] * 55 - 0.1,
+        NCP_GALACTIC_UNIT[2] * 55 - 0.1,
+      ],
     ];
     const north = computeEarthSkyFraming(northPoleStars);
     expect(north).not.toBeNull();
     if (!north) return;
 
-    expect(north.up).toEqual([0, 1, 0]);
+    expect(north.up).toEqual([0, 0, 1]);
     for (const val of [...north.target, ...north.direction, ...north.up, north.distance]) {
       expect(Number.isFinite(val)).toBe(true);
     }
@@ -302,18 +318,47 @@ describe('earthSkyFraming utility', () => {
     expectAllStarsInsideFrustum(northPoleStars, north);
 
     const southPoleStars: Vec3[] = [
-      [0.3, -0.2, -50],
-      [-0.3, 0.2, -60],
+      [
+        -NCP_GALACTIC_UNIT[0] * 50 + 0.2,
+        -NCP_GALACTIC_UNIT[1] * 50 - 0.2,
+        -NCP_GALACTIC_UNIT[2] * 50 + 0.1,
+      ],
+      [
+        -NCP_GALACTIC_UNIT[0] * 60 - 0.2,
+        -NCP_GALACTIC_UNIT[1] * 60 + 0.2,
+        -NCP_GALACTIC_UNIT[2] * 60 - 0.1,
+      ],
     ];
     const south = computeEarthSkyFraming(southPoleStars);
     expect(south).not.toBeNull();
     if (!south) return;
 
-    expect(south.up).toEqual([0, 1, 0]);
+    expect(south.up).toEqual([0, 0, 1]);
     for (const val of [...south.target, ...south.direction, ...south.up, south.distance]) {
       expect(Number.isFinite(val)).toBe(true);
     }
     expectAllStarsInsideFrustum(southPoleStars, south);
+  });
+
+  it('keeps Orion upright by placing Betelgeuse above Rigel along camera up', () => {
+    const betelgeuse = equatorialToGalacticCartesian(5.9195, 7.407, 168);
+    const rigel = equatorialToGalacticCartesian(5.2423, -8.202, 264);
+    const framing = computeEarthSkyFraming([betelgeuse, rigel]);
+
+    expect(framing).not.toBeNull();
+    if (!framing) return;
+
+    const { camUp } = computeScreenBasis(framing);
+    const betelgeuseDir = normalize(betelgeuse);
+    const rigelDir = normalize(rigel);
+    const deltaDir: Vec3 = [
+      betelgeuseDir[0] - rigelDir[0],
+      betelgeuseDir[1] - rigelDir[1],
+      betelgeuseDir[2] - rigelDir[2],
+    ];
+
+    expect(dot(deltaDir, camUp)).toBeGreaterThan(0);
+    expectAllStarsInsideFrustum([betelgeuse, rigel], framing);
   });
 
   it('filters out non-finite coordinates and clamps distance above minDistance', () => {

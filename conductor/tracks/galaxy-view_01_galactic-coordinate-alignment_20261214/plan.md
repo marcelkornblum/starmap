@@ -12,6 +12,6 @@
 - [x] **Phase 2 Checkpoint**: Run `standards` cleanup over touched files; verify `npm run lint`, `npm run typecheck`, `npm run audit:guards`, `npm run audit:budgets`, and `npm run test:coverage`; commit checkpoint.
 
 ## Phase 3: Earth-Sky Framing, UI Label & Full Verification
-- [ ] **Red/Green/Refactor**: Update `computeEarthSkyFraming` (`src/utils/earthSkyFraming.ts` + `earthSkyFraming.test.ts`) to orient constellation views around `NCP_GALACTIC_UNIT` with polar fallback so constellations stay upright in Galactic XYZ.
-- [ ] **Red/Green/Refactor**: Update `DetailsAstrometrySection.tsx` + `DetailsAstrometrySection.test.tsx` (`Coordinates (Galactic pc)`) and update coordinate-asserting unit/E2E tests (`e2e/`, `tests/fixtures/`).
-- [ ] **Phase 3 Checkpoint & Final Verification**: Run `standards` cleanup, full `npm run check`, `npm run build`, `npm run audit:bundle`, `npm run test:coverage`, `npm run test:e2e`, dual `code-review` + `architecture-review`, live 5-viewport `npm run capture:views` verifying upright constellations and `CORE 000°` alignment toward `Sgr A*`, and append Track 01 entry to `CHANGELOG.md`.
+- [x] **Red/Green/Refactor**: Update `computeEarthSkyFraming` (`src/utils/earthSkyFraming.ts` + `earthSkyFraming.test.ts`) to orient constellation views around `NCP_GALACTIC_UNIT` with polar fallback so constellations stay upright in Galactic XYZ.
+- [x] **Red/Green/Refactor**: Update `DetailsAstrometrySection.tsx` + `DetailsPanel.test.tsx` (`Coordinates (Galactic pc)`) and update coordinate-asserting unit/E2E tests (`e2e/`, `tests/fixtures/`).
+- [x] **Phase 3 Checkpoint & Final Verification**: Run `standards` cleanup, full `npm run check`, `npm run build`, `npm run audit:bundle`, `npm run test:coverage`, `npm run test:e2e`, dual `code-review` + `architecture-review`, live 5-viewport `npm run capture:views` verifying upright constellations and `CORE 000°` alignment toward `Sgr A*`, and append Track 01 entry to `CHANGELOG.md`.

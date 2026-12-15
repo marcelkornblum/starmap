@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import { test, expect } from 'playwright/test';
+import { equatorialCartesianToGalactic } from '../src/utils/astroCoordinates';
 import {
   expectTelemetryTupleWithin,
   getSafeCanvasCenter,
@@ -366,8 +367,8 @@ test.describe('3D Canvas Interaction & FPS Telemetry', () => {
     await expect(peekName).toBeVisible({ timeout: 10_000 });
     await expect(peekName).toHaveText(/Tau Ceti/i);
 
-    // Verify data-camera-target updates to Tau Ceti's coordinates (3.16, 1.54, -1.00)
-    await expect(rootHost).toHaveAttribute('data-camera-target', /3\.1[56],\s*1\.5[40],\s*-1\.00?/, {
+    // Verify data-camera-target updates to Tau Ceti's Galactic coordinates (-1.03, 0.13, -3.50)
+    await expect(rootHost).toHaveAttribute('data-camera-target', /-1\.03,\s*0\.1[23],\s*-3\.(49|50)/, {
       timeout: 10_000,
     });
 
@@ -384,7 +385,7 @@ test.describe('3D Canvas Interaction & FPS Telemetry', () => {
     await siriusResultLink.click();
 
     await expect(peekName).toHaveText(/Sirius/i, { timeout: 10_000 });
-    await expect(rootHost).toHaveAttribute('data-camera-target', /-0\.49,\s*2\.48,\s*-0\.76/);
+    await expect(rootHost).toHaveAttribute('data-camera-target', /-1\.7[67],\s*-1\.91,\s*-0\.4[01]/);
     await expect(rootHost).toHaveAttribute('data-camera-pos', /.+/);
 
     // Wait for frame render and camera settlement
@@ -459,7 +460,7 @@ test.describe('3D Canvas Interaction & FPS Telemetry', () => {
 
     // Clicking Sol on the canvas after searching Sirius focuses Sol without jumping/recentering camera
     await expect(peekName).toHaveText(/^Sol$/i, { timeout: 10_000 });
-    await expect(rootHost).toHaveAttribute('data-camera-target', /-0\.49,\s*2\.48,\s*-0\.76/);
+    await expect(rootHost).toHaveAttribute('data-camera-target', /-1\.7[67],\s*-1\.91,\s*-0\.4[01]/);
   });
 
   test('navigating from neighbourhood to system view and back via breadcrumbs or browser back preserves neighbourhood camera zoom and position', async ({
@@ -474,7 +475,7 @@ test.describe('3D Canvas Interaction & FPS Telemetry', () => {
 
     // Wait for camera telemetry attributes to be populated
     await expect(rootHost).toHaveAttribute('data-camera-pos', /.+/);
-    await expect(rootHost).toHaveAttribute('data-camera-target', /3\.1[56]/);
+    await expect(rootHost).toHaveAttribute('data-camera-target', /-1\.03/);
 
     const { x: cx, y: cy } = await getSafeCanvasCenter(page, 400);
 
@@ -842,9 +843,9 @@ test.describe('3D Canvas Interaction & FPS Telemetry', () => {
     const [pX, pY, pZ] = posAfterPan!.split(',').map(Number);
 
     const nonSolCandidates: Array<{ id: string; name: string; pos: [number, number, number] }> = [
-      { id: 'hip-32349', name: 'Sirius', pos: [-0.494, 2.477, -0.759] },
-      { id: 'gaia-2452378776434477184', name: 'Tau Ceti', pos: [3.154, 1.539, -1.002] },
-      { id: 'hip-71683', name: 'Rigil Kentaurus', pos: [-0.495, -0.414, -1.157] },
+      { id: 'hip-32349', name: 'Sirius', pos: equatorialCartesianToGalactic(-0.494, 2.477, -0.759) },
+      { id: 'gaia-2452378776434477184', name: 'Tau Ceti', pos: equatorialCartesianToGalactic(3.154, 1.539, -1.002) },
+      { id: 'hip-71683', name: 'Rigil Kentaurus', pos: equatorialCartesianToGalactic(-0.495, -0.414, -1.157) },
     ];
 
     const { ox: panOx, oy: panOy } = await getViewOffsetPx(page);

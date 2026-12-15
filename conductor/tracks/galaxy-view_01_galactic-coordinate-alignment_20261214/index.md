@@ -1,7 +1,7 @@
 # Track 01: Neighbourhood Galactic Coordinate Alignment (`galaxy-view_01_galactic-coordinate-alignment_20261214`)
 
 - **Initiative**: [Galaxy View (`galaxy-view`)](../../initiatives/galaxy-view/index.md)
-- **Status**: `new`
+- **Status**: `completed`
 - **Depends On**: [`neighbourhood-route_20261201`](../neighbourhood-route_20261201/index.md) (`[x]` completed)
 
 ## Track Documents

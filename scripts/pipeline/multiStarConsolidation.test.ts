@@ -112,4 +112,58 @@ describe('consolidateMultiStarSystems canonical primary priority', () => {
     expect(cataloguedSummaries[0]?.starCount).toBe(1);
     expect(cataloguedSummaries[0]?.planetCount).toBe(1);
   });
+
+  it('consolidates high-Galactic-latitude companion pairs across non-uniform longitude bin counts', () => {
+    const degToRad = Math.PI / 180;
+    const toCartesian = (lonDeg: number, latDeg: number, dist: number) => {
+      const cosLat = Math.cos(latDeg * degToRad);
+      return {
+        x: dist * cosLat * Math.cos(lonDeg * degToRad),
+        y: dist * cosLat * Math.sin(lonDeg * degToRad),
+        z: dist * Math.sin(latDeg * degToRad),
+      };
+    };
+
+    const p1 = toCartesian(358, 85.51, 30.0);
+    const p2 = toCartesian(358, 85.55, 30.1);
+
+    const primary: SystemSummaryNode = {
+      id: 'hip-90001',
+      name: 'High Lat Primary',
+      x: p1.x,
+      y: p1.y,
+      z: p1.z,
+      dist: 30.0,
+      mag: 6.1,
+      absmag: 3.7,
+      spect: 'G2V',
+      starCount: 1,
+      planetCount: 0,
+      hasHabitableCandidate: false,
+      sectorId: 'sector_+000_+000_+025',
+    };
+    const companion: SystemSummaryNode = {
+      id: 'hip-90002',
+      name: 'Polar Companion',
+      x: p2.x,
+      y: p2.y,
+      z: p2.z,
+      dist: 30.1,
+      mag: 7.4,
+      absmag: 5.0,
+      spect: 'K1V',
+      starCount: 1,
+      planetCount: 0,
+      hasHabitableCandidate: false,
+      sectorId: 'sector_+000_+000_+025',
+    };
+
+    const cataloguedSummaries = [primary, companion];
+    const result = consolidateMultiStarSystems({ cataloguedSummaries });
+
+    expect(result.consolidatedCount).toBe(1);
+    expect(result.absorbedIdToPrimary.get('hip-90002')?.id).toBe('hip-90001');
+    expect(cataloguedSummaries).toHaveLength(1);
+    expect(cataloguedSummaries[0]?.starCount).toBe(2);
+  });
 });

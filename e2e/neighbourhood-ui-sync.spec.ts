@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import { test, expect } from 'playwright/test';
+import { equatorialCartesianToGalactic } from '../src/utils/astroCoordinates';
 import { getSafeCanvasCenter } from './helpers/safeCanvasCenter';
 
 test.describe('3D Canvas <-> DOM UI Synchronization & Mobile DetentSheet', () => {
@@ -32,7 +33,8 @@ test.describe('3D Canvas <-> DOM UI Synchronization & Mobile DetentSheet', () =>
       .toBeGreaterThan(0);
 
     // 2. Project Alpha Centauri onto the canvas and click it directly in 3D
-    const alphaPoint = await page.evaluate(() => {
+    const targetStar = equatorialCartesianToGalactic(-0.495, -0.414, -1.157);
+    const alphaPoint = await page.evaluate((star) => {
       const host = document.querySelector('[data-testid="root-canvas-host"]');
       const canvas = host?.querySelector('canvas');
       if (!host || !canvas) return null;
@@ -59,7 +61,6 @@ test.describe('3D Canvas <-> DOM UI Synchronization & Mobile DetentSheet', () =>
       const aspect = box.width / box.height;
       const tanFov = Math.tan(((45 / 2) * Math.PI) / 180);
 
-      const star = [-0.495, -0.414, -1.157];
       const dx = (star[0] ?? 0) - (camPos[0] ?? 0);
       const dy = (star[1] ?? 0) - (camPos[1] ?? 0);
       const dz = (star[2] ?? 0) - (camPos[2] ?? 0);
@@ -72,7 +73,7 @@ test.describe('3D Canvas <-> DOM UI Synchronization & Mobile DetentSheet', () =>
         x: Math.round(box.x + (ndcX * 0.5 + 0.5) * box.width - (viewOffset[0] ?? 0)),
         y: Math.round(box.y + (-ndcY * 0.5 + 0.5) * box.height - (viewOffset[1] ?? 0)),
       };
-    });
+    }, targetStar);
 
     expect(alphaPoint).not.toBeNull();
     if (alphaPoint) {

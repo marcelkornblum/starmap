@@ -475,4 +475,112 @@ describe('useLayerOverviewFraming', () => {
     expect(pending?.distance).not.toBeCloseTo(partialExpected.distance, 1);
     requestSpy.mockRestore();
   });
+
+  it('restores Galactic up = [0, 0, 1] when exiting an earth-sky layer via close or leaving Discover, but preserves tilted up across constellation stops', () => {
+    const earthSkyLayer: DatasetLayerManifest = {
+      ...MULTI_STAR_LAYER,
+      layerId: 'overlay-earth-sky-tour',
+      overviewCamera: { mode: 'earth-sky' },
+    };
+
+    const { rerender } = renderHook(
+      (props: UseLayerOverviewFramingParams) => useLayerOverviewFraming(props),
+      {
+        initialProps: buildParams({
+          loadedLayers: [...ALL_LAYERS, earthSkyLayer],
+          corpus: EXPANDED_CORPUS,
+          search: '?select=layer:earth-sky-tour&layer=earth-sky-tour',
+        }),
+      },
+    );
+
+    // Simulate camera settling to tilted earth-sky pose
+    act(() => {
+      useCameraStore.getState().clearSearchFrame();
+      useCameraStore.getState().setCameraPose({
+        position: [10, 20, 30],
+        target: [15, 5, 2],
+        up: [0.2, 0.8, 0.5],
+        focalDistance: 25,
+      });
+    });
+
+    // Stepping into stop mode must NOT reset up
+    rerender(
+      buildParams({
+        loadedLayers: [...ALL_LAYERS, earthSkyLayer],
+        corpus: EXPANDED_CORPUS,
+        search: '?select=layer:earth-sky-tour&layer=earth-sky-tour:tau-ceti',
+      }),
+    );
+    expect(useCameraStore.getState().pendingSearchFrame).toBeNull();
+
+    // Closing LayerCard restores Galactic up = [0, 0, 1]
+    rerender(
+      buildParams({
+        loadedLayers: [...ALL_LAYERS, earthSkyLayer],
+        corpus: EXPANDED_CORPUS,
+        search: '',
+      }),
+    );
+    expect(useCameraStore.getState().pendingSearchFrame).toMatchObject({
+      target: [15, 5, 2],
+      distance: 25,
+      up: [0, 0, 1],
+    });
+  });
+
+  it('does not dispatch up reset when exiting an earth-sky layer while orthographic/locked, nor on cold mount without active layer', () => {
+    // Cold mount on /neighbourhood with INITIAL_CAMERA_STATE.up = [0, 1, 0]
+    renderHook(
+      (props: UseLayerOverviewFramingParams) => useLayerOverviewFraming(props),
+      {
+        initialProps: buildParams({
+          isDiscover: false,
+          pathname: '/neighbourhood',
+          search: '',
+        }),
+      },
+    );
+    expect(useCameraStore.getState().pendingSearchFrame).toBeNull();
+
+    // Locked orthographic view stays untouched
+    const earthSkyLayer: DatasetLayerManifest = {
+      ...MULTI_STAR_LAYER,
+      layerId: 'overlay-earth-sky-tour',
+      overviewCamera: { mode: 'earth-sky' },
+    };
+    const { rerender } = renderHook(
+      (props: UseLayerOverviewFramingParams) => useLayerOverviewFraming(props),
+      {
+        initialProps: buildParams({
+          loadedLayers: [...ALL_LAYERS, earthSkyLayer],
+          corpus: EXPANDED_CORPUS,
+          search: '?select=layer:earth-sky-tour&layer=earth-sky-tour',
+        }),
+      },
+    );
+
+    act(() => {
+      useCameraStore.getState().clearSearchFrame();
+      useCameraStore.getState().setLocked(true);
+      useCameraStore.getState().setCameraPose({
+        position: [0, 0, 50],
+        target: [0, 0, 0],
+        up: [0, 1, 0],
+        focalDistance: 50,
+      });
+    });
+
+    rerender(
+      buildParams({
+        isDiscover: false,
+        pathname: '/neighbourhood',
+        loadedLayers: [...ALL_LAYERS, earthSkyLayer],
+        corpus: EXPANDED_CORPUS,
+        search: '',
+      }),
+    );
+    expect(useCameraStore.getState().pendingSearchFrame).toBeNull();
+  });
 });

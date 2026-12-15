@@ -201,18 +201,18 @@
     "id": "tau-ceti",
     "name": "Tau Ceti",
     "properName": "Tau Ceti",
-    "x": 3.154,
-    "y": 1.539,
-    "z": -1.002,
+    "x": -1.032,
+    "y": 0.125,
+    "z": -3.498,
     "dist": 3.65,
     "velocity": {
-      "vx": -16.6,
-      "vy": -24.1,
-      "vz": 14.9,
-      "speed": 32.8,
-      "radialVelocity": -16.6
+      "vx": 18.84,
+      "vy": 29.41,
+      "vz": 13.22,
+      "speed": 37.35,
+      "radialVelocity": -17.0
     },
-    "sectorId": "sector_+000_+000_-000",
+    "sectorId": "sector_-025_+000_-025",
     "stars": [
       {
         "id": "tau-ceti-A",

@@ -57,6 +57,7 @@ describe('equatorialToCartesian', () => {
   });
 
   it('accurately matches known stars in control group fixture', () => {
+    // tests/fixtures/stars.fixture.json intentionally retains Equatorial x/y/z as control data for equatorialToCartesian.
     const stars = starsFixture as StarmapNode[];
 
     for (const star of stars) {

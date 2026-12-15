@@ -31,7 +31,7 @@ const mockNeighbourhoodOrientation: MinimapOrientationSummary = {
       kind: 'system',
       role: 'selected',
       href: '/neighbourhood?focus=alpha-centauri',
-      coordinatesPc: [-0.47, 1.32, -0.33],
+      coordinatesPc: [0.95, -0.93, -0.02],
     },
   ],
   markers: [
@@ -49,7 +49,7 @@ const mockNeighbourhoodOrientation: MinimapOrientationSummary = {
       kind: 'system',
       role: 'selected',
       href: '/neighbourhood?focus=alpha-centauri',
-      coordinatesPc: [-0.47, 1.32, -0.33],
+      coordinatesPc: [0.95, -0.93, -0.02],
     },
   ],
 };
