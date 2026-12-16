@@ -37,7 +37,7 @@ describe('Declarative Data Sources Registry', () => {
       const source = getDataSource(id);
       expect(source).toBeDefined();
       expect(source?.layer).toBe('galactic-structures');
-      expect(source?.status).toBe('integrated');
+      expect(source?.status).toBe(id === 'galactic-edenhofer-2024-dust' ? 'planned' : 'integrated');
       expect(source?.enabled).toBe(true);
       expect(source?.targetArtifacts).toEqual(expectedTargets);
       expect(source?.expectedBytes).toBeGreaterThan(0);
@@ -50,6 +50,12 @@ describe('Declarative Data Sources Registry', () => {
 
     const vergely = getDataSource('galactic-vergely-2022-dust-50pc');
     expect(vergely?.format).toBe('fits');
+    expect(vergely?.remoteUrl).toBe(
+      'https://zenodo.org/records/10405177/files/explore_cube_density_values_050pc_v2.fits?download=1',
+    );
+    expect(vergely?.sizeEstimate).toBe('41.2 MB');
+    expect(vergely?.expectedBytes).toBe(41_172_992);
+    expect(vergely?.checksum).toBe('md5:70c62a6bedb5f13304e095f73d9071df');
     expect(vergely?.optionalLargeVolumetric).toBe(true);
     expect(vergely?.timeoutMs).toBe(300_000);
 
@@ -60,6 +66,7 @@ describe('Declarative Data Sources Registry', () => {
     expect(oneill?.timeoutMs).toBe(600_000);
 
     const edenhofer = getDataSource('galactic-edenhofer-2024-dust');
+    expect(edenhofer?.status).toBe('planned');
     expect(edenhofer?.format).toBe('fits');
     expect(edenhofer?.optionalLargeVolumetric).toBe(true);
     expect(edenhofer?.checksum).toBe('md5:10c823a5fcf81b47b6e15530bcdf54dc');

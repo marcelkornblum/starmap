@@ -1,8 +1,8 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import zlib from 'node:zlib';
 import type { DataSourceDefinition } from '../src/types/dataSources';
 import { DATA_SOURCES_REGISTRY } from './sources.config';
@@ -23,6 +23,8 @@ export interface DownloadFileOptions {
   maxRetries?: number;
   retryDelayMs?: number;
   fetchImpl?: typeof fetch;
+  expectedBytes?: number;
+  checksum?: string;
 }
 
 export interface FetchSummary {
@@ -67,31 +69,63 @@ function resolveSeedPathForSource(sourceId: string): string {
 }
 
 const HEADER_PEEK_BYTES = 512;
+const DEFAULT_TIMEOUT_MS = 60_000;
+
+class NonRetryableDownloadError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'NonRetryableDownloadError';
+  }
+}
+
+interface ParsedChecksum {
+  algorithm: string;
+  expectedHex: string;
+}
+
+function parseChecksum(checksum: string): ParsedChecksum {
+  const colonIdx = checksum.indexOf(':');
+  if (colonIdx <= 0 || colonIdx === checksum.length - 1) {
+    throw new NonRetryableDownloadError(
+      `Invalid checksum format "${checksum}"; expected "<algo>:<hex>"`,
+    );
+  }
+  const algorithm = checksum.slice(0, colonIdx).trim().toLowerCase();
+  const expectedHex = checksum.slice(colonIdx + 1).trim().toLowerCase();
+  if (!/^[0-9a-f]+$/.test(expectedHex)) {
+    throw new NonRetryableDownloadError(`Invalid checksum hex digest in "${checksum}"`);
+  }
+  return { algorithm, expectedHex };
+}
 
 function assertValidPayload(buffer: Buffer, url: string, destPath: string): void {
   const prefix = buffer.subarray(0, HEADER_PEEK_BYTES).toString('utf8').trimStart().slice(0, 64);
   if (prefix.startsWith('version https://git-lfs.github.com/spec/')) {
-    throw new Error(`Git LFS pointer returned instead of binary payload for ${url}`);
+    throw new NonRetryableDownloadError(
+      `Git LFS pointer returned instead of binary payload for ${url}`,
+    );
   }
   if (!/\.html?$/i.test(destPath)) {
     const lowerPrefix = prefix.toLowerCase();
     if (lowerPrefix.startsWith('<!doctype html') || lowerPrefix.startsWith('<html')) {
-      throw new Error(`Unexpected HTML response returned for ${url}`);
+      throw new NonRetryableDownloadError(`Unexpected HTML response returned for ${url}`);
     }
   }
 }
 
-function flushHeaderBuffer(
+function validateAndFlushHeader(
+  transform: Transform,
   chunks: Buffer[],
   url: string,
   destPath: string,
-  callback: (error?: Error | null, data?: Buffer) => void,
+  callback: (error?: Error | null) => void,
 ): void {
   const combined = Buffer.concat(chunks);
   chunks.length = 0;
   try {
     assertValidPayload(combined.subarray(0, HEADER_PEEK_BYTES), url, destPath);
-    callback(null, combined);
+    transform.push(combined);
+    callback();
   } catch (err: unknown) {
     callback(err instanceof Error ? err : new Error(String(err)));
   }
@@ -106,7 +140,8 @@ function createHeaderPeekTransform(url: string, destPath: string): Transform {
     transform(chunk: Buffer | Uint8Array | string, _encoding, callback) {
       const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
       if (headerChecked) {
-        callback(null, buf);
+        this.push(buf);
+        callback();
         return;
       }
 
@@ -118,7 +153,7 @@ function createHeaderPeekTransform(url: string, destPath: string): Transform {
       }
 
       headerChecked = true;
-      flushHeaderBuffer(chunks, url, destPath, callback);
+      validateAndFlushHeader(this, chunks, url, destPath, callback);
     },
     flush(callback) {
       if (headerChecked || chunks.length === 0) {
@@ -126,19 +161,68 @@ function createHeaderPeekTransform(url: string, destPath: string): Transform {
         return;
       }
       headerChecked = true;
-      flushHeaderBuffer(chunks, url, destPath, callback);
+      validateAndFlushHeader(this, chunks, url, destPath, callback);
     },
   });
 }
 
-function readFileHeader(filePath: string, maxBytes = HEADER_PEEK_BYTES): Buffer {
-  const fd = fs.openSync(filePath, 'r');
+function createDigestAndCountTransform(algorithm?: string): {
+  transform: Transform;
+  getWrittenBytes: () => number;
+  getDigestHex: () => string | null;
+} {
+  const hash = algorithm ? crypto.createHash(algorithm) : null;
+  let writtenBytes = 0;
+  let digestHex: string | null = null;
+
+  const transform = new Transform({
+    transform(chunk: Buffer | Uint8Array | string, _encoding, callback) {
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      writtenBytes += buf.length;
+      if (hash) {
+        hash.update(buf);
+      }
+      this.push(buf);
+      callback();
+    },
+    flush(callback) {
+      if (hash) {
+        digestHex = hash.digest('hex').toLowerCase();
+      }
+      callback();
+    },
+  });
+
+  return {
+    transform,
+    getWrittenBytes: () => writtenBytes,
+    getDigestHex: () => digestHex,
+  };
+}
+
+function hasCodeProperty(value: object): value is { code: unknown } {
+  return 'code' in value;
+}
+
+async function* streamWebBody(body: ReadableStream<Uint8Array>): AsyncGenerator<Uint8Array> {
+  const reader = body.getReader();
+  let completed = false;
   try {
-    const buf = Buffer.allocUnsafe(maxBytes);
-    const bytesRead = fs.readSync(fd, buf, 0, maxBytes, 0);
-    return buf.subarray(0, bytesRead);
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) {
+        completed = true;
+        return;
+      }
+      if (value) {
+        yield value;
+      }
+    }
   } finally {
-    fs.closeSync(fd);
+    if (!completed) {
+      await reader.cancel().catch(() => undefined);
+    }
+    reader.releaseLock();
   }
 }
 
@@ -166,8 +250,8 @@ export function formatFetchError(err: unknown): string {
     } else {
       causeDetail = cause.message || causeCode || String(cause);
     }
-  } else if (typeof cause === 'object' && cause !== null && 'code' in cause) {
-    causeDetail = String((cause as { code?: unknown }).code);
+  } else if (typeof cause === 'object' && cause !== null && hasCodeProperty(cause)) {
+    causeDetail = String(cause.code);
   } else {
     causeDetail = String(cause);
   }
@@ -183,10 +267,11 @@ export async function downloadFile(
   destPath: string,
   options?: DownloadFileOptions,
 ): Promise<number> {
-  const timeoutMs = options?.timeoutMs ?? 60_000;
+  const timeoutMs = options?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const maxRetries = options?.maxRetries ?? 3;
   const retryDelayMs = options?.retryDelayMs ?? 500;
   const fetchFn = options?.fetchImpl ?? fetch;
+  const parsedChecksum = options?.checksum ? parseChecksum(options.checksum) : null;
 
   let lastError: Error | null = null;
   const partPath = `${destPath}.part`;
@@ -202,9 +287,16 @@ export async function downloadFile(
       });
 
       if (!response.ok) {
-        throw new Error(
-          `HTTP fetch failed [${response.status} ${response.statusText}] for ${url}`,
-        );
+        const message = `HTTP fetch failed [${response.status} ${response.statusText}] for ${url}`;
+        const isPermanent4xx =
+          response.status >= 400 &&
+          response.status < 500 &&
+          response.status !== 429 &&
+          response.status !== 408;
+        if (isPermanent4xx) {
+          throw new NonRetryableDownloadError(message);
+        }
+        throw new Error(message);
       }
 
       const dir = path.dirname(destPath);
@@ -213,24 +305,48 @@ export async function downloadFile(
       }
 
       const sourceStream = response.body
-        ? Readable.fromWeb(response.body as unknown as NodeReadableStream<Uint8Array>)
+        ? Readable.from(streamWebBody(response.body))
         : Readable.from(Buffer.from(await response.arrayBuffer()));
 
       const remotePathname = new URL(url).pathname.toLowerCase();
       const needsGunzip =
         remotePathname.endsWith('.gz') && !destPath.toLowerCase().endsWith('.gz');
 
-      const headerPeek = createHeaderPeekTransform(url, destPath);
+      const rawHeaderPeek = createHeaderPeekTransform(url, destPath);
+      const digestTracker = createDigestAndCountTransform(parsedChecksum?.algorithm);
       const writeStream = fs.createWriteStream(partPath);
 
       if (needsGunzip) {
-        await pipeline(sourceStream, headerPeek, zlib.createGunzip(), writeStream, { signal });
+        const decompressedHeaderPeek = createHeaderPeekTransform(url, destPath);
+        await pipeline(
+          sourceStream,
+          rawHeaderPeek,
+          zlib.createGunzip(),
+          decompressedHeaderPeek,
+          digestTracker.transform,
+          writeStream,
+          { signal },
+        );
       } else {
-        await pipeline(sourceStream, headerPeek, writeStream, { signal });
+        await pipeline(sourceStream, rawHeaderPeek, digestTracker.transform, writeStream, {
+          signal,
+        });
       }
 
-      if (needsGunzip) {
-        assertValidPayload(readFileHeader(partPath), url, destPath);
+      if (parsedChecksum !== null) {
+        const actualHex = digestTracker.getDigestHex();
+        if (actualHex !== parsedChecksum.expectedHex) {
+          throw new NonRetryableDownloadError(
+            `Checksum mismatch for ${url} (${parsedChecksum.algorithm}): expected ${parsedChecksum.expectedHex}, got ${actualHex ?? 'none'}`,
+          );
+        }
+      }
+
+      const writtenBytes = digestTracker.getWrittenBytes();
+      if (options?.expectedBytes !== undefined && writtenBytes !== options.expectedBytes) {
+        throw new NonRetryableDownloadError(
+          `Byte size mismatch for ${url}: expected ${options.expectedBytes} bytes, got ${writtenBytes} bytes`,
+        );
       }
 
       const { size } = fs.statSync(partPath);
@@ -239,6 +355,9 @@ export async function downloadFile(
     } catch (err: unknown) {
       if (fs.existsSync(partPath)) {
         fs.unlinkSync(partPath);
+      }
+      if (err instanceof NonRetryableDownloadError) {
+        throw err;
       }
       lastError = err instanceof Error ? err : new Error(String(err));
       if (attempt < maxRetries) {
@@ -255,16 +374,22 @@ export async function downloadFile(
  * Downloads a source's remoteUrl, falling back to fallbackUrl if the primary download fails.
  */
 export async function downloadSourceWithFallback(
-  source: Pick<DataSourceDefinition, 'remoteUrl' | 'fallbackUrl' | 'timeoutMs'>,
+  source: Pick<
+    DataSourceDefinition,
+    'remoteUrl' | 'fallbackUrl' | 'timeoutMs' | 'expectedBytes' | 'checksum'
+  >,
   destPath: string,
   options?: DownloadFileOptions,
 ): Promise<number> {
   if (!source.remoteUrl) {
     throw new Error('Source has no remoteUrl configured');
   }
+  const timeoutMs = options?.timeoutMs ?? source.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const mergedOptions: DownloadFileOptions = {
     ...options,
-    timeoutMs: source.timeoutMs ?? options?.timeoutMs,
+    timeoutMs,
+    expectedBytes: options?.expectedBytes ?? source.expectedBytes,
+    checksum: options?.checksum ?? source.checksum,
   };
   try {
     return await downloadFile(source.remoteUrl, destPath, mergedOptions);

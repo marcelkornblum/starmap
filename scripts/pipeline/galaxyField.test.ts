@@ -23,11 +23,14 @@ import {
   GALAXY_FIXTURE_LOCAL_CAVITY_GRID_SPEC,
   GALAXY_LOCAL_CAVITY_GRID_SPEC,
   buildGalaxyRegionsCatalog,
+  computeCatalogKernelSigmas,
+  cubeEdgeWeight,
   evaluateGalacticWarpZ,
   evaluateGalaxyFieldPoint,
   generateGalaxyField,
   loadEmpiricalGalaxyInputs,
   loadGalaxyRegionsSeed,
+  normaliseDustExtinctionSignal,
   prepareGalaxyFieldEvaluator,
   splatEmpiricalCatalogsToGrid,
   writeGalaxyFieldArtifacts,
@@ -611,6 +614,7 @@ describe('Track 05 Phase 2A empirical 3D tomography fusion', () => {
   it('loads optional FITS cubes and VizieR catalogues gracefully when files are absent or present', () => {
     const emptyDir = makeTempDir('starmap-empirical-empty-');
     const missingResult = loadEmpiricalGalaxyInputs(emptyDir);
+    expect(missingResult.edenhoferDustCube).toBeNull();
     expect(missingResult.vergelyDustCube).toBeNull();
     expect(missingResult.localBubbleCube).toBeNull();
     expect(missingResult.masers).toEqual([]);
@@ -618,6 +622,7 @@ describe('Track 05 Phase 2A empirical 3D tomography fusion', () => {
     expect(missingResult.hiiRegions).toEqual([]);
 
     const blankDirResult = loadEmpiricalGalaxyInputs('');
+    expect(blankDirResult.edenhoferDustCube).toBeNull();
     expect(blankDirResult.vergelyDustCube).toBeNull();
     expect(blankDirResult.localBubbleCube).toBeNull();
     expect(blankDirResult.masers).toEqual([]);
@@ -625,6 +630,13 @@ describe('Track 05 Phase 2A empirical 3D tomography fusion', () => {
     expect(blankDirResult.hiiRegions).toEqual([]);
 
     const rawDir = makeTempDir('starmap-empirical-present-');
+    const edenhoferBytes = createSyntheticFitsCube3D({
+      nx: 3,
+      ny: 3,
+      nz: 3,
+      omitWcs: true,
+      valueAt: () => 0.001,
+    });
     const vergelyBytes = createSyntheticFitsCube3D({
       nx: 3,
       ny: 3,
@@ -639,6 +651,7 @@ describe('Track 05 Phase 2A empirical 3D tomography fusion', () => {
       omitWcs: true,
       valueAt: (ix, iy, iz) => (ix === 1 && iy === 1 && iz === 1 ? 0.01 : 0.8),
     });
+    fs.writeFileSync(path.join(rawDir, 'edenhofer_2024_dust_cartesian.fits'), edenhoferBytes);
     fs.writeFileSync(path.join(rawDir, 'vergely_2022_dust_50pc.fits'), vergelyBytes);
     fs.writeFileSync(path.join(rawDir, 'oneill_2024_local_bubble_xyz.fits'), oneillBytes);
     fs.writeFileSync(
@@ -673,6 +686,9 @@ describe('Track 05 Phase 2A empirical 3D tomography fusion', () => {
     );
 
     const loaded = loadEmpiricalGalaxyInputs(rawDir);
+    expect(loaded.edenhoferDustCube).not.toBeNull();
+    expect(loaded.edenhoferDustCube?.boundsMinKpc).toEqual([-1.25, -1.25, -0.4]);
+    expect(loaded.edenhoferDustCube?.boundsMaxKpc).toEqual([1.25, 1.25, 0.4]);
     expect(loaded.vergelyDustCube).not.toBeNull();
     expect(loaded.vergelyDustCube?.boundsMinKpc).toEqual([-5, -5, -0.4]);
     expect(loaded.vergelyDustCube?.boundsMaxKpc).toEqual([5, 5, 0.4]);
@@ -940,5 +956,340 @@ describe('Track 05 Phase 2A empirical 3D tomography fusion', () => {
     expect(fs.readFileSync(path.join(explicitEmpDir, 'disc-density.bin')).equals(fixDiscB)).toBe(
       false,
     );
+  });
+
+  it('normalises physical BUNIT mag/pc and mag/kpc cubes without collapsing ISM extinction to zero', () => {
+    const expectedOneMagPerKpc = 1 - Math.exp(-0.65);
+    expect(normaliseDustExtinctionSignal(0.001, 'mag/pc')).toBeCloseTo(expectedOneMagPerKpc, 6);
+    expect(normaliseDustExtinctionSignal(0.001, 'mag pc-1')).toBeCloseTo(expectedOneMagPerKpc, 6);
+    expect(normaliseDustExtinctionSignal(0.001, 'mag / pc')).toBeCloseTo(expectedOneMagPerKpc, 6);
+    expect(normaliseDustExtinctionSignal(1.0, 'mag/kpc')).toBeCloseTo(expectedOneMagPerKpc, 6);
+    expect(normaliseDustExtinctionSignal(1.0, 'mag kpc-1')).toBeCloseTo(expectedOneMagPerKpc, 6);
+    expect(normaliseDustExtinctionSignal(1.0, 'mag / kpc')).toBeCloseTo(expectedOneMagPerKpc, 6);
+    expect(normaliseDustExtinctionSignal(0.5)).toBeCloseTo(1 - Math.exp(-1.25), 6);
+
+    const seed = makeCleanSeed();
+    const vergelyMagPc = parseFitsCube3D(
+      createSyntheticFitsCube3D({
+        nx: 5,
+        ny: 5,
+        nz: 3,
+        crpix: [1, 1, 1],
+        crval: [-5, -5, -0.4],
+        cdelt: [2.5, 2.5, 0.4],
+        cunit: ['kpc', 'kpc', 'kpc'],
+        extraCards: ["BUNIT   = 'mag/pc  '"],
+        valueAt: () => 0.001,
+      }),
+    );
+
+    const baseEval = prepareGalaxyFieldEvaluator(seed);
+    const empEval = prepareGalaxyFieldEvaluator(seed, [], { vergelyDustCube: vergelyMagPc });
+    const baseSample = evaluateGalaxyFieldPoint(2.0, 0, 0, baseEval);
+    const empSample = evaluateGalaxyFieldPoint(2.0, 0, 0, empEval);
+
+    expect(empSample.gasDensity).toBeGreaterThan(baseSample.gasDensity + 0.3);
+    expect(empSample.bubbleVoid).toBeLessThan(0.1);
+  });
+
+  it('prioritises Edenhofer Cartesian dust inside <= 1.25 kpc with smooth taper to Vergely outside', () => {
+    const seed = makeCleanSeed();
+    const edenhoferCube = parseFitsCube3D(
+      createSyntheticFitsCube3D({
+        nx: 5,
+        ny: 5,
+        nz: 3,
+        crpix: [1, 1, 1],
+        crval: [-1.25, -1.25, -0.4],
+        cdelt: [0.625, 0.625, 0.4],
+        cunit: ['kpc', 'kpc', 'kpc'],
+        extraCards: ["BUNIT   = 'mag/pc  '"],
+        valueAt: () => 0.002,
+      }),
+    );
+    const vergelyCube = parseFitsCube3D(
+      createSyntheticFitsCube3D({
+        nx: 5,
+        ny: 5,
+        nz: 3,
+        crpix: [1, 1, 1],
+        crval: [-5, -5, -0.4],
+        cdelt: [2.5, 2.5, 0.4],
+        cunit: ['kpc', 'kpc', 'kpc'],
+        extraCards: ["BUNIT   = 'mag/kpc '"],
+        valueAt: () => 0.1,
+      }),
+    );
+
+    const empEval = prepareGalaxyFieldEvaluator(seed, [], {
+      edenhoferDustCube: edenhoferCube,
+      vergelyDustCube: vergelyCube,
+    });
+    const inner = evaluateGalaxyFieldPoint(0.5, 0, 0, empEval);
+    const transition = evaluateGalaxyFieldPoint(1.125, 0, 0, empEval);
+    const outer = evaluateGalaxyFieldPoint(2.5, 0, 0, empEval);
+
+    expect(inner.gasDensity).toBeGreaterThan(0.5);
+    expect(outer.gasDensity).toBeLessThan(0.15);
+    expect(transition.gasDensity).toBeGreaterThan(outer.gasDensity);
+    expect(transition.gasDensity).toBeLessThan(inner.gasDensity);
+  });
+
+  it('applies bidirectional dust attenuation in interarm voids and tapers smoothly at cube faces', () => {
+    const base = loadGalaxyRegionsSeed();
+    const cloudSeed = makeSyntheticSeed({
+      parametricModel: { ...base.parametricModel, arms: [] },
+      regions: [
+        {
+          id: 'synthetic-cloud',
+          slug: 'synthetic-cloud',
+          name: 'Synthetic Cloud',
+          kind: 'cloud',
+          positionKpc: [2.0, 0, 0],
+          hulls: [
+            {
+              id: 'synthetic-cloud-hull',
+              positionKpc: [2.0, 0, 0],
+              semiAxesKpc: [0.8, 0.8, 0.3],
+              yawDeg: 0,
+              renderHull: true,
+              density: 0.9,
+            },
+          ],
+          confidence: 'confirmed',
+          regime: 'empirical',
+          provenance: 'Test',
+          summary: 'Test',
+        },
+      ],
+    });
+
+    const lowDustCube = parseFitsCube3D(
+      createSyntheticFitsCube3D({
+        nx: 5,
+        ny: 5,
+        nz: 3,
+        crpix: [1, 1, 1],
+        crval: [-5, -5, -0.4],
+        cdelt: [2.5, 2.5, 0.4],
+        cunit: ['kpc', 'kpc', 'kpc'],
+        extraCards: ["BUNIT   = 'mag/pc  '"],
+        valueAt: () => 0.00002,
+      }),
+    );
+
+    const baseEval = prepareGalaxyFieldEvaluator(cloudSeed);
+    const empEval = prepareGalaxyFieldEvaluator(cloudSeed, [], { vergelyDustCube: lowDustCube });
+
+    const baseAtCloud = evaluateGalaxyFieldPoint(2.0, 0, 0, baseEval);
+    const empAtCloud = evaluateGalaxyFieldPoint(2.0, 0, 0, empEval);
+    expect(baseAtCloud.gasDensity).toBeGreaterThan(0.8);
+    expect(empAtCloud.gasDensity).toBeLessThan(baseAtCloud.gasDensity * 0.55);
+
+    // Smooth cube-edge taper reaches 0 at cube boundary so there is zero step across faces
+    const highDustCube = parseFitsCube3D(
+      createSyntheticFitsCube3D({
+        nx: 5,
+        ny: 5,
+        nz: 3,
+        crpix: [1, 1, 1],
+        crval: [-5, -5, -0.4],
+        cdelt: [2.5, 2.5, 0.4],
+        cunit: ['kpc', 'kpc', 'kpc'],
+        valueAt: () => 0.9,
+      }),
+    );
+    expect(cubeEdgeWeight(0, 0, 0, highDustCube)).toBeCloseTo(1, 6);
+    expect(cubeEdgeWeight(4.8, 0, 0, highDustCube)).toBeGreaterThan(0);
+    expect(cubeEdgeWeight(4.8, 0, 0, highDustCube)).toBeLessThan(0.35);
+    expect(cubeEdgeWeight(5.0, 0, 0, highDustCube)).toBe(0);
+    expect(cubeEdgeWeight(0, 0, 0.36, highDustCube)).toBeGreaterThan(0);
+    expect(cubeEdgeWeight(0, 0, 0.36, highDustCube)).toBeLessThan(0.5);
+    expect(cubeEdgeWeight(0, 0, 0.4, highDustCube)).toBe(0);
+
+    const cleanBaseEval = prepareGalaxyFieldEvaluator(makeCleanSeed());
+    const cleanEmpEval = prepareGalaxyFieldEvaluator(makeCleanSeed(), [], {
+      vergelyDustCube: highDustCube,
+    });
+    const atFace = evaluateGalaxyFieldPoint(5.0, 0, 0, cleanEmpEval);
+    const justOutside = evaluateGalaxyFieldPoint(5.01, 0, 0, cleanEmpEval);
+    const baseAtFace = evaluateGalaxyFieldPoint(5.0, 0, 0, cleanBaseEval);
+    expect(atFace.gasDensity).toBeCloseTo(baseAtFace.gasDensity, 6);
+    expect(Math.abs(atFace.gasDensity - justOutside.gasDensity)).toBeLessThan(1e-3);
+  });
+
+  it("normalises O'Neill Local Bubble cm^-3 density cubes cleanly", () => {
+    const seed = makeCleanSeed();
+    const cm3Cube = parseFitsCube3D(
+      createSyntheticFitsCube3D({
+        nx: 5,
+        ny: 5,
+        nz: 5,
+        crpix: [1, 1, 1],
+        crval: [-0.5, -0.5, -0.5],
+        cdelt: [0.25, 0.25, 0.25],
+        cunit: ['kpc', 'kpc', 'kpc'],
+        extraCards: ["BUNIT   = 'cm^-3   '"],
+        valueAt: (ix, iy, iz) => {
+          const x = -0.5 + ix * 0.25;
+          const y = -0.5 + iy * 0.25;
+          const z = -0.5 + iz * 0.25;
+          const r = Math.hypot(x, y, z);
+          if (r < 0.15) return 0.01;
+          if (Math.abs(r - 0.25) < 0.08) return 2.0;
+          return 0.1;
+        },
+      }),
+    );
+
+    const baseEval = prepareGalaxyFieldEvaluator(seed);
+    const empEval = prepareGalaxyFieldEvaluator(seed, [], { localBubbleCube: cm3Cube });
+    expect(evaluateGalaxyFieldPoint(0, 0, 0, empEval).bubbleVoid).toBeGreaterThanOrEqual(0.9);
+    expect(evaluateGalaxyFieldPoint(0.25, 0, 0, empEval).gasDensity).toBeGreaterThan(
+      evaluateGalaxyFieldPoint(0.25, 0, 0, baseEval).gasDensity + 0.6,
+    );
+  });
+
+  it('gates Regime 2 kinematic catalogues by farBlend so <= 3.5 kpc and local-cavity-density.bin are unpolluted', () => {
+    const seed = makeCleanSeed();
+    const localCatalogs: EmpiricalGalaxyInputs = {
+      masers: [
+        {
+          id: 'near-maser',
+          name: 'Near Maser',
+          arm: 'Loc',
+          xKpc: 1.0,
+          yKpc: 0,
+          zKpc: 0,
+          distKpc: 1.0,
+          weight: 1.0,
+        },
+        {
+          id: 'edge-maser',
+          name: 'Edge Maser',
+          arm: 'Loc',
+          xKpc: 3.6,
+          yKpc: 0,
+          zKpc: 0,
+          distKpc: 3.6,
+          weight: 1.0,
+        },
+        {
+          id: 'mid-maser',
+          name: 'Mid Maser',
+          arm: 'ScN',
+          xKpc: 4.5,
+          yKpc: 0,
+          zKpc: 0,
+          distKpc: 4.5,
+          weight: 1.0,
+        },
+      ],
+      molecularClouds: [
+        {
+          id: 'near-co',
+          xKpc: -1.0,
+          yKpc: 0,
+          zKpc: 0,
+          distKpc: 1.0,
+          radiusKpc: 0.4,
+          massSolar: 1e5,
+          weight: 1.0,
+        },
+      ],
+      hiiRegions: [
+        {
+          id: 'near-hii',
+          name: 'Near HII',
+          classification: 'K',
+          xKpc: 0,
+          yKpc: 1.2,
+          zKpc: 0,
+          distKpc: 1.2,
+          radiusKpc: 0.3,
+          weight: 1.0,
+        },
+      ],
+    };
+
+    const localGrids = splatEmpiricalCatalogsToGrid(
+      GALAXY_FIXTURE_LOCAL_CAVITY_GRID_SPEC,
+      localCatalogs,
+    );
+    for (let i = 0; i < localGrids.maserArmGrid.length; i++) {
+      expect(localGrids.maserArmGrid[i]).toBe(0);
+      expect(localGrids.catalogGasGrid[i]).toBe(0);
+    }
+
+    const baseLocalBuf = Buffer.from(
+      generateGalaxyField(seed, GALAXY_FIXTURE_LOCAL_CAVITY_GRID_SPEC),
+    );
+    const empLocalBuf = Buffer.from(
+      generateGalaxyField(seed, GALAXY_FIXTURE_LOCAL_CAVITY_GRID_SPEC, [], localCatalogs),
+    );
+    expect(empLocalBuf.equals(baseLocalBuf)).toBe(true);
+
+    const baseEval = prepareGalaxyFieldEvaluator(seed);
+    const pointEval = prepareGalaxyFieldEvaluator(seed, [], localCatalogs);
+    expect(evaluateGalaxyFieldPoint(1.0, 0, 0, pointEval)).toEqual(
+      evaluateGalaxyFieldPoint(1.0, 0, 0, baseEval),
+    );
+    expect(evaluateGalaxyFieldPoint(-1.0, 0, 0, pointEval)).toEqual(
+      evaluateGalaxyFieldPoint(-1.0, 0, 0, baseEval),
+    );
+    expect(evaluateGalaxyFieldPoint(0, 1.2, 0, pointEval)).toEqual(
+      evaluateGalaxyFieldPoint(0, 1.2, 0, baseEval),
+    );
+    expect(evaluateGalaxyFieldPoint(3.4, 0, 0, pointEval)).toEqual(
+      evaluateGalaxyFieldPoint(3.4, 0, 0, baseEval),
+    );
+
+    const baseMid = evaluateGalaxyFieldPoint(4.5, 0, 0, baseEval);
+    const pointMid = evaluateGalaxyFieldPoint(4.5, 0, 0, pointEval);
+    expect(pointMid.armDisc - baseMid.armDisc).toBeCloseTo(0.19, 4);
+  });
+
+  it('caps vertical CO/H II sigmaZ via shared computeCatalogKernelSigmas so large clouds do not smear to |z| = 0.5 kpc', () => {
+    expect(computeCatalogKernelSigmas(0.45, 0.015, 0.015)).toEqual([0.45, 0.14]);
+    expect(computeCatalogKernelSigmas(0.1, 0.15, 0.13)).toEqual([0.15, 0.13]);
+
+    const seed = makeCleanSeed();
+    const largeCloudInputs: EmpiricalGalaxyInputs = {
+      molecularClouds: [
+        {
+          id: 'giant-co',
+          xKpc: 11.0,
+          yKpc: -4.0,
+          zKpc: 0,
+          distKpc: Math.hypot(11.0, -4.0),
+          radiusKpc: 0.45,
+          massSolar: 1e6,
+          weight: 1.0,
+        },
+      ],
+    };
+
+    const baseEval = prepareGalaxyFieldEvaluator(seed);
+    const empEval = prepareGalaxyFieldEvaluator(seed, [], largeCloudInputs);
+    const midplaneBase = evaluateGalaxyFieldPoint(11.0, -4.0, 0, baseEval);
+    const midplaneEmp = evaluateGalaxyFieldPoint(11.0, -4.0, 0, empEval);
+    expect(midplaneEmp.gasDensity - midplaneBase.gasDensity).toBeGreaterThan(0.5);
+
+    const highZBase = evaluateGalaxyFieldPoint(11.0, -4.0, 0.5, baseEval);
+    const highZEmp = evaluateGalaxyFieldPoint(11.0, -4.0, 0.5, empEval);
+    expect(highZEmp.gasDensity - highZBase.gasDensity).toBeLessThan(0.01);
+
+    const thinZSpec = {
+      nx: 17,
+      ny: 17,
+      nz: 11,
+      boundsMin: [10, -5, -0.5] as const,
+      boundsMax: [12, -3, 0.5] as const,
+    };
+    const grids = splatEmpiricalCatalogsToGrid(thinZSpec, largeCloudInputs);
+    const midIdx = 5 * 17 * 17 + 8 * 17 + 8;
+    const topIdx = 10 * 17 * 17 + 8 * 17 + 8;
+    expect(grids.catalogGasGrid[midIdx]).toBeGreaterThan(0.5);
+    expect(grids.catalogGasGrid[topIdx]).toBe(0);
   });
 });

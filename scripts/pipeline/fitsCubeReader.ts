@@ -4,7 +4,11 @@ const FITS_BLOCK_BYTES = 2880;
 const FITS_CARD_BYTES = 80;
 const FITS_CARDS_PER_BLOCK = FITS_BLOCK_BYTES / FITS_CARD_BYTES;
 const PC_TO_KPC = 0.001;
+const DEFAULT_MAX_VOXELS = 64_000_000;
+const STREAM_CHUNK_BYTES = 4 * 1024 * 1024;
 const ASCII_DECODER = new TextDecoder('ascii');
+const WCS_AXIS_INDICES: readonly (1 | 2 | 3)[] = [1, 2, 3];
+const WCS_MATRIX_PREFIXES = ['CD', 'PC'] as const;
 
 export type FitsCardValue = string | number | boolean;
 
@@ -20,6 +24,8 @@ export interface FitsCubeBoundsKpc {
 
 export interface FitsCubeLoadOptions {
   readonly fallbackBoundsKpc?: FitsCubeBoundsKpc;
+  readonly maxVoxels?: number;
+  readonly defaultAxisUnit?: 'pc' | 'kpc';
 }
 
 export interface FitsAxisSpec {
@@ -40,6 +46,7 @@ export interface FitsCube3D {
   readonly bitpix: -32 | -64;
   readonly bscale: number;
   readonly bzero: number;
+  readonly bunit?: string;
   readonly axes: readonly [FitsAxisSpec, FitsAxisSpec, FitsAxisSpec];
   readonly boundsMinKpc: readonly [number, number, number];
   readonly boundsMaxKpc: readonly [number, number, number];
@@ -111,6 +118,39 @@ function parseFitsCardValue(rawValueSection: string): FitsCardValue | undefined 
   return token;
 }
 
+function parseHeaderBlock(
+  blockBytes: Uint8Array,
+  blockStart: number,
+  cards: Record<string, FitsCardValue>,
+): number | null {
+  for (let cardIdx = 0; cardIdx < FITS_CARDS_PER_BLOCK; cardIdx++) {
+    const cardStart = cardIdx * FITS_CARD_BYTES;
+    const card = ASCII_DECODER.decode(
+      blockBytes.subarray(cardStart, cardStart + FITS_CARD_BYTES),
+    );
+    const keyword = card.slice(0, 8).trim();
+
+    if (keyword === 'END' && card.slice(8, 10) !== '= ') {
+      return blockStart + FITS_BLOCK_BYTES;
+    }
+
+    if (keyword === '' || keyword === 'COMMENT' || keyword === 'HISTORY') {
+      continue;
+    }
+
+    if (card.slice(8, 10) !== '= ') {
+      continue;
+    }
+
+    const parsed = parseFitsCardValue(card.slice(10, FITS_CARD_BYTES));
+    if (parsed !== undefined) {
+      cards[keyword] = parsed;
+    }
+  }
+
+  return null;
+}
+
 /**
  * Parses 2880-byte FITS ASCII header blocks (80-byte card records) until the `END` card.
  */
@@ -128,33 +168,57 @@ export function parseFitsHeader(bytes: Uint8Array): FitsHeader {
     blockStart + FITS_BLOCK_BYTES <= bytes.byteLength;
     blockStart += FITS_BLOCK_BYTES
   ) {
-    for (let cardIdx = 0; cardIdx < FITS_CARDS_PER_BLOCK; cardIdx++) {
-      const cardStart = blockStart + cardIdx * FITS_CARD_BYTES;
-      const card = ASCII_DECODER.decode(
-        bytes.subarray(cardStart, cardStart + FITS_CARD_BYTES),
-      );
-      const keyword = card.slice(0, 8).trim();
-
-      if (keyword === 'END' && card.slice(8, 10) !== '= ') {
-        return { cards, dataOffset: blockStart + FITS_BLOCK_BYTES };
-      }
-
-      if (keyword === '' || keyword === 'COMMENT' || keyword === 'HISTORY') {
-        continue;
-      }
-
-      if (card.slice(8, 10) !== '= ') {
-        continue;
-      }
-
-      const parsed = parseFitsCardValue(card.slice(10, FITS_CARD_BYTES));
-      if (parsed !== undefined) {
-        cards[keyword] = parsed;
-      }
+    const blockEndOffset = parseHeaderBlock(
+      bytes.subarray(blockStart, blockStart + FITS_BLOCK_BYTES),
+      blockStart,
+      cards,
+    );
+    if (blockEndOffset !== null) {
+      return { cards, dataOffset: blockEndOffset };
     }
   }
 
   throw new Error('Invalid FITS header: missing END card.');
+}
+
+function readExactBlockFromFd(fd: number, buf: Buffer, fileOffset: number): number {
+  let filled = 0;
+  while (filled < FITS_BLOCK_BYTES) {
+    const bytesRead = fs.readSync(
+      fd,
+      buf,
+      filled,
+      FITS_BLOCK_BYTES - filled,
+      fileOffset + filled,
+    );
+    if (bytesRead === 0) {
+      break;
+    }
+    filled += bytesRead;
+  }
+  return filled;
+}
+
+function readFitsHeaderFromFd(fd: number): FitsHeader {
+  const cards: Record<string, FitsCardValue> = {};
+  const blockBuf = Buffer.allocUnsafe(FITS_BLOCK_BYTES);
+
+  for (let blockStart = 0; ; blockStart += FITS_BLOCK_BYTES) {
+    const bytesRead = readExactBlockFromFd(fd, blockBuf, blockStart);
+    if (bytesRead < FITS_BLOCK_BYTES) {
+      if (blockStart === 0) {
+        throw new Error(
+          `Invalid FITS header: expected at least ${FITS_BLOCK_BYTES} bytes, got ${bytesRead}.`,
+        );
+      }
+      throw new Error('Invalid FITS header: missing END card.');
+    }
+
+    const blockEndOffset = parseHeaderBlock(blockBuf, blockStart, cards);
+    if (blockEndOffset !== null) {
+      return { cards, dataOffset: blockEndOffset };
+    }
+  }
 }
 
 function requirePositiveInt(value: FitsCardValue | undefined, name: string): number {
@@ -166,7 +230,7 @@ function requirePositiveInt(value: FitsCardValue | undefined, name: string): num
 
 function resolveAxisUnitScale(
   rawUnit: FitsCardValue | undefined,
-  cdelt: number,
+  defaultAxisUnit: 'pc' | 'kpc',
   axisIndex: 1 | 2 | 3,
 ): { scale: number; unit: string } {
   const unitText = typeof rawUnit === 'string' ? rawUnit.trim() : '';
@@ -179,9 +243,9 @@ function resolveAxisUnitScale(
     return { scale: PC_TO_KPC, unit: 'pc' };
   }
   if (unitLower === '') {
-    return Math.abs(cdelt) >= 1
-      ? { scale: PC_TO_KPC, unit: 'pc' }
-      : { scale: 1, unit: 'kpc' };
+    return defaultAxisUnit === 'kpc'
+      ? { scale: 1, unit: 'kpc' }
+      : { scale: PC_TO_KPC, unit: 'pc' };
   }
 
   throw new Error(
@@ -189,10 +253,29 @@ function resolveAxisUnitScale(
   );
 }
 
+function assertNoRotatedWcsMatrix(cards: Record<string, FitsCardValue>): void {
+  for (const prefix of WCS_MATRIX_PREFIXES) {
+    for (const row of WCS_AXIS_INDICES) {
+      for (const col of WCS_AXIS_INDICES) {
+        if (row === col) continue;
+        const key = `${prefix}${row}_${col}`;
+        const value = cards[key];
+        if (value === undefined) continue;
+        if (typeof value !== 'number' || !Number.isFinite(value) || value !== 0) {
+          throw new Error(
+            `Unsupported rotated FITS WCS matrix: non-zero ${key} (${String(value)}) in CDi_j/PCi_j is not supported.`,
+          );
+        }
+      }
+    }
+  }
+}
+
 function resolveAxisSpec(
   cards: Record<string, FitsCardValue>,
   axisIndex: 1 | 2 | 3,
   size: number,
+  defaultAxisUnit: 'pc' | 'kpc',
   fallbackBoundsKpc?: FitsCubeBoundsKpc,
 ): FitsAxisSpec {
   const crvalCard = cards[`CRVAL${axisIndex}`];
@@ -207,7 +290,7 @@ function resolveAxisSpec(
   if (hasCrval && hasCdelt) {
     const crpix =
       typeof crpixCard === 'number' && Number.isFinite(crpixCard) ? crpixCard : 1;
-    const { scale, unit } = resolveAxisUnitScale(cunitCard, cdeltCard, axisIndex);
+    const { scale, unit } = resolveAxisUnitScale(cunitCard, defaultAxisUnit, axisIndex);
     const crvalKpc = crvalCard * scale;
     const cdeltKpc = cdeltCard * scale;
     const firstCoordKpc = crvalKpc + (1 - crpix) * cdeltKpc;
@@ -256,16 +339,27 @@ function resolveAxisSpec(
   );
 }
 
-/**
- * Parses a 3D Cartesian FITS image cube (`BITPIX = -32` or `-64`, `NAXIS = 3`)
- * into a compact `Float32Array` with Heliocentric Galactic kpc axis bounds.
- */
-export function parseFitsCube3D(
-  bytes: Uint8Array,
-  options?: FitsCubeLoadOptions,
-): FitsCube3D {
-  const { cards, dataOffset } = parseFitsHeader(bytes);
+interface PreparedFitsCubeMetadata {
+  readonly nx: number;
+  readonly ny: number;
+  readonly nz: number;
+  readonly bitpix: -32 | -64;
+  readonly bscale: number;
+  readonly bzero: number;
+  readonly bunit: string | undefined;
+  readonly axes: readonly [FitsAxisSpec, FitsAxisSpec, FitsAxisSpec];
+  readonly voxelCount: number;
+  readonly bytesPerVoxel: 4 | 8;
+  readonly payloadBytes: number;
+  readonly dataOffset: number;
+  readonly cards: Record<string, FitsCardValue>;
+}
 
+function prepareFitsCubeMetadata(
+  cards: Record<string, FitsCardValue>,
+  dataOffset: number,
+  options?: FitsCubeLoadOptions,
+): PreparedFitsCubeMetadata {
   if (cards.SIMPLE !== true) {
     throw new Error(`Invalid FITS cube: SIMPLE must be true, got ${String(cards.SIMPLE)}.`);
   }
@@ -287,38 +381,34 @@ export function parseFitsCube3D(
   const ny = requirePositiveInt(cards.NAXIS2, 'NAXIS2');
   const nz = requirePositiveInt(cards.NAXIS3, 'NAXIS3');
 
-  const bytesPerVoxel = bitpix === -32 ? 4 : 8;
   const voxelCount = nx * ny * nz;
-  const payloadBytes = voxelCount * bytesPerVoxel;
-
-  if (bytes.byteLength < dataOffset + payloadBytes) {
+  const maxVoxels = options?.maxVoxels ?? DEFAULT_MAX_VOXELS;
+  if (!Number.isFinite(maxVoxels) || maxVoxels < 0) {
     throw new Error(
-      `Truncated FITS data payload: expected at least ${dataOffset + payloadBytes} bytes, got ${bytes.byteLength}.`,
+      `Invalid maxVoxels option: expected non-negative finite number, got ${String(maxVoxels)}.`,
+    );
+  }
+  if (voxelCount > maxVoxels) {
+    throw new Error(
+      `FITS cube voxel count ${voxelCount} exceeds maxVoxels cap (${maxVoxels}).`,
     );
   }
 
+  assertNoRotatedWcsMatrix(cards);
+
+  const defaultAxisUnit = options?.defaultAxisUnit ?? 'pc';
+  const ax1 = resolveAxisSpec(cards, 1, nx, defaultAxisUnit, options?.fallbackBoundsKpc);
+  const ax2 = resolveAxisSpec(cards, 2, ny, defaultAxisUnit, options?.fallbackBoundsKpc);
+  const ax3 = resolveAxisSpec(cards, 3, nz, defaultAxisUnit, options?.fallbackBoundsKpc);
+
+  const bytesPerVoxel: 4 | 8 = bitpix === -32 ? 4 : 8;
+  const payloadBytes = voxelCount * bytesPerVoxel;
   const bscale =
     typeof cards.BSCALE === 'number' && Number.isFinite(cards.BSCALE) ? cards.BSCALE : 1;
   const bzero =
     typeof cards.BZERO === 'number' && Number.isFinite(cards.BZERO) ? cards.BZERO : 0;
-
-  const data = new Float32Array(voxelCount);
-  const view = new DataView(bytes.buffer, bytes.byteOffset + dataOffset, payloadBytes);
-
-  for (let i = 0; i < voxelCount; i++) {
-    const raw =
-      bitpix === -32 ? view.getFloat32(i * 4, false) : view.getFloat64(i * 8, false);
-    if (!Number.isFinite(raw)) {
-      data[i] = Number.NaN;
-      continue;
-    }
-    const scaled = raw * bscale + bzero;
-    data[i] = Number.isFinite(scaled) ? scaled : Number.NaN;
-  }
-
-  const ax1 = resolveAxisSpec(cards, 1, nx, options?.fallbackBoundsKpc);
-  const ax2 = resolveAxisSpec(cards, 2, ny, options?.fallbackBoundsKpc);
-  const ax3 = resolveAxisSpec(cards, 3, nz, options?.fallbackBoundsKpc);
+  const rawBunit = typeof cards.BUNIT === 'string' ? cards.BUNIT.trim() : '';
+  const bunit = rawBunit.length > 0 ? rawBunit : undefined;
 
   return {
     nx,
@@ -327,12 +417,113 @@ export function parseFitsCube3D(
     bitpix,
     bscale,
     bzero,
+    bunit,
     axes: [ax1, ax2, ax3],
+    voxelCount,
+    bytesPerVoxel,
+    payloadBytes,
+    dataOffset,
+    cards,
+  };
+}
+
+function scaleVoxelValue(raw: number, bscale: number, bzero: number): number {
+  if (!Number.isFinite(raw)) {
+    return Number.NaN;
+  }
+  const scaled = raw * bscale + bzero;
+  return Number.isFinite(scaled) ? scaled : Number.NaN;
+}
+
+function buildFitsCubeResult(meta: PreparedFitsCubeMetadata, data: Float32Array): FitsCube3D {
+  const [ax1, ax2, ax3] = meta.axes;
+  return {
+    nx: meta.nx,
+    ny: meta.ny,
+    nz: meta.nz,
+    bitpix: meta.bitpix,
+    bscale: meta.bscale,
+    bzero: meta.bzero,
+    ...(meta.bunit !== undefined ? { bunit: meta.bunit } : {}),
+    axes: meta.axes,
     boundsMinKpc: [ax1.minKpc, ax2.minKpc, ax3.minKpc],
     boundsMaxKpc: [ax1.maxKpc, ax2.maxKpc, ax3.maxKpc],
     data,
-    cards,
+    cards: meta.cards,
   };
+}
+
+/**
+ * Parses a 3D Cartesian FITS image cube (`BITPIX = -32` or `-64`, `NAXIS = 3`)
+ * into a compact `Float32Array` with Heliocentric Galactic kpc axis bounds.
+ */
+export function parseFitsCube3D(
+  bytes: Uint8Array,
+  options?: FitsCubeLoadOptions,
+): FitsCube3D {
+  const { cards, dataOffset } = parseFitsHeader(bytes);
+  const meta = prepareFitsCubeMetadata(cards, dataOffset, options);
+
+  if (bytes.byteLength < dataOffset + meta.payloadBytes) {
+    throw new Error(
+      `Truncated FITS data payload: expected at least ${dataOffset + meta.payloadBytes} bytes, got ${bytes.byteLength}.`,
+    );
+  }
+
+  const data = new Float32Array(meta.voxelCount);
+  const view = new DataView(bytes.buffer, bytes.byteOffset + dataOffset, meta.payloadBytes);
+
+  for (let i = 0; i < meta.voxelCount; i++) {
+    const raw =
+      meta.bitpix === -32 ? view.getFloat32(i * 4, false) : view.getFloat64(i * 8, false);
+    data[i] = scaleVoxelValue(raw, meta.bscale, meta.bzero);
+  }
+
+  return buildFitsCubeResult(meta, data);
+}
+
+function readFitsVoxelsFromFd(fd: number, meta: PreparedFitsCubeMetadata): Float32Array {
+  const data = new Float32Array(meta.voxelCount);
+  const chunkSize = Math.min(STREAM_CHUNK_BYTES, meta.payloadBytes);
+  const chunkBuf = Buffer.allocUnsafe(chunkSize);
+
+  let fileOffset = meta.dataOffset;
+  let remainingBytes = meta.payloadBytes;
+  let voxelIdx = 0;
+  let carryBytes = 0;
+
+  while (voxelIdx < meta.voxelCount) {
+    const toRead = Math.min(chunkBuf.length - carryBytes, remainingBytes);
+    const bytesRead =
+      toRead > 0 ? fs.readSync(fd, chunkBuf, carryBytes, toRead, fileOffset) : 0;
+    if (bytesRead === 0 && carryBytes < meta.bytesPerVoxel) {
+      throw new Error(
+        `Truncated FITS data payload: expected at least ${meta.dataOffset + meta.payloadBytes} bytes, got ${fileOffset}.`,
+      );
+    }
+
+    fileOffset += bytesRead;
+    remainingBytes -= bytesRead;
+
+    const availableBytes = carryBytes + bytesRead;
+    const completeVoxels = Math.floor(availableBytes / meta.bytesPerVoxel);
+    const consumedBytes = completeVoxels * meta.bytesPerVoxel;
+
+    for (let i = 0; i < completeVoxels; i++) {
+      const raw =
+        meta.bitpix === -32
+          ? chunkBuf.readFloatBE(i * 4)
+          : chunkBuf.readDoubleBE(i * 8);
+      data[voxelIdx++] = scaleVoxelValue(raw, meta.bscale, meta.bzero);
+    }
+
+    carryBytes = availableBytes - consumedBytes;
+    if (carryBytes > 0) {
+      chunkBuf.copy(chunkBuf, 0, consumedBytes, availableBytes);
+    }
+  }
+
+  return data;
 }
 
 function isErrnoEnoent(error: unknown): boolean {
@@ -345,20 +536,37 @@ function isErrnoEnoent(error: unknown): boolean {
 }
 
 /**
- * Loads and parses a 3D FITS cube from disk, returning `null` if the file does not exist.
+ * Loads and parses a 3D FITS cube from disk via bounded file-descriptor streaming,
+ * returning `null` if the file does not exist.
  */
 export function loadFitsCube3D(
   filePath: string,
   options?: FitsCubeLoadOptions,
 ): FitsCube3D | null {
+  let fd: number;
   try {
-    const bytes = fs.readFileSync(filePath);
-    return parseFitsCube3D(bytes, options);
+    fd = fs.openSync(filePath, 'r');
   } catch (error: unknown) {
     if (isErrnoEnoent(error)) {
       return null;
     }
     throw error;
+  }
+
+  try {
+    const fileStat = fs.fstatSync(fd);
+    const { cards, dataOffset } = readFitsHeaderFromFd(fd);
+    const meta = prepareFitsCubeMetadata(cards, dataOffset, options);
+    const expectedMinFileBytes = dataOffset + meta.payloadBytes;
+    if (fileStat.size < expectedMinFileBytes) {
+      throw new Error(
+        `Truncated FITS data payload: expected at least ${expectedMinFileBytes} bytes, got ${fileStat.size}.`,
+      );
+    }
+    const data = readFitsVoxelsFromFd(fd, meta);
+    return buildFitsCubeResult(meta, data);
+  } finally {
+    fs.closeSync(fd);
   }
 }
 

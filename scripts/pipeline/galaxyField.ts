@@ -30,8 +30,13 @@ const STRUCTURE_GAS_PEAK = 0.28;
 const STRUCTURE_GAS_TYPES: ReadonlySet<GalacticStructureRecord['type']> = new Set([
   'EmissionNebula', 'DarkNebula', 'InterstellarMedium', 'PlanetaryNebula',
 ]);
+const EDENHOFER_DUST_FITS_FILENAME = 'edenhofer_2024_dust_cartesian.fits';
 const VERGELY_DUST_FITS_FILENAME = 'vergely_2022_dust_50pc.fits';
 const ONEILL_LOCAL_BUBBLE_FITS_FILENAME = 'oneill_2024_local_bubble_xyz.fits';
+const EDENHOFER_FALLBACK_BOUNDS_KPC: FitsCubeBoundsKpc = {
+  min: [-1.25, -1.25, -0.4],
+  max: [1.25, 1.25, 0.4],
+};
 const VERGELY_FALLBACK_BOUNDS_KPC: FitsCubeBoundsKpc = {
   min: [-5, -5, -0.4],
   max: [5, 5, 0.4],
@@ -42,12 +47,20 @@ const ONEILL_FALLBACK_BOUNDS_KPC: FitsCubeBoundsKpc = {
 };
 const REGIME_BLEND_INNER_KPC = 3.5;
 const REGIME_BLEND_OUTER_KPC = 5.5;
+const EDENHOFER_XY_TAPER_START_KPC = 1.0;
+const EDENHOFER_XY_TAPER_END_KPC = 1.25;
+const EDENHOFER_Z_TAPER_START_KPC = 0.28;
+const EDENHOFER_Z_TAPER_END_KPC = 0.4;
+const CUBE_XY_EDGE_TAPER_FRACTION = 0.075;
+const CUBE_Z_EDGE_TAPER_FRACTION = 0.15;
 const MASER_SIGMA_XY_KPC = 0.35;
 const MASER_SIGMA_Z_KPC = 0.14;
 const MASER_PEAK_WEIGHT = 0.38;
 const CO_CLOUD_PEAK_WEIGHT = 0.55;
 const HII_REGION_PEAK_WEIGHT = 0.5;
 const MIN_CATALOG_RADIUS_KPC = 0.015;
+const CLOUD_SIGMA_Z_RATIO = 0.45;
+const THIN_DISC_MAX_SIGMA_Z_KPC = 0.14;
 const GAUSSIAN_CUTOFF_SIGMA = 3;
 const GAUSSIAN_CUTOFF_QSQ = GAUSSIAN_CUTOFF_SIGMA * GAUSSIAN_CUTOFF_SIGMA;
 
@@ -94,6 +107,7 @@ interface PreparedHull {
   readonly invAx: number; readonly invAy: number; readonly invAz: number; readonly weight: number;
 }
 export interface EmpiricalGalaxyInputs {
+  readonly edenhoferDustCube?: FitsCube3D | null;
   readonly vergelyDustCube?: FitsCube3D | null;
   readonly localBubbleCube?: FitsCube3D | null;
   readonly masers?: readonly EmpiricalMaserRecord[];
@@ -113,6 +127,7 @@ export interface PreparedGalaxyFieldEvaluator {
   readonly bar: PreparedHull & { readonly invCoreRadius: number }; readonly arms: readonly PreparedArm[];
   readonly clouds: readonly PreparedHull[]; readonly bubbles: readonly PreparedHull[];
   readonly structureClouds: readonly { cx: number; cy: number; cz: number; invRadiusSq: number; peak: number }[];
+  readonly edenhoferDustCube: FitsCube3D | null;
   readonly vergelyDustCube: FitsCube3D | null;
   readonly localBubbleCube: FitsCube3D | null;
   readonly masers: readonly EmpiricalMaserRecord[];
@@ -211,10 +226,79 @@ function hullLocalDistSq(x: number, y: number, z: number, h: PreparedHull): numb
   return lx * lx + ly * ly + lz * lz;
 }
 
+function getCubeBunit(cube: FitsCube3D): string | undefined {
+  const withBunit = cube as FitsCube3D & { readonly bunit?: unknown };
+  if (typeof withBunit.bunit === 'string') return withBunit.bunit;
+  const card = cube.cards.BUNIT;
+  return typeof card === 'string' ? card : undefined;
+}
+
+/** Normalises FITS dust extinction values into `[0, 1]` using unit-aware physical scaling. */
+export function normaliseDustExtinctionSignal(value: number, bunit?: string): number {
+  if (!Number.isFinite(value)) return 0;
+  const unit = (bunit ?? '').trim().toLowerCase();
+  if (unit === 'mag/pc' || unit === 'mag pc-1' || unit === 'mag / pc') {
+    const magPerKpc = Math.max(0, value) * 1000;
+    return clamp01(1 - Math.exp(-magPerKpc * 0.65));
+  }
+  if (unit === 'mag/kpc' || unit === 'mag kpc-1' || unit === 'mag / kpc') {
+    return clamp01(1 - Math.exp(-Math.max(0, value) * 0.65));
+  }
+  return clamp01(1 - Math.exp(-Math.max(0, value) * 2.5));
+}
+
+function normaliseLocalBubbleSignal(value: number, bunit?: string): number {
+  if (!Number.isFinite(value)) return 0;
+  const unit = (bunit ?? '').trim().toLowerCase();
+  if (/cm[\s*^]*-3|1\/cm3/.test(unit)) {
+    return clamp01(1 - Math.exp(-Math.max(0, value) * 1.2));
+  }
+  return clamp01(value);
+}
+
+function axisEdgeTaper(coord: number, minKpc: number, maxKpc: number, taperFraction: number): number {
+  const span = maxKpc - minKpc;
+  if (span <= 0) return coord === minKpc ? 1 : 0;
+  const distToEdge = Math.min(coord - minKpc, maxKpc - coord);
+  if (distToEdge <= 0) return 0;
+  return smoothstep(0, span * taperFraction, distToEdge);
+}
+
+/** Smoothly tapers empirical cube contributions to `0` near cube faces to prevent hard boundary steps. */
+export function cubeEdgeWeight(x: number, y: number, z: number, cube: FitsCube3D): number {
+  const [minX, minY, minZ] = cube.boundsMinKpc;
+  const [maxX, maxY, maxZ] = cube.boundsMaxKpc;
+  return (
+    axisEdgeTaper(x, minX, maxX, CUBE_XY_EDGE_TAPER_FRACTION) *
+    axisEdgeTaper(y, minY, maxY, CUBE_XY_EDGE_TAPER_FRACTION) *
+    axisEdgeTaper(z, minZ, maxZ, CUBE_Z_EDGE_TAPER_FRACTION)
+  );
+}
+
+function edenhoferDomainWeight(x: number, y: number, z: number): number {
+  return (
+    (1 - smoothstep(EDENHOFER_XY_TAPER_START_KPC, EDENHOFER_XY_TAPER_END_KPC, Math.abs(x))) *
+    (1 - smoothstep(EDENHOFER_XY_TAPER_START_KPC, EDENHOFER_XY_TAPER_END_KPC, Math.abs(y))) *
+    (1 - smoothstep(EDENHOFER_Z_TAPER_START_KPC, EDENHOFER_Z_TAPER_END_KPC, Math.abs(z)))
+  );
+}
+
+/** Computes shared XY and thin-disc-capped Z Gaussian sigmas for CO cloud and H II region kernels. */
+export function computeCatalogKernelSigmas(
+  radiusKpc: number,
+  minXyKpc: number,
+  minZKpc: number,
+): readonly [number, number] {
+  const sigmaXy = Math.max(radiusKpc, minXyKpc);
+  const sigmaZ = Math.max(minZKpc, Math.min(radiusKpc * CLOUD_SIGMA_Z_RATIO, THIN_DISC_MAX_SIGMA_Z_KPC));
+  return [sigmaXy, sigmaZ];
+}
+
 /** Loads optional FITS dust/bubble cubes and VizieR empirical catalogues from `rawDir` without throwing on missing files. */
 export function loadEmpiricalGalaxyInputs(rawDir: string): EmpiricalGalaxyInputs {
   if (!rawDir.trim()) {
     return {
+      edenhoferDustCube: null,
       vergelyDustCube: null,
       localBubbleCube: null,
       masers: [],
@@ -224,6 +308,9 @@ export function loadEmpiricalGalaxyInputs(rawDir: string): EmpiricalGalaxyInputs
   }
 
   const catalogs = loadEmpiricalGalaxyCatalogs(rawDir);
+  const edenhoferDustCube = loadFitsCube3D(path.join(rawDir, EDENHOFER_DUST_FITS_FILENAME), {
+    fallbackBoundsKpc: EDENHOFER_FALLBACK_BOUNDS_KPC,
+  });
   const vergelyDustCube = loadFitsCube3D(path.join(rawDir, VERGELY_DUST_FITS_FILENAME), {
     fallbackBoundsKpc: VERGELY_FALLBACK_BOUNDS_KPC,
   });
@@ -232,6 +319,7 @@ export function loadEmpiricalGalaxyInputs(rawDir: string): EmpiricalGalaxyInputs
   });
 
   return {
+    edenhoferDustCube,
     vergelyDustCube,
     localBubbleCube,
     masers: catalogs.masers,
@@ -300,6 +388,7 @@ export function prepareGalaxyFieldEvaluator(
     discScaleLengthKpc: parametricModel.discScaleLengthKpc, discScaleHeightKpc: parametricModel.discScaleHeightKpc,
     bar: { ...toPreparedHull(bar.centerKpc, bar.semiAxesKpc, bar.angleDeg, bar.peakWeight), invCoreRadius: 1 / bar.coreRadiusKpc },
     arms: preparedArms, clouds, bubbles, structureClouds,
+    edenhoferDustCube: empirical?.edenhoferDustCube ?? null,
     vergelyDustCube: empirical?.vergelyDustCube ?? null,
     localBubbleCube: empirical?.localBubbleCube ?? null,
     masers,
@@ -327,6 +416,7 @@ function splatGaussianPeakToGrid(
   const { nx, ny, nz, boundsMin, boundsMax } = spec;
   const rx = GAUSSIAN_CUTOFF_SIGMA * sigmaXy;
   const rz = GAUSSIAN_CUTOFF_SIGMA * sigmaZ;
+  if (Math.hypot(cx, cy, cz) + Math.max(rx, rz) <= REGIME_BLEND_INNER_KPC) return;
 
   const ixMin = nx > 1 ? Math.max(0, Math.floor((cx - rx - boundsMin[0]) / stepX)) : 0;
   const ixMax = nx > 1 ? Math.min(nx - 1, Math.ceil((cx + rx - boundsMin[0]) / stepX)) : 0;
@@ -362,11 +452,14 @@ function splatGaussianPeakToGrid(
       const rowOffset = zOffset + iy * nx;
       for (let ix = ixMin; ix <= ixMax; ix++) {
         const x = nx > 1 ? boundsMin[0] + ix * stepX : singleX;
+        const farBlend = smoothstep(REGIME_BLEND_INNER_KPC, REGIME_BLEND_OUTER_KPC, Math.hypot(x, y, z));
+        if (farBlend <= 0) continue;
+
         const dxNorm = (x - cx) * invSigmaXy;
         const qSq = dyzSq + dxNorm * dxNorm;
         if (qSq >= GAUSSIAN_CUTOFF_QSQ) continue;
 
-        const value = peak * Math.exp(-0.5 * qSq);
+        const value = peak * farBlend * Math.exp(-0.5 * qSq);
         const idx = rowOffset + ix;
         if (value > (grid[idx] ?? 0)) {
           grid[idx] = value;
@@ -395,6 +488,7 @@ function splatRadiusCatalogToGrid(
   peakScale: number,
 ): void {
   for (const record of records) {
+    const [sigmaXy, sigmaZ] = computeCatalogKernelSigmas(record.radiusKpc, voxelWidthXy, stepZ);
     splatGaussianPeakToGrid(
       grid,
       spec,
@@ -404,8 +498,8 @@ function splatRadiusCatalogToGrid(
       record.xKpc,
       record.yKpc,
       record.zKpc,
-      Math.max(record.radiusKpc, voxelWidthXy),
-      Math.max(record.radiusKpc, stepZ),
+      sigmaXy,
+      sigmaZ,
       peakScale * clamp01(record.weight),
     );
   }
@@ -421,10 +515,14 @@ function evaluateRadiusCatalogGas(
 ): number {
   let maxGas = currentGas;
   for (const record of records) {
-    const invR = 1 / Math.max(record.radiusKpc, MIN_CATALOG_RADIUS_KPC);
-    const dx = (x - record.xKpc) * invR;
-    const dy = (y - record.yKpc) * invR;
-    const dz = (z - record.zKpc) * invR;
+    const [sigmaXy, sigmaZ] = computeCatalogKernelSigmas(
+      record.radiusKpc,
+      MIN_CATALOG_RADIUS_KPC,
+      MIN_CATALOG_RADIUS_KPC,
+    );
+    const dx = (x - record.xKpc) / sigmaXy;
+    const dy = (y - record.yKpc) / sigmaXy;
+    const dz = (z - record.zKpc) / sigmaZ;
     const qSq = dx * dx + dy * dy + dz * dz;
     if (qSq < GAUSSIAN_CUTOFF_QSQ) {
       const candidate = peakScale * clamp01(record.weight) * Math.exp(-0.5 * qSq);
@@ -563,32 +661,59 @@ export function evaluateGalaxyFieldPoint(
   const localWeight = 1 - farBlend;
 
   if (localWeight > 0) {
-    if (ev.vergelyDustCube) {
-      const d = sampleFitsCube3D(ev.vergelyDustCube, x, y, z);
-      if (d !== null && Number.isFinite(d)) {
-        const dustSignal = clamp01(1 - Math.exp(-Math.max(0, d) * 2.5));
-        const empiricalVoid =
-          clamp01(1 - dustSignal * 2.2) * (1 - smoothstep(0.18, 0.45, Math.abs(z)));
-        clampedGas =
-          clampedGas * (1 - 0.65 * localWeight) +
-          Math.max(clampedGas, dustSignal * 1.15) * (0.65 * localWeight);
-        clampedVoid = Math.max(clampedVoid, empiricalVoid * 0.72 * localWeight);
+    let eSignal = 0;
+    let eWeight = 0;
+    if (ev.edenhoferDustCube) {
+      const eRaw = sampleFitsCube3D(ev.edenhoferDustCube, x, y, z);
+      if (eRaw !== null && Number.isFinite(eRaw)) {
+        eWeight = Math.min(cubeEdgeWeight(x, y, z, ev.edenhoferDustCube), edenhoferDomainWeight(x, y, z));
+        if (eWeight > 0) {
+          eSignal = normaliseDustExtinctionSignal(eRaw, getCubeBunit(ev.edenhoferDustCube));
+        }
       }
+    }
+
+    let vSignal = 0;
+    let vWeight = 0;
+    if (ev.vergelyDustCube) {
+      const vRaw = sampleFitsCube3D(ev.vergelyDustCube, x, y, z);
+      if (vRaw !== null && Number.isFinite(vRaw)) {
+        vWeight = cubeEdgeWeight(x, y, z, ev.vergelyDustCube);
+        if (vWeight > 0) {
+          vSignal = normaliseDustExtinctionSignal(vRaw, getCubeBunit(ev.vergelyDustCube));
+        }
+      }
+    }
+
+    const dustEdgeWeight = Math.max(eWeight, vWeight);
+    if (dustEdgeWeight > 0) {
+      const dustSignal =
+        eWeight > 0 && vWeight > 0
+          ? eSignal * eWeight + vSignal * (1 - eWeight)
+          : eWeight > 0
+            ? eSignal
+            : vSignal;
+      const w = 0.65 * localWeight * dustEdgeWeight;
+      const empiricalVoid =
+        clamp01(1 - dustSignal * 2.2) * (1 - smoothstep(0.18, 0.45, Math.abs(z)));
+      clampedGas = clampedGas * (1 - w) + dustSignal * 1.15 * w;
+      clampedVoid = Math.max(clampedVoid, empiricalVoid * 0.72 * localWeight * dustEdgeWeight);
     }
 
     if (ev.localBubbleCube) {
       const lb = sampleFitsCube3D(ev.localBubbleCube, x, y, z);
       if (lb !== null && Number.isFinite(lb)) {
-        if (lb > 0.25) {
-          clampedGas = Math.max(clampedGas, clamp01(lb) * 0.9 * localWeight);
-        } else if (lb < 0.05 && rHelio < 0.35) {
+        const shellSignal = normaliseLocalBubbleSignal(lb, getCubeBunit(ev.localBubbleCube));
+        if (shellSignal > 0.2) {
+          clampedGas = Math.max(clampedGas, shellSignal * 0.9 * localWeight);
+        } else if (shellSignal < 0.05 && rHelio < 0.32) {
           clampedVoid = Math.max(clampedVoid, 0.92 * localWeight);
         }
       }
     }
   }
 
-  if (ev.applyCatalogsPerPoint) {
+  if (ev.applyCatalogsPerPoint && farBlend > 0) {
     let maserBoost = 0;
     for (const m of ev.masers) {
       const dxM = (x - m.xKpc) / MASER_SIGMA_XY_KPC;
@@ -600,24 +725,25 @@ export function evaluateGalaxyFieldPoint(
         if (candidate > maserBoost) maserBoost = candidate;
       }
     }
-    armDisc += maserBoost;
+    armDisc += maserBoost * farBlend;
 
-    clampedGas = evaluateRadiusCatalogGas(
+    const coGas = evaluateRadiusCatalogGas(
       x,
       y,
       z,
       ev.molecularClouds,
       CO_CLOUD_PEAK_WEIGHT,
-      clampedGas,
+      0,
     );
-    clampedGas = evaluateRadiusCatalogGas(
+    const catalogGas = evaluateRadiusCatalogGas(
       x,
       y,
       z,
       ev.hiiRegions,
       HII_REGION_PEAK_WEIGHT,
-      clampedGas,
+      coGas,
     );
+    clampedGas = Math.max(clampedGas, catalogGas * farBlend);
   }
 
   clampedVoid = clamp01(clampedVoid);

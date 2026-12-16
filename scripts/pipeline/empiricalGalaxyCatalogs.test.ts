@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   EMPIRICAL_GALAXY_CATALOG_FILENAMES,
   galacticSphericalToCartesianKpc,
@@ -56,6 +56,44 @@ describe('parseVizierAsuTsv', () => {
   it('returns an empty array when fewer than three non-comment header lines exist', () => {
     expect(parseVizierAsuTsv('# only comments\n\n')).toEqual([]);
     expect(parseVizierAsuTsv('ColA\tColB\nunitA\tunitB\n')).toEqual([]);
+  });
+
+  it('preserves the first data row when the units row is blank/whitespace-only or omitted', () => {
+    const tsvWithTabOnlyUnits = [
+      '#TITLE=Blank Units Row',
+      '',
+      'Name\tRAJ2000\tplx',
+      '\t\t',
+      '---\t---\t---',
+      'G001.00+00.00\t17 48 00.00\t0.150',
+      'G002.00+00.00\t17 50 00.00\t0.200',
+    ].join('\n');
+
+    expect(parseVizierAsuTsv(tsvWithTabOnlyUnits)).toEqual([
+      { Name: 'G001.00+00.00', RAJ2000: '17 48 00.00', plx: '0.150' },
+      { Name: 'G002.00+00.00', RAJ2000: '17 50 00.00', plx: '0.200' },
+    ]);
+
+    const tsvWithEmptyUnits = [
+      'Name\tRAJ2000\tplx',
+      '',
+      '---\t---\t---',
+      'G003.00+00.00\t17 52 00.00\t0.250',
+    ].join('\n');
+
+    expect(parseVizierAsuTsv(tsvWithEmptyUnits)).toEqual([
+      { Name: 'G003.00+00.00', RAJ2000: '17 52 00.00', plx: '0.250' },
+    ]);
+
+    const tsvWithoutUnitsRow = [
+      'Name\tRAJ2000\tplx',
+      '---\t---\t---',
+      'G004.00+00.00\t17 54 00.00\t0.300',
+    ].join('\n');
+
+    expect(parseVizierAsuTsv(tsvWithoutUnitsRow)).toEqual([
+      { Name: 'G004.00+00.00', RAJ2000: '17 54 00.00', plx: '0.300' },
+    ]);
   });
 });
 
@@ -251,6 +289,30 @@ describe('loadEmpiricalGalaxyCatalogs', () => {
     expect(EMPIRICAL_GALAXY_CATALOG_FILENAMES.masers).toBe('reid_2019_masers.tsv');
     expect(EMPIRICAL_GALAXY_CATALOG_FILENAMES.molecularClouds).toBe('miville_deschenes_2017_co.tsv');
     expect(EMPIRICAL_GALAXY_CATALOG_FILENAMES.hiiRegions).toBe('anderson_2014_wise_hii.tsv');
+  });
+
+  it('returns empty arrays immediately for empty or whitespace rawDir without touching process.cwd()', () => {
+    const existsSpy = vi.spyOn(fs, 'existsSync');
+    const statSpy = vi.spyOn(fs, 'statSync');
+    try {
+      expect(loadEmpiricalGalaxyCatalogs('')).toEqual({
+        masers: [],
+        molecularClouds: [],
+        hiiRegions: [],
+        availableSources: [],
+      });
+      expect(loadEmpiricalGalaxyCatalogs('   ')).toEqual({
+        masers: [],
+        molecularClouds: [],
+        hiiRegions: [],
+        availableSources: [],
+      });
+      expect(existsSpy).not.toHaveBeenCalled();
+      expect(statSpy).not.toHaveBeenCalled();
+    } finally {
+      existsSpy.mockRestore();
+      statSpy.mockRestore();
+    }
   });
 
   it('loads all available catalogues from a directory and tolerates missing files or directories', () => {

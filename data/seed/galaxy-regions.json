@@ -135,7 +135,7 @@
           "renderHull": false
         }
       ],
-      "confidence": "confirmed",
+      "confidence": "candidate",
       "regime": "parametric",
       "provenance": "Wegg et al. (2015); Gaia DR3 & Spitzer/VVV bar kinematics",
       "summary": "Triaxial boxy-peanut stellar bar inclined at -27 deg to the Sun–Galactic Centre line, spanning roughly 4.1 kpc in half-length."
@@ -234,7 +234,7 @@
       ],
       "confidence": "confirmed",
       "regime": "empirical",
-      "provenance": "eROSITA & Gaia DR3 Sco-Cen X-ray cavity mapping; Edenhofer et al. (2024); Vergely et al. (2022) 3D dust tomography",
+      "provenance": "eROSITA & Gaia DR3 Sco-Cen X-ray cavity mapping; Vergely et al. (2022) 3D dust tomography",
       "summary": "Hot ionised cavity powered by the Scorpius-Centaurus OB association, abutting the Local Bubble wall."
     },
     {
@@ -255,7 +255,7 @@
       ],
       "confidence": "confirmed",
       "regime": "empirical",
-      "provenance": "Ochsendorf et al. (2015); Edenhofer et al. (2024); Vergely et al. (2022) 3D dust tomography",
+      "provenance": "Ochsendorf et al. (2015); Vergely et al. (2022) 3D dust tomography",
       "summary": "Expanding ionised shell beneath the Galactic plane powered by OB associations near Orion."
     },
     {
@@ -276,7 +276,7 @@
       ],
       "confidence": "confirmed",
       "regime": "empirical",
-      "provenance": "SHASSA H-alpha; Edenhofer et al. (2024); Vergely et al. (2022) 3D dust extinction",
+      "provenance": "SHASSA H-alpha; Vergely et al. (2022) 3D dust extinction",
       "summary": "Large evacuated H II shell in Puppis and Vela surrounding the Vela supernova remnant and Gamma Velorum."
     },
     {
@@ -431,7 +431,7 @@
       ],
       "confidence": "confirmed",
       "regime": "empirical",
-      "provenance": "Alves et al. (2020); Konietzka et al. (2024) Gaia DR3 kinematics; Edenhofer et al. (2024) 3D dust tomography",
+      "provenance": "Alves et al. (2020); Konietzka et al. (2024) Gaia DR3 kinematics; Vergely et al. (2022) 3D dust tomography",
       "summary": "2.7 kpc undulating dense gas filament linking Orion, Taurus, Perseus, and Cygnus along the Local Arm."
     },
     {
@@ -494,7 +494,7 @@
       ],
       "confidence": "confirmed",
       "regime": "empirical",
-      "provenance": "Ortiz-León et al. (2017); Edenhofer et al. (2024); Vergely et al. (2022) 3D dust tomography",
+      "provenance": "Ortiz-León et al. (2017); Vergely et al. (2022) 3D dust tomography",
       "summary": "Dense dark dust and molecular filament spanning Aquila, Serpens, and Ophiuchus in the inner Solar Quadrant."
     },
     {
@@ -513,7 +513,7 @@
           "density": 1.05
         }
       ],
-      "confidence": "candidate",
+      "confidence": "confirmed",
       "regime": "radio-kinematic",
       "provenance": "Zhang et al. (2014) BeSSeL maser parallax; Anderson et al. (2014) WISE H II catalogue; ALMA-IMF",
       "summary": "Mini-starburst molecular complex where the near tip of the Galactic Bar meets the Scutum-Centaurus Arm."

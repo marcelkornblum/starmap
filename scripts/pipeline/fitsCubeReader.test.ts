@@ -151,7 +151,7 @@ describe('parseFitsCube3D', () => {
     expect(cube.data[3]).toBeCloseTo(8.0, 5);
   });
 
-  it('converts pc WCS coordinates (explicit CUNIT="pc" or omitted |CDELT|>=1) to kpc', () => {
+  it('converts pc WCS coordinates (explicit CUNIT="pc" or omitted CUNIT with defaultAxisUnit="pc") to kpc', () => {
     const explicitPc = createSyntheticFitsCube3D({
       nx: 3,
       ny: 3,
@@ -169,21 +169,163 @@ describe('parseFitsCube3D', () => {
     expect(cubePc.boundsMinKpc[2]).toBeCloseTo(-0.02, 6);
     expect(cubePc.boundsMaxKpc[2]).toBeCloseTo(0.02, 6);
 
-    const inferredPc = createSyntheticFitsCube3D({
+    const omittedSmallStep = createSyntheticFitsCube3D({
       nx: 5,
       ny: 5,
       nz: 3,
       bitpix: -32,
       crpix: [3, 3, 2],
       crval: [0, 0, 0],
-      cdelt: [20, 20, 10],
+      cdelt: [0.5, 20, 10],
       valueAt: () => 1,
     });
-    const cubeInferred = parseFitsCube3D(inferredPc);
-    expect(cubeInferred.boundsMinKpc[0]).toBeCloseTo(-0.04, 6);
-    expect(cubeInferred.boundsMaxKpc[0]).toBeCloseTo(0.04, 6);
-    expect(cubeInferred.boundsMinKpc[2]).toBeCloseTo(-0.01, 6);
-    expect(cubeInferred.boundsMaxKpc[2]).toBeCloseTo(0.01, 6);
+    const cubeDefaultPc = parseFitsCube3D(omittedSmallStep);
+    expect(cubeDefaultPc.axes[0].unit).toBe('pc');
+    expect(cubeDefaultPc.axes[0].cdeltKpc).toBeCloseTo(0.0005, 8);
+    expect(cubeDefaultPc.boundsMinKpc[0]).toBeCloseTo(-0.001, 8);
+    expect(cubeDefaultPc.boundsMaxKpc[0]).toBeCloseTo(0.001, 8);
+    expect(cubeDefaultPc.boundsMinKpc[1]).toBeCloseTo(-0.04, 6);
+    expect(cubeDefaultPc.boundsMaxKpc[1]).toBeCloseTo(0.04, 6);
+    expect(cubeDefaultPc.boundsMinKpc[2]).toBeCloseTo(-0.01, 6);
+    expect(cubeDefaultPc.boundsMaxKpc[2]).toBeCloseTo(0.01, 6);
+
+    const cubeExplicitKpc = parseFitsCube3D(omittedSmallStep, { defaultAxisUnit: 'kpc' });
+    expect(cubeExplicitKpc.axes[0].unit).toBe('kpc');
+    expect(cubeExplicitKpc.axes[0].cdeltKpc).toBeCloseTo(0.5, 6);
+    expect(cubeExplicitKpc.boundsMinKpc[0]).toBeCloseTo(-1.0, 6);
+    expect(cubeExplicitKpc.boundsMaxKpc[0]).toBeCloseTo(1.0, 6);
+  });
+
+  it('extracts trimmed BUNIT when present and leaves bunit undefined when absent', () => {
+    const withBunit = parseFitsCube3D(
+      createSyntheticFitsCube3D({
+        nx: 2,
+        ny: 2,
+        nz: 2,
+        bitpix: -32,
+        crpix: [1, 1, 1],
+        crval: [0, 0, 0],
+        cdelt: [1, 1, 1],
+        cunit: ['kpc', 'kpc', 'kpc'],
+        extraCards: ["BUNIT   = 'mag/kpc '           / Extinction density".padEnd(80, ' ')],
+        valueAt: () => 1,
+      }),
+    );
+    expect(withBunit.bunit).toBe('mag/kpc');
+
+    const withoutBunit = parseFitsCube3D(
+      createSyntheticFitsCube3D({
+        nx: 2,
+        ny: 2,
+        nz: 2,
+        bitpix: -32,
+        crpix: [1, 1, 1],
+        crval: [0, 0, 0],
+        cdelt: [1, 1, 1],
+        cunit: ['kpc', 'kpc', 'kpc'],
+        valueAt: () => 1,
+      }),
+    );
+    expect(withoutBunit.bunit).toBeUndefined();
+  });
+
+  it('rejects rotated CDi_j / PCi_j WCS matrices while allowing diagonal zero-off-diagonal matrices', () => {
+    const rotatedCd = createSyntheticFitsCube3D({
+      nx: 2,
+      ny: 2,
+      nz: 2,
+      bitpix: -32,
+      crpix: [1, 1, 1],
+      crval: [0, 0, 0],
+      cdelt: [1, 1, 1],
+      cunit: ['kpc', 'kpc', 'kpc'],
+      extraCards: [
+        'CD1_1   =                  1.0'.padEnd(80, ' '),
+        'CD1_2   =                  0.25'.padEnd(80, ' '),
+        'CD2_1   =                 -0.25'.padEnd(80, ' '),
+        'CD2_2   =                  1.0'.padEnd(80, ' '),
+        'CD3_3   =                  1.0'.padEnd(80, ' '),
+      ],
+      valueAt: () => 1,
+    });
+    expect(() => parseFitsCube3D(rotatedCd)).toThrow(/CDi_j|PCi_j|rotated/i);
+
+    const rotatedPc = createSyntheticFitsCube3D({
+      nx: 2,
+      ny: 2,
+      nz: 2,
+      bitpix: -32,
+      crpix: [1, 1, 1],
+      crval: [0, 0, 0],
+      cdelt: [1, 1, 1],
+      cunit: ['kpc', 'kpc', 'kpc'],
+      extraCards: ['PC2_3   =                  0.1'.padEnd(80, ' ')],
+      valueAt: () => 1,
+    });
+    expect(() => parseFitsCube3D(rotatedPc)).toThrow(/CDi_j|PCi_j|rotated/i);
+
+    const unrotatedCd = parseFitsCube3D(
+      createSyntheticFitsCube3D({
+        nx: 2,
+        ny: 2,
+        nz: 2,
+        bitpix: -32,
+        crpix: [1, 1, 1],
+        crval: [0, 0, 0],
+        cdelt: [1, 1, 1],
+        cunit: ['kpc', 'kpc', 'kpc'],
+        extraCards: [
+          'CD1_1   =                  1.0'.padEnd(80, ' '),
+          'CD1_2   =                  0.0'.padEnd(80, ' '),
+          'CD2_1   =                  0.0'.padEnd(80, ' '),
+          'CD2_2   =                  1.0'.padEnd(80, ' '),
+          'CD3_3   =                  1.0'.padEnd(80, ' '),
+        ],
+        valueAt: () => 1,
+      }),
+    );
+    expect(unrotatedCd.nx).toBe(2);
+  });
+
+  it('rejects cubes exceeding maxVoxels before allocating Float32Array', () => {
+    const smallCube = createSyntheticFitsCube3D({
+      nx: 2,
+      ny: 2,
+      nz: 2,
+      bitpix: -32,
+      crpix: [1, 1, 1],
+      crval: [0, 0, 0],
+      cdelt: [1, 1, 1],
+      cunit: ['kpc', 'kpc', 'kpc'],
+      valueAt: () => 1,
+    });
+    expect(() => parseFitsCube3D(smallCube, { maxVoxels: 7 })).toThrow(/maxVoxels|voxel/i);
+    expect(parseFitsCube3D(smallCube, { maxVoxels: 8 }).data.length).toBe(8);
+
+    // Header-only buffer claiming 10000^3 = 1e12 voxels must fail on maxVoxels before payload/allocation
+    const hugeHeader = Buffer.alloc(2880, 0x20);
+    const cards = [
+      'SIMPLE  =                    T',
+      'BITPIX  =                  -32',
+      'NAXIS   =                    3',
+      'NAXIS1  =                10000',
+      'NAXIS2  =                10000',
+      'NAXIS3  =                10000',
+      'CRPIX1  =                    1',
+      'CRVAL1  =                    0',
+      'CDELT1  =                    1',
+      'CRPIX2  =                    1',
+      'CRVAL2  =                    0',
+      'CDELT2  =                    1',
+      'CRPIX3  =                    1',
+      'CRVAL3  =                    0',
+      'CDELT3  =                    1',
+      'END',
+    ];
+    cards.forEach((card, index) => {
+      hugeHeader.write(card.padEnd(80, ' ').slice(0, 80), index * 80, 80, 'ascii');
+    });
+    expect(() => parseFitsCube3D(hugeHeader)).toThrow(/maxVoxels|64000000|voxel/i);
   });
 
   it('keeps kpc WCS coordinates unscaled and applies fallbackBoundsKpc when WCS is omitted', () => {
@@ -407,5 +549,100 @@ describe('loadFitsCube3D', () => {
     expect(loaded?.boundsMinKpc).toEqual([-0.05, -0.05, -0.05]);
     expect(loaded?.boundsMaxKpc).toEqual([0.05, 0.05, 0.05]);
     expect(loaded ? sampleFitsCube3D(loaded, 0, 0, 0) : null).toBeCloseTo(3.5, 5);
+  });
+
+  it('streams multi-chunk BITPIX=-32 and BITPIX=-64 payloads via FD, extracts BUNIT, and enforces options', () => {
+    const dir = makeTempDir('fits-cube-stream-');
+
+    // >4 MiB BITPIX=-32 payload: 128 * 128 * 70 = 1,146,880 voxels = 4,587,520 bytes
+    const nx32 = 128;
+    const ny32 = 128;
+    const nz32 = 70;
+    const f32Path = path.join(dir, 'chunked-f32.fits');
+    const f32Bytes = createSyntheticFitsCube3D({
+      nx: nx32,
+      ny: ny32,
+      nz: nz32,
+      bitpix: -32,
+      bscale: 2,
+      bzero: 1,
+      crpix: [1, 1, 1],
+      crval: [0, 0, 0],
+      cdelt: [0.5, 0.5, 0.5],
+      extraCards: ["BUNIT   = '  K km/s '".padEnd(80, ' ')],
+      valueAt: (ix, iy, iz) => (ix + iy * 3 + iz * 7) % 97,
+    });
+    fs.writeFileSync(f32Path, f32Bytes);
+
+    const loaded32 = loadFitsCube3D(f32Path, { defaultAxisUnit: 'kpc' });
+    expect(loaded32).not.toBeNull();
+    expect(loaded32?.bunit).toBe('K km/s');
+    expect(loaded32?.axes[0].cdeltKpc).toBeCloseTo(0.5, 6);
+    expect(loaded32?.data[0]).toBeCloseTo(1, 5);
+    // Voxel spanning across the 4 MiB chunk boundary (byte offset 4_194_304 -> voxel 1_048_576)
+    const boundaryIdx32 = 1_048_576;
+    const bz32 = Math.floor(boundaryIdx32 / (nx32 * ny32));
+    const rem32 = boundaryIdx32 % (nx32 * ny32);
+    const by32 = Math.floor(rem32 / nx32);
+    const bx32 = rem32 % nx32;
+    const expectedBoundary32 = ((bx32 + by32 * 3 + bz32 * 7) % 97) * 2 + 1;
+    expect(loaded32?.data[boundaryIdx32]).toBeCloseTo(expectedBoundary32, 5);
+    const lastIdx32 = nx32 * ny32 * nz32 - 1;
+    const expectedLast32 = (((nx32 - 1) + (ny32 - 1) * 3 + (nz32 - 1) * 7) % 97) * 2 + 1;
+    expect(loaded32?.data[lastIdx32]).toBeCloseTo(expectedLast32, 5);
+
+    // >4 MiB BITPIX=-64 payload: 128 * 128 * 36 = 589,824 voxels = 4,718,592 bytes
+    const nx64 = 128;
+    const ny64 = 128;
+    const nz64 = 36;
+    const f64Path = path.join(dir, 'chunked-f64.fits');
+    const f64Bytes = createSyntheticFitsCube3D({
+      nx: nx64,
+      ny: ny64,
+      nz: nz64,
+      bitpix: -64,
+      crpix: [1, 1, 1],
+      crval: [0, 0, 0],
+      cdelt: [0.5, 0.5, 0.5],
+      valueAt: (ix, iy, iz) => (ix === 0 && iy === 0 && iz === 0 ? Number.NaN : ix * 0.25 + iy + iz * 10),
+    });
+    fs.writeFileSync(f64Path, f64Bytes);
+
+    const loaded64 = loadFitsCube3D(f64Path);
+    expect(loaded64).not.toBeNull();
+    expect(loaded64?.axes[0].cdeltKpc).toBeCloseTo(0.0005, 8);
+    expect(Number.isNaN(loaded64?.data[0] ?? 0)).toBe(true);
+    const boundaryIdx64 = 524_288; // byte offset 4_194_304 / 8
+    const bz64 = Math.floor(boundaryIdx64 / (nx64 * ny64));
+    const rem64 = boundaryIdx64 % (nx64 * ny64);
+    const by64 = Math.floor(rem64 / nx64);
+    const bx64 = rem64 % nx64;
+    expect(loaded64?.data[boundaryIdx64]).toBeCloseTo(bx64 * 0.25 + by64 + bz64 * 10, 4);
+
+    // maxVoxels rejection on loadFitsCube3D before allocation
+    expect(() => loadFitsCube3D(f64Path, { maxVoxels: 100 })).toThrow(/maxVoxels|voxel/i);
+
+    // Rotated WCS rejection on loadFitsCube3D
+    const rotatedPath = path.join(dir, 'rotated.fits');
+    fs.writeFileSync(
+      rotatedPath,
+      createSyntheticFitsCube3D({
+        nx: 2,
+        ny: 2,
+        nz: 2,
+        bitpix: -32,
+        crpix: [1, 1, 1],
+        crval: [0, 0, 0],
+        cdelt: [1, 1, 1],
+        extraCards: ['CD1_2   =                  0.5'.padEnd(80, ' ')],
+        valueAt: () => 0,
+      }),
+    );
+    expect(() => loadFitsCube3D(rotatedPath)).toThrow(/CDi_j|PCi_j|rotated/i);
+
+    // Truncated payload rejection on loadFitsCube3D
+    const truncatedPath = path.join(dir, 'truncated.fits');
+    fs.writeFileSync(truncatedPath, f32Bytes.subarray(0, 2880 + 100));
+    expect(() => loadFitsCube3D(truncatedPath)).toThrow(/truncated|payload/i);
   });
 });

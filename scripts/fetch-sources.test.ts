@@ -1,7 +1,9 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   downloadFile,
   downloadSourceWithFallback,
@@ -12,24 +14,23 @@ import {
 } from './fetch-sources';
 
 describe('fetch-sources', () => {
-  const tempDestFile = path.resolve('/tmp', `starmap-test-fetch-${Date.now()}.txt`);
-  const tempCsvFile = path.resolve('/tmp', `starmap-test-fetch-${Date.now()}.csv`);
-  const tempGzFile = path.resolve('/tmp', `starmap-test-fetch-${Date.now()}.dat.gz`);
-  const tempEpochPath = path.resolve('/tmp', `starmap-test-epoch-${Date.now()}.json`);
+  let tempDir = '';
+  let tempDestFile = '';
+  let tempCsvFile = '';
+  let tempGzFile = '';
+  let tempEpochPath = '';
+
+  beforeEach(() => {
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'starmap-fetch-test-'));
+    tempDestFile = path.join(tempDir, 'fetch.txt');
+    tempCsvFile = path.join(tempDir, 'fetch.csv');
+    tempGzFile = path.join(tempDir, 'fetch.dat.gz');
+    tempEpochPath = path.join(tempDir, 'epoch.json');
+  });
 
   afterEach(() => {
-    for (const file of [
-      tempDestFile,
-      `${tempDestFile}.part`,
-      tempCsvFile,
-      `${tempCsvFile}.part`,
-      tempGzFile,
-      `${tempGzFile}.part`,
-      tempEpochPath,
-    ]) {
-      if (fs.existsSync(file)) {
-        fs.unlinkSync(file);
-      }
+    if (tempDir && fs.existsSync(tempDir)) {
+      fs.rmSync(tempDir, { recursive: true, force: true });
     }
     vi.restoreAllMocks();
   });
@@ -262,6 +263,102 @@ describe('fetch-sources', () => {
       expect(bytes).toBe(Buffer.byteLength('fallback,body\n1,ok\n'));
       expect(fs.readFileSync(tempCsvFile, 'utf8')).toBe('fallback,body\n1,ok\n');
     });
+
+    it('verifies streaming checksum (case-insensitive) and saves file on match', async () => {
+      const payload = Buffer.from('col1,col2\n10,20\n');
+      const md5Upper = crypto.createHash('md5').update(payload).digest('hex').toUpperCase();
+      const mockFetch: typeof fetch = vi.fn(async () => new Response(payload, { status: 200 }));
+
+      const bytes = await downloadFile('https://example.com/verified.csv', tempCsvFile, {
+        fetchImpl: mockFetch,
+        maxRetries: 0,
+        checksum: `md5:${md5Upper}`,
+      });
+
+      expect(bytes).toBe(payload.length);
+      expect(fs.readFileSync(tempCsvFile)).toEqual(payload);
+      expect(fs.existsSync(`${tempCsvFile}.part`)).toBe(false);
+    });
+
+    it('rejects checksum mismatch, deletes .part file, and does not retry', async () => {
+      const payload = Buffer.from('corrupted payload');
+      const mockFetch: typeof fetch = vi.fn(async () => new Response(payload, { status: 200 }));
+
+      await expect(
+        downloadFile('https://example.com/corrupted.csv', tempCsvFile, {
+          fetchImpl: mockFetch,
+          maxRetries: 3,
+          retryDelayMs: 1,
+          checksum: 'sha256:0000000000000000000000000000000000000000000000000000000000000000',
+        }),
+      ).rejects.toThrow(/Checksum mismatch/i);
+
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(fs.existsSync(tempCsvFile)).toBe(false);
+      expect(fs.existsSync(`${tempCsvFile}.part`)).toBe(false);
+    });
+
+    it('verifies expectedBytes on match and rejects mismatch while deleting .part without retrying', async () => {
+      const payload = Buffer.from('exact-length-payload');
+      const mockFetch: typeof fetch = vi.fn(async () => new Response(payload, { status: 200 }));
+
+      const okBytes = await downloadFile('https://example.com/exact.txt', tempDestFile, {
+        fetchImpl: mockFetch,
+        maxRetries: 2,
+        expectedBytes: payload.length,
+      });
+      expect(okBytes).toBe(payload.length);
+      expect(fs.existsSync(tempDestFile)).toBe(true);
+
+      const mismatchFile = path.join(tempDir, 'mismatch.txt');
+      await expect(
+        downloadFile('https://example.com/short.txt', mismatchFile, {
+          fetchImpl: mockFetch,
+          maxRetries: 3,
+          retryDelayMs: 1,
+          expectedBytes: payload.length + 100,
+        }),
+      ).rejects.toThrow(/Byte size mismatch/i);
+
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(fs.existsSync(mismatchFile)).toBe(false);
+      expect(fs.existsSync(`${mismatchFile}.part`)).toBe(false);
+    });
+
+    it('fails fast on permanent 404 without retrying maxRetries times', async () => {
+      const mockFetch: typeof fetch = vi.fn(
+        async () => new Response('Not Found', { status: 404, statusText: 'Not Found' }),
+      );
+
+      await expect(
+        downloadFile('https://example.com/missing.csv', tempCsvFile, {
+          fetchImpl: mockFetch,
+          maxRetries: 3,
+          retryDelayMs: 1,
+        }),
+      ).rejects.toThrow(/HTTP fetch failed \[404 Not Found\]/);
+
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(fs.existsSync(tempCsvFile)).toBe(false);
+      expect(fs.existsSync(`${tempCsvFile}.part`)).toBe(false);
+    });
+
+    it('fails fast mid-stream on gzipped HTML error responses when gunzipping', async () => {
+      const gzippedHtml = zlib.gzipSync('<!DOCTYPE html><html><body>Gateway error</body></html>');
+      const mockFetch: typeof fetch = vi.fn(async () => new Response(gzippedHtml, { status: 200 }));
+
+      await expect(
+        downloadFile('https://example.com/bad.csv.gz', tempCsvFile, {
+          fetchImpl: mockFetch,
+          maxRetries: 3,
+          retryDelayMs: 1,
+        }),
+      ).rejects.toThrow(/Unexpected HTML response/);
+
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(fs.existsSync(tempCsvFile)).toBe(false);
+      expect(fs.existsSync(`${tempCsvFile}.part`)).toBe(false);
+    });
   });
 
   describe('formatFetchError', () => {
@@ -343,6 +440,40 @@ describe('fetch-sources', () => {
       );
 
       expect(timeoutSpy).toHaveBeenCalledWith(300_000);
+    });
+
+    it('allows caller options.timeoutMs to override source.timeoutMs', async () => {
+      const timeoutSpy = vi.spyOn(AbortSignal, 'timeout');
+      const mockFetch: typeof fetch = vi.fn(async () => new Response('SIMPLE  = T', { status: 200 }));
+
+      await downloadSourceWithFallback(
+        {
+          remoteUrl: 'https://primary.example/cube.fits',
+          timeoutMs: 300_000,
+        },
+        tempDestFile,
+        { fetchImpl: mockFetch, maxRetries: 0, timeoutMs: 5_000 },
+      );
+
+      expect(timeoutSpy).toHaveBeenCalledWith(5_000);
+    });
+
+    it('forwards source checksum and expectedBytes through downloadSourceWithFallback', async () => {
+      const payload = Buffer.from('SIMPLE  = T');
+      const md5Hex = crypto.createHash('md5').update(payload).digest('hex');
+      const mockFetch: typeof fetch = vi.fn(async () => new Response(payload, { status: 200 }));
+
+      const bytes = await downloadSourceWithFallback(
+        {
+          remoteUrl: 'https://primary.example/cube.fits',
+          expectedBytes: payload.length,
+          checksum: `md5:${md5Hex}`,
+        },
+        tempDestFile,
+        { fetchImpl: mockFetch, maxRetries: 0 },
+      );
+
+      expect(bytes).toBe(payload.length);
     });
   });
 

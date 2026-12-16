@@ -303,12 +303,14 @@ describe('data/seed/galaxy-regions.json seed validation', () => {
       'Miville-Deschênes et al. (2017)',
       'Anderson et al. (2014)',
       'Vergely et al. (2022)',
-      'Edenhofer et al. (2024)',
+      'Zucker et al. (2022)',
       "O'Neill et al. (2024)",
+      'Gaia DR3',
     ];
     for (const survey of requiredSurveys) {
       expect(allProvenance).toContain(survey);
     }
+    expect(allProvenance).not.toContain('Edenhofer et al. (2024)');
 
     const spiralArmIds = [
       'scutum-centaurus',
@@ -333,8 +335,7 @@ describe('data/seed/galaxy-regions.json seed validation', () => {
       'aquila-rift',
       'perseus-arm-gas',
     ];
-    const dustSurveyPattern =
-      /Edenhofer et al\. \(2024\)|Vergely et al\. \(2022\)|O'Neill et al\. \(2024\)/;
+    const dustSurveyPattern = /Vergely et al\. \(2022\)|O'Neill et al\. \(2024\)/;
     for (const regionId of localDustRegionIds) {
       const region = seed.regions.find((r) => r.id === regionId);
       expect(region?.provenance).toMatch(dustSurveyPattern);
@@ -353,10 +354,21 @@ describe('data/seed/galaxy-regions.json seed validation', () => {
         expect(region.regime).not.toBe('empirical');
       }
 
+      if (region.regime === 'parametric') {
+        expect(region.confidence).not.toBe('confirmed');
+      }
+
       if (region.positionKpc[0] > 10) {
         expect(region.confidence).not.toBe('confirmed');
         expect(region.regime).not.toBe('empirical');
       }
     }
+
+    const galacticBar = seed.regions.find((r) => r.id === 'galactic-bar');
+    expect(galacticBar?.regime).toBe('parametric');
+    expect(galacticBar?.confidence).toBe('candidate');
+
+    const w43 = seed.regions.find((r) => r.id === 'w43-starburst');
+    expect(w43?.confidence).toBe('confirmed');
   });
 });

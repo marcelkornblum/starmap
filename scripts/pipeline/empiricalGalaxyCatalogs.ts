@@ -86,36 +86,60 @@ function toRecordId(prefix: string, raw: string | undefined, fallbackIndex: numb
   return slug ? `${prefix}-${slug}` : `${prefix}-${fallbackIndex}`;
 }
 
+function isVizierDashedSeparator(line: string | undefined): boolean {
+  return line !== undefined && line.includes('-') && /^[-\t\s]+$/.test(line);
+}
+
 /**
  * Parses a VizieR ASU-TSV text payload into header-keyed trimmed string records.
- * Ignores `#` comments and blank lines, skipping the units and dashed separator rows.
+ * Strips `#` comments and leading blank lines, locates the dashed separator row
+ * at `+1` (no units row) or `+2` (optional units row, including blank rows), and
+ * parses all non-empty rows thereafter.
  */
 export function parseVizierAsuTsv(text: string): ReadonlyArray<Record<string, string>> {
-  const lines = text.split(/\r?\n/);
-  const contentLines: string[] = [];
+  const rawLines = text.split(/\r?\n/);
+  const nonCommentLines: string[] = [];
 
-  for (const line of lines) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#')) {
+  for (const line of rawLines) {
+    if (line.trim().startsWith('#')) {
       continue;
     }
-    contentLines.push(line);
+    nonCommentLines.push(line);
   }
 
-  if (contentLines.length < 3) {
+  let firstNonBlankIdx = -1;
+  for (let i = 0; i < nonCommentLines.length; i++) {
+    if (nonCommentLines[i]?.trim()) {
+      firstNonBlankIdx = i;
+      break;
+    }
+  }
+  if (firstNonBlankIdx === -1) {
     return [];
   }
 
-  const headerLine = contentLines[0];
+  const tableLines = nonCommentLines.slice(firstNonBlankIdx);
+  const headerLine = tableLines[0];
   if (headerLine === undefined) {
     return [];
   }
+
+  let separatorIdx = -1;
+  if (isVizierDashedSeparator(tableLines[1])) {
+    separatorIdx = 1;
+  } else if (isVizierDashedSeparator(tableLines[2])) {
+    separatorIdx = 2;
+  }
+  if (separatorIdx === -1) {
+    return [];
+  }
+
   const headers = headerLine.split('\t').map((header) => header.trim());
   const records: Array<Record<string, string>> = [];
 
-  for (let i = 3; i < contentLines.length; i++) {
-    const rowLine = contentLines[i];
-    if (rowLine === undefined) continue;
+  for (let i = separatorIdx + 1; i < tableLines.length; i++) {
+    const rowLine = tableLines[i];
+    if (rowLine === undefined || !rowLine.trim()) continue;
     const cells = rowLine.split('\t');
     const record: Record<string, string> = {};
     for (let colIdx = 0; colIdx < headers.length; colIdx++) {
@@ -397,6 +421,15 @@ function readOptionalCatalogFile(rawDir: string, filename: string): string | nul
  * for any absent files without throwing.
  */
 export function loadEmpiricalGalaxyCatalogs(rawDir: string): EmpiricalGalaxyCatalogs {
+  if (!rawDir.trim()) {
+    return {
+      masers: [],
+      molecularClouds: [],
+      hiiRegions: [],
+      availableSources: [],
+    };
+  }
+
   const availableSources: string[] = [];
 
   const masersText = readOptionalCatalogFile(rawDir, EMPIRICAL_GALAXY_CATALOG_FILENAMES.masers);
