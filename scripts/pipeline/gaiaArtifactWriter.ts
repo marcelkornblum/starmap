@@ -35,6 +35,7 @@ import {
   writeGalaxyFieldArtifacts,
 } from './galaxyField';
 import { writeGuideAndBaselinesArtifacts } from './guideAndBaselinesEmitter';
+import { writeIsmStructuresOverlay } from './ismStructures';
 import {
   cleanStaleDataArtifacts,
   writeHashedDataManifest,
@@ -197,6 +198,15 @@ export function writePipelineArtifacts(params: WritePipelineArtifactsParams): {
       const entities = annotationBuckets[bucket] ?? {};
       fs.writeFileSync(path.join(byEntityDir, `${bucket}.json`), JSON.stringify({ v: COMPACT_SCHEMA_VERSION, i: bucket, c: Object.keys(entities).length, d: entities }), 'utf-8');
     }
+  }
+
+  const resolvedOverlaysDir = options?.overlaysDir
+    ? path.resolve(options.overlaysDir)
+    : options?.dataDir
+      ? path.join(path.resolve(options.dataDir), 'overlays')
+      : undefined;
+  if (resolvedOverlaysDir) {
+    writeIsmStructuresOverlay(resolvedOverlaysDir);
   }
 
   const galaxyRegionsSeed =

@@ -4,6 +4,7 @@ import type {
   SpatialEntityDefinition,
 } from '../../types/spatial';
 import type { CelestialSymbolType } from '../../types/astro';
+import type { IsmStructureRecord } from '../../types/ismOverlay';
 import type { CompactSearchEntry } from '../../utils/compactDataTypes';
 import type {
   FocusedEntityKind,
@@ -139,4 +140,5 @@ export interface ExtractNeighbourhoodBodiesInput {
   readonly currentSearch?: string;
   readonly aperture?: GalacticInstrumentApertureResult;
   readonly maxActiveEntities?: number;
+  readonly ismStructures?: readonly IsmStructureRecord[];
 }

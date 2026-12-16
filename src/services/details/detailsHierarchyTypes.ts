@@ -1,5 +1,10 @@
 import type { CelestialClassification } from '../../types/spatial';
-import type { CelestialSymbolType, CircumstellarDiskRecord } from '../../types/astro';
+import type {
+  CelestialSymbolType,
+  CircumstellarDiskRecord,
+  ObservationalConfidence,
+} from '../../types/astro';
+import type { IsmHullKind } from '../../types/ismOverlay';
 import type {
   GalaxyConfidenceTier,
   GalaxyDataRegime,
@@ -81,6 +86,18 @@ export interface NeighbourhoodBodySystemItem {
   readonly distanceGuideHref?: string;
 }
 
+export interface NeighbourhoodBodyIsmItem {
+  readonly id: string;
+  readonly slug: string;
+  readonly name: string;
+  readonly kind: IsmHullKind;
+  readonly confidence: ObservationalConfidence;
+  readonly distancePc: number;
+  readonly radiusPc: number;
+  readonly href: string;
+  readonly isFocused: boolean;
+}
+
 export interface NeighbourhoodBodiesSummary {
   readonly scope: 'neighbourhood';
   readonly centerId: string;
@@ -93,6 +110,7 @@ export interface NeighbourhoodBodiesSummary {
   readonly selectedEntityIds?: readonly string[];
   readonly hoveredEntityId?: string | null;
   readonly systems: readonly NeighbourhoodBodySystemItem[];
+  readonly ismStructures?: readonly NeighbourhoodBodyIsmItem[];
 }
 
 export interface GalaxyKpcQuantity {

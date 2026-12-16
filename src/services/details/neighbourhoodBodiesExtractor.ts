@@ -4,6 +4,7 @@ import {
   computeEuclideanDistance3D,
 } from '../../utils/transitDynamics';
 import type { CompactSearchEntry } from '../../utils/compactDataTypes';
+import type { IsmStructureRecord } from '../../types/ismOverlay';
 import {
   buildMetricGuideHref,
   buildStarTypeGuideHref,
@@ -20,9 +21,118 @@ import { resolveGalacticInstrumentAperture } from './galacticAperture';
 import { resolveNeighbourhoodFocusContext } from './neighbourhoodFocusResolver';
 import type {
   NeighbourhoodBodiesSummary,
+  NeighbourhoodBodyIsmItem,
   NeighbourhoodBodySystemItem,
 } from './detailsHierarchyTypes';
 import type { ExtractNeighbourhoodBodiesInput } from './detailsNavigationTypes';
+
+/**
+ * Evaluates 3D sphere-sphere intersection between the live instrument aperture sphere
+ * and an ISM structure's bounding sphere without per-call heap allocations.
+ */
+export function isIsmSphereIntersectingAperture(
+  centerPc: readonly [number, number, number],
+  apertureRadiusPc: number,
+  positionPc: readonly [number, number, number],
+  structureRadiusPc: number,
+): boolean {
+  if (!Number.isFinite(apertureRadiusPc) || apertureRadiusPc <= 0) {
+    return false;
+  }
+  const effectiveStructureRadius =
+    Number.isFinite(structureRadiusPc) && structureRadiusPc > 0
+      ? structureRadiusPc
+      : 0;
+  const dx = positionPc[0] - centerPc[0];
+  const dy = positionPc[1] - centerPc[1];
+  const dz = positionPc[2] - centerPc[2];
+  const combinedRadius = apertureRadiusPc + effectiveStructureRadius;
+  return dx * dx + dy * dy + dz * dz <= combinedRadius * combinedRadius;
+}
+
+export interface ExtractOverlappingIsmStructuresInput {
+  readonly centerCoordinatesPc: readonly [number, number, number];
+  readonly referenceCoordinatesPc: readonly [number, number, number];
+  readonly apertureRadiusPc: number;
+  readonly ismStructures: readonly IsmStructureRecord[];
+  readonly focusedEntityId?: string;
+  readonly currentSearch?: string;
+}
+
+/**
+ * Extracts and sorts ISM clouds and cavities overlapping the live instrument aperture,
+ * decoupled from stellar apertureIds and star-count cutoffs.
+ */
+export function extractOverlappingIsmStructures(
+  params: ExtractOverlappingIsmStructuresInput,
+): readonly NeighbourhoodBodyIsmItem[] {
+  const {
+    centerCoordinatesPc,
+    referenceCoordinatesPc,
+    apertureRadiusPc,
+    ismStructures,
+    focusedEntityId,
+    currentSearch = '',
+  } = params;
+
+  if (
+    ismStructures.length === 0 ||
+    !Number.isFinite(apertureRadiusPc) ||
+    apertureRadiusPc <= 0
+  ) {
+    return [];
+  }
+
+  const items: NeighbourhoodBodyIsmItem[] = [];
+  const rawDistById = new Map<string, number>();
+
+  for (let i = 0; i < ismStructures.length; i++) {
+    const structure = ismStructures[i];
+    if (
+      !structure ||
+      !isIsmSphereIntersectingAperture(
+        centerCoordinatesPc,
+        apertureRadiusPc,
+        structure.positionPc,
+        structure.radiusPc,
+      )
+    ) {
+      continue;
+    }
+
+    const rawDist = computeEuclideanDistance3D(
+      referenceCoordinatesPc,
+      structure.positionPc,
+    ).distance;
+    rawDistById.set(structure.id, rawDist);
+
+    const distancePc = Math.round(rawDist * 100) / 100;
+    items.push({
+      id: structure.id,
+      slug: structure.slug,
+      name: structure.name,
+      kind: structure.kind,
+      confidence: structure.confidence,
+      distancePc,
+      radiusPc: structure.radiusPc,
+      href: buildNeighbourhoodSystemNavigationHref(structure.slug, currentSearch),
+      isFocused:
+        focusedEntityId !== undefined &&
+        (focusedEntityId === structure.id || focusedEntityId === structure.slug),
+    });
+  }
+
+  items.sort((a, b) => {
+    const distA = rawDistById.get(a.id) ?? 0;
+    const distB = rawDistById.get(b.id) ?? 0;
+    if (Math.abs(distA - distB) > 1e-5) {
+      return distA - distB;
+    }
+    return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+  });
+
+  return items;
+}
 
 export function extractNeighbourhoodBodies(
   input: ExtractNeighbourhoodBodiesInput,
@@ -37,6 +147,7 @@ export function extractNeighbourhoodBodies(
     urlSystemSlug,
     currentSearch = '',
     aperture,
+    ismStructures = [],
   } = input;
 
   const instrumentAperture =
@@ -190,6 +301,15 @@ export function extractNeighbourhoodBodies(
     return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
   });
 
+  const overlappingIsmStructures = extractOverlappingIsmStructures({
+    centerCoordinatesPc: instrumentAperture.centerCoordinatesPc,
+    referenceCoordinatesPc: referenceOrigin,
+    apertureRadiusPc: instrumentAperture.apertureRadiusPc,
+    ismStructures,
+    focusedEntityId: focusedEntity?.id ?? focusedSystemId,
+    currentSearch,
+  });
+
   return {
     scope: 'neighbourhood',
     centerId: instrumentAperture.centerId,
@@ -204,5 +324,6 @@ export function extractNeighbourhoodBodies(
       : {}),
     hoveredEntityId: hoveredEntityId ?? null,
     systems,
+    ismStructures: overlappingIsmStructures,
   };
 }

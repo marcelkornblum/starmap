@@ -49,6 +49,7 @@ describe('dataManifestWriter', () => {
     const detStructBytes = writeFile('details/structures.json', '{"v":1,"i":"structures","c":0,"d":{}}');
     const detRoutingBytes = writeFile('details/routing.json', '{"v":1,"k":[],"s":{},"d":{}}');
     const searchBytes = writeFile('search/startup.json', '{"v":1,"i":"startup","n":"Startup","c":0,"t":"2026","d":[]}');
+    const ismOverlayBytes = writeFile('overlays/ism-structures.json', '{"v":1,"structures":[]}');
     const layerIdxBytes = writeFile('overlays/layers/index.json', '{"v":1,"i":"idx","n":"Idx","c":0,"d":[]}');
     const layerManBytes = writeFile('overlays/layers/canon-halo.json', '{"v":1,"i":"canon-halo"}');
     const layerByEntBytes = writeFile('overlays/layers/by-entity/0.json', '{"v":1,"i":"0","c":0,"d":{}}');
@@ -72,6 +73,7 @@ describe('dataManifestWriter', () => {
       ['details/structures.json', `details/structures.${computeContentHash8(detStructBytes)}.json`, detStructBytes],
       ['details/routing.json', `details/routing.${computeContentHash8(detRoutingBytes)}.json`, detRoutingBytes],
       ['search/startup.json', `search/startup.${computeContentHash8(searchBytes)}.json`, searchBytes],
+      ['overlays/ism-structures.json', `overlays/ism-structures.${computeContentHash8(ismOverlayBytes)}.json`, ismOverlayBytes],
       ['overlays/layers/index.json', `overlays/layers/index.${computeContentHash8(layerIdxBytes)}.json`, layerIdxBytes],
       ['overlays/layers/canon-halo.json', `overlays/layers/canon-halo.${computeContentHash8(layerManBytes)}.json`, layerManBytes],
       ['overlays/layers/by-entity/0.json', `overlays/layers/by-entity/0.${computeContentHash8(layerByEntBytes)}.json`, layerByEntBytes],
@@ -113,7 +115,9 @@ describe('dataManifestWriter', () => {
     mk('details/structures.deadbeef.json');
     mk('details/routing.deadbeef.json');
     mk('search/startup.deadbeef.json');
+    mk('overlays/ism-structures.deadbeef.json');
     mk('overlays/layers/index.deadbeef.json');
+    mk('overlays/layers/index.json');
     mk('overlays/layers/by-entity/0.deadbeef.json');
     mk('reference-baselines.deadbeef.json');
     mk('guide-examples.deadbeef.json');
@@ -142,7 +146,9 @@ describe('dataManifestWriter', () => {
     expect(fs.existsSync(path.join(tempRoot, 'details/structures.deadbeef.json'))).toBe(false);
     expect(fs.existsSync(path.join(tempRoot, 'details/routing.deadbeef.json'))).toBe(false);
     expect(fs.existsSync(path.join(tempRoot, 'search/startup.deadbeef.json'))).toBe(false);
+    expect(fs.existsSync(path.join(tempRoot, 'overlays/ism-structures.deadbeef.json'))).toBe(false);
     expect(fs.existsSync(path.join(tempRoot, 'overlays/layers/index.deadbeef.json'))).toBe(false);
+    expect(fs.existsSync(path.join(tempRoot, 'overlays/layers/index.json'))).toBe(true);
     expect(fs.existsSync(path.join(tempRoot, 'overlays/layers/by-entity/0.deadbeef.json'))).toBe(false);
     expect(fs.existsSync(path.join(tempRoot, 'reference-baselines.deadbeef.json'))).toBe(false);
     expect(fs.existsSync(path.join(tempRoot, 'guide-examples.deadbeef.json'))).toBe(false);

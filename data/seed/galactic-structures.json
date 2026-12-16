@@ -449,6 +449,13 @@
     "z": 0.1,
     "dist": 0.41,
     "radiusPc": 4.6,
+    "ismKind": "cloud",
+    "semiAxesPc": [
+      4.6,
+      4.6,
+      4.6
+    ],
+    "yawDeg": 0,
     "designations": [
       "Local Interstellar Cloud",
       "LIC",
@@ -465,6 +472,13 @@
     "z": 0,
     "dist": 1.8,
     "radiusPc": 3.5,
+    "ismKind": "cloud",
+    "semiAxesPc": [
+      3.5,
+      3.5,
+      3.5
+    ],
+    "yawDeg": 0,
     "designations": [
       "G-Cloud",
       "Galactic Cloud",
@@ -481,6 +495,13 @@
     "z": -0.3,
     "dist": 2.1,
     "radiusPc": 2,
+    "ismKind": "cloud",
+    "semiAxesPc": [
+      2,
+      2,
+      2
+    ],
+    "yawDeg": 0,
     "designations": [
       "Blue Cloud",
       "Sirius Cloud",
@@ -497,6 +518,13 @@
     "z": -0.5,
     "dist": 3.5,
     "radiusPc": 3.2,
+    "ismKind": "cloud",
+    "semiAxesPc": [
+      3.2,
+      3.2,
+      3.2
+    ],
+    "yawDeg": 0,
     "designations": [
       "Aquilae Cloud",
       "Aql Cloud",
@@ -513,6 +541,13 @@
     "z": -2.7,
     "dist": 4.2,
     "radiusPc": 3.8,
+    "ismKind": "cloud",
+    "semiAxesPc": [
+      3.8,
+      3.8,
+      3.8
+    ],
+    "yawDeg": 0,
     "designations": [
       "Microscopium Cloud",
       "Mic Cloud",
@@ -529,6 +564,13 @@
     "z": 6.1,
     "dist": 7.5,
     "radiusPc": 2.8,
+    "ismKind": "cloud",
+    "semiAxesPc": [
+      2.8,
+      2.8,
+      2.8
+    ],
+    "yawDeg": 0,
     "designations": [
       "Leo Cloud",
       "Local Leo Cold Cloud",
@@ -546,6 +588,13 @@
     "z": -4.4,
     "dist": 8,
     "radiusPc": 3.5,
+    "ismKind": "cloud",
+    "semiAxesPc": [
+      3.5,
+      3.5,
+      3.5
+    ],
+    "yawDeg": 0,
     "designations": [
       "Dorado Cloud",
       "Dor Cloud",
@@ -562,6 +611,13 @@
     "z": -7,
     "dist": 9,
     "radiusPc": 4,
+    "ismKind": "cloud",
+    "semiAxesPc": [
+      4,
+      4,
+      4
+    ],
+    "yawDeg": 0,
     "designations": [
       "Eridanus Cloud",
       "Eri Cloud",
@@ -578,6 +634,13 @@
     "z": 0.1,
     "dist": 10.5,
     "radiusPc": 4.5,
+    "ismKind": "cloud",
+    "semiAxesPc": [
+      4.5,
+      4.5,
+      4.5
+    ],
+    "yawDeg": 0,
     "designations": [
       "Vela Cloud",
       "CLIC Vela"
@@ -593,6 +656,13 @@
     "z": 20,
     "dist": 30,
     "radiusPc": 165,
+    "ismKind": "bubble",
+    "semiAxesPc": [
+      165,
+      165,
+      165
+    ],
+    "yawDeg": 0,
     "designations": [
       "Local Bubble",
       "Local Hot Bubble",
@@ -610,6 +680,13 @@
     "z": -39.2,
     "dist": 130,
     "radiusPc": 8.5,
+    "ismKind": "cloud",
+    "semiAxesPc": [
+      8.5,
+      8.5,
+      8.5
+    ],
+    "yawDeg": 0,
     "designations": [
       "Corona Australis Molecular Cloud",
       "CrA Cloud",
@@ -626,6 +703,13 @@
     "z": 38.9,
     "dist": 138,
     "radiusPc": 14,
+    "ismKind": "cloud",
+    "semiAxesPc": [
+      14,
+      14,
+      14
+    ],
+    "yawDeg": 0,
     "designations": [
       "Rho Ophiuchi Cloud Complex",
       "Rho Ophiuchi",
@@ -643,6 +727,13 @@
     "z": -36.9,
     "dist": 140,
     "radiusPc": 16,
+    "ismKind": "cloud",
+    "semiAxesPc": [
+      16,
+      16,
+      16
+    ],
+    "yawDeg": 0,
     "designations": [
       "Taurus Molecular Cloud",
       "TMC",
@@ -660,6 +751,13 @@
     "z": 14.9,
     "dist": 145,
     "radiusPc": 14,
+    "ismKind": "cloud",
+    "semiAxesPc": [
+      14,
+      14,
+      14
+    ],
+    "yawDeg": 0,
     "designations": [
       "Pipe Nebula",
       "Barnard 78",
@@ -677,6 +775,13 @@
     "z": 35.6,
     "dist": 155,
     "radiusPc": 18,
+    "ismKind": "cloud",
+    "semiAxesPc": [
+      18,
+      18,
+      18
+    ],
+    "yawDeg": 0,
     "designations": [
       "Lupus Molecular Cloud",
       "Lupus Cloud Complex",
@@ -693,6 +798,13 @@
     "z": 1.3,
     "dist": 180,
     "radiusPc": 15,
+    "ismKind": "cloud",
+    "semiAxesPc": [
+      15,
+      15,
+      15
+    ],
+    "yawDeg": 0,
     "designations": [
       "Coalsack Nebula",
       "Southern Coalsack",
@@ -710,6 +822,13 @@
     "z": -49.8,
     "dist": 188,
     "radiusPc": 16.5,
+    "ismKind": "cloud",
+    "semiAxesPc": [
+      16.5,
+      16.5,
+      16.5
+    ],
+    "yawDeg": 0,
     "designations": [
       "Chamaeleon Cloud Complex",
       "Chamaeleon I",

@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import ReactThreeTest from '@react-three/test-renderer';
 import { extractNeighbourhoodBodies } from '../../../services/details/neighbourhoodBodiesExtractor';
 import { extractUrlSceneCameraState } from '../../../services/details/detailsCamera';
 import { mergeActiveStarsIntoCorpus } from '../../../services/details/activeStarsCorpus';
 import { resolveGalacticInstrumentAperture } from '../../../services/details/galacticAperture';
+import { useActiveStarsStore } from '../../../stores/useActiveStarsStore';
 import type { SystemSummaryNode } from '../../../types/astro';
 import type { CompactSearchEntry } from '../../../utils/compactDataTypes';
 import { ApertureEvaluator } from './ApertureEvaluator';
@@ -33,6 +34,10 @@ const CORPUS: readonly CompactSearchEntry[] = [
 ];
 
 describe('ApertureEvaluator & Active Stars Aperture Algorithms', () => {
+  afterEach(() => {
+    useActiveStarsStore.getState().clear();
+  });
+
   it('mounts ApertureEvaluator component and evaluates entities inside aperture frame', async () => {
     const store = createSpatialEntityStore();
     store.getState().registerEntity({
@@ -52,6 +57,115 @@ describe('ApertureEvaluator & Active Stars Aperture Algorithms', () => {
 
     await renderer.advanceFrames(1, 0.016);
     expect(store.getState().apertureIds.has('local-star')).toBe(true);
+
+    await renderer.unmount();
+  });
+
+  it('keeps overlapping ism entities active via sphere-sphere intersection even when active stars exceed cutoff', async () => {
+    const store = createSpatialEntityStore();
+    const renderer = await ReactThreeTest.create(
+      <SpatialFrameProvider frame={GALACTIC_FRAME}>
+        <SpatialEntityProvider store={store}>
+          <ApertureEvaluator />
+        </SpatialEntityProvider>
+      </SpatialFrameProvider>,
+    );
+
+    await renderer.advanceFrames(1, 0.016);
+    const radius = store.getState().apertureRadius ?? 0;
+    const center = store.getState().apertureCenter ?? [0, 0, 0];
+    expect(radius).toBeGreaterThan(0);
+
+    // Exceeds desktop/tablet/mobile cutoffs (96/60/40)
+    useActiveStarsStore.getState().setSummaries(
+      Array.from({ length: 120 }, (_, i) => makeStar(`dense-star-${i}`, i * 0.05)),
+    );
+
+    store.getState().registerEntities([
+      {
+        id: 'stellar-blocked',
+        name: 'Stellar Blocked',
+        position: [center[0], center[1], center[2]],
+        classification: 'star',
+      },
+      {
+        id: 'ism-overlapping',
+        name: 'ISM Overlapping',
+        // Centre is outside aperture radius alone, but volumetricRadius overlaps the aperture sphere
+        position: [center[0] + radius + 4, center[1], center[2]],
+        classification: 'ism',
+        volumetricRadius: 5,
+      },
+      {
+        id: 'ism-boundary',
+        name: 'ISM Boundary',
+        position: [center[0] + radius + 5, center[1], center[2]],
+        classification: 'ism',
+        volumetricRadius: 5,
+      },
+      {
+        id: 'ism-outside',
+        name: 'ISM Outside',
+        position: [center[0] + radius + 5.1, center[1], center[2]],
+        classification: 'ism',
+        volumetricRadius: 5,
+      },
+      {
+        id: 'ism-point-only-outside',
+        name: 'ISM Point Only Outside',
+        position: [center[0] + radius + 0.5, center[1], center[2]],
+        classification: 'ism',
+      },
+    ]);
+
+    await renderer.advanceFrames(1, 0.016);
+    const activeIds = store.getState().apertureIds;
+    expect(activeIds.has('stellar-blocked')).toBe(false);
+    expect(activeIds.has('ism-overlapping')).toBe(true);
+    expect(activeIds.has('ism-boundary')).toBe(true);
+    expect(activeIds.has('ism-outside')).toBe(false);
+    expect(activeIds.has('ism-point-only-outside')).toBe(false);
+
+    await renderer.unmount();
+  });
+
+  it('clears only stellar entities when registered stellar count exceeds activeCutoff while keeping overlapping ism entities', async () => {
+    const store = createSpatialEntityStore();
+    const renderer = await ReactThreeTest.create(
+      <SpatialFrameProvider frame={GALACTIC_FRAME}>
+        <SpatialEntityProvider store={store}>
+          <ApertureEvaluator />
+        </SpatialEntityProvider>
+      </SpatialFrameProvider>,
+    );
+
+    await renderer.advanceFrames(1, 0.016);
+    const radius = store.getState().apertureRadius ?? 0;
+    const center = store.getState().apertureCenter ?? [0, 0, 0];
+
+    const bulkStars = Array.from({ length: 100 }, (_, i) => ({
+      id: `bulk-star-${i}`,
+      name: `Bulk Star ${i}`,
+      position: [center[0], center[1], center[2]] as [number, number, number],
+      classification: 'star' as const,
+    }));
+
+    store.getState().registerEntities([
+      ...bulkStars,
+      {
+        id: 'ism-cavity',
+        name: 'ISM Cavity',
+        position: [center[0] + radius + 2, center[1], center[2]],
+        classification: 'ism',
+        volumetricRadius: 5,
+      },
+    ]);
+
+    await renderer.advanceFrames(1, 0.016);
+    const activeIds = store.getState().apertureIds;
+    expect(activeIds.has('bulk-star-0')).toBe(false);
+    expect(activeIds.has('ism-cavity')).toBe(true);
+    expect(activeIds.size).toBe(1);
 
     await renderer.unmount();
   });

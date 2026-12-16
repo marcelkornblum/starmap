@@ -21,6 +21,7 @@ const SHARD_SUBDIRS: ReadonlyArray<{ readonly relDir: string; readonly ext: '.bi
   { relDir: 'details/sectors', ext: '.json' },
   { relDir: 'details/sol-minor', ext: '.json' },
   { relDir: 'search', ext: '.json' },
+  { relDir: 'overlays', ext: '.json' },
   { relDir: 'overlays/layers', ext: '.json' },
   { relDir: 'overlays/layers/by-entity', ext: '.json' },
 ];

@@ -61,6 +61,7 @@ export interface SpatialEntityDefinition {
   orbit?: SpatialOrbitDefinition;
   parentBodyId?: string;
   bodyRadius?: number;
+  readonly volumetricRadius?: number;
   bodyMinPixelSize?: number;
   bodyFadeRange?: number;
   data?: Record<string, unknown>;

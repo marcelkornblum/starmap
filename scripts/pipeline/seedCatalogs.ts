@@ -55,6 +55,9 @@ export interface GalacticStructureEntry {
   z: number;
   dist: number;
   radiusPc?: number;
+  readonly ismKind?: 'cloud' | 'bubble';
+  readonly semiAxesPc?: readonly [number, number, number];
+  readonly yawDeg?: number;
   ageMyr?: number;
   memberCount?: number;
   designations: string[];
