@@ -867,7 +867,7 @@ describe('Track 05 Phase 2A empirical 3D tomography fusion', () => {
     // Maser ridge boosts armDisc (R)
     sampleGalaxyFieldTrilinear(decodedBase, 6.0, 2.0, 0, baseSample);
     sampleGalaxyFieldTrilinear(decodedEmp, 6.0, 2.0, 0, empSample);
-    expect(empSample.armDisc).toBeGreaterThan(baseSample.armDisc + 0.15);
+    expect(empSample.armDisc).toBeGreaterThan(baseSample.armDisc + 0.12);
 
     // Small CO cloud clamped to >= 1 voxel width still boosts gasDensity (B)
     sampleGalaxyFieldTrilinear(decodedBase, 11.0, -4.0, 0, baseSample);
@@ -1291,5 +1291,93 @@ describe('Track 05 Phase 2A empirical 3D tomography fusion', () => {
     const topIdx = 10 * 17 * 17 + 8 * 17 + 8;
     expect(grids.catalogGasGrid[midIdx]).toBeGreaterThan(0.5);
     expect(grids.catalogGasGrid[topIdx]).toBe(0);
+  });
+
+  it('uses compact-support 2.2-sigma windowed Gaussian kernel and 0.03 noise floor to suppress faint outer-disc speckles', () => {
+    const seed = makeCleanSeed();
+    const faintInputs: EmpiricalGalaxyInputs = {
+      masers: [
+        {
+          id: 'maser-core',
+          name: 'Maser Core',
+          arm: 'ScN',
+          xKpc: 8.0,
+          yKpc: 0,
+          zKpc: 0,
+          distKpc: 8.0,
+          weight: 1.0,
+        },
+        {
+          id: 'maser-subvisual',
+          name: 'Subvisual Maser',
+          arm: 'ScN',
+          xKpc: 12.0,
+          yKpc: 0,
+          zKpc: 0,
+          distKpc: 12.0,
+          weight: 0.05, // 0.38 * 0.05 = 0.019 < 0.03
+        },
+      ],
+      molecularClouds: [
+        {
+          id: 'co-core',
+          xKpc: 8.0,
+          yKpc: 4.0,
+          zKpc: 0,
+          distKpc: Math.hypot(8.0, 4.0),
+          radiusKpc: 0.5,
+          massSolar: 1e6,
+          weight: 1.0,
+        },
+        {
+          id: 'co-subvisual',
+          xKpc: 14.0,
+          yKpc: 4.0,
+          zKpc: 0,
+          distKpc: Math.hypot(14.0, 4.0),
+          radiusKpc: 0.5,
+          massSolar: 1e4,
+          weight: 0.04, // 0.55 * 0.04 = 0.022 < 0.03
+        },
+      ],
+    };
+
+    const baseEval = prepareGalaxyFieldEvaluator(seed);
+    const empEval = prepareGalaxyFieldEvaluator(seed, [], faintInputs);
+
+    // At 2.3 sigma from co-core (dx = 1.15 kpc for r = 0.5 kpc): strictly 0 beyond 2.2 sigma
+    const baseAt23 = evaluateGalaxyFieldPoint(8.0 + 1.15, 4.0, 0, baseEval);
+    const empAt23 = evaluateGalaxyFieldPoint(8.0 + 1.15, 4.0, 0, empEval);
+    expect(empAt23.gasDensity).toBe(baseAt23.gasDensity);
+
+    // At 2.0 sigma from co-core (dx = 1.0 kpc, qSq = 4.0): compact kernel yields < 0.03 -> floored to 0
+    const baseAt20 = evaluateGalaxyFieldPoint(8.0 + 1.0, 4.0, 0, baseEval);
+    const empAt20 = evaluateGalaxyFieldPoint(8.0 + 1.0, 4.0, 0, empEval);
+    expect(empAt20.gasDensity).toBe(baseAt20.gasDensity);
+
+    // Sub-visual cores (< 0.03 peak) stay 0 in both point evaluator and grid splatting
+    expect(evaluateGalaxyFieldPoint(12.0, 0, 0, empEval).armDisc).toBe(
+      evaluateGalaxyFieldPoint(12.0, 0, 0, baseEval).armDisc,
+    );
+    expect(evaluateGalaxyFieldPoint(14.0, 4.0, 0, empEval).gasDensity).toBe(
+      evaluateGalaxyFieldPoint(14.0, 4.0, 0, baseEval).gasDensity,
+    );
+
+    const fineSpec = {
+      nx: 17,
+      ny: 17,
+      nz: 1,
+      boundsMin: [6.0, -2.0, 0] as const,
+      boundsMax: [14.0, 6.0, 0] as const,
+    };
+    const grids = splatEmpiricalCatalogsToGrid(fineSpec, faintInputs);
+    // At (8.0 + 1.0, 4.0, 0) -> ix = 6, iy = 12 -> 0 due to 0.03 floor / 2.2-sigma cutoff
+    expect(grids.catalogGasGrid[12 * 17 + 6]).toBe(0);
+    // At (12.0, 0, 0) -> ix = 12, iy = 4 -> 0 due to sub-visual maser peak < 0.03
+    expect(grids.maserArmGrid[4 * 17 + 12]).toBe(0);
+    // Crisp core at (8.0, 4.0, 0) -> ix = 4, iy = 12 -> 0.55
+    expect(grids.catalogGasGrid[12 * 17 + 4]).toBeCloseTo(0.55, 5);
+    // Crisp core at (8.0, 0, 0) -> ix = 4, iy = 4 -> 0.38
+    expect(grids.maserArmGrid[4 * 17 + 4]).toBeCloseTo(0.38, 5);
   });
 });

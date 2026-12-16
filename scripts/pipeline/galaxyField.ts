@@ -61,8 +61,10 @@ const HII_REGION_PEAK_WEIGHT = 0.5;
 const MIN_CATALOG_RADIUS_KPC = 0.015;
 const CLOUD_SIGMA_Z_RATIO = 0.45;
 const THIN_DISC_MAX_SIGMA_Z_KPC = 0.14;
-const GAUSSIAN_CUTOFF_SIGMA = 3;
+const GAUSSIAN_CUTOFF_SIGMA = 2.2;
 const GAUSSIAN_CUTOFF_QSQ = GAUSSIAN_CUTOFF_SIGMA * GAUSSIAN_CUTOFF_SIGMA;
+const GAUSSIAN_CUTOFF_FLOOR = Math.exp(-0.5 * GAUSSIAN_CUTOFF_QSQ);
+const MIN_CATALOG_SPLAT_VALUE = 0.03;
 
 export interface GalaxyGridSpec {
   readonly nx: number; readonly ny: number; readonly nz: number;
@@ -398,6 +400,12 @@ export function prepareGalaxyFieldEvaluator(
   };
 }
 
+function evaluateCompactGaussianKernel(qSq: number): number {
+  if (qSq >= GAUSSIAN_CUTOFF_QSQ) return 0;
+  const rawGauss = Math.exp(-0.5 * qSq);
+  return Math.max(0, (rawGauss - GAUSSIAN_CUTOFF_FLOOR) / (1 - GAUSSIAN_CUTOFF_FLOOR));
+}
+
 function splatGaussianPeakToGrid(
   grid: Float32Array,
   spec: GalaxyGridSpec,
@@ -411,7 +419,7 @@ function splatGaussianPeakToGrid(
   sigmaZ: number,
   peak: number,
 ): void {
-  if (peak <= 0 || sigmaXy <= 0 || sigmaZ <= 0) return;
+  if (peak < MIN_CATALOG_SPLAT_VALUE || sigmaXy <= 0 || sigmaZ <= 0) return;
 
   const { nx, ny, nz, boundsMin, boundsMax } = spec;
   const rx = GAUSSIAN_CUTOFF_SIGMA * sigmaXy;
@@ -459,7 +467,8 @@ function splatGaussianPeakToGrid(
         const qSq = dyzSq + dxNorm * dxNorm;
         if (qSq >= GAUSSIAN_CUTOFF_QSQ) continue;
 
-        const value = peak * farBlend * Math.exp(-0.5 * qSq);
+        const value = peak * farBlend * evaluateCompactGaussianKernel(qSq);
+        if (value < MIN_CATALOG_SPLAT_VALUE) continue;
         const idx = rowOffset + ix;
         if (value > (grid[idx] ?? 0)) {
           grid[idx] = value;
@@ -511,6 +520,7 @@ function evaluateRadiusCatalogGas(
   z: number,
   records: readonly RadiusCatalogPoint[],
   peakScale: number,
+  farBlend: number,
   currentGas: number,
 ): number {
   let maxGas = currentGas;
@@ -525,11 +535,38 @@ function evaluateRadiusCatalogGas(
     const dz = (z - record.zKpc) / sigmaZ;
     const qSq = dx * dx + dy * dy + dz * dz;
     if (qSq < GAUSSIAN_CUTOFF_QSQ) {
-      const candidate = peakScale * clamp01(record.weight) * Math.exp(-0.5 * qSq);
-      if (candidate > maxGas) maxGas = candidate;
+      const candidate =
+        peakScale * clamp01(record.weight) * farBlend * evaluateCompactGaussianKernel(qSq);
+      if (candidate >= MIN_CATALOG_SPLAT_VALUE && candidate > maxGas) {
+        maxGas = candidate;
+      }
     }
   }
   return maxGas;
+}
+
+function evaluateMaserArmBoost(
+  x: number,
+  y: number,
+  z: number,
+  masers: readonly EmpiricalMaserRecord[],
+  farBlend: number,
+): number {
+  let maserBoost = 0;
+  for (const m of masers) {
+    const dxM = (x - m.xKpc) / MASER_SIGMA_XY_KPC;
+    const dyM = (y - m.yKpc) / MASER_SIGMA_XY_KPC;
+    const dzM = (z - m.zKpc) / MASER_SIGMA_Z_KPC;
+    const qSq = dxM * dxM + dyM * dyM + dzM * dzM;
+    if (qSq < GAUSSIAN_CUTOFF_QSQ) {
+      const candidate =
+        MASER_PEAK_WEIGHT * clamp01(m.weight) * farBlend * evaluateCompactGaussianKernel(qSq);
+      if (candidate >= MIN_CATALOG_SPLAT_VALUE && candidate > maserBoost) {
+        maserBoost = candidate;
+      }
+    }
+  }
+  return maserBoost;
 }
 
 /**
@@ -714,18 +751,7 @@ export function evaluateGalaxyFieldPoint(
   }
 
   if (ev.applyCatalogsPerPoint && farBlend > 0) {
-    let maserBoost = 0;
-    for (const m of ev.masers) {
-      const dxM = (x - m.xKpc) / MASER_SIGMA_XY_KPC;
-      const dyM = (y - m.yKpc) / MASER_SIGMA_XY_KPC;
-      const dzM = (z - m.zKpc) / MASER_SIGMA_Z_KPC;
-      const qSq = dxM * dxM + dyM * dyM + dzM * dzM;
-      if (qSq < GAUSSIAN_CUTOFF_QSQ) {
-        const candidate = MASER_PEAK_WEIGHT * clamp01(m.weight) * Math.exp(-0.5 * qSq);
-        if (candidate > maserBoost) maserBoost = candidate;
-      }
-    }
-    armDisc += maserBoost * farBlend;
+    armDisc += evaluateMaserArmBoost(x, y, z, ev.masers, farBlend);
 
     const coGas = evaluateRadiusCatalogGas(
       x,
@@ -733,6 +759,7 @@ export function evaluateGalaxyFieldPoint(
       z,
       ev.molecularClouds,
       CO_CLOUD_PEAK_WEIGHT,
+      farBlend,
       0,
     );
     const catalogGas = evaluateRadiusCatalogGas(
@@ -741,9 +768,10 @@ export function evaluateGalaxyFieldPoint(
       z,
       ev.hiiRegions,
       HII_REGION_PEAK_WEIGHT,
+      farBlend,
       coGas,
     );
-    clampedGas = Math.max(clampedGas, catalogGas * farBlend);
+    clampedGas = Math.max(clampedGas, catalogGas);
   }
 
   clampedVoid = clamp01(clampedVoid);
