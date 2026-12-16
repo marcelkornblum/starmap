@@ -10,6 +10,7 @@ import {
   subscribeDeviceTier,
 } from '../../../services/deviceTierService';
 import type { SystemSummaryNode } from '../../../types/astro';
+import { useIsmStructuresOverlay } from '../../../hooks/useIsmStructuresOverlay';
 import {
   NEIGHBOURHOOD_SCENE_MAX_STREAMED_ENTITIES,
   buildStreamedEntitiesIndex,
@@ -18,6 +19,8 @@ import {
 import { NeighbourhoodIsmHullsLayer } from './NeighbourhoodIsmHullsLayer';
 
 export { NEIGHBOURHOOD_SCENE_MAX_STREAMED_ENTITIES };
+
+const EMPTY_ISM_ENTITIES: readonly SpatialEntityDefinition[] = [];
 
 export interface NeighbourhoodSceneProps {
   additionalEntities?: readonly SpatialEntityDefinition[];
@@ -133,6 +136,8 @@ export const NeighbourhoodScene: React.FC<NeighbourhoodSceneProps> = React.memo(
     }
   }, [streamedSummaries, focusPointPc, budget.maxActiveEntities, onCeilingApertureRadiusChange]);
 
+  const ismStructures = useIsmStructuresOverlay();
+
   const streamedIndex = useMemo(
     () =>
       buildStreamedEntitiesIndex(
@@ -144,7 +149,7 @@ export const NeighbourhoodScene: React.FC<NeighbourhoodSceneProps> = React.memo(
     [streamedSummaries, hasHydrated, budget.maxActiveEntities, activeCutoff],
   );
 
-  const entities = useMemo<SpatialEntityDefinition[]>(
+  const mergedEntities = useMemo<SpatialEntityDefinition[]>(
     () =>
       mergeNeighbourhoodEntities(
         additionalEntities,
@@ -155,6 +160,35 @@ export const NeighbourhoodScene: React.FC<NeighbourhoodSceneProps> = React.memo(
       ),
     [additionalEntities, streamedIndex, streamedSummaries, focusPointPc, budget.maxActiveEntities],
   );
+
+  const ismEntities = useMemo<readonly SpatialEntityDefinition[]>(() => {
+    if (!ismStructures || ismStructures.length === 0) return EMPTY_ISM_ENTITIES;
+    return ismStructures.map((structure) => ({
+      id: structure.id,
+      name: structure.name,
+      position: [structure.positionPc[0], structure.positionPc[1], structure.positionPc[2]],
+      classification: 'ism',
+      volumetricRadius: structure.radiusPc,
+      data: {
+        ismKind: structure.kind,
+        slug: structure.slug,
+        confidence: structure.confidence,
+      },
+    }));
+  }, [ismStructures]);
+
+  const entities = useMemo<SpatialEntityDefinition[]>(() => {
+    if (ismEntities.length === 0) return mergedEntities;
+    const existingIds = new Set(mergedEntities.map((entity) => entity.id));
+    const appended: SpatialEntityDefinition[] = [];
+    for (const ismEntity of ismEntities) {
+      if (!existingIds.has(ismEntity.id)) {
+        existingIds.add(ismEntity.id);
+        appended.push(ismEntity);
+      }
+    }
+    return appended.length === 0 ? mergedEntities : [...mergedEntities, ...appended];
+  }, [mergedEntities, ismEntities]);
 
   const sectorPointCloudElement = useMemo(
     () => <SectorPointCloud onHydratedSummariesChange={handleHydratedSummariesChange} />,
@@ -175,7 +209,7 @@ export const NeighbourhoodScene: React.FC<NeighbourhoodSceneProps> = React.memo(
       debugHitarea={debugHitarea}
     >
       {sectorPointCloudElement}
-      <NeighbourhoodIsmHullsLayer />
+      <NeighbourhoodIsmHullsLayer structures={ismStructures ?? undefined} />
     </SpatialViewport>
   );
 });

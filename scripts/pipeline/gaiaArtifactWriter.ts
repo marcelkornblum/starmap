@@ -206,7 +206,11 @@ export function writePipelineArtifacts(params: WritePipelineArtifactsParams): {
       ? path.join(path.resolve(options.dataDir), 'overlays')
       : undefined;
   if (resolvedOverlaysDir) {
-    writeIsmStructuresOverlay(resolvedOverlaysDir);
+    const ismRawDir =
+      (options?.galaxyGridProfile ?? 'production') !== 'fixture' && options?.galaxyRawDir !== ''
+        ? (options?.galaxyRawDir ?? path.resolve(process.cwd(), 'data/raw'))
+        : '';
+    writeIsmStructuresOverlay(resolvedOverlaysDir, { rawDir: ismRawDir });
   }
 
   const galaxyRegionsSeed =

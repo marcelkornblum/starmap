@@ -6,13 +6,17 @@ import {
   EMPIRICAL_GALAXY_CATALOG_FILENAMES,
   galacticSphericalToCartesianKpc,
   loadEmpiricalGalaxyCatalogs,
+  loadEmpiricalNearbyClouds,
   parseAnderson2014WiseHiiTsv,
+  parseChen2020MolecularCloudsTsv,
   parseMivilleDeschenes2017CoTsv,
   parseReid2019MasersTsv,
   parseSexagesimalDegrees,
   parseSexagesimalHours,
   parseVizierAsuTsv,
+  parseZucker2020HandbookCloudsTsv,
 } from './empiricalGalaxyCatalogs';
+import type { EmpiricalNearbyCloudRecord } from './empiricalGalaxyCatalogs';
 
 const tempDirs: string[] = [];
 
@@ -373,5 +377,211 @@ describe('loadEmpiricalGalaxyCatalogs', () => {
       'galactic-miville-deschenes-2017-co',
       'galactic-anderson-2014-wise-hii',
     ]);
+  });
+});
+
+describe('parseChen2020MolecularCloudsTsv', () => {
+  it('parses valid Gaia DR2 3D molecular clouds, clamps radiusPc, rounds coordinates, and filters invalid rows', () => {
+    const tsv = [
+      '#TITLE=Chen et al. 2020 table1',
+      'ID\tGLON\tGLAT\tr\td0',
+      ' \tdeg\tdeg\tpc\tpc',
+      '---\t---\t---\t---\t---',
+      '1\t0.0\t0.0\t12.345\t400',
+      '2\t90.0\t0.0\t0.5\t300.12',
+      '3\t180.0\t0.0\t120.0\t5000',
+      '4\t45.0\t0.0\t10.0\t5001',
+      '5\t45.0\t0.0\t10.0\t0',
+      '6\t45.0\t0.0\t-2.0\t200',
+      '7\t45.0\t0.0\t0\t200',
+      '8\t\t0.0\t10.0\t200',
+    ].join('\n');
+
+    const clouds: readonly EmpiricalNearbyCloudRecord[] = parseChen2020MolecularCloudsTsv(tsv);
+    expect(clouds).toHaveLength(3);
+
+    expect(clouds[0]).toEqual({
+      id: 'chen-2020-cloud-1',
+      slug: 'chen-2020-cloud-1',
+      name: 'Molecular Cloud C1',
+      positionPc: [400, 0, 0],
+      distPc: 400,
+      radiusPc: 12.35,
+      semiAxesPc: [12.35, 12.35, 12.35],
+      yawDeg: 0,
+      source: 'chen-2020',
+    });
+
+    expect(clouds[1]).toEqual({
+      id: 'chen-2020-cloud-2',
+      slug: 'chen-2020-cloud-2',
+      name: 'Molecular Cloud C2',
+      positionPc: [0, 300.12, 0],
+      distPc: 300.12,
+      radiusPc: 1.5,
+      semiAxesPc: [1.5, 1.5, 1.5],
+      yawDeg: 0,
+      source: 'chen-2020',
+    });
+
+    expect(clouds[2]).toEqual({
+      id: 'chen-2020-cloud-3',
+      slug: 'chen-2020-cloud-3',
+      name: 'Molecular Cloud C3',
+      positionPc: [-5000, 0, 0],
+      distPc: 5000,
+      radiusPc: 80,
+      semiAxesPc: [80, 80, 80],
+      yawDeg: 0,
+      source: 'chen-2020',
+    });
+  });
+
+  it('normalises negative zero in rounded coordinates and skips empty IDs', () => {
+    const tsv = [
+      'ID\tGLON\tGLAT\tr\td0',
+      '---\t---\t---\t---\t---',
+      '9\t180.0\t-0.0001\t10.0\t100',
+      '\t0.0\t0.0\t10.0\t100',
+    ].join('\n');
+
+    const clouds = parseChen2020MolecularCloudsTsv(tsv);
+    expect(clouds).toHaveLength(1);
+    expect(Object.is(clouds[0]?.positionPc[2], 0)).toBe(true);
+    expect(Object.is(clouds[0]?.positionPc[1], 0)).toBe(true);
+  });
+});
+
+describe('parseZucker2020HandbookCloudsTsv', () => {
+  it('groups sightlines by cloud name, computes centroid/distPc/radiusPc, and normalises names and slugs', () => {
+    const tsv = [
+      '#TITLE=Zucker et al. 2020 handbook',
+      'Name\tGLON\tGLAT\td50',
+      ' \tdeg\tdeg\tpc',
+      '---\t---\t---\t---',
+      'Orion_A\t0.0\t0.0\t400',
+      'Orion_A\t0.0\t0.0\t440',
+      'Taurus\t90.0\t0.0\t140',
+      'Cygnus_X\t0.0\t0.0\t100',
+      'Cygnus_X\t0.0\t0.0\t300',
+      'Tiny_Pair\t0.0\t0.0\t100',
+      'Tiny_Pair\t0.0\t0.0\t102',
+      'Too_Far\t0.0\t0.0\t5001',
+      'Zero_Dist\t0.0\t0.0\t0',
+      '\t0.0\t0.0\t200',
+    ].join('\n');
+
+    const clouds: readonly EmpiricalNearbyCloudRecord[] = parseZucker2020HandbookCloudsTsv(tsv);
+    expect(clouds).toHaveLength(4);
+
+    // Orion_A: centroid at [420, 0, 0], maxDistFromCentroid = 20, radius = 20 * 0.75 = 15
+    expect(clouds[0]).toEqual({
+      id: 'zucker-2020-orion-a',
+      slug: 'zucker-2020-orion-a',
+      name: 'Orion A',
+      positionPc: [420, 0, 0],
+      distPc: 420,
+      radiusPc: 15,
+      semiAxesPc: [15, 15, 15],
+      yawDeg: 0,
+      source: 'zucker-2020',
+    });
+
+    // Taurus: single sightline -> default radiusPc = 12
+    expect(clouds[1]).toEqual({
+      id: 'zucker-2020-taurus',
+      slug: 'zucker-2020-taurus',
+      name: 'Taurus',
+      positionPc: [0, 140, 0],
+      distPc: 140,
+      radiusPc: 12,
+      semiAxesPc: [12, 12, 12],
+      yawDeg: 0,
+      source: 'zucker-2020',
+    });
+
+    // Cygnus_X: centroid at [200, 0, 0], maxDist = 100 -> 75 clamped to 45
+    expect(clouds[2]).toEqual({
+      id: 'zucker-2020-cygnus-x',
+      slug: 'zucker-2020-cygnus-x',
+      name: 'Cygnus X',
+      positionPc: [200, 0, 0],
+      distPc: 200,
+      radiusPc: 45,
+      semiAxesPc: [45, 45, 45],
+      yawDeg: 0,
+      source: 'zucker-2020',
+    });
+
+    // Tiny_Pair: centroid at [101, 0, 0], maxDist = 1 -> 0.75 clamped to 6
+    expect(clouds[3]).toEqual({
+      id: 'zucker-2020-tiny-pair',
+      slug: 'zucker-2020-tiny-pair',
+      name: 'Tiny Pair',
+      positionPc: [101, 0, 0],
+      distPc: 101,
+      radiusPc: 6,
+      semiAxesPc: [6, 6, 6],
+      yawDeg: 0,
+      source: 'zucker-2020',
+    });
+  });
+});
+
+describe('loadEmpiricalNearbyClouds', () => {
+  it('returns empty arrays immediately for empty or whitespace rawDir without touching filesystem', () => {
+    const existsSpy = vi.spyOn(fs, 'existsSync');
+    const statSpy = vi.spyOn(fs, 'statSync');
+    try {
+      expect(loadEmpiricalNearbyClouds('')).toEqual({
+        zuckerClouds: [],
+        chenClouds: [],
+      });
+      expect(loadEmpiricalNearbyClouds('   ')).toEqual({
+        zuckerClouds: [],
+        chenClouds: [],
+      });
+      expect(existsSpy).not.toHaveBeenCalled();
+      expect(statSpy).not.toHaveBeenCalled();
+    } finally {
+      existsSpy.mockRestore();
+      statSpy.mockRestore();
+    }
+  });
+
+  it('loads available nearby cloud catalogues from rawDir and tolerates missing files', () => {
+    const emptyDir = createTempDir();
+    expect(loadEmpiricalNearbyClouds(emptyDir)).toEqual({
+      zuckerClouds: [],
+      chenClouds: [],
+    });
+
+    const populatedDir = createTempDir();
+    fs.writeFileSync(
+      path.join(populatedDir, 'zucker_2020_handbook_clouds.tsv'),
+      [
+        'Name\tGLON\tGLAT\td50',
+        ' \tdeg\tdeg\tpc',
+        '---\t---\t---\t---',
+        'Perseus\t160.0\t-20.0\t294',
+      ].join('\n'),
+      'utf8',
+    );
+    fs.writeFileSync(
+      path.join(populatedDir, 'chen_2020_molecular_clouds.tsv'),
+      [
+        'ID\tGLON\tGLAT\tr\td0',
+        ' \tdeg\tdeg\tpc\tpc',
+        '---\t---\t---\t---\t---',
+        '12\t120.0\t5.0\t8.5\t450',
+      ].join('\n'),
+      'utf8',
+    );
+
+    const loaded = loadEmpiricalNearbyClouds(populatedDir);
+    expect(loaded.zuckerClouds).toHaveLength(1);
+    expect(loaded.zuckerClouds[0]?.slug).toBe('zucker-2020-perseus');
+    expect(loaded.chenClouds).toHaveLength(1);
+    expect(loaded.chenClouds[0]?.slug).toBe('chen-2020-cloud-12');
   });
 });

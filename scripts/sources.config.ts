@@ -684,6 +684,55 @@ export const DATA_SOURCES_REGISTRY: DataSourceRegistry = {
         'public/data/galaxy/regions.json',
       ],
     },
+    {
+      id: 'galactic-chen-2020-molecular-clouds',
+      name: 'Chen et al. (2020) Gaia DR2 3D Molecular Clouds',
+      layer: 'galactic-structures',
+      authority: 'Yunnan University / CDS VizieR (J/MNRAS/493/351)',
+      description:
+        'All-sky 3D catalogue of 567 nearby molecular clouds with Gaia DR2 dust-extinction distances, Galactic coordinates, and physical radii.',
+      citation: 'Chen, B.-Q. et al. (2020). MNRAS 493, 351.',
+      license: 'CDS Open Data',
+      format: 'tsv',
+      remoteUrl: 'https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=J/MNRAS/493/351/table1&-out.max=unlimited',
+      localCachePath: 'data/raw/chen_2020_molecular_clouds.tsv',
+      status: 'integrated',
+      enabled: true,
+      updateFrequency: 'Static major catalogue',
+      contributions: [
+        {
+          domain: 'nearby-molecular-clouds',
+          fields: ['ID', 'GLON', 'GLAT', 'r', 'd0'],
+          description: '3D Heliocentric Galactic positions and physical radii for 567 nearby molecular clouds.',
+        },
+      ],
+      targetArtifacts: ['overlays/ism-structures.json'],
+    },
+    {
+      id: 'galactic-zucker-2020-handbook-clouds',
+      name: 'Zucker et al. (2020) Star Formation Handbook Molecular Clouds',
+      layer: 'galactic-structures',
+      authority: 'Harvard & Smithsonian CfA / CDS VizieR (J/A+A/633/A51)',
+      description:
+        'Uniform Gaia DR2 dust-reddening sightline distances across canonical Star Formation Handbook molecular cloud complexes within the local kiloparsec.',
+      citation: 'Zucker, C. et al. (2020). A&A 633, A51.',
+      license: 'CDS Open Data',
+      format: 'tsv',
+      remoteUrl: 'https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=J/A+A/633/A51/handbook&-out.max=unlimited',
+      localCachePath: 'data/raw/zucker_2020_handbook_clouds.tsv',
+      status: 'integrated',
+      enabled: true,
+      updateFrequency: 'Static major catalogue',
+      contributions: [
+        {
+          domain: 'nearby-cloud-complexes',
+          fields: ['Name', 'GLON', 'GLAT', 'd50'],
+          description:
+            'Sightline dust-extinction distances grouped into 3D molecular cloud complex centroids and extents.',
+        },
+      ],
+      targetArtifacts: ['overlays/ism-structures.json'],
+    },
 
     // =========================================================================
     // LAYER 4: NATURAL SOLAR SYSTEM BODIES & ORBITS

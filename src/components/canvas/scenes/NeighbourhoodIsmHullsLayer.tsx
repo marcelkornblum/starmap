@@ -13,10 +13,7 @@ import {
   updateHullFrameUniforms,
   type CartographicHullInstance,
 } from '../materials/cartographicHullGeometry';
-import {
-  DEFAULT_CARTOGRAPHIC_HULL_OUTSIDE_GHOST_OPACITY,
-  createCartographicHullMaterial,
-} from '../materials/cartographicHullMaterial';
+import { createCartographicHullMaterial } from '../materials/cartographicHullMaterial';
 
 export interface NeighbourhoodIsmHullsLayerProps {
   readonly structures?: readonly IsmStructureRecord[];
@@ -29,8 +26,12 @@ const NEIGHBOURHOOD_NEAR_FADE_RANGE_PC: readonly [number, number] = [2.0, 12.0];
 const NEIGHBOURHOOD_ZOOM_FADE_RANGE_PC: readonly [number, number] = [15.0, 500.0];
 const EMPTY_STRUCTURES: readonly IsmStructureRecord[] = [];
 
-const DEFAULT_NEIGHBOURHOOD_OPACITY_SCALE = 0.56;
-const DEFAULT_NEIGHBOURHOOD_CLOSE_OPACITY_SCALE = 0.92;
+const DEFAULT_NEIGHBOURHOOD_OPACITY_SCALE = 0.16;
+const DEFAULT_NEIGHBOURHOOD_CLOSE_OPACITY_SCALE = 0.24;
+const NEIGHBOURHOOD_OUTSIDE_GHOST_OPACITY = 0.06;
+const DEFAULT_NEIGHBOURHOOD_BUBBLE_OPACITY_SCALE = 0.22;
+const DEFAULT_NEIGHBOURHOOD_BUBBLE_CLOSE_OPACITY_SCALE = 0.30;
+const NEIGHBOURHOOD_BUBBLE_OUTSIDE_GHOST_OPACITY = 0.10;
 const NEIGHBOURHOOD_RELIEF_SCALE = 0.005;
 
 function collectHullInstancesByKind(
@@ -55,10 +56,14 @@ function collectHullInstancesByKind(
  */
 export const NeighbourhoodIsmHullsLayer: React.FC<NeighbourhoodIsmHullsLayerProps> = ({
   structures,
-  opacityScale = DEFAULT_NEIGHBOURHOOD_OPACITY_SCALE,
-  closeOpacityScale = DEFAULT_NEIGHBOURHOOD_CLOSE_OPACITY_SCALE,
+  opacityScale,
+  closeOpacityScale,
   apertureScoped = true,
 }) => {
+  const cloudOpacityScale = opacityScale ?? DEFAULT_NEIGHBOURHOOD_OPACITY_SCALE;
+  const cloudCloseOpacityScale = closeOpacityScale ?? DEFAULT_NEIGHBOURHOOD_CLOSE_OPACITY_SCALE;
+  const bubbleOpacityScale = opacityScale ?? DEFAULT_NEIGHBOURHOOD_BUBBLE_OPACITY_SCALE;
+  const bubbleCloseOpacityScale = closeOpacityScale ?? DEFAULT_NEIGHBOURHOOD_BUBBLE_CLOSE_OPACITY_SCALE;
   const invalidate = useThree((s) => s.invalidate);
   const { frameRef } = useSpatialFrame();
 
@@ -91,7 +96,7 @@ export const NeighbourhoodIsmHullsLayer: React.FC<NeighbourhoodIsmHullsLayerProp
       zoomFadeRange: NEIGHBOURHOOD_ZOOM_FADE_RANGE_PC,
       opacityScale: DEFAULT_NEIGHBOURHOOD_OPACITY_SCALE,
       closeOpacityScale: DEFAULT_NEIGHBOURHOOD_CLOSE_OPACITY_SCALE,
-      outsideGhostOpacity: DEFAULT_CARTOGRAPHIC_HULL_OUTSIDE_GHOST_OPACITY,
+      outsideGhostOpacity: NEIGHBOURHOOD_OUTSIDE_GHOST_OPACITY,
       reliefScale: NEIGHBOURHOOD_RELIEF_SCALE,
     });
   }, []);
@@ -104,9 +109,9 @@ export const NeighbourhoodIsmHullsLayer: React.FC<NeighbourhoodIsmHullsLayerProp
       accentColor: tokens.gridSecondaryColor,
       nearFadeRange: NEIGHBOURHOOD_NEAR_FADE_RANGE_PC,
       zoomFadeRange: NEIGHBOURHOOD_ZOOM_FADE_RANGE_PC,
-      opacityScale: DEFAULT_NEIGHBOURHOOD_OPACITY_SCALE,
-      closeOpacityScale: DEFAULT_NEIGHBOURHOOD_CLOSE_OPACITY_SCALE,
-      outsideGhostOpacity: DEFAULT_CARTOGRAPHIC_HULL_OUTSIDE_GHOST_OPACITY,
+      opacityScale: DEFAULT_NEIGHBOURHOOD_BUBBLE_OPACITY_SCALE,
+      closeOpacityScale: DEFAULT_NEIGHBOURHOOD_BUBBLE_CLOSE_OPACITY_SCALE,
+      outsideGhostOpacity: NEIGHBOURHOOD_BUBBLE_OUTSIDE_GHOST_OPACITY,
       reliefScale: NEIGHBOURHOOD_RELIEF_SCALE,
     });
   }, []);
@@ -154,13 +159,27 @@ export const NeighbourhoodIsmHullsLayer: React.FC<NeighbourhoodIsmHullsLayerProp
 
   useEffect(() => {
     const scopedVal = apertureScoped ? 1.0 : 0.0;
-    for (const mat of [cloudMatRef.current, bubbleMatRef.current]) {
-      if (mat.uniforms.uOpacityScale) mat.uniforms.uOpacityScale.value = opacityScale;
-      if (mat.uniforms.uCloseOpacityScale) mat.uniforms.uCloseOpacityScale.value = closeOpacityScale;
-      if (mat.uniforms.uApertureScoped) mat.uniforms.uApertureScoped.value = scopedVal;
+    const cloudMat = cloudMatRef.current;
+    const bubbleMat = bubbleMatRef.current;
+    if (cloudMat.uniforms.uOpacityScale) cloudMat.uniforms.uOpacityScale.value = cloudOpacityScale;
+    if (cloudMat.uniforms.uCloseOpacityScale) {
+      cloudMat.uniforms.uCloseOpacityScale.value = cloudCloseOpacityScale;
     }
+    if (cloudMat.uniforms.uApertureScoped) cloudMat.uniforms.uApertureScoped.value = scopedVal;
+    if (bubbleMat.uniforms.uOpacityScale) bubbleMat.uniforms.uOpacityScale.value = bubbleOpacityScale;
+    if (bubbleMat.uniforms.uCloseOpacityScale) {
+      bubbleMat.uniforms.uCloseOpacityScale.value = bubbleCloseOpacityScale;
+    }
+    if (bubbleMat.uniforms.uApertureScoped) bubbleMat.uniforms.uApertureScoped.value = scopedVal;
     invalidate();
-  }, [opacityScale, closeOpacityScale, apertureScoped, invalidate]);
+  }, [
+    cloudOpacityScale,
+    cloudCloseOpacityScale,
+    bubbleOpacityScale,
+    bubbleCloseOpacityScale,
+    apertureScoped,
+    invalidate,
+  ]);
 
   useEffect(() => {
     return () => {
