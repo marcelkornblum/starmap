@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { DATA_SOURCES_REGISTRY, getDataSource, getDataSourcesByLayer } from './sources.config';
 
 describe('Declarative Data Sources Registry', () => {
-  it('defines all four agreed astronomical layers with valid metadata across 31 sources', () => {
-    expect(DATA_SOURCES_REGISTRY.sources.length).toBe(31);
+  it('defines all four agreed astronomical layers with valid metadata across 29 sources', () => {
+    expect(DATA_SOURCES_REGISTRY.sources.length).toBe(29);
     const layers = new Set(DATA_SOURCES_REGISTRY.sources.map((s) => s.layer));
     expect(layers).toContain('stellar-neighborhood');
     expect(layers).toContain('exoplanetary-systems');
@@ -71,33 +71,5 @@ describe('Declarative Data Sources Registry', () => {
     expect(edenhofer?.optionalLargeVolumetric).toBe(true);
     expect(edenhofer?.checksum).toBe('md5:10c823a5fcf81b47b6e15530bcdf54dc');
     expect(edenhofer?.timeoutMs).toBe(900_000);
-  });
-
-  it('registers Chen et al. (2020) and Zucker et al. (2020) nearby molecular cloud VizieR sources', () => {
-    const chen = getDataSource('galactic-chen-2020-molecular-clouds');
-    expect(chen).toBeDefined();
-    expect(chen?.name).toBe('Chen et al. (2020) Gaia DR2 3D Molecular Clouds');
-    expect(chen?.layer).toBe('galactic-structures');
-    expect(chen?.format).toBe('tsv');
-    expect(chen?.remoteUrl).toBe(
-      'https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=J/MNRAS/493/351/table1&-out.max=unlimited',
-    );
-    expect(chen?.localCachePath).toBe('data/raw/chen_2020_molecular_clouds.tsv');
-    expect(chen?.targetArtifacts).toEqual(['overlays/ism-structures.json']);
-    expect(chen?.status).toBe('integrated');
-    expect(chen?.enabled).toBe(true);
-
-    const zucker = getDataSource('galactic-zucker-2020-handbook-clouds');
-    expect(zucker).toBeDefined();
-    expect(zucker?.name).toBe('Zucker et al. (2020) Star Formation Handbook Molecular Clouds');
-    expect(zucker?.layer).toBe('galactic-structures');
-    expect(zucker?.format).toBe('tsv');
-    expect(zucker?.remoteUrl).toBe(
-      'https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=J/A+A/633/A51/handbook&-out.max=unlimited',
-    );
-    expect(zucker?.localCachePath).toBe('data/raw/zucker_2020_handbook_clouds.tsv');
-    expect(zucker?.targetArtifacts).toEqual(['overlays/ism-structures.json']);
-    expect(zucker?.status).toBe('integrated');
-    expect(zucker?.enabled).toBe(true);
   });
 });

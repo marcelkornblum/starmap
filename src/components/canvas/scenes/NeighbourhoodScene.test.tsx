@@ -3,7 +3,6 @@ import React from 'react';
 import { render, act } from '@testing-library/react';
 import type { SpatialEntityDefinition } from '../entity';
 import type { SystemSummaryNode } from '../../../types/astro';
-import type { IsmStructureRecord } from '../../../types/ismOverlay';
 import {
   getDeviceTierBudget,
   registerWebGLGpuTelemetry,
@@ -17,13 +16,6 @@ let capturedViewportProps: {
   maxCameraDistance?: number;
 } = {};
 let triggerHydration: ((summaries: readonly SystemSummaryNode[]) => void) | undefined;
-let capturedHullsStructures: readonly IsmStructureRecord[] | undefined;
-
-const mockUseIsmStructuresOverlay = vi.fn<() => readonly IsmStructureRecord[] | null>(() => null);
-
-vi.mock('../../../hooks/useIsmStructuresOverlay', () => ({
-  useIsmStructuresOverlay: () => mockUseIsmStructuresOverlay(),
-}));
 
 vi.mock('../viewport/SpatialViewport', () => ({
   SpatialViewport: ({
@@ -55,14 +47,7 @@ vi.mock('../entity/SectorPointCloud', () => ({
 }));
 
 vi.mock('./NeighbourhoodIsmHullsLayer', () => ({
-  NeighbourhoodIsmHullsLayer: ({
-    structures,
-  }: {
-    structures?: readonly IsmStructureRecord[];
-  }) => {
-    capturedHullsStructures = structures;
-    return <div data-testid="neighbourhood-ism-hulls-layer" />;
-  },
+  NeighbourhoodIsmHullsLayer: () => <div data-testid="neighbourhood-ism-hulls-layer" />,
 }));
 
 import { NeighbourhoodScene, NEIGHBOURHOOD_SCENE_MAX_STREAMED_ENTITIES } from './NeighbourhoodScene';
@@ -72,9 +57,6 @@ describe('NeighbourhoodScene - Streamed Stars Deduplication & Classification Der
     capturedEntities = [];
     capturedViewportProps = {};
     triggerHydration = undefined;
-    capturedHullsStructures = undefined;
-    mockUseIsmStructuresOverlay.mockReset();
-    mockUseIsmStructuresOverlay.mockReturnValue(null);
   });
 
   afterEach(() => {
@@ -304,124 +286,6 @@ describe('NeighbourhoodScene - Streamed Stars Deduplication & Classification Der
     const viewport = getByTestId('spatial-viewport');
     expect(viewport).toContainElement(getByTestId('sector-point-cloud'));
     expect(viewport).toContainElement(getByTestId('neighbourhood-ism-hulls-layer'));
-    expect(capturedHullsStructures).toBeUndefined();
-  });
-
-  it('registers loaded ISM structures as labelled 3D entity anchors and forwards them to NeighbourhoodIsmHullsLayer', () => {
-    const ismStructures: IsmStructureRecord[] = [
-      {
-        id: 'ism-cloud-test',
-        slug: 'ism-cloud-test',
-        name: 'Test ISM Cloud',
-        kind: 'cloud',
-        type: 'InterstellarMedium',
-        positionPc: [14, -22, 6],
-        radiusPc: 18,
-        semiAxesPc: [18, 12, 8],
-        yawDeg: 15,
-        confidence: 'confirmed',
-      },
-      {
-        id: 'ism-bubble-test',
-        slug: 'ism-bubble-test',
-        name: 'Test ISM Bubble',
-        kind: 'bubble',
-        type: 'InterstellarMedium',
-        positionPc: [-5, 9, -3],
-        radiusPc: 75,
-        semiAxesPc: [75, 60, 45],
-        yawDeg: 0,
-        confidence: 'candidate',
-      },
-    ];
-    mockUseIsmStructuresOverlay.mockReturnValue(ismStructures);
-
-    render(<NeighbourhoodScene additionalEntities={[]} />);
-
-    expect(capturedHullsStructures).toBe(ismStructures);
-    expect(capturedEntities).toEqual([
-      {
-        id: 'ism-cloud-test',
-        name: 'Test ISM Cloud',
-        position: [14, -22, 6],
-        classification: 'ism',
-        volumetricRadius: 18,
-        data: {
-          ismKind: 'cloud',
-          slug: 'ism-cloud-test',
-          confidence: 'confirmed',
-        },
-      },
-      {
-        id: 'ism-bubble-test',
-        name: 'Test ISM Bubble',
-        position: [-5, 9, -3],
-        classification: 'ism',
-        volumetricRadius: 75,
-        data: {
-          ismKind: 'bubble',
-          slug: 'ism-bubble-test',
-          confidence: 'candidate',
-        },
-      },
-    ]);
-  });
-
-  it('deduplicates ISM entities by ID so additionalEntities and streamedIndex entries take precedence', () => {
-    const ismStructures: IsmStructureRecord[] = [
-      {
-        id: 'alpha-centauri',
-        slug: 'alpha-centauri',
-        name: 'Colliding Additional Entity',
-        kind: 'cloud',
-        type: 'InterstellarMedium',
-        positionPc: [1, 2, 3],
-        radiusPc: 12,
-        semiAxesPc: [12, 10, 8],
-        yawDeg: 0,
-        confidence: 'confirmed',
-      },
-      {
-        id: 'hip-8102',
-        slug: 'hip-8102',
-        name: 'Colliding Streamed Entity',
-        kind: 'bubble',
-        type: 'InterstellarMedium',
-        positionPc: [4, 5, 6],
-        radiusPc: 40,
-        semiAxesPc: [40, 30, 20],
-        yawDeg: 0,
-        confidence: 'confirmed',
-      },
-      {
-        id: 'ism-unique-test',
-        slug: 'ism-unique-test',
-        name: 'Unique ISM Entity',
-        kind: 'cloud',
-        type: 'InterstellarMedium',
-        positionPc: [10, 20, 30],
-        radiusPc: 15,
-        semiAxesPc: [15, 10, 8],
-        yawDeg: 20,
-        confidence: 'projected',
-      },
-    ];
-    mockUseIsmStructuresOverlay.mockReturnValue(ismStructures);
-
-    render(<NeighbourhoodScene additionalEntities={[baseEntity]} />);
-
-    act(() => {
-      triggerHydration?.([
-        makeStreamedSummary('hip-8102', 'Tau Ceti', 3.156, 1.54, -1.003, 1),
-      ]);
-    });
-
-    const byId = new Map(capturedEntities.map((e) => [e.id, e]));
-    expect(capturedEntities).toHaveLength(3);
-    expect(byId.get('alpha-centauri')?.classification).toBe('star');
-    expect(byId.get('hip-8102')?.classification).toBe('star');
-    expect(byId.get('ism-unique-test')?.classification).toBe('ism');
-    expect(byId.get('ism-unique-test')?.volumetricRadius).toBe(15);
   });
 
   it('reactively updates activeCutoff and device tier budget when setRuntimeCutoffMultiplier or registerWebGLGpuTelemetry fires post-mount', () => {

@@ -195,9 +195,7 @@ describe('NeighbourhoodIsmHullsLayer', () => {
         kind: 'cloud',
         nearFadeRange: [2.0, 12.0],
         zoomFadeRange: [15.0, 500.0],
-        opacityScale: 0.16,
-        closeOpacityScale: 0.24,
-        outsideGhostOpacity: 0.06,
+        outsideGhostOpacity: 0.16,
         reliefScale: 0.005,
       }),
     );
@@ -206,9 +204,7 @@ describe('NeighbourhoodIsmHullsLayer', () => {
         kind: 'bubble',
         nearFadeRange: [2.0, 12.0],
         zoomFadeRange: [15.0, 500.0],
-        opacityScale: 0.22,
-        closeOpacityScale: 0.30,
-        outsideGhostOpacity: 0.10,
+        outsideGhostOpacity: 0.16,
         reliefScale: 0.005,
       }),
     );
@@ -220,16 +216,12 @@ describe('NeighbourhoodIsmHullsLayer', () => {
 
     expect(getVector2Uniform(cloudMat, 'uNearFadeRange').toArray()).toEqual([2.0, 12.0]);
     expect(getVector2Uniform(cloudMat, 'uZoomFadeRange').toArray()).toEqual([15.0, 500.0]);
-    expect(cloudMat.uniforms.uOutsideGhostOpacity.value).toBeCloseTo(0.06);
-    expect(bubbleMat.uniforms.uOutsideGhostOpacity.value).toBeCloseTo(0.10);
+    expect(cloudMat.uniforms.uOutsideGhostOpacity.value).toBeCloseTo(0.16);
     expect(cloudMat.uniforms.uReliefScale.value).toBeCloseTo(0.005);
     expect(bubbleMat.uniforms.uReliefScale.value).toBeCloseTo(0.005);
-    expect(cloudMat.uniforms.uOpacityScale.value).toBeCloseTo(0.16);
-    expect(cloudMat.uniforms.uCloseOpacityScale.value).toBeCloseTo(0.24);
-    expect(bubbleMat.uniforms.uOpacityScale.value).toBeCloseTo(0.22);
-    expect(bubbleMat.uniforms.uCloseOpacityScale.value).toBeCloseTo(0.30);
+    expect(cloudMat.uniforms.uOpacityScale.value).toBeCloseTo(0.56);
+    expect(cloudMat.uniforms.uCloseOpacityScale.value).toBeCloseTo(0.92);
     expect(cloudMat.uniforms.uApertureScoped.value).toBe(1);
-    expect(bubbleMat.uniforms.uApertureScoped.value).toBe(1);
     expect(cloudMat.uniforms.uKind.value).toBe(1);
     expect(bubbleMat.uniforms.uKind.value).toBe(0);
 
@@ -264,9 +256,6 @@ describe('NeighbourhoodIsmHullsLayer', () => {
     expect(cloudMat.uniforms.uOpacityScale.value).toBeCloseTo(0.72);
     expect(cloudMat.uniforms.uCloseOpacityScale.value).toBeCloseTo(1.05);
     expect(cloudMat.uniforms.uApertureScoped.value).toBe(0);
-    expect(bubbleMat.uniforms.uOpacityScale.value).toBeCloseTo(0.72);
-    expect(bubbleMat.uniforms.uCloseOpacityScale.value).toBeCloseTo(1.05);
-    expect(bubbleMat.uniforms.uApertureScoped.value).toBe(0);
 
     setCrossScaleInstrumentFade(0.38);
     await renderer.advanceFrames(1, 0.016);

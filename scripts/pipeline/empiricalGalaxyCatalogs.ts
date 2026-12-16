@@ -8,23 +8,12 @@ const DEFAULT_HII_RADIUS_KPC = 0.04;
 const MIN_PHYSICAL_RADIUS_KPC = 0.015;
 const MAX_CO_RADIUS_KPC = 0.5;
 const MAX_HII_RADIUS_KPC = 0.4;
-const MAX_NEARBY_CLOUD_DIST_PC = 5000;
-const MIN_CHEN_CLOUD_RADIUS_PC = 1.5;
-const MAX_CHEN_CLOUD_RADIUS_PC = 80;
-const MIN_ZUCKER_CLOUD_RADIUS_PC = 6;
-const MAX_ZUCKER_CLOUD_RADIUS_PC = 45;
-const DEFAULT_ZUCKER_SINGLE_SIGHTLINE_RADIUS_PC = 12;
 
 /** Exact local filenames configured in `scripts/sources.config.ts` for empirical Galactic catalogues. */
 export const EMPIRICAL_GALAXY_CATALOG_FILENAMES = {
   masers: 'reid_2019_masers.tsv',
   molecularClouds: 'miville_deschenes_2017_co.tsv',
   hiiRegions: 'anderson_2014_wise_hii.tsv',
-} as const;
-
-export const EMPIRICAL_NEARBY_CLOUD_FILENAMES = {
-  zuckerClouds: 'zucker_2020_handbook_clouds.tsv',
-  chenClouds: 'chen_2020_molecular_clouds.tsv',
 } as const;
 
 export const EMPIRICAL_GALAXY_SOURCE_IDS = {
@@ -72,22 +61,6 @@ export interface EmpiricalGalaxyCatalogs {
   readonly molecularClouds: readonly EmpiricalMolecularCloudRecord[];
   readonly hiiRegions: readonly EmpiricalHiiRegionRecord[];
   readonly availableSources: readonly string[];
-}
-
-export interface EmpiricalNearbyCloudRecord {
-  readonly id: string;
-  readonly slug: string;
-  readonly name: string;
-  readonly positionPc: readonly [number, number, number];
-  readonly distPc: number;
-  readonly radiusPc: number;
-  readonly semiAxesPc: readonly [number, number, number];
-  readonly yawDeg: number;
-  readonly source: 'zucker-2020' | 'chen-2020';
-}
-
-function round2(value: number): number {
-  return normalizeSignedZero(Math.round(value * 100) / 100);
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -485,174 +458,5 @@ export function loadEmpiricalGalaxyCatalogs(rawDir: string): EmpiricalGalaxyCata
     molecularClouds,
     hiiRegions,
     availableSources,
-  };
-}
-
-/**
- * Parses Chen et al. (2020) Gaia DR2 3D molecular cloud rows (`J/MNRAS/493/351/table1`)
- * into Heliocentric Galactic parsecs.
- */
-export function parseChen2020MolecularCloudsTsv(text: string): readonly EmpiricalNearbyCloudRecord[] {
-  const rows = parseVizierAsuTsv(text);
-  const records: EmpiricalNearbyCloudRecord[] = [];
-
-  for (const row of rows) {
-    const idNum = (row.ID ?? '').trim();
-    if (!idNum) continue;
-
-    const glon = parseFiniteNumber(row.GLON);
-    const glat = parseFiniteNumber(row.GLAT);
-    const r = parseFiniteNumber(row.r);
-    const d0 = parseFiniteNumber(row.d0);
-    if (
-      glon === null ||
-      glat === null ||
-      r === null ||
-      d0 === null ||
-      d0 <= 0 ||
-      d0 > MAX_NEARBY_CLOUD_DIST_PC ||
-      r <= 0
-    ) {
-      continue;
-    }
-
-    // Passing distance in pc to galacticSphericalToCartesianKpc yields Heliocentric Galactic pc directly.
-    const [rawX, rawY, rawZ] = galacticSphericalToCartesianKpc(glon, glat, d0);
-    const radiusPc = round2(clamp(r, MIN_CHEN_CLOUD_RADIUS_PC, MAX_CHEN_CLOUD_RADIUS_PC));
-    const slug = `chen-2020-cloud-${idNum}`;
-
-    records.push({
-      id: slug,
-      slug,
-      name: `Molecular Cloud C${idNum}`,
-      positionPc: [round2(rawX), round2(rawY), round2(rawZ)],
-      distPc: normalizeSignedZero(d0),
-      radiusPc,
-      semiAxesPc: [radiusPc, radiusPc, radiusPc],
-      yawDeg: 0,
-      source: 'chen-2020',
-    });
-  }
-
-  return records;
-}
-
-/**
- * Parses Zucker et al. (2020) Star Formation Handbook sightlines (`J/A+A/633/A51/handbook`),
- * grouping by cloud name into Heliocentric Galactic parsec centroids and physical extents.
- */
-export function parseZucker2020HandbookCloudsTsv(
-  text: string,
-): readonly EmpiricalNearbyCloudRecord[] {
-  const rows = parseVizierAsuTsv(text);
-  const grouped = new Map<string, Array<readonly [number, number, number]>>();
-
-  for (const row of rows) {
-    const rawName = (row.Name ?? '').trim();
-    if (!rawName) continue;
-
-    const glon = parseFiniteNumber(row.GLON);
-    const glat = parseFiniteNumber(row.GLAT);
-    const d50 = parseFiniteNumber(row.d50);
-    if (
-      glon === null ||
-      glat === null ||
-      d50 === null ||
-      d50 <= 0 ||
-      d50 > MAX_NEARBY_CLOUD_DIST_PC
-    ) {
-      continue;
-    }
-
-    const pointPc = galacticSphericalToCartesianKpc(glon, glat, d50);
-    const existing = grouped.get(rawName);
-    if (existing) {
-      existing.push(pointPc);
-    } else {
-      grouped.set(rawName, [pointPc]);
-    }
-  }
-
-  const records: EmpiricalNearbyCloudRecord[] = [];
-  for (const [rawName, points] of grouped) {
-    const displayName = rawName.replace(/_/g, ' ').trim();
-    const baseSlug = displayName
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '');
-    if (!baseSlug) continue;
-
-    let sumX = 0;
-    let sumY = 0;
-    let sumZ = 0;
-    for (const [x, y, z] of points) {
-      sumX += x;
-      sumY += y;
-      sumZ += z;
-    }
-
-    const meanX = sumX / points.length;
-    const meanY = sumY / points.length;
-    const meanZ = sumZ / points.length;
-
-    let rawRadiusPc = DEFAULT_ZUCKER_SINGLE_SIGHTLINE_RADIUS_PC;
-    if (points.length > 1) {
-      let maxDistFromCentroid = 0;
-      for (const [x, y, z] of points) {
-        const dist = Math.hypot(x - meanX, y - meanY, z - meanZ);
-        if (dist > maxDistFromCentroid) {
-          maxDistFromCentroid = dist;
-        }
-      }
-      rawRadiusPc = clamp(
-        maxDistFromCentroid * 0.75,
-        MIN_ZUCKER_CLOUD_RADIUS_PC,
-        MAX_ZUCKER_CLOUD_RADIUS_PC,
-      );
-    }
-
-    const radiusPc = round2(rawRadiusPc);
-    const slug = `zucker-2020-${baseSlug}`;
-
-    records.push({
-      id: slug,
-      slug,
-      name: displayName,
-      positionPc: [round2(meanX), round2(meanY), round2(meanZ)],
-      distPc: round2(Math.hypot(meanX, meanY, meanZ)),
-      radiusPc,
-      semiAxesPc: [radiusPc, radiusPc, radiusPc],
-      yawDeg: 0,
-      source: 'zucker-2020',
-    });
-  }
-
-  return records;
-}
-
-/**
- * Loads optional nearby molecular cloud catalogues (Zucker 2020 & Chen 2020) from `rawDir`,
- * returning empty arrays when `rawDir` is blank or the TSV files are absent.
- */
-export function loadEmpiricalNearbyClouds(rawDir: string): {
-  readonly zuckerClouds: readonly EmpiricalNearbyCloudRecord[];
-  readonly chenClouds: readonly EmpiricalNearbyCloudRecord[];
-} {
-  if (!rawDir.trim()) {
-    return {
-      zuckerClouds: [],
-      chenClouds: [],
-    };
-  }
-
-  const zuckerText = readOptionalCatalogFile(
-    rawDir,
-    EMPIRICAL_NEARBY_CLOUD_FILENAMES.zuckerClouds,
-  );
-  const chenText = readOptionalCatalogFile(rawDir, EMPIRICAL_NEARBY_CLOUD_FILENAMES.chenClouds);
-
-  return {
-    zuckerClouds: zuckerText !== null ? parseZucker2020HandbookCloudsTsv(zuckerText) : [],
-    chenClouds: chenText !== null ? parseChen2020MolecularCloudsTsv(chenText) : [],
   };
 }

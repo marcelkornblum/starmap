@@ -74,11 +74,11 @@ describe('SectorPointCloud - Starfield Shader & Component', () => {
 
       expect(uniforms.uPointSize).toBeDefined();
       expect(uniforms.uPointSize.value).toBe(STARFIELD_PASSIVE_POINT_SIZE);
-      expect(STARFIELD_PASSIVE_POINT_SIZE).toBe(3.8);
+      expect(STARFIELD_PASSIVE_POINT_SIZE).toBe(3.2);
 
       expect(uniforms.uActivePointSize).toBeDefined();
       expect(uniforms.uActivePointSize.value).toBe(STARFIELD_ACTIVE_POINT_SIZE);
-      expect(STARFIELD_ACTIVE_POINT_SIZE).toBe(5.8);
+      expect(STARFIELD_ACTIVE_POINT_SIZE).toBe(5.0);
 
       expect(uniforms.uBaseOpacity).toBeDefined();
       expect(uniforms.uBaseOpacity.value).toBe(0.9);

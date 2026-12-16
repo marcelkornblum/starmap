@@ -76,10 +76,10 @@ export const STARFIELD_DEFAULT_APERTURE_RADIUS = 15.0;
 export const STARFIELD_HORIZON_APERTURE_RATIO = 2.4;
 
 /** Full point size (px) for stars inside the active instrument aperture. */
-export const STARFIELD_ACTIVE_POINT_SIZE = 5.8;
+export const STARFIELD_ACTIVE_POINT_SIZE = 5.0;
 
 /** Passive point size (px) for stars outside the active instrument aperture. */
-export const STARFIELD_PASSIVE_POINT_SIZE = 3.8;
+export const STARFIELD_PASSIVE_POINT_SIZE = 3.2;
 
 /**
  * Horizon radius (pc) beyond which stars are culled. Tied to the live aperture radius so the
