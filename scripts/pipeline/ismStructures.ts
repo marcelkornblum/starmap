@@ -37,7 +37,7 @@ export function buildIsmStructuresOverlay(
       radiusPc: r,
       semiAxesPc: entry.semiAxesPc ?? [r, r, r],
       yawDeg: entry.yawDeg ?? 0,
-      confidence: 'confirmed',
+      confidence: entry.confidence ?? 'confirmed',
     });
   }
 

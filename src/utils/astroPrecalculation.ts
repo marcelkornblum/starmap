@@ -95,6 +95,8 @@ export function resolveStructureReticleType(
     case 'ReflectionNebula':
     case 'DarkNebula':
       return 'nebula';
+    case 'InterstellarMedium':
+      return 'ism';
     default:
       return 'stellar-cluster';
   }

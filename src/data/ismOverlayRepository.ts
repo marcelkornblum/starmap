@@ -121,9 +121,27 @@ export const loadIsmStructuresOverlay = (
 /** Synchronously retrieves the cached ISM structures overlay, or `null` if not yet loaded. */
 export const getCachedIsmStructuresOverlay = (): IsmStructuresOverlay | null => ismOverlaySlot.value;
 
+let cacheRevision = 0;
+const cacheResetListeners = new Set<() => void>();
+
+/** Returns the monotonic cache revision, incremented whenever the cache is cleared. */
+export const getIsmOverlayCacheRevision = (): number => cacheRevision;
+
+/** Subscribes to cache-clear resets so mounted consumers can reload cleanly. */
+export const subscribeIsmOverlayCacheReset = (listener: () => void): (() => void) => {
+  cacheResetListeners.add(listener);
+  return () => {
+    cacheResetListeners.delete(listener);
+  };
+};
+
 /** Resets the cached ISM structures overlay and aborts any active in-flight request. */
 export const clearIsmOverlayRepositoryCache = (): void => {
   ismOverlaySlot.inFlight?.controller.abort();
   ismOverlaySlot.inFlight = null;
   ismOverlaySlot.value = null;
+  cacheRevision += 1;
+  for (const listener of cacheResetListeners) {
+    listener();
+  }
 };

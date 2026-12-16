@@ -599,12 +599,13 @@ describe('<BodiesPanel />', () => {
     expect(screen.getByTestId('bodies-galaxy-regions-empty')).toBeInTheDocument();
   });
 
-  it('renders overlapping neighbourhood ISM structures in bodies-neighbourhood-ism-list alongside systems', () => {
+  it('renders overlapping neighbourhood ISM structures in bodies-neighbourhood-ism-list alongside systems and forwards selection/hover/focus state', () => {
     const onHoverEntity = vi.fn();
     renderWithProvider(
       <BodiesPanel
         elements={{
           ...mockNeighbourhoodFixture,
+          selectedEntityIds: ['ism-test-cloud'],
           ismStructures: [
             {
               id: 'ism-test-cloud',
@@ -612,24 +613,33 @@ describe('<BodiesPanel />', () => {
               name: 'Test Cloud Alpha',
               kind: 'cloud',
               confidence: 'confirmed',
-              distancePc: 4.5,
-              radiusPc: 2.0,
+              distanceFromFocus: { value: 4.5, unit: 'pc' },
+              extent: { value: 4, unit: 'pc' },
               href: '/neighbourhood?focus=ism-test-cloud',
               isFocused: false,
+              isSelected: true,
             },
           ],
         }}
+        hoveredEntityId="ism-test-cloud"
         onHoverEntity={onHoverEntity}
       />,
     );
 
     expect(screen.getAllByTestId('bodies-neighbourhood-system-item')).toHaveLength(2);
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'Interstellar Medium' }),
+    ).toBeInTheDocument();
+
     const ismList = screen.getByTestId('bodies-neighbourhood-ism-list');
     expect(ismList.tagName).toBe('UL');
 
-    const ismRow = screen.getByTestId('bodies-neighbourhood-ism-row-ism-test-cloud');
+    const ismRow = screen.getByTestId('bodies-neighbourhood-ism-item');
     expect(ismList).toContainElement(ismRow);
+    expect(ismRow).toHaveAttribute('data-ism-id', 'ism-test-cloud');
     expect(ismRow).toHaveAttribute('data-ism-kind', 'cloud');
+    expect(ismRow).toHaveAttribute('data-selected', 'true');
+    expect(ismRow).toHaveAttribute('data-hovered', 'true');
 
     fireEvent.mouseEnter(ismRow);
     expect(onHoverEntity).toHaveBeenCalledWith('ism-test-cloud');
@@ -648,10 +658,11 @@ describe('<BodiesPanel />', () => {
               name: 'Test Cavity Beta',
               kind: 'bubble',
               confidence: 'candidate',
-              distancePc: 12.4,
-              radiusPc: 75,
+              distanceFromFocus: { value: 12.4, unit: 'pc' },
+              extent: { value: 150, unit: 'pc' },
               href: '/neighbourhood?focus=ism-test-cavity',
               isFocused: true,
+              isSelected: false,
             },
           ],
         }}
@@ -659,12 +670,18 @@ describe('<BodiesPanel />', () => {
     );
 
     expect(screen.queryByTestId('bodies-neighbourhood-systems-empty')).toBeNull();
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'Interstellar Medium' }),
+    ).toBeInTheDocument();
     const ismList = screen.getByTestId('bodies-neighbourhood-ism-list');
     expect(ismList).toBeInTheDocument();
-    expect(screen.getByTestId('bodies-neighbourhood-ism-row-ism-test-cavity')).toBeInTheDocument();
+    const ismRow = screen.getByTestId('bodies-neighbourhood-ism-item');
+    expect(ismRow).toHaveAttribute('data-ism-id', 'ism-test-cavity');
+    expect(ismRow).toHaveAttribute('data-focused', 'true');
+    expect(ismRow).toHaveAttribute('data-selected', 'true');
   });
 
-  it('renders empty state when both neighbourhood systems and ismStructures are empty', () => {
+  it('renders empty state and omits Interstellar Medium heading when both neighbourhood systems and ismStructures are empty', () => {
     renderWithProvider(
       <BodiesPanel
         elements={{
@@ -677,5 +694,8 @@ describe('<BodiesPanel />', () => {
 
     expect(screen.getByTestId('bodies-neighbourhood-systems-empty')).toBeInTheDocument();
     expect(screen.queryByTestId('bodies-neighbourhood-ism-list')).toBeNull();
+    expect(
+      screen.queryByRole('heading', { level: 3, name: 'Interstellar Medium' }),
+    ).toBeNull();
   });
 });

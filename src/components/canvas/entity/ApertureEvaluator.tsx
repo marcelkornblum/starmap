@@ -1,7 +1,7 @@
 import React from 'react';
-import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { useLazyRef } from '../../../hooks/useLazyRef';
+import { evaluateApertureEntities } from '../../../utils/spatialMath';
 import {
   type SpatialEntityState,
 } from './SpatialEntityStore';
@@ -44,73 +44,33 @@ export const ApertureEvaluator: React.FC = () => {
   const scratchApertureRef = useLazyRef(() => new Set<string>());
   const scratchStellarRef = useLazyRef(() => new Set<string>());
 
-  useFrame((r3fState) => {
+  useFrame(() => {
     if (!frameCtx?.frameRef?.current) return;
     const { focusPoint, apertureRadius } = frameCtx.frameRef.current;
-    const rSq = apertureRadius * apertureRadius;
     const state = store.getState();
     const currentAperture = state.apertureIds;
     let idsChanged = false;
     const scratch = scratchApertureRef.current;
     const scratchStellar = scratchStellarRef.current;
-    scratch.clear();
-    scratchStellar.clear();
 
-    const activeCutoff = getApertureActiveCutoffForViewportWidth(r3fState?.size?.width);
+    const activeCutoff = getApertureActiveCutoffForViewportWidth();
     const isNeighbourhoodFrame = frameCtx.frame.id === 'galactic';
     const starsState = useActiveStarsStore.getState();
-    const allowStellarEvaluation = !isNeighbourhoodFrame
-      || (starsState.isHydrated && starsState.summaries.length <= activeCutoff);
+    const allowStellarEvaluation =
+      !isNeighbourhoodFrame ||
+      (starsState.isHydrated && starsState.summaries.length <= activeCutoff);
 
-    const entities = state.entities;
-    const validApertureRadius = Number.isFinite(apertureRadius) && apertureRadius >= 0;
-
-    for (const id in entities) {
-      if (!Object.prototype.hasOwnProperty.call(entities, id)) continue;
-      const entity = entities[id];
-      const isIsm = entity.classification === 'ism';
-      if (!isIsm && !allowStellarEvaluation) continue;
-
-      const pos = entity.position;
-      let x = 0;
-      let y = 0;
-      let z = 0;
-      if (pos instanceof THREE.Vector3) {
-        x = pos.x;
-        y = pos.y;
-        z = pos.z;
-      } else if (Array.isArray(pos)) {
-        x = pos[0];
-        y = pos[1];
-        z = pos[2];
-      }
-      const dx = x - focusPoint.x;
-      const dy = y - focusPoint.y;
-      const dz = z - focusPoint.z;
-      const dSq = dx * dx + dy * dy + dz * dz;
-
-      if (isIsm) {
-        if (!validApertureRadius) continue;
-        const entityRadius =
-          typeof entity.volumetricRadius === 'number' &&
-          Number.isFinite(entity.volumetricRadius) &&
-          entity.volumetricRadius > 0
-            ? entity.volumetricRadius
-            : 0;
-        const combinedRadius = apertureRadius + entityRadius;
-        if (dSq <= combinedRadius * combinedRadius) {
-          scratch.add(id);
-        }
-      } else if (dSq <= rSq) {
-        scratchStellar.add(id);
-      }
-    }
-
-    if (allowStellarEvaluation && scratchStellar.size <= activeCutoff) {
-      for (const id of scratchStellar) {
-        scratch.add(id);
-      }
-    }
+    evaluateApertureEntities(
+      state.entities,
+      focusPoint.x,
+      focusPoint.y,
+      focusPoint.z,
+      apertureRadius,
+      allowStellarEvaluation,
+      activeCutoff,
+      scratch,
+      scratchStellar,
+    );
 
     if (scratch.size !== currentAperture.size) {
       idsChanged = true;

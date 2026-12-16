@@ -1,14 +1,18 @@
 import type React from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
-import { getCachedIsmStructuresOverlay, loadIsmStructuresOverlay } from '../../../data/ismOverlayRepository';
+import { useIsmStructuresOverlay } from '../../../hooks/useIsmStructuresOverlay';
 import { useIsomorphicLayoutEffect } from '../../../hooks/useIsomorphicLayoutEffect';
 import { useThreeTokenStore } from '../../../stores/useThreeTokenStore';
 import type { IsmHullKind, IsmStructureRecord } from '../../../types/ismOverlay';
-import { DEG_TO_RADIANS } from '../../../utils/astroCoordinates';
 import { NOOP_RAYCAST } from '../engineConfig';
 import { useSpatialFrame } from '../instrument/spatialFrameContext';
+import {
+  buildMergedHullGeometry,
+  updateHullFrameUniforms,
+  type CartographicHullInstance,
+} from '../materials/cartographicHullGeometry';
 import {
   DEFAULT_CARTOGRAPHIC_HULL_OUTSIDE_GHOST_OPACITY,
   createCartographicHullMaterial,
@@ -27,116 +31,22 @@ const EMPTY_STRUCTURES: readonly IsmStructureRecord[] = [];
 
 const DEFAULT_NEIGHBOURHOOD_OPACITY_SCALE = 0.56;
 const DEFAULT_NEIGHBOURHOOD_CLOSE_OPACITY_SCALE = 0.92;
-const HULL_SEMI_AXIS_MARGIN = 0.92;
-const SPHERE_WIDTH_SEGMENTS = 32;
-const SPHERE_HEIGHT_SEGMENTS = 20;
+const NEIGHBOURHOOD_RELIEF_SCALE = 0.005;
 
-function isAbortError(err: unknown): boolean {
-  if (err instanceof DOMException) return err.name === 'AbortError';
-  if (typeof err === 'object' && err !== null && 'name' in err) {
-    return Reflect.get(err, 'name') === 'AbortError';
-  }
-  return false;
-}
-
-function filterStructuresByKind(
+function collectHullInstancesByKind(
   structures: readonly IsmStructureRecord[],
   kind: IsmHullKind,
-): readonly IsmStructureRecord[] {
-  return structures.filter((structure) => structure.kind === kind);
-}
-
-function buildMergedHullGeometry(structures: readonly IsmStructureRecord[]): THREE.BufferGeometry | null {
-  if (structures.length === 0) return null;
-
-  const baseGeom = new THREE.SphereGeometry(1, SPHERE_WIDTH_SEGMENTS, SPHERE_HEIGHT_SEGMENTS);
-  const posAttr = baseGeom.getAttribute('position');
-  const indexAttr = baseGeom.getIndex();
-  if (!posAttr || !indexAttr) {
-    baseGeom.dispose();
-    return null;
+): readonly CartographicHullInstance[] {
+  const result: CartographicHullInstance[] = [];
+  for (const structure of structures) {
+    if (structure.kind !== kind) continue;
+    result.push({
+      position: structure.positionPc,
+      semiAxes: structure.semiAxesPc,
+      yawDeg: structure.yawDeg,
+    });
   }
-
-  const vertCount = posAttr.count;
-  const idxCount = indexAttr.count;
-  const totalVerts = structures.length * vertCount;
-  const positions = new Float32Array(totalVerts * 3);
-  const normals = new Float32Array(totalVerts * 3);
-  const indices = totalVerts > 65535
-    ? new Uint32Array(structures.length * idxCount)
-    : new Uint16Array(structures.length * idxCount);
-
-  for (let s = 0; s < structures.length; s++) {
-    const structure = structures[s];
-    const rx = structure.semiAxesPc[0] * HULL_SEMI_AXIS_MARGIN;
-    const ry = structure.semiAxesPc[1] * HULL_SEMI_AXIS_MARGIN;
-    const rz = structure.semiAxesPc[2] * HULL_SEMI_AXIS_MARGIN;
-    const yawRad = structure.yawDeg * DEG_TO_RADIANS;
-    const cosY = Math.cos(yawRad);
-    const sinY = Math.sin(yawRad);
-    const [px, py, pz] = structure.positionPc;
-    const vertOffset = s * vertCount;
-
-    for (let v = 0; v < vertCount; v++) {
-      const ux = posAttr.getX(v);
-      const uy = posAttr.getY(v);
-      const uz = posAttr.getZ(v);
-
-      const lx = ux * rx;
-      const ly = uy * ry;
-      const lz = uz * rz;
-
-      const outIdx = (vertOffset + v) * 3;
-      positions[outIdx] = px + lx * cosY - ly * sinY;
-      positions[outIdx + 1] = py + lx * sinY + ly * cosY;
-      positions[outIdx + 2] = pz + lz;
-
-      const nxLocal = ux / rx;
-      const nyLocal = uy / ry;
-      const nzLocal = uz / rz;
-      const nLen = Math.hypot(nxLocal, nyLocal, nzLocal);
-      const invLen = nLen > 1e-8 ? 1 / nLen : 1;
-      const nxNorm = nxLocal * invLen;
-      const nyNorm = nyLocal * invLen;
-      const nzNorm = nzLocal * invLen;
-
-      normals[outIdx] = nxNorm * cosY - nyNorm * sinY;
-      normals[outIdx + 1] = nxNorm * sinY + nyNorm * cosY;
-      normals[outIdx + 2] = nzNorm;
-    }
-
-    const idxOffset = s * idxCount;
-    for (let i = 0; i < idxCount; i++) {
-      indices[idxOffset + i] = indexAttr.getX(i) + vertOffset;
-    }
-  }
-
-  baseGeom.dispose();
-
-  const merged = new THREE.BufferGeometry();
-  merged.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  merged.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
-  merged.setIndex(new THREE.BufferAttribute(indices, 1));
-  merged.computeBoundingSphere();
-  return merged;
-}
-
-function updateHullFrameUniforms(
-  mat: THREE.ShaderMaterial,
-  focusPoint: THREE.Vector3,
-  cameraDistance: number,
-  apertureRadius: number,
-  pixelRatio: number,
-  instrumentFade: number,
-): void {
-  const focusUniform = mat.uniforms.uFocusTarget?.value;
-  if (focusUniform instanceof THREE.Vector3) {
-    focusUniform.copy(focusPoint);
-  }
-  if (mat.uniforms.uCamDist) mat.uniforms.uCamDist.value = cameraDistance;
-  if (mat.uniforms.uApertureRadius) mat.uniforms.uApertureRadius.value = apertureRadius;
-  if (mat.uniforms.uPixelRatio) mat.uniforms.uPixelRatio.value = pixelRatio;
-  if (mat.uniforms.uInstrumentFade) mat.uniforms.uInstrumentFade.value = instrumentFade;
+  return result;
 }
 
 /**
@@ -152,49 +62,24 @@ export const NeighbourhoodIsmHullsLayer: React.FC<NeighbourhoodIsmHullsLayerProp
   const invalidate = useThree((s) => s.invalidate);
   const { frameRef } = useSpatialFrame();
 
-  const [loadedStructures, setLoadedStructures] = useState<readonly IsmStructureRecord[] | null>(
-    () => (structures === undefined ? getCachedIsmStructuresOverlay()?.structures ?? null : null),
-  );
-
-  useEffect(() => {
-    if (structures !== undefined || loadedStructures !== null) {
-      return;
-    }
-
-    const controller = new AbortController();
-    loadIsmStructuresOverlay({ signal: controller.signal })
-      .then((overlay) => {
-        if (controller.signal.aborted) return;
-        setLoadedStructures(overlay.structures);
-      })
-      .catch((err: unknown) => {
-        if (controller.signal.aborted || isAbortError(err)) return;
-        console.warn('[NeighbourhoodIsmHullsLayer] Failed to load ISM structures overlay:', err);
-      });
-
-    return () => {
-      controller.abort();
-    };
-  }, [structures, loadedStructures]);
-
-  const activeStructures = structures ?? loadedStructures ?? EMPTY_STRUCTURES;
+  const activeStructures = useIsmStructuresOverlay(structures) ?? EMPTY_STRUCTURES;
 
   const categoryPlanet = useThreeTokenStore((s) => s.tokens.categoryPlanet);
   const stateFocus = useThreeTokenStore((s) => s.tokens.stateFocus);
   const categoryOrbit = useThreeTokenStore((s) => s.tokens.categoryOrbit);
   const gridSecondaryColor = useThreeTokenStore((s) => s.tokens.gridSecondaryColor);
 
-  const cloudStructures = useMemo(
-    () => filterStructuresByKind(activeStructures, 'cloud'),
+  const cloudHulls = useMemo(
+    () => collectHullInstancesByKind(activeStructures, 'cloud'),
     [activeStructures],
   );
-  const bubbleStructures = useMemo(
-    () => filterStructuresByKind(activeStructures, 'bubble'),
+  const bubbleHulls = useMemo(
+    () => collectHullInstancesByKind(activeStructures, 'bubble'),
     [activeStructures],
   );
 
-  const cloudGeom = useMemo(() => buildMergedHullGeometry(cloudStructures), [cloudStructures]);
-  const bubbleGeom = useMemo(() => buildMergedHullGeometry(bubbleStructures), [bubbleStructures]);
+  const cloudGeom = useMemo(() => buildMergedHullGeometry(cloudHulls), [cloudHulls]);
+  const bubbleGeom = useMemo(() => buildMergedHullGeometry(bubbleHulls), [bubbleHulls]);
 
   const cloudMaterial = useMemo(() => {
     const tokens = useThreeTokenStore.getState().tokens;
@@ -207,6 +92,7 @@ export const NeighbourhoodIsmHullsLayer: React.FC<NeighbourhoodIsmHullsLayerProp
       opacityScale: DEFAULT_NEIGHBOURHOOD_OPACITY_SCALE,
       closeOpacityScale: DEFAULT_NEIGHBOURHOOD_CLOSE_OPACITY_SCALE,
       outsideGhostOpacity: DEFAULT_CARTOGRAPHIC_HULL_OUTSIDE_GHOST_OPACITY,
+      reliefScale: NEIGHBOURHOOD_RELIEF_SCALE,
     });
   }, []);
 
@@ -221,6 +107,7 @@ export const NeighbourhoodIsmHullsLayer: React.FC<NeighbourhoodIsmHullsLayerProp
       opacityScale: DEFAULT_NEIGHBOURHOOD_OPACITY_SCALE,
       closeOpacityScale: DEFAULT_NEIGHBOURHOOD_CLOSE_OPACITY_SCALE,
       outsideGhostOpacity: DEFAULT_CARTOGRAPHIC_HULL_OUTSIDE_GHOST_OPACITY,
+      reliefScale: NEIGHBOURHOOD_RELIEF_SCALE,
     });
   }, []);
 

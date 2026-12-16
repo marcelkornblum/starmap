@@ -105,6 +105,7 @@ describe('astroPrecalculation', () => {
       expect(resolveStructureReticleType('DarkNebula')).toBe('nebula');
       expect(resolveStructureReticleType('OpenCluster')).toBe('stellar-cluster');
       expect(resolveStructureReticleType('GlobularCluster')).toBe('stellar-cluster');
+      expect(resolveStructureReticleType('InterstellarMedium')).toBe('ism');
     });
   });
 

@@ -10,10 +10,11 @@ const SAMPLE_CLOUD: NeighbourhoodBodyIsmItem = {
   name: 'Diffuse Cloud Alpha',
   kind: 'cloud',
   confidence: 'confirmed',
-  distancePc: 4.12,
-  radiusPc: 1.5,
+  distanceFromFocus: { value: 4.12, unit: 'pc' },
+  extent: { value: 3, unit: 'pc' },
   href: '/neighbourhood?focus=ism-sample-cloud',
   isFocused: false,
+  isSelected: false,
 };
 
 const SAMPLE_CAVITY: NeighbourhoodBodyIsmItem = {
@@ -22,10 +23,11 @@ const SAMPLE_CAVITY: NeighbourhoodBodyIsmItem = {
   name: 'Interstellar Cavity Beta',
   kind: 'bubble',
   confidence: 'candidate',
-  distancePc: 18.5,
-  radiusPc: 75,
+  distanceFromFocus: { value: 18.5, unit: 'pc' },
+  extent: { value: 150, unit: 'pc' },
   href: '/neighbourhood?focus=ism-sample-cavity',
   isFocused: false,
+  isSelected: false,
 };
 
 const SAMPLE_FOCUSED_CAVITY: NeighbourhoodBodyIsmItem = {
@@ -34,9 +36,10 @@ const SAMPLE_FOCUSED_CAVITY: NeighbourhoodBodyIsmItem = {
   slug: 'ism-sample-focused-cavity',
   name: 'Focused Cavity Gamma',
   confidence: 'projected',
-  distancePc: 0,
+  distanceFromFocus: { value: 0, unit: 'pc' },
   href: '/neighbourhood?focus=ism-sample-focused-cavity',
   isFocused: true,
+  isSelected: false,
 };
 
 const meta: Meta<typeof BodiesNeighbourhoodIsmRow> = {
@@ -57,6 +60,9 @@ const renderWrappedRow = (args: Partial<BodiesNeighbourhoodIsmRowProps>) => (
         {args.structure ? (
           <BodiesNeighbourhoodIsmRow
             structure={args.structure}
+            isItemFocused={args.isItemFocused ?? args.structure.isFocused}
+            isItemSelected={args.isItemSelected ?? args.structure.isSelected}
+            isItemHovered={args.isItemHovered ?? false}
             onHoverEntity={args.onHoverEntity}
           />
         ) : null}
@@ -68,6 +74,9 @@ const renderWrappedRow = (args: Partial<BodiesNeighbourhoodIsmRowProps>) => (
 export const Cloud: Story = {
   args: {
     structure: SAMPLE_CLOUD,
+    isItemFocused: false,
+    isItemSelected: false,
+    isItemHovered: false,
   },
   render: renderWrappedRow,
 };
@@ -75,6 +84,9 @@ export const Cloud: Story = {
 export const Cavity: Story = {
   args: {
     structure: SAMPLE_CAVITY,
+    isItemFocused: false,
+    isItemSelected: false,
+    isItemHovered: false,
   },
   render: renderWrappedRow,
 };
@@ -82,6 +94,9 @@ export const Cavity: Story = {
 export const Focused: Story = {
   args: {
     structure: SAMPLE_FOCUSED_CAVITY,
+    isItemFocused: true,
+    isItemSelected: false,
+    isItemHovered: false,
   },
   render: renderWrappedRow,
 };

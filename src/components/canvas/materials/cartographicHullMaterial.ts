@@ -11,6 +11,7 @@ export interface CartographicHullMaterialOptions {
   readonly opacityScale?: number;
   readonly closeOpacityScale?: number;
   readonly outsideGhostOpacity?: number;
+  readonly reliefScale?: number;
   readonly apertureScoped?: boolean;
 }
 
@@ -19,6 +20,7 @@ export const DEFAULT_CARTOGRAPHIC_HULL_ZOOM_FADE_RANGE: readonly [number, number
 export const DEFAULT_CARTOGRAPHIC_HULL_OPACITY_SCALE = 0.62;
 export const DEFAULT_CARTOGRAPHIC_HULL_CLOSE_OPACITY_SCALE = 1.12;
 export const DEFAULT_CARTOGRAPHIC_HULL_OUTSIDE_GHOST_OPACITY = 0.16;
+export const DEFAULT_CARTOGRAPHIC_HULL_RELIEF_SCALE = 0.65;
 
 const DEFAULT_CLOUD_ACCENT_MIX = 0.45;
 const DEFAULT_BUBBLE_ACCENT_MIX = 0.32;
@@ -59,6 +61,7 @@ export const CARTOGRAPHIC_HULL_FRAGMENT_SHADER = /* glsl */ `
   uniform float uOpacityScale;
   uniform float uCloseOpacityScale;
   uniform float uOutsideGhostOpacity;
+  uniform float uReliefScale;
   uniform float uAccentMix;
   uniform float uKind;
   uniform float uPixelRatio;
@@ -116,7 +119,7 @@ export const CARTOGRAPHIC_HULL_FRAGMENT_SHADER = /* glsl */ `
     float alpha = baseMask * nearFade * scaleFactor * uInstrumentFade;
     if (alpha <= 0.008) discard;
 
-    float relief = clamp(vWorldPos.z * 0.65 + 0.5, 0.0, 1.0);
+    float relief = clamp(vWorldPos.z * uReliefScale + 0.5, 0.0, 1.0);
     vec3 col = mix(uColor, uAccentColor, uAccentMix * (1.0 - ndotv * 0.4) * (0.6 + 0.4 * relief));
     col = mix(col, uAccentColor, outsideMix * 0.20);
     gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.78));
@@ -140,6 +143,7 @@ export function createCartographicHullMaterial(
     opacityScale = DEFAULT_CARTOGRAPHIC_HULL_OPACITY_SCALE,
     closeOpacityScale = DEFAULT_CARTOGRAPHIC_HULL_CLOSE_OPACITY_SCALE,
     outsideGhostOpacity = DEFAULT_CARTOGRAPHIC_HULL_OUTSIDE_GHOST_OPACITY,
+    reliefScale = DEFAULT_CARTOGRAPHIC_HULL_RELIEF_SCALE,
     apertureScoped = true,
   } = options;
 
@@ -156,6 +160,7 @@ export function createCartographicHullMaterial(
       uOpacityScale: { value: opacityScale },
       uCloseOpacityScale: { value: closeOpacityScale },
       uOutsideGhostOpacity: { value: outsideGhostOpacity },
+      uReliefScale: { value: reliefScale },
       uAccentMix: { value: isCloud ? DEFAULT_CLOUD_ACCENT_MIX : DEFAULT_BUBBLE_ACCENT_MIX },
       uKind: { value: isCloud ? 1.0 : 0.0 },
       uPixelRatio: { value: 1.0 },

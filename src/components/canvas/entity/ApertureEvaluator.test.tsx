@@ -1,15 +1,17 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import ReactThreeTest from '@react-three/test-renderer';
 import { extractNeighbourhoodBodies } from '../../../services/details/neighbourhoodBodiesExtractor';
 import { extractUrlSceneCameraState } from '../../../services/details/detailsCamera';
 import { mergeActiveStarsIntoCorpus } from '../../../services/details/activeStarsCorpus';
 import { resolveGalacticInstrumentAperture } from '../../../services/details/galacticAperture';
+import * as deviceTierService from '../../../services/deviceTierService';
 import { useActiveStarsStore } from '../../../stores/useActiveStarsStore';
 import type { SystemSummaryNode } from '../../../types/astro';
 import type { CompactSearchEntry } from '../../../utils/compactDataTypes';
 import { ApertureEvaluator } from './ApertureEvaluator';
 import { SpatialEntityProvider } from './SpatialEntityProvider';
 import { createSpatialEntityStore } from './SpatialEntityStore';
+import { SpatialViewport } from '../viewport/SpatialViewport';
 import { SpatialFrameProvider, GALACTIC_FRAME } from '../instrument';
 
 const makeStar = (id: string, x: number, overrides: Partial<SystemSummaryNode> = {}): SystemSummaryNode => ({
@@ -166,6 +168,99 @@ describe('ApertureEvaluator & Active Stars Aperture Algorithms', () => {
     expect(activeIds.has('bulk-star-0')).toBe(false);
     expect(activeIds.has('ism-cavity')).toBe(true);
     expect(activeIds.size).toBe(1);
+
+    await renderer.unmount();
+  });
+
+  it('returns empty apertureIds when apertureRadius is zero for both stellar and ism entities', async () => {
+    const store = createSpatialEntityStore({
+      apertureIds: new Set(['origin-star', 'origin-ism']),
+    });
+    store.getState().registerEntities([
+      {
+        id: 'origin-star',
+        name: 'Origin Star',
+        position: [0, 0, 0],
+        classification: 'star',
+      },
+      {
+        id: 'origin-ism',
+        name: 'Origin ISM',
+        position: [0, 0, 0],
+        classification: 'ism',
+        volumetricRadius: 10,
+      },
+    ]);
+
+    const zeroRadiusFrame = {
+      ...GALACTIC_FRAME,
+      radius: 0,
+      minApertureClampDistance: 0,
+    };
+
+    const renderer = await ReactThreeTest.create(
+      <SpatialFrameProvider frame={zeroRadiusFrame}>
+        <SpatialEntityProvider store={store}>
+          <ApertureEvaluator />
+        </SpatialEntityProvider>
+      </SpatialFrameProvider>,
+    );
+
+    await renderer.advanceFrames(1, 0.016);
+    expect(store.getState().apertureIds.size).toBe(0);
+
+    await renderer.unmount();
+  });
+
+  it('calls getApertureActiveCutoffForViewportWidth with no argument matching window.innerWidth', async () => {
+    const cutoffSpy = vi.spyOn(deviceTierService, 'getApertureActiveCutoffForViewportWidth');
+    const store = createSpatialEntityStore();
+    const renderer = await ReactThreeTest.create(
+      <SpatialFrameProvider frame={GALACTIC_FRAME}>
+        <SpatialEntityProvider store={store}>
+          <ApertureEvaluator />
+        </SpatialEntityProvider>
+      </SpatialFrameProvider>,
+    );
+
+    await renderer.advanceFrames(1, 0.016);
+    expect(cutoffSpy).toHaveBeenCalledWith();
+    cutoffSpy.mockRestore();
+
+    await renderer.unmount();
+  });
+
+  it('preserves overlapping ism entities on SpatialViewport mount and layout effect even when active stars exceed cutoff', async () => {
+    useActiveStarsStore.getState().setSummaries(
+      Array.from({ length: 120 }, (_, i) => makeStar(`dense-star-${i}`, i * 0.05)),
+    );
+
+    const outerStore = createSpatialEntityStore();
+    const renderer = await ReactThreeTest.create(
+      <SpatialViewport
+        frame={GALACTIC_FRAME}
+        outerStore={outerStore}
+        entities={[
+          {
+            id: 'dense-blocked-star',
+            name: 'Dense Blocked Star',
+            position: [0, 0, 0],
+            classification: 'star',
+          },
+          {
+            id: 'ism-mount-cloud',
+            name: 'ISM Mount Cloud',
+            position: [GALACTIC_FRAME.radius + 4, 0, 0],
+            classification: 'ism',
+            volumetricRadius: 5,
+          },
+        ]}
+      />,
+    );
+
+    // Must be populated synchronously on mount / layout effect before any useFrame runs.
+    expect(renderer.scene.findAll((node) => node.props.name === 'reticle-ism-mount-cloud')).toHaveLength(1);
+    expect(renderer.scene.findAll((node) => node.props.name === 'reticle-dense-blocked-star')).toHaveLength(0);
 
     await renderer.unmount();
   });

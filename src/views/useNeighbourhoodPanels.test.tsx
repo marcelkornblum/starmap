@@ -326,6 +326,64 @@ describe('useNeighbourhoodPanels', () => {
     });
   });
 
+  it('re-fetches ISM structures when clearIsmOverlayRepositoryCache() is called via shared useIsmStructuresOverlay', async () => {
+    const firstOverlay: IsmStructuresOverlay = {
+      v: 1,
+      structures: [
+        {
+          id: 'ism-first-cloud',
+          slug: 'ism-first-cloud',
+          name: 'First Cloud',
+          kind: 'cloud',
+          type: 'InterstellarMedium',
+          positionPc: [2, 0, 0],
+          radiusPc: 2,
+          semiAxesPc: [2, 2, 2],
+          yawDeg: 0,
+          confidence: 'confirmed',
+        },
+      ],
+    };
+    const secondOverlay: IsmStructuresOverlay = {
+      v: 1,
+      structures: [
+        {
+          id: 'ism-second-cavity',
+          slug: 'ism-second-cavity',
+          name: 'Second Cavity',
+          kind: 'bubble',
+          type: 'InterstellarMedium',
+          positionPc: [1, 0, 0],
+          radiusPc: 20,
+          semiAxesPc: [20, 20, 20],
+          yawDeg: 0,
+          confidence: 'candidate',
+        },
+      ],
+    };
+
+    const loadSpy = vi
+      .spyOn(ismOverlayRepository, 'loadIsmStructuresOverlay')
+      .mockResolvedValueOnce(firstOverlay)
+      .mockResolvedValueOnce(secondOverlay);
+
+    const { result } = renderHook(() => useNeighbourhoodPanels(baseParams));
+
+    await waitFor(() => {
+      expect(result.current.neighbourhoodBodies.ismStructures?.[0]?.id).toBe('ism-first-cloud');
+    });
+    expect(loadSpy).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      ismOverlayRepository.clearIsmOverlayRepositoryCache();
+    });
+
+    await waitFor(() => {
+      expect(result.current.neighbourhoodBodies.ismStructures?.[0]?.id).toBe('ism-second-cavity');
+    });
+    expect(loadSpy).toHaveBeenCalledTimes(2);
+  });
+
   describe('stripFocusFromSearch', () => {
     it('returns empty string for empty, undefined, or ? search', () => {
       expect(stripFocusFromSearch('')).toBe('');

@@ -38,20 +38,13 @@ const BodiesApertureView = React.memo(function BodiesApertureView({
 }: BodiesApertureViewProps) {
   const storeHoveredId = useSpatialEntityStore((state) => state.hoveredId);
   const activeHoveredId = hoveredEntityId !== undefined ? hoveredEntityId : storeHoveredId;
-  const selectedSet = useMemo(
-    () => new Set(elements.selectedEntityIds ?? []),
-    [elements.selectedEntityIds],
-  );
+  const selectedSet = useMemo(() => new Set(elements.selectedEntityIds ?? []), [elements.selectedEntityIds]);
   const isGalaxy = elements.scope === 'galaxy';
   const ismStructures = isGalaxy ? undefined : elements.ismStructures;
   const hasIsmStructures = (ismStructures?.length ?? 0) > 0;
   const focusedName = isGalaxy
-    ? elements.focusedRegionId && elements.focusedRegionName
-      ? elements.focusedRegionName
-      : undefined
-    : elements.focusedSystemId && elements.focusedSystemName
-      ? elements.focusedSystemName
-      : undefined;
+    ? (elements.focusedRegionId && elements.focusedRegionName) || undefined
+    : (elements.focusedSystemId && elements.focusedSystemName) || undefined;
 
   return (
     <section
@@ -112,12 +105,29 @@ const BodiesApertureView = React.memo(function BodiesApertureView({
               )}
             </Stack>
           ) : null}
-          {ismStructures && ismStructures.length > 0 ? (
-            <Stack as="ul" gap="fib-2" data-testid="bodies-neighbourhood-ism-list">
-              {ismStructures.map((structure) => (
-                <BodiesNeighbourhoodIsmRow key={structure.id} structure={structure} onHoverEntity={onHoverEntity} />
-              ))}
-            </Stack>
+          {hasIsmStructures && ismStructures ? (
+            <>
+              <Heading as="h3" id="bodies-neighbourhood-ism-heading" visuallyHidden>
+                Interstellar Medium
+              </Heading>
+              <Stack
+                as="ul"
+                gap="fib-2"
+                aria-labelledby="bodies-neighbourhood-ism-heading"
+                data-testid="bodies-neighbourhood-ism-list"
+              >
+                {ismStructures.map((structure) => (
+                  <BodiesNeighbourhoodIsmRow
+                    key={structure.id}
+                    structure={structure}
+                    isItemFocused={structure.isFocused || elements.focusedSystemId === structure.id}
+                    isItemSelected={structure.isSelected || selectedSet.has(structure.id)}
+                    isItemHovered={(activeHoveredId ?? elements.hoveredEntityId) === structure.id}
+                    onHoverEntity={onHoverEntity}
+                  />
+                ))}
+              </Stack>
+            </>
           ) : null}
         </>
       )}
@@ -125,21 +135,16 @@ const BodiesApertureView = React.memo(function BodiesApertureView({
   );
 });
 
-const minorBodyIdSetCache = new WeakMap<
-  readonly SystemElementBodyItem[],
-  ReadonlySet<string>
->();
+const minorBodyIdSetCache = new WeakMap<readonly SystemElementBodyItem[], ReadonlySet<string>>();
 
-function getMinorBodyIdSet(
-  list: readonly SystemElementBodyItem[],
-): ReadonlySet<string> {
+const getMinorBodyIdSet = (list: readonly SystemElementBodyItem[]): ReadonlySet<string> => {
   let cached = minorBodyIdSetCache.get(list);
   if (!cached) {
     cached = new Set(list.map((b) => b.id));
     minorBodyIdSetCache.set(list, cached);
   }
   return cached;
-}
+};
 
 interface BodiesMinorBodiesSectionProps {
   readonly minorBodiesAndSpacecraft: readonly SystemElementBodyItem[];
@@ -160,13 +165,7 @@ const BodiesMinorBodiesSection = React.memo(function BodiesMinorBodiesSection({
     [selectedMinorKey],
   );
   const { visibleItems, remainingCount } = useMemo(
-    () =>
-      resolveMinorBodiesWindow(
-        minorBodiesAndSpacecraft,
-        visibleLimit,
-        focusedMinorBodyId,
-        selectedSet,
-      ),
+    () => resolveMinorBodiesWindow(minorBodiesAndSpacecraft, visibleLimit, focusedMinorBodyId, selectedSet),
     [minorBodiesAndSpacecraft, visibleLimit, focusedMinorBodyId, selectedSet],
   );
 
@@ -221,23 +220,14 @@ const BodiesSystemOrPlanetView = React.memo(function BodiesSystemOrPlanetView({
   );
 
   const { scope, systemId, focusedEntityId, minorBodiesAndSpacecraft, selectedEntityIds } = elements;
-  const minorIdSet = useMemo(
-    () => getMinorBodyIdSet(minorBodiesAndSpacecraft),
-    [minorBodiesAndSpacecraft],
-  );
-  const focusedMinorBodyId =
-    focusedEntityId && minorIdSet.has(focusedEntityId) ? focusedEntityId : undefined;
+  const minorIdSet = useMemo(() => getMinorBodyIdSet(minorBodiesAndSpacecraft), [minorBodiesAndSpacecraft]);
+  const focusedMinorBodyId = focusedEntityId && minorIdSet.has(focusedEntityId) ? focusedEntityId : undefined;
   const selectedMinorKey = useMemo(() => {
-    if (!selectedEntityIds || selectedEntityIds.length === 0 || minorIdSet.size === 0) {
-      return '';
-    }
+    if (!selectedEntityIds || selectedEntityIds.length === 0 || minorIdSet.size === 0) return '';
     return selectedEntityIds.filter((id) => minorIdSet.has(id)).join('\0');
   }, [selectedEntityIds, minorIdSet]);
 
-  const selectedEntitySet = useMemo(
-    () => new Set(selectedEntityIds ?? []),
-    [selectedEntityIds],
-  );
+  const selectedEntitySet = useMemo(() => new Set(selectedEntityIds ?? []), [selectedEntityIds]);
   const primaryItems = useMemo(() => buildPrimaryItems(elements), [elements]);
 
   return (
@@ -290,23 +280,10 @@ const BodiesPanelInner = React.memo(function BodiesPanelInner({
   onHoverEntity,
 }: BodiesPanelProps) {
   if (!elements) return null;
-
   if (elements.scope === 'neighbourhood' || elements.scope === 'galaxy') {
-    return (
-      <BodiesApertureView
-        elements={elements}
-        hoveredEntityId={hoveredEntityId}
-        onHoverEntity={onHoverEntity}
-      />
-    );
+    return <BodiesApertureView elements={elements} hoveredEntityId={hoveredEntityId} onHoverEntity={onHoverEntity} />;
   }
-
-  return (
-    <BodiesSystemOrPlanetView
-      elements={elements}
-      onHoverEntity={onHoverEntity}
-    />
-  );
+  return <BodiesSystemOrPlanetView elements={elements} onHoverEntity={onHoverEntity} />;
 });
 
 export const BodiesPanel = React.memo(function BodiesPanel(props: BodiesPanelProps) {

@@ -220,7 +220,7 @@ describe('neighbourhoodBodiesExtractor', () => {
       expect(isIsmSphereIntersectingAperture([0, 0, 0], Number.NaN, [0, 0, 0], 5)).toBe(false);
     });
 
-    it('extractOverlappingIsmStructures filters by sphere overlap, sorts by distance then name, and propagates focus/href', () => {
+    it('extractOverlappingIsmStructures filters by anisotropic ellipsoid overlap (scaled by 0.92), computes structured quantities, sorts by distance then name, and propagates focus/selection/href', () => {
       const structures: readonly IsmStructureRecord[] = [
         makeIsmRecord('ism-far-out', [30, 0, 0], 5),
         makeIsmRecord('ism-b', [8, 0, 0], 4, { name: 'Cloud Beta' }),
@@ -230,6 +230,7 @@ describe('neighbourhoodBodiesExtractor', () => {
           name: 'Cavity Bubble',
           kind: 'bubble',
           confidence: 'candidate',
+          semiAxesPc: [12, 8.125, 6],
         }),
       ];
 
@@ -239,6 +240,7 @@ describe('neighbourhoodBodiesExtractor', () => {
         apertureRadiusPc: 10,
         ismStructures: structures,
         focusedEntityId: 'cavity-bubble',
+        selectedEntityIds: new Set(['ism-a']),
         currentSearch: '?select=layer:ism&center=sol&dist=20',
       });
 
@@ -249,13 +251,102 @@ describe('neighbourhoodBodiesExtractor', () => {
         name: 'Cavity Bubble',
         kind: 'bubble',
         confidence: 'candidate',
-        distancePc: 1,
-        radiusPc: 12,
+        distanceFromFocus: { value: 1, unit: 'pc' },
+        extent: { value: 24, unit: 'pc' },
         href: '/neighbourhood?focus=cavity-bubble&center=sol&dist=20',
         isFocused: true,
+        isSelected: false,
       });
       expect(items[1]?.isFocused).toBe(false);
-      expect(items[1]?.distancePc).toBe(8);
+      expect(items[1]?.isSelected).toBe(true);
+      expect(items[1]?.distanceFromFocus).toEqual({ value: 8, unit: 'pc' });
+      expect(items[1]?.extent).toEqual({ value: 8, unit: 'pc' });
+    });
+
+    it('uses anisotropic semiAxesPc * 0.92 and yawDeg rotation rather than isotropic radiusPc when evaluating aperture overlap', () => {
+      // Major axis 20 * 0.92 = 18.4, minor axis 4 * 0.92 = 3.68.
+      // Rotated yawDeg = 90 places major axis along Y and minor axis along X.
+      const elongatedAtOrigin = makeIsmRecord('ism-elongated-rotated', [0, 20, 0], 20, {
+        semiAxesPc: [20, 4, 4],
+        yawDeg: 90,
+      });
+      // Unrotated at [20, 0, 0] with minor axis along Y: at [0, 6, 0] (6 > 3.68 + 2 = 5.68) would miss,
+      // while along rotated major axis [0, 20, 0] at aperture [0, 0, 0] with radius 2: 20 - 18.4 = 1.6 <= 2 -> intersects!
+      // Meanwhile an identical record at yawDeg = 0 has minor axis 3.68 along Y: 20 - 3.68 = 16.32 > 2 -> misses!
+      const elongatedUnrotated = makeIsmRecord('ism-elongated-unrotated', [0, 20, 0], 20, {
+        semiAxesPc: [20, 4, 4],
+        yawDeg: 0,
+      });
+      // Near the 0.92 margin boundary: radius 10, distance 19.5 along unrotated major axis:
+      // 10 + 10 * 0.92 = 19.2 < 19.5 -> excluded despite unscaled 10 + 10 = 20!
+      const marginExcluded = makeIsmRecord('ism-margin-excluded', [19.5, 0, 0], 10, {
+        semiAxesPc: [10, 4, 4],
+        yawDeg: 0,
+      });
+
+      const rotatedItems = extractOverlappingIsmStructures({
+        centerCoordinatesPc: [0, 0, 0],
+        referenceCoordinatesPc: [0, 0, 0],
+        apertureRadiusPc: 2,
+        ismStructures: [elongatedAtOrigin, elongatedUnrotated],
+      });
+      expect(rotatedItems.map((item) => item.id)).toEqual(['ism-elongated-rotated']);
+      expect(rotatedItems[0]?.extent).toEqual({ value: 40, unit: 'pc' });
+
+      const marginItems = extractOverlappingIsmStructures({
+        centerCoordinatesPc: [0, 0, 0],
+        referenceCoordinatesPc: [0, 0, 0],
+        apertureRadiusPc: 10,
+        ismStructures: [marginExcluded],
+      });
+      expect(marginItems).toEqual([]);
+    });
+
+    it('decouples focused ISM structures from focusedSystemId and focusedSystemName while preserving isFocused and distance calculations', () => {
+      const cloudRecord = makeIsmRecord('ism-focus-cloud', [2, 0, 0], 15, {
+        slug: 'focus-cloud',
+        name: 'Focus Cloud',
+        semiAxesPc: [15, 10, 8],
+      });
+      const secondCloud = makeIsmRecord('ism-other-cloud', [6, 0, 0], 12, {
+        slug: 'other-cloud',
+        name: 'Other Cloud',
+      });
+
+      const summary = extractNeighbourhoodBodies({
+        corpus: SAMPLE_NEIGHBOURHOOD_CORPUS,
+        focusedEntity: {
+          id: 'ism-focus-cloud',
+          name: 'Focus Cloud',
+          position: [2, 0, 0],
+          classification: 'ism',
+        },
+        selectedEntities: [
+          {
+            id: 'ism-other-cloud',
+            name: 'Other Cloud',
+            position: [6, 0, 0],
+            classification: 'ism',
+          },
+        ],
+        ismStructures: [cloudRecord, secondCloud],
+      });
+
+      expect(summary.focusedSystemId).toBeUndefined();
+      expect(summary.focusedSystemName).toBeUndefined();
+      expect(summary.systems.every((s) => s.tier !== 'focused')).toBe(true);
+
+      const sol = summary.systems.find((s) => s.id === 'sol');
+      expect(sol?.distanceFromFocusPc).toBe(2);
+
+      const focusedIsm = summary.ismStructures?.find((s) => s.id === 'ism-focus-cloud');
+      const selectedIsm = summary.ismStructures?.find((s) => s.id === 'ism-other-cloud');
+      expect(focusedIsm?.isFocused).toBe(true);
+      expect(focusedIsm?.distanceFromFocus).toEqual({ value: 0, unit: 'pc' });
+      expect(focusedIsm?.extent).toEqual({ value: 30, unit: 'pc' });
+      expect(selectedIsm?.isFocused).toBe(false);
+      expect(selectedIsm?.isSelected).toBe(true);
+      expect(selectedIsm?.distanceFromFocus).toEqual({ value: 4, unit: 'pc' });
     });
 
     it('retains overlapping ISM structures in extractNeighbourhoodBodies even when apertureIds is empty from stellar cutoff', () => {
@@ -298,7 +389,8 @@ describe('neighbourhoodBodiesExtractor', () => {
       expect(summary.systems).toEqual([]);
       expect(summary.ismStructures).toHaveLength(1);
       expect(summary.ismStructures?.[0]?.id).toBe('ism-overlapping');
-      expect(summary.ismStructures?.[0]?.distancePc).toBe(11.5);
+      expect(summary.ismStructures?.[0]?.distanceFromFocus).toEqual({ value: 11.5, unit: 'pc' });
+      expect(summary.ismStructures?.[0]?.extent).toEqual({ value: 6, unit: 'pc' });
     });
   });
 });

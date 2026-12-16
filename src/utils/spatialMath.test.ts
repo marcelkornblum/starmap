@@ -6,6 +6,8 @@ import {
   computeDistance3D,
   computePerimeterFade,
   deriveEntityTier,
+  doesSphereIntersectEllipsoidHull,
+  doesSphereIntersectOrientedEllipsoid,
   isFootprintVisible,
   isInsideAperture,
   isOrbitForceRendered,
@@ -207,6 +209,35 @@ describe('spatialMath', () => {
     it('computes 3D Euclidean distance from origin or custom anchor', () => {
       expect(computeDistance3D([3, 4, 12])).toBe(13);
       expect(computeDistance3D([4, 6, 15], [1, 2, 3])).toBe(13);
+    });
+  });
+
+  describe('doesSphereIntersectEllipsoidHull & doesSphereIntersectOrientedEllipsoid', () => {
+    it('evaluates rotated galactic region hulls and ISM pc hulls with semiAxisScale', () => {
+      const galacticHull = {
+        positionKpc: [4, 2, 0] as const,
+        semiAxesKpc: [3.0, 1.0, 0.5] as const,
+        yawDeg: 45,
+      };
+      const cos45 = Math.SQRT1_2;
+      expect(doesSphereIntersectEllipsoidHull(4, 2, 0, 0, galacticHull)).toBe(true);
+      expect(
+        doesSphereIntersectEllipsoidHull(4 + 3.3 * cos45, 2 + 3.3 * cos45, 0, 0.35, galacticHull),
+      ).toBe(true);
+      expect(
+        doesSphereIntersectEllipsoidHull(4 + 3.3 * cos45, 2 + 3.3 * cos45, 0, 0.25, galacticHull),
+      ).toBe(false);
+
+      const ismHull = {
+        positionPc: [0, 0, 0] as const,
+        semiAxesPc: [20, 4, 4] as const,
+        yawDeg: 90,
+      };
+      // Rotated 90 deg around Z: major axis (20 * 0.92 = 18.4) lies along Y, minor (4 * 0.92 = 3.68) along X.
+      expect(doesSphereIntersectEllipsoidHull(0, 20, 0, 2, ismHull, 0.92)).toBe(true);
+      expect(doesSphereIntersectEllipsoidHull(0, 20, 0, 1.5, ismHull, 0.92)).toBe(false);
+      expect(doesSphereIntersectEllipsoidHull(5, 0, 0, 1.2, ismHull, 0.92)).toBe(false);
+      expect(doesSphereIntersectOrientedEllipsoid(0, 0, 0, -1, 0, 0, 0, 5, 5, 5, 0)).toBe(false);
     });
   });
 });

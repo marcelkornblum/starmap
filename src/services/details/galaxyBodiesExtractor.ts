@@ -4,15 +4,17 @@ import type {
   GalaxyRegionKind,
   GalaxyRegionRecord,
 } from '../../types/galaxyField';
+import { doesSphereIntersectEllipsoidHull } from '../../utils/spatialMath';
 import type {
   GalaxyBodiesSummary,
   GalaxyBodyRegionItem,
   GalaxyKpcQuantity,
 } from './detailsHierarchyTypes';
 
+export { doesSphereIntersectEllipsoidHull };
+
 export const GALAXY_APERTURE_QUANTISATION_KPC = 0.02;
 
-const DEG_TO_RAD = Math.PI / 180;
 const QUANTISE_STEPS_PER_KPC = 50;
 
 const GALAXY_KIND_TO_RETICLE: Readonly<Record<GalaxyRegionKind, CelestialSymbolType>> = {
@@ -50,84 +52,6 @@ export function quantiseGalaxyKpc(value: number): number {
   if (!Number.isFinite(value)) return 0;
   const quantised = Math.round(value / GALAXY_APERTURE_QUANTISATION_KPC) / QUANTISE_STEPS_PER_KPC;
   return quantised === 0 ? 0 : quantised;
-}
-
-/**
- * Tests whether a 3D sphere intersects an oriented ellipsoid hull without per-call heap allocations.
- */
-export function doesSphereIntersectEllipsoidHull(
-  sphereCenterX: number,
-  sphereCenterY: number,
-  sphereCenterZ: number,
-  sphereRadius: number,
-  hull: GalaxyRegionHull,
-): boolean {
-  if (!isValidSphereQuery(sphereCenterX, sphereCenterY, sphereCenterZ, sphereRadius)) {
-    return false;
-  }
-
-  const dx = sphereCenterX - hull.positionKpc[0];
-  const dy = sphereCenterY - hull.positionKpc[1];
-  const dz = sphereCenterZ - hull.positionKpc[2];
-
-  // Rotate world delta by -yawDeg around Z into the hull's axis-aligned local frame.
-  const yawRad = hull.yawDeg * DEG_TO_RAD;
-  const cosY = Math.cos(yawRad);
-  const sinY = Math.sin(yawRad);
-  const lx = dx * cosY + dy * sinY;
-  const ly = -dx * sinY + dy * cosY;
-  const lz = dz;
-
-  const rx = hull.semiAxesKpc[0];
-  const ry = hull.semiAxesKpc[1];
-  const rz = hull.semiAxesKpc[2];
-  if (rx <= 0 || ry <= 0 || rz <= 0) {
-    return lx * lx + ly * ly + lz * lz <= sphereRadius * sphereRadius;
-  }
-
-  const ax = Math.abs(lx);
-  const ay = Math.abs(ly);
-  const az = Math.abs(lz);
-  if (ax > rx + sphereRadius || ay > ry + sphereRadius || az > rz + sphereRadius) {
-    return false;
-  }
-
-  const f0 = (ax / rx) ** 2 + (ay / ry) ** 2 + (az / rz) ** 2 - 1;
-  if (f0 <= 0) return true;
-  if (sphereRadius === 0) return false;
-
-  const rx2 = rx * rx;
-  const ry2 = ry * ry;
-  const rz2 = rz * rz;
-  const kx2 = (rx * ax) ** 2;
-  const ky2 = (ry * ay) ** 2;
-  const kz2 = (rz * az) ** 2;
-
-  // Safeguarded Newton-bisection for the unique positive Lagrange multiplier t.
-  let lo = 0;
-  let hi = Math.hypot(rx * ax, ry * ay, rz * az);
-  let t = 0;
-  let f = f0;
-
-  for (let iter = 0; iter < 24; iter++) {
-    const dxDen = rx2 + t;
-    const dyDen = ry2 + t;
-    const dzDen = rz2 + t;
-    const df = -2 * (kx2 / dxDen ** 3 + ky2 / dyDen ** 3 + kz2 / dzDen ** 3);
-    let nextT = df < -1e-18 ? t - f / df : 0.5 * (lo + hi);
-    if (nextT <= lo || nextT >= hi) nextT = 0.5 * (lo + hi);
-    t = nextT;
-
-    f = kx2 / (rx2 + t) ** 2 + ky2 / (ry2 + t) ** 2 + kz2 / (rz2 + t) ** 2 - 1;
-    if (Math.abs(f) <= 1e-9 || hi - lo <= 1e-9 * (1 + t)) break;
-    if (f > 0) lo = t;
-    else hi = t;
-  }
-
-  const ex = ax - (rx2 * ax) / (rx2 + t);
-  const ey = ay - (ry2 * ay) / (ry2 + t);
-  const ez = az - (rz2 * az) / (rz2 + t);
-  return ex * ex + ey * ey + ez * ez <= sphereRadius * sphereRadius;
 }
 
 /**

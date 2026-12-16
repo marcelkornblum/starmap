@@ -15,6 +15,7 @@ import {
 import type { JourneyChordLeg } from '../cartography';
 import { useActiveStarsStore } from '../../../stores/useActiveStarsStore';
 import { getApertureActiveCutoffForViewportWidth } from '../../../services/deviceTierService';
+import { evaluateApertureEntities } from '../../../utils/spatialMath';
 import { SpatialViewportContent } from './SpatialViewportContent';
 
 export interface SpatialViewportProps {
@@ -113,28 +114,26 @@ const SpatialViewportComponent: React.FC<SpatialViewportProps> = (props) => {
           : new THREE.Vector3(props.cameraTarget[0], props.cameraTarget[1], props.cameraTarget[2]))
       : new THREE.Vector3(0, 0, 0);
     const apertureRadius = resolvedFrame.radius;
-    const rSq = apertureRadius * apertureRadius;
     const initialAperture = new Set<string>();
 
-    const { summaries, isHydrated } = useActiveStarsStore.getState();
-    if (
-      !props.disableDefaultApertureEvaluator &&
-      props.entities &&
-      isHydrated &&
-      summaries.length <= getApertureActiveCutoffForViewportWidth()
-    ) {
-      for (const e of props.entities) {
-        const p = e.position;
-        const x = p instanceof THREE.Vector3 ? p.x : p[0];
-        const y = p instanceof THREE.Vector3 ? p.y : p[1];
-        const z = p instanceof THREE.Vector3 ? p.z : p[2];
-        const dx = x - focusPoint.x;
-        const dy = y - focusPoint.y;
-        const dz = z - focusPoint.z;
-        if (dx * dx + dy * dy + dz * dz <= rSq) {
-          initialAperture.add(e.id);
-        }
-      }
+    if (!props.disableDefaultApertureEvaluator && props.entities) {
+      const { summaries, isHydrated } = useActiveStarsStore.getState();
+      const activeCutoff = getApertureActiveCutoffForViewportWidth();
+      const isNeighbourhoodFrame = resolvedFrame.id === 'galactic';
+      const allowStellarEvaluation =
+        !isNeighbourhoodFrame || (isHydrated && summaries.length <= activeCutoff);
+      const stellarScratch = new Set<string>();
+      evaluateApertureEntities(
+        props.entities,
+        focusPoint.x,
+        focusPoint.y,
+        focusPoint.z,
+        apertureRadius,
+        allowStellarEvaluation,
+        activeCutoff,
+        initialAperture,
+        stellarScratch,
+      );
     }
 
     const initialSelectedIds = effectiveOuterStore

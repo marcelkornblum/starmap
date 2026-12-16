@@ -1,5 +1,4 @@
 import React, { useLayoutEffect, useEffect, useMemo, useRef } from 'react';
-import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
 import {
   useSpatialEntityStoreApi,
@@ -23,6 +22,7 @@ import { useCanvasStageStore } from '../../../stores/useCanvasStageStore';
 import { getApertureActiveCutoffForViewportWidth } from '../../../services/deviceTierService';
 import { useViewportStoreSync } from './useViewportStoreSync';
 import { useViewportPointerHandlers } from './useViewportPointerHandlers';
+import { evaluateApertureEntities } from '../../../utils/spatialMath';
 import { consumeEntityPointerActive } from '../entity/bodyMarkerHelpers';
 import type { SpatialViewportProps } from './SpatialViewport';
 
@@ -96,29 +96,24 @@ export const SpatialViewportContent: React.FC<SpatialViewportContentProps> = Rea
     if (!disableDefaultApertureEvaluator && frameCtx?.frameRef?.current) {
       const { summaries, isHydrated } = useActiveStarsStore.getState();
       const activeCutoff = getApertureActiveCutoffForViewportWidth();
-      if (isHydrated && summaries.length <= activeCutoff) {
-        const { focusPoint, apertureRadius } = frameCtx.frameRef.current;
-        const rSq = apertureRadius * apertureRadius;
-        const nextAperture = new Set<string>();
-        for (const ent of entities) {
-          const p = ent.position;
-          let x = 0, y = 0, z = 0;
-          if (p instanceof THREE.Vector3) {
-            x = p.x; y = p.y; z = p.z;
-          } else if (Array.isArray(p)) {
-            x = p[0]; y = p[1]; z = p[2];
-          }
-          const dx = x - focusPoint.x;
-          const dy = y - focusPoint.y;
-          const dz = z - focusPoint.z;
-          if (dx * dx + dy * dy + dz * dz <= rSq) {
-            nextAperture.add(ent.id);
-          }
-        }
-        if (nextAperture.size <= activeCutoff) {
-          store.setApertureIds(nextAperture);
-        }
-      }
+      const isNeighbourhoodFrame = frameCtx.frame.id === 'galactic';
+      const allowStellarEvaluation =
+        !isNeighbourhoodFrame || (isHydrated && summaries.length <= activeCutoff);
+      const { focusPoint, apertureRadius } = frameCtx.frameRef.current;
+      const nextAperture = new Set<string>();
+      const stellarScratch = new Set<string>();
+      evaluateApertureEntities(
+        entities,
+        focusPoint.x,
+        focusPoint.y,
+        focusPoint.z,
+        apertureRadius,
+        allowStellarEvaluation,
+        activeCutoff,
+        nextAperture,
+        stellarScratch,
+      );
+      store.setApertureIds(nextAperture);
     }
     invalidate();
   }, [entities, storeApi, frameCtx, invalidate, disableDefaultApertureEvaluator]);

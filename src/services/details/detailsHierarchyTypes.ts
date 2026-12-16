@@ -86,16 +86,22 @@ export interface NeighbourhoodBodySystemItem {
   readonly distanceGuideHref?: string;
 }
 
+export interface NeighbourhoodPcQuantity {
+  readonly value: number;
+  readonly unit: 'pc';
+}
+
 export interface NeighbourhoodBodyIsmItem {
   readonly id: string;
   readonly slug: string;
   readonly name: string;
   readonly kind: IsmHullKind;
   readonly confidence: ObservationalConfidence;
-  readonly distancePc: number;
-  readonly radiusPc: number;
+  readonly distanceFromFocus: NeighbourhoodPcQuantity;
+  readonly extent: NeighbourhoodPcQuantity;
   readonly href: string;
   readonly isFocused: boolean;
+  readonly isSelected: boolean;
 }
 
 export interface NeighbourhoodBodiesSummary {

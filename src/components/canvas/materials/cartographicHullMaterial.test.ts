@@ -59,6 +59,7 @@ describe('cartographicHullMaterial', () => {
     expect(cloudMat.uniforms.uOpacityScale.value).toBeCloseTo(0.62);
     expect(cloudMat.uniforms.uCloseOpacityScale.value).toBeCloseTo(1.12);
     expect(cloudMat.uniforms.uOutsideGhostOpacity.value).toBeCloseTo(0.16);
+    expect(cloudMat.uniforms.uReliefScale.value).toBeCloseTo(0.65);
     expect(cloudMat.uniforms.uApertureScoped.value).toBe(1.0);
     expect(cloudMat.uniforms.uInstrumentFade.value).toBe(1.0);
     expect(cloudMat.uniforms.uPixelRatio.value).toBe(1.0);
@@ -79,6 +80,7 @@ describe('cartographicHullMaterial', () => {
       opacityScale: 0.48,
       closeOpacityScale: 0.95,
       outsideGhostOpacity: 0.12,
+      reliefScale: 0.005,
       apertureScoped: false,
     });
 
@@ -91,6 +93,7 @@ describe('cartographicHullMaterial', () => {
     expect(pcMaterial.uniforms.uOpacityScale.value).toBeCloseTo(0.48);
     expect(pcMaterial.uniforms.uCloseOpacityScale.value).toBeCloseTo(0.95);
     expect(pcMaterial.uniforms.uOutsideGhostOpacity.value).toBeCloseTo(0.12);
+    expect(pcMaterial.uniforms.uReliefScale.value).toBeCloseTo(0.005);
     expect(pcMaterial.uniforms.uApertureScoped.value).toBe(0.0);
 
     pcMaterial.dispose();
@@ -133,6 +136,9 @@ describe('cartographicHullMaterial', () => {
     expect(CARTOGRAPHIC_HULL_FRAGMENT_SHADER).toContain('smoothstep(uNearFadeRange.x, uNearFadeRange.y, length(vViewPos))');
     expect(CARTOGRAPHIC_HULL_FRAGMENT_SHADER).toContain('smoothstep(uZoomFadeRange.x, uZoomFadeRange.y, uCamDist)');
     expect(CARTOGRAPHIC_HULL_FRAGMENT_SHADER).toContain('uInstrumentFade');
+    expect(CARTOGRAPHIC_HULL_FRAGMENT_SHADER).toContain('uniform float uReliefScale;');
+    expect(CARTOGRAPHIC_HULL_FRAGMENT_SHADER).toContain('clamp(vWorldPos.z * uReliefScale + 0.5, 0.0, 1.0)');
+    expect(CARTOGRAPHIC_HULL_FRAGMENT_SHADER).not.toContain('vWorldPos.z * 0.65');
     expect(CARTOGRAPHIC_HULL_FRAGMENT_SHADER).toContain('clamp(alpha, 0.0, 0.78)');
   });
 });

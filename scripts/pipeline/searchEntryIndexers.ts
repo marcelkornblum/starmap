@@ -239,7 +239,12 @@ export function indexStructures(
         Math.round(struct.z * 100) / 100,
       ],
       ...(cleanKeys ? { a: cleanKeys } : {}),
-      u: struct.type === 'Pulsar' || struct.type === 'SupernovaRemnant' ? 'hazard' : 'stellar-cluster',
+      u:
+        struct.type === 'Pulsar' || struct.type === 'SupernovaRemnant'
+          ? 'hazard'
+          : struct.type === 'InterstellarMedium'
+            ? 'ism'
+            : 'stellar-cluster',
     };
 
     structuresEntries.push(entry);

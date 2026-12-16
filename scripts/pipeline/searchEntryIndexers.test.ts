@@ -2,8 +2,10 @@ import { describe, it, expect } from 'vitest';
 import {
   comparePlanetsByOrbit,
   indexExoplanets,
+  indexStructures,
 } from './searchEntryIndexers';
 import type { SystemManifest } from '../../src/types/astro';
+import type { GalacticStructureRecord } from '../../src/types/astroStructures';
 import type { CompactSearchEntry } from '../../src/utils/compactDataTypes';
 
 describe('searchEntryIndexers', () => {
@@ -180,6 +182,66 @@ describe('searchEntryIndexers', () => {
       expect(nanPlanet?.A).toBeUndefined();
       expect(missingPlanet?.r).toBeUndefined();
       expect(missingPlanet?.A).toBeUndefined();
+    });
+  });
+
+  describe('indexStructures', () => {
+    it('maps InterstellarMedium to ism, hazards to hazard, and clusters to stellar-cluster', () => {
+      const structures: GalacticStructureRecord[] = [
+        {
+          id: 'synth-ism-cloud',
+          name: 'Synthetic ISM Cloud',
+          type: 'InterstellarMedium',
+          x: 12.345,
+          y: -4.567,
+          z: 0.123,
+          dist: 13.16,
+          designations: [],
+          description: 'Synthetic cloud',
+        },
+        {
+          id: 'synth-pulsar',
+          name: 'Synthetic Pulsar',
+          type: 'Pulsar',
+          x: 20,
+          y: 0,
+          z: 0,
+          dist: 20,
+          designations: [],
+          description: 'Synthetic pulsar',
+        },
+        {
+          id: 'synth-snr',
+          name: 'Synthetic SNR',
+          type: 'SupernovaRemnant',
+          x: 30,
+          y: 0,
+          z: 0,
+          dist: 30,
+          designations: [],
+          description: 'Synthetic SNR',
+        },
+        {
+          id: 'synth-cluster',
+          name: 'Synthetic Open Cluster',
+          type: 'OpenCluster',
+          x: 40,
+          y: 0,
+          z: 0,
+          dist: 40,
+          designations: [],
+          description: 'Synthetic cluster',
+        },
+      ];
+
+      const coreEntries: CompactSearchEntry[] = [];
+      const structuresEntries: CompactSearchEntry[] = [];
+      indexStructures(structures, coreEntries, structuresEntries);
+
+      expect(structuresEntries.find((e) => e.i === 'synth-ism-cloud')?.u).toBe('ism');
+      expect(structuresEntries.find((e) => e.i === 'synth-pulsar')?.u).toBe('hazard');
+      expect(structuresEntries.find((e) => e.i === 'synth-snr')?.u).toBe('hazard');
+      expect(structuresEntries.find((e) => e.i === 'synth-cluster')?.u).toBe('stellar-cluster');
     });
   });
 });

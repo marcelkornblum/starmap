@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { PlanetaryRingRecord } from '../../src/types/astro';
+import type { ObservationalConfidence, PlanetaryRingRecord } from '../../src/types/astro';
 import type { GalacticStructureRecord, SolarSystemBodyRecord } from '../../src/types/astroStructures';
 
 const SEED_DIR = path.resolve(process.cwd(), 'data/seed');
@@ -58,6 +58,7 @@ export interface GalacticStructureEntry {
   readonly ismKind?: 'cloud' | 'bubble';
   readonly semiAxesPc?: readonly [number, number, number];
   readonly yawDeg?: number;
+  readonly confidence?: ObservationalConfidence;
   ageMyr?: number;
   memberCount?: number;
   designations: string[];

@@ -195,7 +195,7 @@ export function resolveFocusedTarget(
 
   const minorBodyCategoryLabel = focusedKind === 'minor-body' ? resolveMinorBodyCategoryLabel(matchedCorpusEntry) : undefined;
   const minorBodyParentName = focusedKind === 'minor-body' ? (solarBodyRecord?.parentBodyId ? formatSlugFallbackTitle(solarBodyRecord.parentBodyId) : matchedCorpusEntry?.o ? formatSlugFallbackTitle(matchedCorpusEntry.o) : systemName) : undefined;
-  const reticleType: CelestialClassification = focusedKind === 'belt' ? 'terrestrial' : focusedKind === 'planet' ? planetComposition : ((focusedEntity?.classification as CelestialClassification | undefined) ?? (matchedCorpusEntry ? resolveReticleType(matchedCorpusEntry) : 'stellar-system'));
+  const reticleType: CelestialClassification = focusedKind === 'belt' ? 'terrestrial' : focusedKind === 'planet' ? planetComposition : (focusedEntity?.classification ?? (matchedCorpusEntry ? resolveReticleType(matchedCorpusEntry) : 'stellar-system'));
 
   return {
     matchedCorpusEntry,

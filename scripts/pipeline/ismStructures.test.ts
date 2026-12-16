@@ -196,4 +196,58 @@ describe('ismStructures', () => {
     const parsed: unknown = JSON.parse(rawBytes.toString('utf8'));
     expect(isIsmStructuresOverlay(parsed)).toBe(true);
   });
+
+  it('propagates observational confidence ("candidate" and "projected") from seed entries and defaults omitted confidence to "confirmed"', () => {
+    const entries: readonly GalacticStructureEntry[] = [
+      {
+        id: 'candidate-cloud',
+        name: 'Candidate Cloud',
+        type: 'InterstellarMedium',
+        x: 2,
+        y: -3,
+        z: 1,
+        dist: 3.74,
+        radiusPc: 6,
+        ismKind: 'cloud',
+        confidence: 'candidate',
+        designations: [],
+        description: 'Candidate ISM cloud.',
+      },
+      {
+        id: 'projected-bubble',
+        name: 'Projected Bubble',
+        type: 'InterstellarMedium',
+        x: -10,
+        y: 12,
+        z: 4,
+        dist: 16.12,
+        radiusPc: 20,
+        ismKind: 'bubble',
+        confidence: 'projected',
+        designations: [],
+        description: 'Projected ISM bubble.',
+      },
+      {
+        id: 'omitted-confidence-cloud',
+        name: 'Omitted Confidence Cloud',
+        type: 'InterstellarMedium',
+        x: 0,
+        y: 4,
+        z: -2,
+        dist: 4.47,
+        radiusPc: 5,
+        ismKind: 'cloud',
+        designations: [],
+        description: 'Defaults to confirmed.',
+      },
+    ];
+
+    const overlay = buildIsmStructuresOverlay(entries);
+    expect(isIsmStructuresOverlay(overlay)).toBe(true);
+    expect(overlay.structures.map((s) => ({ id: s.id, confidence: s.confidence }))).toEqual([
+      { id: 'candidate-cloud', confidence: 'candidate' },
+      { id: 'projected-bubble', confidence: 'projected' },
+      { id: 'omitted-confidence-cloud', confidence: 'confirmed' },
+    ]);
+  });
 });

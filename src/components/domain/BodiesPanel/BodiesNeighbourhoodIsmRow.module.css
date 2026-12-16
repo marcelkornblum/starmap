@@ -7,6 +7,7 @@
     color: var(--ism-row-distance-color);
   }
 
+  .kindMeta,
   .extentMeta {
     --ism-row-meta-color: var(--content-muted);
     --ism-row-meta-size: var(--text-content-caption-size);
