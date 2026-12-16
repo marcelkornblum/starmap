@@ -126,6 +126,7 @@ export const NeighbourhoodIsmHullsLayer: React.FC<NeighbourhoodIsmHullsLayerProp
 
   useFrame(({ gl }) => {
     const f = frameRef.current;
+    if (!f) return;
     const dpr = typeof gl?.getPixelRatio === 'function' ? gl.getPixelRatio() : 1;
     updateHullFrameUniforms(
       cloudMatRef.current,
