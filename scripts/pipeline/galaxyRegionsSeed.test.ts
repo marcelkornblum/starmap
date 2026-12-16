@@ -280,4 +280,83 @@ describe('data/seed/galaxy-regions.json seed validation', () => {
     expect(bar?.kind).toBe('bar');
     expect(bar?.hulls?.[0]?.renderHull).toBe(false);
   });
+
+  it('enforces Track 05 literature provenance and empirical survey coverage across all regions', () => {
+    const seed = loadRegionsSeed();
+    const citationPattern = /\(\d{4}\)|\b(?:IAU|Gaia DR3|eROSITA|VGPS|WISE|CO)\b/;
+
+    for (const region of seed.regions) {
+      expect(region.provenance.trim().length).toBeGreaterThan(0);
+      expect(region.provenance).toMatch(citationPattern);
+    }
+
+    const localBubble = seed.regions.find((r) => r.id === 'local-bubble');
+    expect(localBubble).toBeDefined();
+    expect(localBubble?.regime).toBe('empirical');
+    expect(localBubble?.confidence).toBe('confirmed');
+    expect(localBubble?.provenance).toContain('Zucker et al. (2022)');
+    expect(localBubble?.provenance).toContain("O'Neill et al. (2024)");
+
+    const allProvenance = seed.regions.map((r) => r.provenance).join('\n');
+    const requiredSurveys = [
+      'Reid et al. (2019)',
+      'Miville-Deschênes et al. (2017)',
+      'Anderson et al. (2014)',
+      'Vergely et al. (2022)',
+      'Edenhofer et al. (2024)',
+      "O'Neill et al. (2024)",
+    ];
+    for (const survey of requiredSurveys) {
+      expect(allProvenance).toContain(survey);
+    }
+
+    const spiralArmIds = [
+      'scutum-centaurus',
+      'perseus-arm',
+      'sagittarius-carina',
+      'norma-outer',
+      'local-arm',
+    ];
+    for (const armId of spiralArmIds) {
+      const arm = seed.regions.find((r) => r.id === armId);
+      expect(arm?.provenance).toContain('Reid et al. (2019)');
+    }
+
+    const localDustRegionIds = [
+      'local-bubble',
+      'loop-i',
+      'orion-eridanus',
+      'gum-superbubble',
+      'cygnus-x-cavity',
+      'carina-cavity',
+      'radcliffe-wave',
+      'aquila-rift',
+      'perseus-arm-gas',
+    ];
+    const dustSurveyPattern =
+      /Edenhofer et al\. \(2024\)|Vergely et al\. \(2022\)|O'Neill et al\. \(2024\)/;
+    for (const regionId of localDustRegionIds) {
+      const region = seed.regions.find((r) => r.id === regionId);
+      expect(region?.provenance).toMatch(dustSurveyPattern);
+    }
+  });
+
+  it('enforces GV-008 regime and confidence honesty for parametric and far-side regions', () => {
+    const seed = loadRegionsSeed();
+
+    for (const region of seed.regions) {
+      if (
+        region.confidence === 'projected' ||
+        region.kind === 'bar' ||
+        /\bparametric\b|\bextrapolat/i.test(`${region.summary} ${region.provenance}`)
+      ) {
+        expect(region.regime).not.toBe('empirical');
+      }
+
+      if (region.positionKpc[0] > 10) {
+        expect(region.confidence).not.toBe('confirmed');
+        expect(region.regime).not.toBe('empirical');
+      }
+    }
+  });
 });

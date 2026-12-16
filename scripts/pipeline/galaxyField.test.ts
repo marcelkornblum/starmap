@@ -8,12 +8,15 @@ import type {
   GalaxyRegionsCatalog,
 } from '../../src/types/galaxyField';
 import {
+  GALAXY_FIELD_MAGIC,
+  GALAXY_FIELD_VERSION,
   decodeGalaxyField,
   extractMidplaneSlice,
   sampleGalaxyFieldTrilinear,
 } from '../../src/utils/galaxyFieldCodec';
 import { buildFixtureData } from '../build-fixture-data';
 import { computeContentHash8, type DataManifestFile } from './dataManifestWriter';
+import { createSyntheticFitsCube3D, parseFitsCube3D } from './fitsCubeReader';
 import {
   GALAXY_DISC_GRID_SPEC,
   GALAXY_FIXTURE_DISC_GRID_SPEC,
@@ -23,9 +26,12 @@ import {
   evaluateGalacticWarpZ,
   evaluateGalaxyFieldPoint,
   generateGalaxyField,
+  loadEmpiricalGalaxyInputs,
   loadGalaxyRegionsSeed,
   prepareGalaxyFieldEvaluator,
+  splatEmpiricalCatalogsToGrid,
   writeGalaxyFieldArtifacts,
+  type EmpiricalGalaxyInputs,
   type GalaxyRegionsSeed,
 } from './galaxyField';
 
@@ -586,5 +592,353 @@ describe('generateGalaxyField and buildGalaxyRegionsCatalog', () => {
     ) as GalaxyRegionsCatalog;
     expect(regionsCatalog.v).toBe(1);
     expect(regionsCatalog.regions.length).toBeGreaterThanOrEqual(27);
+  });
+});
+
+describe('Track 05 Phase 2A empirical 3D tomography fusion', () => {
+  function makeCleanSeed(): GalaxyRegionsSeed {
+    const base = loadGalaxyRegionsSeed();
+    return {
+      ...base,
+      parametricModel: {
+        ...base.parametricModel,
+        arms: [],
+      },
+      regions: [],
+    };
+  }
+
+  it('loads optional FITS cubes and VizieR catalogues gracefully when files are absent or present', () => {
+    const emptyDir = makeTempDir('starmap-empirical-empty-');
+    const missingResult = loadEmpiricalGalaxyInputs(emptyDir);
+    expect(missingResult.vergelyDustCube).toBeNull();
+    expect(missingResult.localBubbleCube).toBeNull();
+    expect(missingResult.masers).toEqual([]);
+    expect(missingResult.molecularClouds).toEqual([]);
+    expect(missingResult.hiiRegions).toEqual([]);
+
+    const blankDirResult = loadEmpiricalGalaxyInputs('');
+    expect(blankDirResult.vergelyDustCube).toBeNull();
+    expect(blankDirResult.localBubbleCube).toBeNull();
+    expect(blankDirResult.masers).toEqual([]);
+    expect(blankDirResult.molecularClouds).toEqual([]);
+    expect(blankDirResult.hiiRegions).toEqual([]);
+
+    const rawDir = makeTempDir('starmap-empirical-present-');
+    const vergelyBytes = createSyntheticFitsCube3D({
+      nx: 3,
+      ny: 3,
+      nz: 3,
+      omitWcs: true,
+      valueAt: (ix, iy, iz) => ix + iy * 2 + iz * 4,
+    });
+    const oneillBytes = createSyntheticFitsCube3D({
+      nx: 3,
+      ny: 3,
+      nz: 3,
+      omitWcs: true,
+      valueAt: (ix, iy, iz) => (ix === 1 && iy === 1 && iz === 1 ? 0.01 : 0.8),
+    });
+    fs.writeFileSync(path.join(rawDir, 'vergely_2022_dust_50pc.fits'), vergelyBytes);
+    fs.writeFileSync(path.join(rawDir, 'oneill_2024_local_bubble_xyz.fits'), oneillBytes);
+    fs.writeFileSync(
+      path.join(rawDir, 'reid_2019_masers.tsv'),
+      [
+        'Name\tOName\tRAJ2000\tDEJ2000\tplx\tArm',
+        ' \t \th:m:s\td:m:s\tmas\t ',
+        '---\t---\t---\t---\t---\t---',
+        'G000.00+00.00\tTestMaser\t17 45 40.04\t-29 00 28.1\t0.125\tScN',
+      ].join('\n'),
+      'utf8',
+    );
+    fs.writeFileSync(
+      path.join(rawDir, 'miville_deschenes_2017_co.tsv'),
+      [
+        'Cloud\tGLON\tGLAT\tINF\tDnear\tDfar\tRnear\tRfar\tMnear\tMfar\tWCO',
+        ' \tdeg\tdeg\t \tkpc\tkpc\tpc\tpc\tsolMass\tsolMass\tK.km/s',
+        '---\t---\t---\t---\t---\t---\t---\t---\t---\t---\t---',
+        '1\t0.0\t0.0\t0\t9.0\t12.0\t120\t160\t1e6\t2e6\t10.0',
+      ].join('\n'),
+      'utf8',
+    );
+    fs.writeFileSync(
+      path.join(rawDir, 'anderson_2014_wise_hii.tsv'),
+      [
+        'WISE\tName\tCl\tGLON\tGLAT\tRad\tDist',
+        ' \t \t \tdeg\tdeg\tarcsec\tkpc',
+        '---\t---\t---\t---\t---\t---\t---',
+        'G090.00+00.00\tTestHII\tK\t90.0\t0.0\t1500\t6.0',
+      ].join('\n'),
+      'utf8',
+    );
+
+    const loaded = loadEmpiricalGalaxyInputs(rawDir);
+    expect(loaded.vergelyDustCube).not.toBeNull();
+    expect(loaded.vergelyDustCube?.boundsMinKpc).toEqual([-5, -5, -0.4]);
+    expect(loaded.vergelyDustCube?.boundsMaxKpc).toEqual([5, 5, 0.4]);
+    expect(loaded.localBubbleCube).not.toBeNull();
+    expect(loaded.localBubbleCube?.boundsMinKpc).toEqual([-0.65, -0.65, -0.65]);
+    expect(loaded.localBubbleCube?.boundsMaxKpc).toEqual([0.65, 0.65, 0.65]);
+    expect(loaded.masers).toHaveLength(1);
+    expect(loaded.molecularClouds).toHaveLength(1);
+    expect(loaded.hiiRegions).toHaveLength(1);
+  });
+
+  it('blends Regime 1 Vergely extinction and cavity signals over 3.5-5.5 kpc with zero effect beyond 5.5 kpc', () => {
+    const seed = makeCleanSeed();
+    // 15x3x3 cube spanning x in [-7, 7], y in [-2, 2], z in [-0.4, 0.4] (step dx = 1 kpc)
+    // High extinction at x=2 (r=2.0), x=4 (r=4.0), x=5 (r=5.0), x=6 (r=6.0);
+    // Low extinction (0.0) at x=-2 (r=2.0) to trigger inverted-extinction cavity.
+    const vergelyCube = parseFitsCube3D(
+      createSyntheticFitsCube3D({
+        nx: 15,
+        ny: 3,
+        nz: 3,
+        crpix: [1, 1, 1],
+        crval: [-7, -2, -0.4],
+        cdelt: [1, 2, 0.4],
+        cunit: ['kpc', 'kpc', 'kpc'],
+        valueAt: (ix, iy, iz) => {
+          const x = -7 + ix;
+          if (iy === 1 && iz === 1) {
+            if (x === -2) return 0.0;
+            if (x >= 2) return 0.9;
+          }
+          return 0.25;
+        },
+      }),
+    );
+
+    const baseEval = prepareGalaxyFieldEvaluator(seed);
+    const empiricalEval = prepareGalaxyFieldEvaluator(seed, [], { vergelyDustCube: vergelyCube });
+
+    // Inside <= 3.5 kpc: high extinction at (2, 0, 0) boosts gasDensity
+    const baseHigh = evaluateGalaxyFieldPoint(2, 0, 0, baseEval);
+    const empHigh = evaluateGalaxyFieldPoint(2, 0, 0, empiricalEval);
+    expect(empHigh.gasDensity).toBeGreaterThan(baseHigh.gasDensity + 0.4);
+    expect(empHigh.bubbleVoid).toBeCloseTo(baseHigh.bubbleVoid, 6);
+
+    // Inside <= 3.5 kpc: zero extinction near midplane at (-2, 0, 0) boosts bubbleVoid
+    const baseVoid = evaluateGalaxyFieldPoint(-2, 0, 0, baseEval);
+    const empVoid = evaluateGalaxyFieldPoint(-2, 0, 0, empiricalEval);
+    expect(empVoid.bubbleVoid).toBeGreaterThan(baseVoid.bubbleVoid + 0.5);
+
+    // Inside 3.5-5.5 kpc transition zone at (4.5, 0, 0): partial blend strictly between 0 and full weight
+    const baseMid = evaluateGalaxyFieldPoint(4.5, 0, 0, baseEval);
+    const empMid = evaluateGalaxyFieldPoint(4.5, 0, 0, empiricalEval);
+    const fullDelta = empHigh.gasDensity - baseHigh.gasDensity;
+    const midDelta = empMid.gasDensity - baseMid.gasDensity;
+    expect(midDelta).toBeGreaterThan(0.05);
+    expect(midDelta).toBeLessThan(fullDelta * 0.9);
+
+    // Beyond 5.5 kpc at (6.0, 0, 0): smoothstep yields localWeight = 0 -> zero effect despite cube value 0.9
+    const baseFar = evaluateGalaxyFieldPoint(6, 0, 0, baseEval);
+    const empFar = evaluateGalaxyFieldPoint(6, 0, 0, empiricalEval);
+    expect(empFar.gasDensity).toBeCloseTo(baseFar.gasDensity, 6);
+    expect(empFar.bubbleVoid).toBeCloseTo(baseFar.bubbleVoid, 6);
+  });
+
+  it("fuses O'Neill Local Bubble interior cavity and swept-up shell rim into Regime 1", () => {
+    const seed = makeCleanSeed();
+    // Cube spanning [-0.5, 0.5]^3 kpc at 0.25 kpc spacing (5x5x5)
+    // Origin (0,0,0) has lb = 0.0 (interior cavity), rim (0.25, 0, 0) has lb = 0.9 (shell wall)
+    const localBubbleCube = parseFitsCube3D(
+      createSyntheticFitsCube3D({
+        nx: 5,
+        ny: 5,
+        nz: 5,
+        crpix: [1, 1, 1],
+        crval: [-0.5, -0.5, -0.5],
+        cdelt: [0.25, 0.25, 0.25],
+        cunit: ['kpc', 'kpc', 'kpc'],
+        valueAt: (ix, iy, iz) => {
+          const x = -0.5 + ix * 0.25;
+          const y = -0.5 + iy * 0.25;
+          const z = -0.5 + iz * 0.25;
+          const r = Math.hypot(x, y, z);
+          if (r < 0.15) return 0.01;
+          if (Math.abs(r - 0.25) < 0.08) return 0.9;
+          return 0.1;
+        },
+      }),
+    );
+
+    const baseEval = prepareGalaxyFieldEvaluator(seed);
+    const empEval = prepareGalaxyFieldEvaluator(seed, [], { localBubbleCube });
+
+    const baseCore = evaluateGalaxyFieldPoint(0, 0, 0, baseEval);
+    const empCore = evaluateGalaxyFieldPoint(0, 0, 0, empEval);
+    expect(empCore.bubbleVoid).toBeGreaterThanOrEqual(0.9);
+    expect(empCore.bubbleVoid).toBeGreaterThan(baseCore.bubbleVoid + 0.5);
+
+    const baseRim = evaluateGalaxyFieldPoint(0.25, 0, 0, baseEval);
+    const empRim = evaluateGalaxyFieldPoint(0.25, 0, 0, empEval);
+    expect(empRim.gasDensity).toBeGreaterThan(baseRim.gasDensity + 0.6);
+  });
+
+  it('splats Reid masers, CO clouds (with voxel-width clamp), and WISE H II regions in generateGalaxyField while preserving Track 02 binary contract', () => {
+    const seed = makeCleanSeed();
+    const spec = GALAXY_FIXTURE_DISC_GRID_SPEC;
+    const empirical: EmpiricalGalaxyInputs = {
+      masers: [
+        {
+          id: 'maser-1',
+          name: 'Maser Ridge',
+          arm: 'ScN',
+          xKpc: 6.0,
+          yKpc: 2.0,
+          zKpc: 0,
+          distKpc: Math.hypot(6.0, 2.0),
+          weight: 1.0,
+        },
+      ],
+      molecularClouds: [
+        {
+          id: 'co-small',
+          xKpc: 11.0,
+          yKpc: -4.0,
+          zKpc: 0,
+          distKpc: Math.hypot(11.0, -4.0),
+          radiusKpc: 0.015, // smaller than 1 macro voxel width (~1.18 kpc on fixture grid)
+          massSolar: 5e5,
+          weight: 0.9,
+        },
+      ],
+      hiiRegions: [
+        {
+          id: 'hii-1',
+          name: 'WISE Complex',
+          classification: 'K',
+          xKpc: 14.0,
+          yKpc: 5.0,
+          zKpc: 0,
+          distKpc: Math.hypot(14.0, 5.0),
+          radiusKpc: 0.3,
+          weight: 1.0,
+        },
+      ],
+    };
+
+    const grids = splatEmpiricalCatalogsToGrid(spec, empirical);
+    expect(grids.maserArmGrid.length).toBe(spec.nx * spec.ny * spec.nz);
+    expect(grids.catalogGasGrid.length).toBe(spec.nx * spec.ny * spec.nz);
+    let maxGasGrid = 0;
+    for (let i = 0; i < grids.catalogGasGrid.length; i++) {
+      if (grids.catalogGasGrid[i]! > maxGasGrid) maxGasGrid = grids.catalogGasGrid[i]!;
+    }
+    expect(maxGasGrid).toBeGreaterThan(0.2);
+
+    const baseBuffer = generateGalaxyField(seed, spec);
+    const empBuffer = generateGalaxyField(seed, spec, [], empirical);
+    const decodedBase = decodeGalaxyField(baseBuffer);
+    const decodedEmp = decodeGalaxyField(empBuffer);
+
+    expect(decodedEmp.header.magic).toBe(GALAXY_FIELD_MAGIC);
+    expect(decodedEmp.header.version).toBe(GALAXY_FIELD_VERSION);
+    expect(decodedEmp.header.channels).toBe(4);
+    expect(decodedEmp.header.nx).toBe(spec.nx);
+    expect(decodedEmp.header.ny).toBe(spec.ny);
+    expect(decodedEmp.header.nz).toBe(spec.nz);
+    expect(decodedEmp.header.boundsMin).toEqual(spec.boundsMin);
+    expect(decodedEmp.header.boundsMax).toEqual(spec.boundsMax);
+    for (const scale of decodedEmp.header.channelScales) {
+      expect(scale).toBeGreaterThanOrEqual(Math.fround(1e-4));
+    }
+
+    const baseSample: GalaxyFieldSample = { armDisc: 0, barDensity: 0, gasDensity: 0, bubbleVoid: 0 };
+    const empSample: GalaxyFieldSample = { armDisc: 0, barDensity: 0, gasDensity: 0, bubbleVoid: 0 };
+
+    // Maser ridge boosts armDisc (R)
+    sampleGalaxyFieldTrilinear(decodedBase, 6.0, 2.0, 0, baseSample);
+    sampleGalaxyFieldTrilinear(decodedEmp, 6.0, 2.0, 0, empSample);
+    expect(empSample.armDisc).toBeGreaterThan(baseSample.armDisc + 0.15);
+
+    // Small CO cloud clamped to >= 1 voxel width still boosts gasDensity (B)
+    sampleGalaxyFieldTrilinear(decodedBase, 11.0, -4.0, 0, baseSample);
+    sampleGalaxyFieldTrilinear(decodedEmp, 11.0, -4.0, 0, empSample);
+    expect(empSample.gasDensity).toBeGreaterThan(baseSample.gasDensity + 0.15);
+
+    // WISE H II region boosts gasDensity (B)
+    sampleGalaxyFieldTrilinear(decodedBase, 14.0, 5.0, 0, baseSample);
+    sampleGalaxyFieldTrilinear(decodedEmp, 14.0, 5.0, 0, empSample);
+    expect(empSample.gasDensity).toBeGreaterThan(baseSample.gasDensity + 0.15);
+
+    // Point-level evaluator applies masers, CO clouds, and H II regions directly when applyCatalogsPerPoint is active
+    const baseEval = prepareGalaxyFieldEvaluator(seed);
+    const pointEval = prepareGalaxyFieldEvaluator(seed, [], empirical);
+    expect(evaluateGalaxyFieldPoint(6.0, 2.0, 0, pointEval).armDisc).toBeGreaterThan(
+      evaluateGalaxyFieldPoint(6.0, 2.0, 0, baseEval).armDisc + 0.3,
+    );
+    expect(evaluateGalaxyFieldPoint(11.0, -4.0, 0, pointEval).gasDensity).toBeGreaterThan(
+      evaluateGalaxyFieldPoint(11.0, -4.0, 0, baseEval).gasDensity + 0.4,
+    );
+    expect(evaluateGalaxyFieldPoint(14.0, 5.0, 0, pointEval).gasDensity).toBeGreaterThan(
+      evaluateGalaxyFieldPoint(14.0, 5.0, 0, baseEval).gasDensity + 0.4,
+    );
+  });
+
+  it('isolates fixture builds from rawDir and produces byte-identical deterministic outputs', () => {
+    const rawDir = makeTempDir('starmap-fixture-isolation-raw-');
+    fs.writeFileSync(
+      path.join(rawDir, 'vergely_2022_dust_50pc.fits'),
+      createSyntheticFitsCube3D({
+        nx: 3,
+        ny: 3,
+        nz: 3,
+        omitWcs: true,
+        valueAt: () => 0.95,
+      }),
+    );
+    fs.writeFileSync(
+      path.join(rawDir, 'reid_2019_masers.tsv'),
+      [
+        'Name\tOName\tRAJ2000\tDEJ2000\tplx\tArm',
+        ' \t \th:m:s\td:m:s\tmas\t ',
+        '---\t---\t---\t---\t---\t---',
+        'G000.00+00.00\tTestMaser\t17 45 40.04\t-29 00 28.1\t0.125\tScN',
+      ].join('\n'),
+      'utf8',
+    );
+
+    const fixDirA = makeTempDir('starmap-fix-a-');
+    const fixDirB = makeTempDir('starmap-fix-b-');
+    const fixDirC = makeTempDir('starmap-fix-c-');
+    writeGalaxyFieldArtifacts(fixDirA, { gridProfile: 'fixture', rawDir });
+    writeGalaxyFieldArtifacts(fixDirB, { gridProfile: 'fixture' });
+    writeGalaxyFieldArtifacts(fixDirC, { gridProfile: 'fixture', rawDir });
+
+    const fixDiscA = fs.readFileSync(path.join(fixDirA, 'disc-density.bin'));
+    const fixDiscB = fs.readFileSync(path.join(fixDirB, 'disc-density.bin'));
+    const fixDiscC = fs.readFileSync(path.join(fixDirC, 'disc-density.bin'));
+    expect(fixDiscA.equals(fixDiscB)).toBe(true);
+    expect(fixDiscA.equals(fixDiscC)).toBe(true);
+    expect(
+      fs.readFileSync(path.join(fixDirA, 'local-cavity-density.bin')).equals(
+        fs.readFileSync(path.join(fixDirB, 'local-cavity-density.bin')),
+      ),
+    ).toBe(true);
+
+    // Non-fixture rawDir ingestion loads empirical data and alters field output deterministically
+    const seed = loadGalaxyRegionsSeed();
+    const loadedEmpirical = loadEmpiricalGalaxyInputs(rawDir);
+    const empDiscA = Buffer.from(
+      generateGalaxyField(seed, GALAXY_FIXTURE_DISC_GRID_SPEC, [], loadedEmpirical),
+    );
+    const empDiscB = Buffer.from(
+      generateGalaxyField(seed, GALAXY_FIXTURE_DISC_GRID_SPEC, [], loadedEmpirical),
+    );
+    const baselineDisc = Buffer.from(generateGalaxyField(seed, GALAXY_FIXTURE_DISC_GRID_SPEC));
+    expect(empDiscA.equals(empDiscB)).toBe(true);
+    expect(empDiscA.equals(baselineDisc)).toBe(false);
+
+    // writeGalaxyFieldArtifacts forwards explicit empiricalInputs into emitted shards
+    const explicitEmpDir = makeTempDir('starmap-explicit-emp-');
+    writeGalaxyFieldArtifacts(explicitEmpDir, {
+      gridProfile: 'fixture',
+      empiricalInputs: loadedEmpirical,
+    });
+    expect(fs.readFileSync(path.join(explicitEmpDir, 'disc-density.bin')).equals(fixDiscB)).toBe(
+      false,
+    );
   });
 });

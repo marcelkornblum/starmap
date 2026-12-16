@@ -148,7 +148,7 @@
       "positionKpc": [3.278, 0, 0],
       "confidence": "confirmed",
       "regime": "radio-kinematic",
-      "provenance": "Reid et al. (2019) BeSSeL VLBI maser parallaxes",
+      "provenance": "Reid et al. (2019) BeSSeL VLBI maser parallaxes; Miville-Deschênes et al. (2017) 12CO molecular clouds; Anderson et al. (2014) WISE H II catalogue",
       "summary": "Major inner logarithmic spiral arm emerging from the near end of the Galactic Bar and sweeping through the inner disc."
     },
     {
@@ -159,7 +159,7 @@
       "positionKpc": [-2.022, 0, 0],
       "confidence": "confirmed",
       "regime": "radio-kinematic",
-      "provenance": "Reid et al. (2019) VLBI maser parallaxes; Gaia DR3 OB tracers",
+      "provenance": "Reid et al. (2019) BeSSeL VLBI maser parallaxes; Anderson et al. (2014) WISE H II catalogue; Gaia DR3 OB tracers",
       "summary": "Prominent outer logarithmic spiral arm hosting massive star-forming complexes such as W3, W4, and W5."
     },
     {
@@ -170,7 +170,7 @@
       "positionKpc": [1.528, 0, 0],
       "confidence": "confirmed",
       "regime": "radio-kinematic",
-      "provenance": "Reid et al. (2019); Gaia DR3 H II and OB catalogues",
+      "provenance": "Reid et al. (2019) BeSSeL VLBI maser parallaxes; Anderson et al. (2014) WISE H II catalogue; Miville-Deschênes et al. (2017) 12CO molecular clouds; Gaia DR3",
       "summary": "Inner spiral arm situated inward of the Solar Circle, passing near the Carina and Lagoon nebular complexes."
     },
     {
@@ -181,7 +181,7 @@
       "positionKpc": [-4.822, 0, 0],
       "confidence": "projected",
       "regime": "radio-kinematic",
-      "provenance": "Dame, Hartmann & Thaddeus CO survey; Reid et al. (2019) extrapolation",
+      "provenance": "Reid et al. (2019) BeSSeL VLBI maser parallaxes extrapolation; Miville-Deschênes et al. (2017) 12CO molecular clouds; Anderson et al. (2014) WISE H II catalogue",
       "summary": "Outer-disc spiral arm traced across the far side and anti-centre using radio CO and H I kinematics."
     },
     {
@@ -192,7 +192,7 @@
       "positionKpc": [-0.102, 0, 0],
       "confidence": "confirmed",
       "regime": "empirical",
-      "provenance": "Xu et al. (2016); Gaia DR3 young stellar overdensity",
+      "provenance": "Xu et al. (2016); Reid et al. (2019) BeSSeL VLBI maser parallaxes; Gaia DR3 young stellar overdensity",
       "summary": "Substantial spiral segment enclosing the Solar Neighbourhood, stretching from Cygnus-X toward Vela and Orion."
     },
     {
@@ -213,7 +213,7 @@
       ],
       "confidence": "confirmed",
       "regime": "empirical",
-      "provenance": "Zucker et al. (2022) 3D Gaia/Pan-STARRS dust tomography",
+      "provenance": "Zucker et al. (2022); O'Neill et al. (2024) 3D Local Bubble dust shell",
       "summary": "Evacuated supernova-carved superbubble (~330 pc across) surrounding Sol, whose dense rim hosts nearby star-forming nurseries."
     },
     {
@@ -234,7 +234,7 @@
       ],
       "confidence": "confirmed",
       "regime": "empirical",
-      "provenance": "eROSITA & Gaia DR3 Sco-Cen X-ray cavity mapping",
+      "provenance": "eROSITA & Gaia DR3 Sco-Cen X-ray cavity mapping; Edenhofer et al. (2024); Vergely et al. (2022) 3D dust tomography",
       "summary": "Hot ionised cavity powered by the Scorpius-Centaurus OB association, abutting the Local Bubble wall."
     },
     {
@@ -255,7 +255,7 @@
       ],
       "confidence": "confirmed",
       "regime": "empirical",
-      "provenance": "Ochsendorf et al. (2015); Edenhofer et al. (2024)",
+      "provenance": "Ochsendorf et al. (2015); Edenhofer et al. (2024); Vergely et al. (2022) 3D dust tomography",
       "summary": "Expanding ionised shell beneath the Galactic plane powered by OB associations near Orion."
     },
     {
@@ -276,7 +276,7 @@
       ],
       "confidence": "confirmed",
       "regime": "empirical",
-      "provenance": "SHASSA H-alpha & Edenhofer et al. (2024) dust extinction",
+      "provenance": "SHASSA H-alpha; Edenhofer et al. (2024); Vergely et al. (2022) 3D dust extinction",
       "summary": "Large evacuated H II shell in Puppis and Vela surrounding the Vela supernova remnant and Gamma Velorum."
     },
     {
@@ -297,7 +297,7 @@
       ],
       "confidence": "confirmed",
       "regime": "empirical",
-      "provenance": "Fermi-LAT cocoon & Rygl et al. (2012) maser astrometry",
+      "provenance": "Fermi-LAT cocoon; Rygl et al. (2012) maser astrometry; Vergely et al. (2022) 3D dust tomography",
       "summary": "Massive superbubble cavity blown by the Cygnus OB2 super-star cluster inside the Local Arm."
     },
     {
@@ -318,7 +318,7 @@
       ],
       "confidence": "confirmed",
       "regime": "empirical",
-      "provenance": "Gaia DR3 Carina OB1 kinematics & Chandra X-ray surveys",
+      "provenance": "Gaia DR3 Carina OB1 kinematics; Chandra X-ray surveys; Vergely et al. (2022) 3D dust tomography",
       "summary": "Wind- and supernova-excavated cavity around Eta Carinae along the Sagittarius-Carina spiral ridge."
     },
     {
@@ -339,7 +339,7 @@
       ],
       "confidence": "candidate",
       "regime": "radio-kinematic",
-      "provenance": "CGPS H I chimney mapping; Xu et al. (2006) VLBA parallax",
+      "provenance": "CGPS H I chimney mapping; Xu et al. (2006) VLBA parallax; Vergely et al. (2022) 3D dust tomography",
       "summary": "Galactic chimney and superbubble evacuated by the IC 1805 OB cluster within the Perseus Arm."
     },
     {
@@ -360,7 +360,7 @@
       ],
       "confidence": "projected",
       "regime": "parametric",
-      "provenance": "Vergely et al. (2022) & Galactic CO interarm trough model",
+      "provenance": "Vergely et al. (2022) 3D dust tomography; Miville-Deschênes et al. (2017) 12CO interarm trough model",
       "summary": "Low-density interarm trough separating the Sagittarius-Carina ridge from the Scutum-Centaurus Arm."
     },
     {
@@ -402,7 +402,7 @@
       ],
       "confidence": "projected",
       "regime": "parametric",
-      "provenance": "Far-disc H I / CO kinematic void extrapolation",
+      "provenance": "Miville-Deschênes et al. (2017) 12CO; far-disc H I / CO kinematic void extrapolation",
       "summary": "Projected far-side interarm density trough beyond the Galactic Bar in the outer Norma sector."
     },
     {
@@ -431,7 +431,7 @@
       ],
       "confidence": "confirmed",
       "regime": "empirical",
-      "provenance": "Alves et al. (2020); Konietzka et al. (2024) Gaia DR3 kinematics",
+      "provenance": "Alves et al. (2020); Konietzka et al. (2024) Gaia DR3 kinematics; Edenhofer et al. (2024) 3D dust tomography",
       "summary": "2.7 kpc undulating dense gas filament linking Orion, Taurus, Perseus, and Cygnus along the Local Arm."
     },
     {
@@ -452,7 +452,7 @@
       ],
       "confidence": "confirmed",
       "regime": "empirical",
-      "provenance": "Rygl et al. (2012) maser parallaxes; Herschel HOBYS survey",
+      "provenance": "Rygl et al. (2012) maser parallaxes; Herschel HOBYS survey; Vergely et al. (2022) 3D dust; Miville-Deschênes et al. (2017) 12CO",
       "summary": "Massive Local Arm molecular ridge and starburst complex near Galactic longitude 80 deg."
     },
     {
@@ -473,7 +473,7 @@
       ],
       "confidence": "confirmed",
       "regime": "empirical",
-      "provenance": "Miville-Deschênes et al. (2017) CO catalogue; Gaia DR3",
+      "provenance": "Miville-Deschênes et al. (2017) 12CO molecular clouds; Vergely et al. (2022) 3D dust tomography; Gaia DR3",
       "summary": "Luminous giant molecular cloud complex hosting massive star formation along the Sagittarius-Carina spiral spine."
     },
     {
@@ -494,7 +494,7 @@
       ],
       "confidence": "confirmed",
       "regime": "empirical",
-      "provenance": "Ortiz-León et al. (2017); Edenhofer et al. (2024) 3D dust",
+      "provenance": "Ortiz-León et al. (2017); Edenhofer et al. (2024); Vergely et al. (2022) 3D dust tomography",
       "summary": "Dense dark dust and molecular filament spanning Aquila, Serpens, and Ophiuchus in the inner Solar Quadrant."
     },
     {
@@ -515,7 +515,7 @@
       ],
       "confidence": "candidate",
       "regime": "radio-kinematic",
-      "provenance": "Zhang et al. (2014) BeSSeL maser parallax; ALMA-IMF",
+      "provenance": "Zhang et al. (2014) BeSSeL maser parallax; Anderson et al. (2014) WISE H II catalogue; ALMA-IMF",
       "summary": "Mini-starburst molecular complex where the near tip of the Galactic Bar meets the Scutum-Centaurus Arm."
     },
     {
@@ -536,7 +536,7 @@
       ],
       "confidence": "confirmed",
       "regime": "radio-kinematic",
-      "provenance": "Zhang et al. (2013) VLBA H2O maser parallax",
+      "provenance": "Zhang et al. (2013) VLBA H2O maser parallax; Anderson et al. (2014) WISE H II catalogue",
       "summary": "One of the most luminous young star-forming complexes in the Milky Way, anchored on the distant Perseus Arm."
     },
     {
@@ -557,7 +557,7 @@
       ],
       "confidence": "confirmed",
       "regime": "empirical",
-      "provenance": "Xu et al. (2006) VLBA parallax; Gaia DR3 OB associations",
+      "provenance": "Xu et al. (2006) VLBA parallax; Gaia DR3 OB associations; Vergely et al. (2022) 3D dust tomography; Miville-Deschênes et al. (2017) 12CO",
       "summary": "Chain of giant molecular clouds and H II regions marking the Perseus Arm spine in Cassiopeia."
     },
     {
@@ -599,7 +599,7 @@
       ],
       "confidence": "projected",
       "regime": "radio-kinematic",
-      "provenance": "Dame, Hartmann & Thaddeus CO survey far-side kinematic distance",
+      "provenance": "Dame, Hartmann & Thaddeus (2001) CO survey; Miville-Deschênes et al. (2017) 12CO far-side kinematic distance",
       "summary": "Far-side spiral molecular gas belt extrapolated beyond the Galactic Centre via radio CO/H I kinematics."
     }
   ]

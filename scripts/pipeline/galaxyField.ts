@@ -8,6 +8,18 @@ import type {
 import {
   GALAXY_FIELD_CHANNELS, GALAXY_FIELD_MAGIC, GALAXY_FIELD_VERSION, encodeGalaxyField,
 } from '../../src/utils/galaxyFieldCodec';
+import {
+  loadEmpiricalGalaxyCatalogs,
+  type EmpiricalHiiRegionRecord,
+  type EmpiricalMaserRecord,
+  type EmpiricalMolecularCloudRecord,
+} from './empiricalGalaxyCatalogs';
+import {
+  loadFitsCube3D,
+  sampleFitsCube3D,
+  type FitsCube3D,
+  type FitsCubeBoundsKpc,
+} from './fitsCubeReader';
 
 type Vec3 = readonly [number, number, number];
 export type GalaxyGridProfile = 'production' | 'fixture';
@@ -18,6 +30,26 @@ const STRUCTURE_GAS_PEAK = 0.28;
 const STRUCTURE_GAS_TYPES: ReadonlySet<GalacticStructureRecord['type']> = new Set([
   'EmissionNebula', 'DarkNebula', 'InterstellarMedium', 'PlanetaryNebula',
 ]);
+const VERGELY_DUST_FITS_FILENAME = 'vergely_2022_dust_50pc.fits';
+const ONEILL_LOCAL_BUBBLE_FITS_FILENAME = 'oneill_2024_local_bubble_xyz.fits';
+const VERGELY_FALLBACK_BOUNDS_KPC: FitsCubeBoundsKpc = {
+  min: [-5, -5, -0.4],
+  max: [5, 5, 0.4],
+};
+const ONEILL_FALLBACK_BOUNDS_KPC: FitsCubeBoundsKpc = {
+  min: [-0.65, -0.65, -0.65],
+  max: [0.65, 0.65, 0.65],
+};
+const REGIME_BLEND_INNER_KPC = 3.5;
+const REGIME_BLEND_OUTER_KPC = 5.5;
+const MASER_SIGMA_XY_KPC = 0.35;
+const MASER_SIGMA_Z_KPC = 0.14;
+const MASER_PEAK_WEIGHT = 0.38;
+const CO_CLOUD_PEAK_WEIGHT = 0.55;
+const HII_REGION_PEAK_WEIGHT = 0.5;
+const MIN_CATALOG_RADIUS_KPC = 0.015;
+const GAUSSIAN_CUTOFF_SIGMA = 3;
+const GAUSSIAN_CUTOFF_QSQ = GAUSSIAN_CUTOFF_SIGMA * GAUSSIAN_CUTOFF_SIGMA;
 
 export interface GalaxyGridSpec {
   readonly nx: number; readonly ny: number; readonly nz: number;
@@ -61,16 +93,37 @@ interface PreparedHull {
   readonly cx: number; readonly cy: number; readonly cz: number; readonly cosY: number; readonly sinY: number;
   readonly invAx: number; readonly invAy: number; readonly invAz: number; readonly weight: number;
 }
+export interface EmpiricalGalaxyInputs {
+  readonly vergelyDustCube?: FitsCube3D | null;
+  readonly localBubbleCube?: FitsCube3D | null;
+  readonly masers?: readonly EmpiricalMaserRecord[];
+  readonly molecularClouds?: readonly EmpiricalMolecularCloudRecord[];
+  readonly hiiRegions?: readonly EmpiricalHiiRegionRecord[];
+}
+export interface EmpiricalCatalogGrids {
+  readonly maserArmGrid: Float32Array;
+  readonly catalogGasGrid: Float32Array;
+}
+export interface PrepareGalaxyFieldEvaluatorOptions {
+  readonly applyCatalogsPerPoint?: boolean;
+}
 export interface PreparedGalaxyFieldEvaluator {
   readonly gcX: number; readonly gcY: number; readonly gcZ: number; readonly discOuterCutoffKpc: number;
   readonly discScaleLengthKpc: number; readonly discScaleHeightKpc: number;
   readonly bar: PreparedHull & { readonly invCoreRadius: number }; readonly arms: readonly PreparedArm[];
   readonly clouds: readonly PreparedHull[]; readonly bubbles: readonly PreparedHull[];
   readonly structureClouds: readonly { cx: number; cy: number; cz: number; invRadiusSq: number; peak: number }[];
+  readonly vergelyDustCube: FitsCube3D | null;
+  readonly localBubbleCube: FitsCube3D | null;
+  readonly masers: readonly EmpiricalMaserRecord[];
+  readonly molecularClouds: readonly EmpiricalMolecularCloudRecord[];
+  readonly hiiRegions: readonly EmpiricalHiiRegionRecord[];
+  readonly applyCatalogsPerPoint: boolean;
 }
 export interface WriteGalaxyFieldArtifactsOptions {
   readonly seed?: GalaxyRegionsSeed; readonly seedPath?: string;
   readonly allStructures?: readonly GalacticStructureRecord[]; readonly gridProfile?: GalaxyGridProfile;
+  readonly rawDir?: string; readonly empiricalInputs?: EmpiricalGalaxyInputs;
 }
 
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -158,9 +211,41 @@ function hullLocalDistSq(x: number, y: number, z: number, h: PreparedHull): numb
   return lx * lx + ly * ly + lz * lz;
 }
 
+/** Loads optional FITS dust/bubble cubes and VizieR empirical catalogues from `rawDir` without throwing on missing files. */
+export function loadEmpiricalGalaxyInputs(rawDir: string): EmpiricalGalaxyInputs {
+  if (!rawDir.trim()) {
+    return {
+      vergelyDustCube: null,
+      localBubbleCube: null,
+      masers: [],
+      molecularClouds: [],
+      hiiRegions: [],
+    };
+  }
+
+  const catalogs = loadEmpiricalGalaxyCatalogs(rawDir);
+  const vergelyDustCube = loadFitsCube3D(path.join(rawDir, VERGELY_DUST_FITS_FILENAME), {
+    fallbackBoundsKpc: VERGELY_FALLBACK_BOUNDS_KPC,
+  });
+  const localBubbleCube = loadFitsCube3D(path.join(rawDir, ONEILL_LOCAL_BUBBLE_FITS_FILENAME), {
+    fallbackBoundsKpc: ONEILL_FALLBACK_BOUNDS_KPC,
+  });
+
+  return {
+    vergelyDustCube,
+    localBubbleCube,
+    masers: catalogs.masers,
+    molecularClouds: catalogs.molecularClouds,
+    hiiRegions: catalogs.hiiRegions,
+  };
+}
+
 /** Precomputes constants and hull geometries for zero-allocation field evaluation. */
 export function prepareGalaxyFieldEvaluator(
-  seed: GalaxyRegionsSeed, allStructures: readonly GalacticStructureRecord[] = [],
+  seed: GalaxyRegionsSeed,
+  allStructures: readonly GalacticStructureRecord[] = [],
+  empirical?: EmpiricalGalaxyInputs,
+  options?: PrepareGalaxyFieldEvaluatorOptions,
 ): PreparedGalaxyFieldEvaluator {
   validateGalaxyRegionsSeed(seed);
   const { frameMeta, parametricModel, regions } = seed;
@@ -205,13 +290,214 @@ export function prepareGalaxyFieldEvaluator(
     });
   }
 
+  const masers = empirical?.masers ?? [];
+  const molecularClouds = empirical?.molecularClouds ?? [];
+  const hiiRegions = empirical?.hiiRegions ?? [];
+
   return {
     gcX: frameMeta.galacticCenterKpc[0], gcY: frameMeta.galacticCenterKpc[1], gcZ: frameMeta.galacticCenterKpc[2],
     discOuterCutoffKpc: frameMeta.discOuterCutoffKpc,
     discScaleLengthKpc: parametricModel.discScaleLengthKpc, discScaleHeightKpc: parametricModel.discScaleHeightKpc,
     bar: { ...toPreparedHull(bar.centerKpc, bar.semiAxesKpc, bar.angleDeg, bar.peakWeight), invCoreRadius: 1 / bar.coreRadiusKpc },
     arms: preparedArms, clouds, bubbles, structureClouds,
+    vergelyDustCube: empirical?.vergelyDustCube ?? null,
+    localBubbleCube: empirical?.localBubbleCube ?? null,
+    masers,
+    molecularClouds,
+    hiiRegions,
+    applyCatalogsPerPoint: options?.applyCatalogsPerPoint ?? true,
   };
+}
+
+function splatGaussianPeakToGrid(
+  grid: Float32Array,
+  spec: GalaxyGridSpec,
+  stepX: number,
+  stepY: number,
+  stepZ: number,
+  cx: number,
+  cy: number,
+  cz: number,
+  sigmaXy: number,
+  sigmaZ: number,
+  peak: number,
+): void {
+  if (peak <= 0 || sigmaXy <= 0 || sigmaZ <= 0) return;
+
+  const { nx, ny, nz, boundsMin, boundsMax } = spec;
+  const rx = GAUSSIAN_CUTOFF_SIGMA * sigmaXy;
+  const rz = GAUSSIAN_CUTOFF_SIGMA * sigmaZ;
+
+  const ixMin = nx > 1 ? Math.max(0, Math.floor((cx - rx - boundsMin[0]) / stepX)) : 0;
+  const ixMax = nx > 1 ? Math.min(nx - 1, Math.ceil((cx + rx - boundsMin[0]) / stepX)) : 0;
+  if (ixMin > ixMax) return;
+
+  const iyMin = ny > 1 ? Math.max(0, Math.floor((cy - rx - boundsMin[1]) / stepY)) : 0;
+  const iyMax = ny > 1 ? Math.min(ny - 1, Math.ceil((cy + rx - boundsMin[1]) / stepY)) : 0;
+  if (iyMin > iyMax) return;
+
+  const izMin = nz > 1 ? Math.max(0, Math.floor((cz - rz - boundsMin[2]) / stepZ)) : 0;
+  const izMax = nz > 1 ? Math.min(nz - 1, Math.ceil((cz + rz - boundsMin[2]) / stepZ)) : 0;
+  if (izMin > izMax) return;
+
+  const invSigmaXy = 1 / sigmaXy;
+  const invSigmaZ = 1 / sigmaZ;
+  const singleX = boundsMin[0] + 0.5 * (boundsMax[0] - boundsMin[0]);
+  const singleY = boundsMin[1] + 0.5 * (boundsMax[1] - boundsMin[1]);
+  const singleZ = boundsMin[2] + 0.5 * (boundsMax[2] - boundsMin[2]);
+
+  for (let iz = izMin; iz <= izMax; iz++) {
+    const z = nz > 1 ? boundsMin[2] + iz * stepZ : singleZ;
+    const dzNorm = (z - cz) * invSigmaZ;
+    const dzSq = dzNorm * dzNorm;
+    if (dzSq >= GAUSSIAN_CUTOFF_QSQ) continue;
+
+    const zOffset = iz * ny * nx;
+    for (let iy = iyMin; iy <= iyMax; iy++) {
+      const y = ny > 1 ? boundsMin[1] + iy * stepY : singleY;
+      const dyNorm = (y - cy) * invSigmaXy;
+      const dyzSq = dzSq + dyNorm * dyNorm;
+      if (dyzSq >= GAUSSIAN_CUTOFF_QSQ) continue;
+
+      const rowOffset = zOffset + iy * nx;
+      for (let ix = ixMin; ix <= ixMax; ix++) {
+        const x = nx > 1 ? boundsMin[0] + ix * stepX : singleX;
+        const dxNorm = (x - cx) * invSigmaXy;
+        const qSq = dyzSq + dxNorm * dxNorm;
+        if (qSq >= GAUSSIAN_CUTOFF_QSQ) continue;
+
+        const value = peak * Math.exp(-0.5 * qSq);
+        const idx = rowOffset + ix;
+        if (value > (grid[idx] ?? 0)) {
+          grid[idx] = value;
+        }
+      }
+    }
+  }
+}
+
+interface RadiusCatalogPoint {
+  readonly xKpc: number;
+  readonly yKpc: number;
+  readonly zKpc: number;
+  readonly radiusKpc: number;
+  readonly weight: number;
+}
+
+function splatRadiusCatalogToGrid(
+  grid: Float32Array,
+  spec: GalaxyGridSpec,
+  stepX: number,
+  stepY: number,
+  stepZ: number,
+  voxelWidthXy: number,
+  records: readonly RadiusCatalogPoint[],
+  peakScale: number,
+): void {
+  for (const record of records) {
+    splatGaussianPeakToGrid(
+      grid,
+      spec,
+      stepX,
+      stepY,
+      stepZ,
+      record.xKpc,
+      record.yKpc,
+      record.zKpc,
+      Math.max(record.radiusKpc, voxelWidthXy),
+      Math.max(record.radiusKpc, stepZ),
+      peakScale * clamp01(record.weight),
+    );
+  }
+}
+
+function evaluateRadiusCatalogGas(
+  x: number,
+  y: number,
+  z: number,
+  records: readonly RadiusCatalogPoint[],
+  peakScale: number,
+  currentGas: number,
+): number {
+  let maxGas = currentGas;
+  for (const record of records) {
+    const invR = 1 / Math.max(record.radiusKpc, MIN_CATALOG_RADIUS_KPC);
+    const dx = (x - record.xKpc) * invR;
+    const dy = (y - record.yKpc) * invR;
+    const dz = (z - record.zKpc) * invR;
+    const qSq = dx * dx + dy * dy + dz * dz;
+    if (qSq < GAUSSIAN_CUTOFF_QSQ) {
+      const candidate = peakScale * clamp01(record.weight) * Math.exp(-0.5 * qSq);
+      if (candidate > maxGas) maxGas = candidate;
+    }
+  }
+  return maxGas;
+}
+
+/**
+ * Pre-splats empirical Reid VLBI masers, Miville-Deschênes CO clouds, and WISE H II regions
+ * into voxel-aligned grids in `O(N * kernel)` time, avoiding per-voxel catalogue loops.
+ */
+export function splatEmpiricalCatalogsToGrid(
+  spec: GalaxyGridSpec,
+  empirical?: EmpiricalGalaxyInputs,
+): EmpiricalCatalogGrids {
+  const { nx, ny, nz, boundsMin, boundsMax } = spec;
+  const voxelCount = nx * ny * nz;
+  const maserArmGrid = new Float32Array(voxelCount);
+  const catalogGasGrid = new Float32Array(voxelCount);
+  if (!empirical) {
+    return { maserArmGrid, catalogGasGrid };
+  }
+
+  const spanX = boundsMax[0] - boundsMin[0];
+  const spanY = boundsMax[1] - boundsMin[1];
+  const spanZ = boundsMax[2] - boundsMin[2];
+  const stepX = nx > 1 ? spanX / (nx - 1) : spanX;
+  const stepY = ny > 1 ? spanY / (ny - 1) : spanY;
+  const stepZ = nz > 1 ? spanZ / (nz - 1) : spanZ;
+  const voxelWidthXy = Math.max(stepX, stepY);
+
+  const maserSigmaXy = Math.max(MASER_SIGMA_XY_KPC, 0.55 * voxelWidthXy);
+  const maserSigmaZ = Math.max(MASER_SIGMA_Z_KPC, 0.55 * stepZ);
+  for (const m of empirical.masers ?? []) {
+    splatGaussianPeakToGrid(
+      maserArmGrid,
+      spec,
+      stepX,
+      stepY,
+      stepZ,
+      m.xKpc,
+      m.yKpc,
+      m.zKpc,
+      maserSigmaXy,
+      maserSigmaZ,
+      MASER_PEAK_WEIGHT * clamp01(m.weight),
+    );
+  }
+
+  splatRadiusCatalogToGrid(
+    catalogGasGrid,
+    spec,
+    stepX,
+    stepY,
+    stepZ,
+    voxelWidthXy,
+    empirical.molecularClouds ?? [],
+    CO_CLOUD_PEAK_WEIGHT,
+  );
+  splatRadiusCatalogToGrid(
+    catalogGasGrid,
+    spec,
+    stepX,
+    stepY,
+    stepZ,
+    voxelWidthXy,
+    empirical.hiiRegions ?? [],
+    HII_REGION_PEAK_WEIGHT,
+  );
+
+  return { maserArmGrid, catalogGasGrid };
 }
 
 /** Evaluates unattenuated Milky Way channels at heliocentric Galactic J2000 (x, y, z) kpc (GV-001/005/009). */
@@ -267,10 +553,74 @@ export function evaluateGalaxyFieldPoint(
     if (qSq < 2.25) bubbleVoid = Math.max(bubbleVoid, (1.0 - smoothstep(0.68, 1.02, Math.sqrt(qSq))) * b.weight);
   }
 
-  const armDisc = Math.max(0, baseDisc + armDensity * 0.92);
+  let armDisc = Math.max(0, baseDisc + armDensity * 0.92);
   const clampedBar = Math.max(0, barDensity);
-  const clampedGas = Math.max(0, gasDensity);
-  const clampedVoid = clamp01(bubbleVoid);
+  let clampedGas = Math.max(0, gasDensity);
+  let clampedVoid = clamp01(bubbleVoid);
+
+  const rHelio = Math.hypot(x, y, z);
+  const farBlend = smoothstep(REGIME_BLEND_INNER_KPC, REGIME_BLEND_OUTER_KPC, rHelio);
+  const localWeight = 1 - farBlend;
+
+  if (localWeight > 0) {
+    if (ev.vergelyDustCube) {
+      const d = sampleFitsCube3D(ev.vergelyDustCube, x, y, z);
+      if (d !== null && Number.isFinite(d)) {
+        const dustSignal = clamp01(1 - Math.exp(-Math.max(0, d) * 2.5));
+        const empiricalVoid =
+          clamp01(1 - dustSignal * 2.2) * (1 - smoothstep(0.18, 0.45, Math.abs(z)));
+        clampedGas =
+          clampedGas * (1 - 0.65 * localWeight) +
+          Math.max(clampedGas, dustSignal * 1.15) * (0.65 * localWeight);
+        clampedVoid = Math.max(clampedVoid, empiricalVoid * 0.72 * localWeight);
+      }
+    }
+
+    if (ev.localBubbleCube) {
+      const lb = sampleFitsCube3D(ev.localBubbleCube, x, y, z);
+      if (lb !== null && Number.isFinite(lb)) {
+        if (lb > 0.25) {
+          clampedGas = Math.max(clampedGas, clamp01(lb) * 0.9 * localWeight);
+        } else if (lb < 0.05 && rHelio < 0.35) {
+          clampedVoid = Math.max(clampedVoid, 0.92 * localWeight);
+        }
+      }
+    }
+  }
+
+  if (ev.applyCatalogsPerPoint) {
+    let maserBoost = 0;
+    for (const m of ev.masers) {
+      const dxM = (x - m.xKpc) / MASER_SIGMA_XY_KPC;
+      const dyM = (y - m.yKpc) / MASER_SIGMA_XY_KPC;
+      const dzM = (z - m.zKpc) / MASER_SIGMA_Z_KPC;
+      const qSq = dxM * dxM + dyM * dyM + dzM * dzM;
+      if (qSq < GAUSSIAN_CUTOFF_QSQ) {
+        const candidate = MASER_PEAK_WEIGHT * clamp01(m.weight) * Math.exp(-0.5 * qSq);
+        if (candidate > maserBoost) maserBoost = candidate;
+      }
+    }
+    armDisc += maserBoost;
+
+    clampedGas = evaluateRadiusCatalogGas(
+      x,
+      y,
+      z,
+      ev.molecularClouds,
+      CO_CLOUD_PEAK_WEIGHT,
+      clampedGas,
+    );
+    clampedGas = evaluateRadiusCatalogGas(
+      x,
+      y,
+      z,
+      ev.hiiRegions,
+      HII_REGION_PEAK_WEIGHT,
+      clampedGas,
+    );
+  }
+
+  clampedVoid = clamp01(clampedVoid);
   if (!out) return { armDisc, barDensity: clampedBar, gasDensity: clampedGas, bubbleVoid: clampedVoid };
   out.armDisc = armDisc; out.barDensity = clampedBar; out.gasDensity = clampedGas; out.bubbleVoid = clampedVoid;
   return out;
@@ -278,28 +628,36 @@ export function evaluateGalaxyFieldPoint(
 
 /** Generates and encodes a 3D RGBA8 GALX binary field buffer for the supplied grid spec. */
 export function generateGalaxyField(
-  seed: GalaxyRegionsSeed, spec: GalaxyGridSpec, allStructures: readonly GalacticStructureRecord[] = [],
+  seed: GalaxyRegionsSeed,
+  spec: GalaxyGridSpec,
+  allStructures: readonly GalacticStructureRecord[] = [],
+  empirical?: EmpiricalGalaxyInputs,
 ): ArrayBuffer {
   const { nx, ny, nz, boundsMin, boundsMax } = spec;
-  const evaluator = prepareGalaxyFieldEvaluator(seed, allStructures);
+  const evaluator = prepareGalaxyFieldEvaluator(seed, allStructures, empirical, {
+    applyCatalogsPerPoint: false,
+  });
+  const { maserArmGrid, catalogGasGrid } = splatEmpiricalCatalogsToGrid(spec, empirical);
   const voxelCount = nx * ny * nz;
   const raw = new Float32Array(voxelCount * GALAXY_FIELD_CHANNELS);
   const sample: GalaxyFieldSample = { armDisc: 0, barDensity: 0, gasDensity: 0, bubbleVoid: 0 };
   let max0 = MIN_CHANNEL_SCALE, max1 = MIN_CHANNEL_SCALE, max2 = MIN_CHANNEL_SCALE, max3 = MIN_CHANNEL_SCALE;
   const [spanX, spanY, spanZ] = [boundsMax[0] - boundsMin[0], boundsMax[1] - boundsMin[1], boundsMax[2] - boundsMin[2]];
 
-  for (let iz = 0, offset = 0; iz < nz; iz++) {
+  for (let iz = 0, voxelIdx = 0, offset = 0; iz < nz; iz++) {
     const z = nz > 1 ? boundsMin[2] + (iz / (nz - 1)) * spanZ : boundsMin[2] + 0.5 * spanZ;
     for (let iy = 0; iy < ny; iy++) {
       const y = ny > 1 ? boundsMin[1] + (iy / (ny - 1)) * spanY : boundsMin[1] + 0.5 * spanY;
-      for (let ix = 0; ix < nx; ix++, offset += GALAXY_FIELD_CHANNELS) {
+      for (let ix = 0; ix < nx; ix++, voxelIdx++, offset += GALAXY_FIELD_CHANNELS) {
         const x = nx > 1 ? boundsMin[0] + (ix / (nx - 1)) * spanX : boundsMin[0] + 0.5 * spanX;
         evaluateGalaxyFieldPoint(x, y, z, evaluator, sample);
-        raw[offset] = sample.armDisc; raw[offset + 1] = sample.barDensity;
-        raw[offset + 2] = sample.gasDensity; raw[offset + 3] = sample.bubbleVoid;
-        if (sample.armDisc > max0) max0 = sample.armDisc;
+        const armDisc = sample.armDisc + (maserArmGrid[voxelIdx] ?? 0);
+        const gasDensity = Math.max(sample.gasDensity, catalogGasGrid[voxelIdx] ?? 0);
+        raw[offset] = armDisc; raw[offset + 1] = sample.barDensity;
+        raw[offset + 2] = gasDensity; raw[offset + 3] = sample.bubbleVoid;
+        if (armDisc > max0) max0 = armDisc;
         if (sample.barDensity > max1) max1 = sample.barDensity;
-        if (sample.gasDensity > max2) max2 = sample.gasDensity;
+        if (gasDensity > max2) max2 = gasDensity;
         if (sample.bubbleVoid > max3) max3 = sample.bubbleVoid;
       }
     }
@@ -354,8 +712,16 @@ export function writeGalaxyFieldArtifacts(
   const discSpec = profile === 'fixture' ? GALAXY_FIXTURE_DISC_GRID_SPEC : GALAXY_DISC_GRID_SPEC;
   const localSpec = profile === 'fixture' ? GALAXY_FIXTURE_LOCAL_CAVITY_GRID_SPEC : GALAXY_LOCAL_CAVITY_GRID_SPEC;
 
-  const discBuffer = generateGalaxyField(seed, discSpec, allStructures);
-  const localBuffer = generateGalaxyField(seed, localSpec, allStructures);
+  let empiricalInputs: EmpiricalGalaxyInputs | undefined;
+  if (options?.empiricalInputs !== undefined) {
+    empiricalInputs = options.empiricalInputs;
+  } else if (profile !== 'fixture' && options?.rawDir !== '') {
+    const rawDir = options?.rawDir ?? path.resolve(process.cwd(), 'data/raw');
+    empiricalInputs = loadEmpiricalGalaxyInputs(rawDir);
+  }
+
+  const discBuffer = generateGalaxyField(seed, discSpec, allStructures, empiricalInputs);
+  const localBuffer = generateGalaxyField(seed, localSpec, allStructures, empiricalInputs);
   const regionsCatalog = buildGalaxyRegionsCatalog(seed);
 
   fs.writeFileSync(path.join(resolvedDir, 'disc-density.bin'), Buffer.from(discBuffer));

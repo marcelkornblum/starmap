@@ -226,8 +226,9 @@ function resolveAxisSpec(
   }
 
   if (fallbackBoundsKpc) {
-    const minKpc = fallbackBoundsKpc.min[axisIndex - 1];
-    const maxKpc = fallbackBoundsKpc.max[axisIndex - 1];
+    const tupleIdx: 0 | 1 | 2 = axisIndex === 1 ? 0 : axisIndex === 2 ? 1 : 2;
+    const minKpc = fallbackBoundsKpc.min[tupleIdx];
+    const maxKpc = fallbackBoundsKpc.max[tupleIdx];
     if (
       !Number.isFinite(minKpc) ||
       !Number.isFinite(maxKpc) ||
@@ -451,35 +452,35 @@ export function sampleFitsCube3D(
 
   if (w000 > 0) {
     const v = data[row00 + x0];
-    if (Number.isFinite(v)) { weightedSum += v * w000; weightSum += w000; }
+    if (v !== undefined && Number.isFinite(v)) { weightedSum += v * w000; weightSum += w000; }
   }
   if (w100 > 0) {
     const v = data[row00 + x1];
-    if (Number.isFinite(v)) { weightedSum += v * w100; weightSum += w100; }
+    if (v !== undefined && Number.isFinite(v)) { weightedSum += v * w100; weightSum += w100; }
   }
   if (w010 > 0) {
     const v = data[row10 + x0];
-    if (Number.isFinite(v)) { weightedSum += v * w010; weightSum += w010; }
+    if (v !== undefined && Number.isFinite(v)) { weightedSum += v * w010; weightSum += w010; }
   }
   if (w110 > 0) {
     const v = data[row10 + x1];
-    if (Number.isFinite(v)) { weightedSum += v * w110; weightSum += w110; }
+    if (v !== undefined && Number.isFinite(v)) { weightedSum += v * w110; weightSum += w110; }
   }
   if (w001 > 0) {
     const v = data[row01 + x0];
-    if (Number.isFinite(v)) { weightedSum += v * w001; weightSum += w001; }
+    if (v !== undefined && Number.isFinite(v)) { weightedSum += v * w001; weightSum += w001; }
   }
   if (w101 > 0) {
     const v = data[row01 + x1];
-    if (Number.isFinite(v)) { weightedSum += v * w101; weightSum += w101; }
+    if (v !== undefined && Number.isFinite(v)) { weightedSum += v * w101; weightSum += w101; }
   }
   if (w011 > 0) {
     const v = data[row11 + x0];
-    if (Number.isFinite(v)) { weightedSum += v * w011; weightSum += w011; }
+    if (v !== undefined && Number.isFinite(v)) { weightedSum += v * w011; weightSum += w011; }
   }
   if (w111 > 0) {
     const v = data[row11 + x1];
-    if (Number.isFinite(v)) { weightedSum += v * w111; weightSum += w111; }
+    if (v !== undefined && Number.isFinite(v)) { weightedSum += v * w111; weightSum += w111; }
   }
 
   return weightSum > 0 ? weightedSum / weightSum : null;
@@ -520,7 +521,8 @@ export function createSyntheticFitsCube3D(spec: SyntheticFitsCubeSpec): Buffer {
     const crpix = spec.crpix ?? [1, 1, 1];
     const crval = spec.crval ?? [0, 0, 0];
     const cdelt = spec.cdelt ?? [1, 1, 1];
-    for (let axis = 0; axis < 3; axis++) {
+    const axisIndices: readonly (0 | 1 | 2)[] = [0, 1, 2];
+    for (const axis of axisIndices) {
       const n = axis + 1;
       cards.push(formatFitsCard(`CRPIX${n}`, crpix[axis]));
       cards.push(formatFitsCard(`CRVAL${n}`, crval[axis]));

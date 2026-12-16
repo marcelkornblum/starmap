@@ -258,6 +258,7 @@ export function writePipelineArtifacts(params: WritePipelineArtifactsParams): {
       seed: galaxyRegionsSeed,
       allStructures,
       gridProfile: options.galaxyGridProfile ?? 'production',
+      rawDir: options.galaxyRawDir,
     });
     writeHashedDataManifest(resolvedDataDir, nowIso);
   }

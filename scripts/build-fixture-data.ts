@@ -41,6 +41,7 @@ export async function buildFixtureData(
       compactFormat: true,
       writeStarsJson: false,
       galaxyGridProfile: 'fixture',
+      galaxyRawDir: '',
       hygCsvPath: path.join(FIXTURE_RAW_DIR, 'hyg_fixture.csv'),
       nasaCsvPath: path.join(FIXTURE_RAW_DIR, 'nasa_exo_fixture.csv'),
       oecCsvPath: path.join(FIXTURE_RAW_DIR, 'oec_fixture.csv'),
