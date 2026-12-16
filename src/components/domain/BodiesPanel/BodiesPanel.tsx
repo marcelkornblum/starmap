@@ -1,8 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import {
-  useOptionalSpatialEntityStoreApi,
-  useSpatialEntityStore,
-} from '../../canvas/entity/SpatialEntityContext';
+import { useOptionalSpatialEntityStoreApi, useSpatialEntityStore } from '../../canvas/entity/SpatialEntityContext';
 import type {
   BodiesPanelSummary,
   GalaxyBodiesSummary,
@@ -14,15 +11,12 @@ import type {
 import { Block, Button, CollapsibleSection, Heading, Stack } from '../../interface';
 import { useBoundedDeferredValue } from '../../../hooks/useBoundedDeferredValue';
 import { BodiesGalaxyRegionRow } from './BodiesGalaxyRegionRow';
+import { BodiesNeighbourhoodIsmRow } from './BodiesNeighbourhoodIsmRow';
 import { BodiesNeighbourhoodSystemRow } from './BodiesNeighbourhoodSystemRow';
 import { BodiesMinorBodyRow } from './BodiesMinorBodyRow';
 import { BodiesPrimaryRow } from './BodiesPrimaryRow';
 import { buildPrimaryItems } from './bodiesPrimaryItems';
-import {
-  INITIAL_MINOR_BODIES_LIMIT,
-  MINOR_BODIES_PAGE_STEP,
-  resolveMinorBodiesWindow,
-} from './minorBodiesWindow';
+import { INITIAL_MINOR_BODIES_LIMIT, MINOR_BODIES_PAGE_STEP, resolveMinorBodiesWindow } from './minorBodiesWindow';
 import styles from './BodiesPanel.module.css';
 
 export interface BodiesPanelProps {
@@ -49,6 +43,8 @@ const BodiesApertureView = React.memo(function BodiesApertureView({
     [elements.selectedEntityIds],
   );
   const isGalaxy = elements.scope === 'galaxy';
+  const ismStructures = isGalaxy ? undefined : elements.ismStructures;
+  const hasIsmStructures = (ismStructures?.length ?? 0) > 0;
   const focusedName = isGalaxy
     ? elements.focusedRegionId && elements.focusedRegionName
       ? elements.focusedRegionName
@@ -75,13 +71,9 @@ const BodiesApertureView = React.memo(function BodiesApertureView({
           Distances from {focusedName}
         </p>
       ) : null}
-      <Stack
-        as="ul"
-        gap="fib-2"
-        data-testid={isGalaxy ? 'bodies-galaxy-regions-list' : 'bodies-neighbourhood-systems-list'}
-      >
-        {isGalaxy ? (
-          elements.regions.length > 0 ? (
+      {isGalaxy ? (
+        <Stack as="ul" gap="fib-2" data-testid="bodies-galaxy-regions-list">
+          {elements.regions.length > 0 ? (
             elements.regions.map((region) => (
               <BodiesGalaxyRegionRow
                 key={region.id}
@@ -96,24 +88,39 @@ const BodiesApertureView = React.memo(function BodiesApertureView({
             <Block as="li" padding="tight" data-testid="bodies-galaxy-regions-empty">
               Pan or zoom out to inspect galactic regions
             </Block>
-          )
-        ) : elements.systems.length > 0 ? (
-          elements.systems.map((sys) => (
-            <BodiesNeighbourhoodSystemRow
-              key={sys.id}
-              sys={sys}
-              isItemFocused={sys.tier === 'focused'}
-              isItemSelected={sys.tier === 'selected' || selectedSet.has(sys.id)}
-              isItemHovered={(activeHoveredId ?? elements.hoveredEntityId) === sys.id}
-              onHoverEntity={onHoverEntity}
-            />
-          ))
-        ) : (
-          <Block as="li" padding="tight" data-testid="bodies-neighbourhood-systems-empty">
-            Zoom in to inspect nearby systems
-          </Block>
-        )}
-      </Stack>
+          )}
+        </Stack>
+      ) : (
+        <>
+          {elements.systems.length > 0 || !hasIsmStructures ? (
+            <Stack as="ul" gap="fib-2" data-testid="bodies-neighbourhood-systems-list">
+              {elements.systems.length > 0 ? (
+                elements.systems.map((sys) => (
+                  <BodiesNeighbourhoodSystemRow
+                    key={sys.id}
+                    sys={sys}
+                    isItemFocused={sys.tier === 'focused'}
+                    isItemSelected={sys.tier === 'selected' || selectedSet.has(sys.id)}
+                    isItemHovered={(activeHoveredId ?? elements.hoveredEntityId) === sys.id}
+                    onHoverEntity={onHoverEntity}
+                  />
+                ))
+              ) : (
+                <Block as="li" padding="tight" data-testid="bodies-neighbourhood-systems-empty">
+                  Zoom in to inspect nearby systems
+                </Block>
+              )}
+            </Stack>
+          ) : null}
+          {ismStructures && ismStructures.length > 0 ? (
+            <Stack as="ul" gap="fib-2" data-testid="bodies-neighbourhood-ism-list">
+              {ismStructures.map((structure) => (
+                <BodiesNeighbourhoodIsmRow key={structure.id} structure={structure} onHoverEntity={onHoverEntity} />
+              ))}
+            </Stack>
+          ) : null}
+        </>
+      )}
     </section>
   );
 });

@@ -46,6 +46,10 @@ vi.mock('../entity/SectorPointCloud', () => ({
   },
 }));
 
+vi.mock('./NeighbourhoodIsmHullsLayer', () => ({
+  NeighbourhoodIsmHullsLayer: () => <div data-testid="neighbourhood-ism-hulls-layer" />,
+}));
+
 import { NeighbourhoodScene, NEIGHBOURHOOD_SCENE_MAX_STREAMED_ENTITIES } from './NeighbourhoodScene';
 
 describe('NeighbourhoodScene - Streamed Stars Deduplication & Classification Derivation', () => {
@@ -275,6 +279,13 @@ describe('NeighbourhoodScene - Streamed Stars Deduplication & Classification Der
     render(<NeighbourhoodScene additionalEntities={[]} minCameraDistance={2.5} maxCameraDistance={142} />);
     expect(capturedViewportProps.minCameraDistance).toBe(2.5);
     expect(capturedViewportProps.maxCameraDistance).toBe(142);
+  });
+
+  it('mounts NeighbourhoodIsmHullsLayer inside SpatialViewport alongside SectorPointCloud', () => {
+    const { getByTestId } = render(<NeighbourhoodScene additionalEntities={[]} />);
+    const viewport = getByTestId('spatial-viewport');
+    expect(viewport).toContainElement(getByTestId('sector-point-cloud'));
+    expect(viewport).toContainElement(getByTestId('neighbourhood-ism-hulls-layer'));
   });
 
   it('reactively updates activeCutoff and device tier budget when setRuntimeCutoffMultiplier or registerWebGLGpuTelemetry fires post-mount', () => {

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { SpatialEntityDefinition } from '../types/spatial';
 import { buildJourneyPlan } from '../services/journey/journeyBuilder';
 import {
@@ -23,7 +23,21 @@ import type { CompactSearchEntry } from '../utils/compactDataTypes';
 import { toAnnotationLookupKey } from '../utils/datasetLayerSlugs';
 import { isDiscoverPathname } from '../utils/spatialRoute';
 import { getCachedDetailRecord } from '../data/detailsRepository';
+import {
+  getCachedIsmStructuresOverlay,
+  loadIsmStructuresOverlay,
+} from '../data/ismOverlayRepository';
 import { useEntityAnnotations } from '../hooks/useLayerData';
+import type { IsmStructureRecord } from '../types/ismOverlay';
+
+const EMPTY_ISM_STRUCTURES: readonly IsmStructureRecord[] = [];
+
+const isAbortError = (error: unknown): boolean =>
+  (error instanceof Error && error.name === 'AbortError') ||
+  (typeof error === 'object' &&
+    error !== null &&
+    'name' in error &&
+    Reflect.get(error, 'name') === 'AbortError');
 
 export interface UseNeighbourhoodPanelsParams {
   readonly focusedEntity: SpatialEntityDefinition | null;
@@ -175,6 +189,35 @@ export function useNeighbourhoodPanels({
     [focusedDetails, focusedDetail, orbitalSchematic],
   );
 
+  const [ismStructures, setIsmStructures] = useState<readonly IsmStructureRecord[] | null>(
+    () => getCachedIsmStructuresOverlay()?.structures ?? null,
+  );
+
+  useEffect(() => {
+    if (ismStructures !== null) {
+      return;
+    }
+
+    const controller = new AbortController();
+    void loadIsmStructuresOverlay({ signal: controller.signal })
+      .then((overlay) => {
+        if (!controller.signal.aborted) {
+          setIsmStructures(overlay.structures);
+        }
+      })
+      .catch((error: unknown) => {
+        if (isAbortError(error)) {
+          return;
+        }
+        // Non-fatal fallback: neighbourhood panel renders stellar systems without ISM overlay while offline.
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [ismStructures]);
+
+  const effectiveIsmStructures = ismStructures ?? EMPTY_ISM_STRUCTURES;
   const nonFocusSearch = useMemo(() => stripFocusFromSearch(search), [search]);
 
   const neighbourhoodBodies = useMemo(
@@ -189,6 +232,7 @@ export function useNeighbourhoodPanels({
         hasExplicitFocus,
         currentSearch: nonFocusSearch,
         aperture: instrumentAperture,
+        ismStructures: effectiveIsmStructures,
       }),
     [
       apertureCorpus,
@@ -200,6 +244,7 @@ export function useNeighbourhoodPanels({
       hasExplicitFocus,
       nonFocusSearch,
       instrumentAperture,
+      effectiveIsmStructures,
     ],
   );
 

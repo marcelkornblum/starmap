@@ -20,6 +20,7 @@ function makeGalaxySummary(
 
 function makeNeighbourhoodSummary(
   systems: NeighbourhoodBodiesSummary['systems'] = [],
+  ismStructures?: NeighbourhoodBodiesSummary['ismStructures'],
 ): NeighbourhoodBodiesSummary {
   return {
     scope: 'neighbourhood',
@@ -29,6 +30,7 @@ function makeNeighbourhoodSummary(
     apertureRadiusPc: 10,
     apertureRadiusLy: 32.6,
     systems,
+    ...(ismStructures ? { ismStructures } : {}),
   };
 }
 
@@ -114,8 +116,29 @@ describe('hasActiveBodiesSummary', () => {
   });
 
   describe('neighbourhood scope', () => {
-    it('returns false when systems list is empty', () => {
+    it('returns false when systems list and ismStructures are empty', () => {
       expect(hasActiveBodiesSummary(makeNeighbourhoodSummary([]))).toBe(false);
+      expect(hasActiveBodiesSummary(makeNeighbourhoodSummary([], []))).toBe(false);
+    });
+
+    it('returns true when systems list is empty but ismStructures has at least one structure', () => {
+      expect(
+        hasActiveBodiesSummary(
+          makeNeighbourhoodSummary([], [
+            {
+              id: 'ism-test-cloud',
+              slug: 'ism-test-cloud',
+              name: 'Test Cloud Alpha',
+              kind: 'cloud',
+              confidence: 'confirmed',
+              distancePc: 4.5,
+              radiusPc: 2.0,
+              href: '/neighbourhood?focus=ism-test-cloud',
+              isFocused: false,
+            },
+          ]),
+        ),
+      ).toBe(true);
     });
 
     it('returns true when systems list has at least one system', () => {

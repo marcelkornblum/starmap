@@ -15,6 +15,7 @@ import {
   buildStreamedEntitiesIndex,
   mergeNeighbourhoodEntities,
 } from './neighbourhoodEntityMerge';
+import { NeighbourhoodIsmHullsLayer } from './NeighbourhoodIsmHullsLayer';
 
 export { NEIGHBOURHOOD_SCENE_MAX_STREAMED_ENTITIES };
 
@@ -174,6 +175,7 @@ export const NeighbourhoodScene: React.FC<NeighbourhoodSceneProps> = React.memo(
       debugHitarea={debugHitarea}
     >
       {sectorPointCloudElement}
+      <NeighbourhoodIsmHullsLayer />
     </SpatialViewport>
   );
 });

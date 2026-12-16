@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { renderHook, act, waitFor } from '@testing-library/react';
 import {
   useNeighbourhoodPanels,
   stripFocusFromSearch,
@@ -10,8 +10,10 @@ import {
   seedDetailRecord,
   seedSummaryNode,
 } from '../data/detailsRepository';
+import * as ismOverlayRepository from '../data/ismOverlayRepository';
 import type { SystemManifest, SystemSummaryNode } from '../types/astro';
 import type { DatasetLayerManifest } from '../types/datasetLayers';
+import type { IsmStructuresOverlay } from '../types/ismOverlay';
 import type { GalacticInstrumentApertureResult } from '../services/details/detailsNavigationTypes';
 
 const TAU_CETI_FIXTURE: SystemManifest = {
@@ -90,6 +92,12 @@ const dummyAperture: GalacticInstrumentApertureResult = {
 describe('useNeighbourhoodPanels', () => {
   beforeEach(() => {
     clearDetailsRepositoryCache();
+    ismOverlayRepository.clearIsmOverlayRepositoryCache();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    ismOverlayRepository.clearIsmOverlayRepositoryCache();
   });
 
   const baseParams: UseNeighbourhoodPanelsParams = {
@@ -227,6 +235,95 @@ describe('useNeighbourhoodPanels', () => {
     });
     expect(discoverHook.result.current.activeLayerCard).not.toBeNull();
     expect(discoverHook.result.current.activeLayerCard?.layerId).toBe('canon-project-hail-mary');
+  });
+
+  it('lazily loads ISM structures overlay, passes overlapping structures to neighbourhoodBodies, and aborts on unmount', async () => {
+    const sampleOverlay: IsmStructuresOverlay = {
+      v: 1,
+      structures: [
+        {
+          id: 'ism-test-cloud',
+          slug: 'ism-test-cloud',
+          name: 'Test Cloud Alpha',
+          kind: 'cloud',
+          type: 'InterstellarMedium',
+          positionPc: [3, 0, 0],
+          radiusPc: 2,
+          semiAxesPc: [2, 2, 2],
+          yawDeg: 0,
+          confidence: 'confirmed',
+        },
+      ],
+    };
+
+    let capturedSignal: AbortSignal | undefined;
+    const loadSpy = vi
+      .spyOn(ismOverlayRepository, 'loadIsmStructuresOverlay')
+      .mockImplementation((options) => {
+        capturedSignal = options?.signal;
+        return Promise.resolve(sampleOverlay);
+      });
+
+    const { result, unmount } = renderHook(() => useNeighbourhoodPanels(baseParams));
+
+    expect(loadSpy).toHaveBeenCalledTimes(1);
+    expect(capturedSignal).toBeDefined();
+    expect(capturedSignal?.aborted).toBe(false);
+
+    await waitFor(() => {
+      expect(result.current.neighbourhoodBodies.ismStructures).toHaveLength(1);
+    });
+    expect(result.current.neighbourhoodBodies.ismStructures?.[0]?.id).toBe('ism-test-cloud');
+
+    unmount();
+    expect(capturedSignal?.aborted).toBe(true);
+  });
+
+  it('initialises ISM structures synchronously from cached overlay without triggering a redundant fetch', () => {
+    const sampleOverlay: IsmStructuresOverlay = {
+      v: 1,
+      structures: [
+        {
+          id: 'ism-cached-cavity',
+          slug: 'ism-cached-cavity',
+          name: 'Test Cavity Cached',
+          kind: 'bubble',
+          type: 'InterstellarMedium',
+          positionPc: [0, 0, 0],
+          radiusPc: 50,
+          semiAxesPc: [50, 50, 50],
+          yawDeg: 0,
+          confidence: 'candidate',
+        },
+      ],
+    };
+
+    vi.spyOn(ismOverlayRepository, 'getCachedIsmStructuresOverlay').mockReturnValue(sampleOverlay);
+    const loadSpy = vi.spyOn(ismOverlayRepository, 'loadIsmStructuresOverlay');
+
+    const { result } = renderHook(() => useNeighbourhoodPanels(baseParams));
+
+    expect(loadSpy).not.toHaveBeenCalled();
+    expect(result.current.neighbourhoodBodies.ismStructures).toHaveLength(1);
+    expect(result.current.neighbourhoodBodies.ismStructures?.[0]?.id).toBe('ism-cached-cavity');
+  });
+
+  it('ignores AbortError when loadIsmStructuresOverlay rejects on unmount', async () => {
+    let rejectLoad!: (reason?: unknown) => void;
+    vi.spyOn(ismOverlayRepository, 'loadIsmStructuresOverlay').mockImplementation(
+      () =>
+        new Promise<IsmStructuresOverlay>((_resolve, reject) => {
+          rejectLoad = reject;
+        }),
+    );
+
+    const { unmount } = renderHook(() => useNeighbourhoodPanels(baseParams));
+    unmount();
+
+    await act(async () => {
+      rejectLoad(new DOMException('The operation was aborted.', 'AbortError'));
+      await Promise.resolve();
+    });
   });
 
   describe('stripFocusFromSearch', () => {

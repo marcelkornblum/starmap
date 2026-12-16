@@ -598,4 +598,84 @@ describe('<BodiesPanel />', () => {
 
     expect(screen.getByTestId('bodies-galaxy-regions-empty')).toBeInTheDocument();
   });
+
+  it('renders overlapping neighbourhood ISM structures in bodies-neighbourhood-ism-list alongside systems', () => {
+    const onHoverEntity = vi.fn();
+    renderWithProvider(
+      <BodiesPanel
+        elements={{
+          ...mockNeighbourhoodFixture,
+          ismStructures: [
+            {
+              id: 'ism-test-cloud',
+              slug: 'ism-test-cloud',
+              name: 'Test Cloud Alpha',
+              kind: 'cloud',
+              confidence: 'confirmed',
+              distancePc: 4.5,
+              radiusPc: 2.0,
+              href: '/neighbourhood?focus=ism-test-cloud',
+              isFocused: false,
+            },
+          ],
+        }}
+        onHoverEntity={onHoverEntity}
+      />,
+    );
+
+    expect(screen.getAllByTestId('bodies-neighbourhood-system-item')).toHaveLength(2);
+    const ismList = screen.getByTestId('bodies-neighbourhood-ism-list');
+    expect(ismList.tagName).toBe('UL');
+
+    const ismRow = screen.getByTestId('bodies-neighbourhood-ism-row-ism-test-cloud');
+    expect(ismList).toContainElement(ismRow);
+    expect(ismRow).toHaveAttribute('data-ism-kind', 'cloud');
+
+    fireEvent.mouseEnter(ismRow);
+    expect(onHoverEntity).toHaveBeenCalledWith('ism-test-cloud');
+  });
+
+  it('keeps overlapping ISM structures rendered when systems list is empty (dense star cutoff)', () => {
+    renderWithProvider(
+      <BodiesPanel
+        elements={{
+          ...mockNeighbourhoodFixture,
+          systems: [],
+          ismStructures: [
+            {
+              id: 'ism-test-cavity',
+              slug: 'ism-test-cavity',
+              name: 'Test Cavity Beta',
+              kind: 'bubble',
+              confidence: 'candidate',
+              distancePc: 12.4,
+              radiusPc: 75,
+              href: '/neighbourhood?focus=ism-test-cavity',
+              isFocused: true,
+            },
+          ],
+        }}
+      />,
+    );
+
+    expect(screen.queryByTestId('bodies-neighbourhood-systems-empty')).toBeNull();
+    const ismList = screen.getByTestId('bodies-neighbourhood-ism-list');
+    expect(ismList).toBeInTheDocument();
+    expect(screen.getByTestId('bodies-neighbourhood-ism-row-ism-test-cavity')).toBeInTheDocument();
+  });
+
+  it('renders empty state when both neighbourhood systems and ismStructures are empty', () => {
+    renderWithProvider(
+      <BodiesPanel
+        elements={{
+          ...mockNeighbourhoodFixture,
+          systems: [],
+          ismStructures: [],
+        }}
+      />,
+    );
+
+    expect(screen.getByTestId('bodies-neighbourhood-systems-empty')).toBeInTheDocument();
+    expect(screen.queryByTestId('bodies-neighbourhood-ism-list')).toBeNull();
+  });
 });
