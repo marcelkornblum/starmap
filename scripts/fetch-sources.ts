@@ -80,27 +80,43 @@ function resolveSeedPathForSource(sourceId: string): string {
   return path.resolve(`data/seed/${sourceId}.json`);
 }
 
+class NonRetryableFetchError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'NonRetryableFetchError';
+  }
+}
+
 function assertValidPayload(buffer: Buffer, url: string, destPath: string): void {
   const fullPrefix = buffer.subarray(0, PAYLOAD_INSPECT_BYTES).toString('utf8');
   const trimmedPrefix = fullPrefix.trimStart();
   if (trimmedPrefix.startsWith('version https://git-lfs.github.com/spec/')) {
-    throw new Error(`Git LFS pointer returned instead of binary payload for ${url}`);
+    throw new NonRetryableFetchError(`Git LFS pointer returned instead of binary payload for ${url}`);
   }
   if (!/\.html?$/i.test(destPath)) {
     const lowerPrefix = trimmedPrefix.slice(0, 64).toLowerCase();
     if (lowerPrefix.startsWith('<!doctype html') || lowerPrefix.startsWith('<html')) {
-      throw new Error(`Unexpected HTML response returned for ${url}`);
+      throw new NonRetryableFetchError(`Unexpected HTML response returned for ${url}`);
     }
   }
   if (/#INFO[\t ]+Error=/i.test(fullPrefix)) {
-    throw new Error(`VizieR error response returned for ${url}`);
+    throw new NonRetryableFetchError(`VizieR error response returned for ${url}`);
   }
   if (
     /<INFO\b[^>]*name=["']QUERY_STATUS["'][^>]*value=["']ERROR["']/i.test(fullPrefix) ||
     /<INFO\b[^>]*value=["']ERROR["'][^>]*name=["']QUERY_STATUS["']/i.test(fullPrefix)
   ) {
-    throw new Error(`TAP/VOTable error response returned for ${url}`);
+    throw new NonRetryableFetchError(`TAP/VOTable error response returned for ${url}`);
   }
+}
+
+function createChunkRecorder(onChunk: (chunk: Buffer) => void): Transform {
+  return new Transform({
+    transform(chunk: Buffer, _encoding, callback) {
+      onChunk(chunk);
+      callback(null, chunk);
+    },
+  });
 }
 
 function webStreamToNodeReadable(body: ReadableStream<Uint8Array>): Readable {
@@ -218,6 +234,37 @@ export async function verifyCachedFile(
     };
   }
 
+  const fd = fs.openSync(filePath, 'r');
+  let prefixBuf: Buffer;
+  try {
+    const sampleSize = Math.min(PAYLOAD_INSPECT_BYTES, stats.size);
+    const sampleBuf = Buffer.allocUnsafe(sampleSize);
+    const bytesRead = sampleSize > 0 ? fs.readSync(fd, sampleBuf, 0, sampleSize, 0) : 0;
+    prefixBuf = sampleBuf.subarray(0, bytesRead);
+  } finally {
+    fs.closeSync(fd);
+  }
+
+  try {
+    const lowerPath = filePath.toLowerCase();
+    const isGzipFile =
+      lowerPath.endsWith('.gz') &&
+      !lowerPath.endsWith('.tar.gz') &&
+      prefixBuf.length >= 2 &&
+      prefixBuf[0] === 0x1f &&
+      prefixBuf[1] === 0x8b;
+    const inspectBuf = isGzipFile
+      ? zlib.unzipSync(prefixBuf, { finishFlush: zlib.constants.Z_SYNC_FLUSH })
+      : prefixBuf;
+    assertValidPayload(inspectBuf, filePath, filePath);
+  } catch (err: unknown) {
+    return {
+      valid: false,
+      bytes: stats.size,
+      reason: err instanceof Error ? err.message : String(err),
+    };
+  }
+
   if (!source.expectedMd5 && !source.expectedSha256) {
     return { valid: true, bytes: stats.size };
   }
@@ -320,9 +367,13 @@ export async function downloadFile(
       });
 
       if (!response.ok) {
-        throw new Error(
-          `HTTP fetch failed [${response.status} ${response.statusText}] for ${url}`,
-        );
+        const isNonRetryableStatus =
+          response.status >= 400 &&
+          response.status < 500 &&
+          response.status !== 408 &&
+          response.status !== 429;
+        const message = `HTTP fetch failed [${response.status} ${response.statusText}] for ${url}`;
+        throw isNonRetryableStatus ? new NonRetryableFetchError(message) : new Error(message);
       }
 
       const dir = path.dirname(destPath);
@@ -331,11 +382,15 @@ export async function downloadFile(
       }
 
       const remotePathname = new URL(url).pathname.toLowerCase();
+      const lowerDestPath = destPath.toLowerCase();
       const shouldGunzip =
-        remotePathname.endsWith('.gz') && !destPath.toLowerCase().endsWith('.gz');
+        remotePathname.endsWith('.gz') && !lowerDestPath.endsWith('.gz');
+      const shouldGzip =
+        !remotePathname.endsWith('.gz') && lowerDestPath.endsWith('.gz');
 
       const md5Hash = options?.expectedMd5 ? crypto.createHash('md5') : null;
       const sha256Hash = options?.expectedSha256 ? crypto.createHash('sha256') : null;
+      let rawByteCount = 0;
       let byteCount = 0;
 
       const recordWrittenChunk = (chunk: Buffer) => {
@@ -361,6 +416,16 @@ export async function downloadFile(
           createStreamInspector(url, destPath, recordWrittenChunk),
           writeStream,
         );
+      } else if (shouldGzip) {
+        await pipeline(
+          sourceStream,
+          createStreamInspector(url, destPath, (chunk) => {
+            rawByteCount += chunk.length;
+          }),
+          zlib.createGzip(),
+          createChunkRecorder(recordWrittenChunk),
+          writeStream,
+        );
       } else {
         await pipeline(
           sourceStream,
@@ -369,16 +434,18 @@ export async function downloadFile(
         );
       }
 
-      if (options?.minBytes !== undefined && byteCount < options.minBytes) {
-        throw new Error(
-          `Downloaded payload too small for ${url}: ${byteCount} bytes < minBytes ${options.minBytes}`,
+      const effectiveMinBytes = options?.minBytes ?? 1;
+      if ((shouldGzip && rawByteCount === 0) || byteCount < effectiveMinBytes) {
+        const reportedBytes = shouldGzip && rawByteCount === 0 ? 0 : byteCount;
+        throw new NonRetryableFetchError(
+          `Downloaded payload too small for ${url}: ${reportedBytes} bytes < minBytes ${effectiveMinBytes}`,
         );
       }
 
       if (md5Hash && options?.expectedMd5) {
         const actualMd5 = md5Hash.digest('hex');
         if (actualMd5.toLowerCase() !== options.expectedMd5.toLowerCase()) {
-          throw new Error(
+          throw new NonRetryableFetchError(
             `MD5 checksum mismatch for ${url}: expected ${options.expectedMd5}, got ${actualMd5}`,
           );
         }
@@ -387,7 +454,7 @@ export async function downloadFile(
       if (sha256Hash && options?.expectedSha256) {
         const actualSha256 = sha256Hash.digest('hex');
         if (actualSha256.toLowerCase() !== options.expectedSha256.toLowerCase()) {
-          throw new Error(
+          throw new NonRetryableFetchError(
             `SHA-256 checksum mismatch for ${url}: expected ${options.expectedSha256}, got ${actualSha256}`,
           );
         }
@@ -396,6 +463,9 @@ export async function downloadFile(
       fs.renameSync(partPath, destPath);
       return byteCount;
     } catch (err: unknown) {
+      if (err instanceof NonRetryableFetchError) {
+        throw err;
+      }
       lastError = err instanceof Error ? err : new Error(String(err));
       if (attempt < maxRetries) {
         const delay = retryDelayMs * (2 ** attempt);
@@ -545,6 +615,15 @@ export async function fetchAllDataSources(
           message: formatFetchError(err),
         });
       }
+    } else {
+      summaries.push({
+        sourceId: source.id,
+        name: source.name,
+        status: 'error',
+        localPath: resolvedLocal,
+        bytes: 0,
+        message: 'Source has no remoteUrl configured',
+      });
     }
   }
 

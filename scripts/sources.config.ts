@@ -787,9 +787,9 @@ export const DATA_SOURCES_REGISTRY: DataSourceRegistry = {
       license: 'ESA Gaia Open Access',
       format: 'csv',
       remoteUrl:
-        'https://gaia.ari.uni-heidelberg.de/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=csv&QUERY=SELECT+source_id,l,b,parallax,parallax_error+FROM+gaiadr4.gaia_source+WHERE+random_index<100000',
-      fallbackUrl:
         'https://gea.esac.esa.int/tap-server/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=csv&QUERY=SELECT+hpx5,dist_bin,AVG(l)+AS+glon,AVG(b)+AS+glat,COUNT(*)+AS+star_count+FROM+(SELECT+gaia_healpix_index(5,source_id)+AS+hpx5,l,b,CAST(FLOOR(1.0/parallax*10.0)+AS+INTEGER)+AS+dist_bin+FROM+gaiadr3.gaia_source+WHERE+parallax>=0.2+AND+parallax_over_error>=5+AND+random_index<5000000)+AS+sub+GROUP+BY+hpx5,dist_bin',
+      fallbackUrl:
+        'https://gaia.ari.uni-heidelberg.de/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=csv&QUERY=SELECT+source_id,l,b,parallax,parallax_error+FROM+gaiadr4.gaia_source+WHERE+random_index<100000',
       localCachePath: 'data/raw/gaia_dr3_3d_star_grid.csv',
       status: 'integrated',
       enabled: true,

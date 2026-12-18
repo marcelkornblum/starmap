@@ -416,4 +416,43 @@ describe('fitsReader', () => {
       handle.close();
     }
   });
+
+  it('rejects invalid BITPIX values and BINTABLE headers whose TFORM widths exceed NAXIS1', () => {
+    const zeroBitpix = buildHeaderBlock([
+      'SIMPLE  =                    T',
+      'BITPIX  =                    0',
+      'NAXIS   =                    0',
+    ]);
+    expect(() => parseFitsBuffer(zeroBitpix)).toThrow(/BITPIX/i);
+
+    const invalidBitpix = buildHeaderBlock([
+      'SIMPLE  =                    T',
+      'BITPIX  =                   12',
+      'NAXIS   =                    0',
+    ]);
+    expect(() => parseFitsBuffer(invalidBitpix)).toThrow(/BITPIX/i);
+
+    const emptyPrimary = buildHeaderBlock([
+      'SIMPLE  =                    T',
+      'BITPIX  =                    8',
+      'NAXIS   =                    0',
+    ]);
+    const badBinHeader = buildHeaderBlock([
+      "XTENSION= 'BINTABLE'",
+      'BITPIX  =                    8',
+      'NAXIS   =                    2',
+      'NAXIS1  =                    4',
+      'NAXIS2  =                    1',
+      'PCOUNT  =                    0',
+      'GCOUNT  =                    1',
+      'TFIELDS =                    2',
+      "TTYPE1  = 'A       '",
+      "TFORM1  = 'J       '",
+      "TTYPE2  = 'B       '",
+      "TFORM2  = 'E       '",
+    ]);
+    expect(() =>
+      parseFitsBuffer(Buffer.concat([emptyPrimary, badBinHeader, Buffer.alloc(2880, 0)])),
+    ).toThrow(/NAXIS1/i);
+  });
 });

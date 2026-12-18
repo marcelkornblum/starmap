@@ -3,6 +3,10 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
+  EQUATORIAL_TO_GALACTIC_MATRIX,
+  equatorialToGalacticCartesian,
+} from '../../src/utils/astroCoordinates';
+import {
   ALL_EMPIRICAL_GALAXY_SOURCES_MASK,
   GALAXY_CONFIDENCE_CANDIDATE,
   GALAXY_CONFIDENCE_CONFIRMED,
@@ -23,7 +27,29 @@ import {
   buildEmpiricalGalaxyFields,
   type EmpiricalGalaxyFieldsResult,
 } from './galaxyField';
-import { galacticLbToHealpixNest, healpixNestToGalacticLb, nsideToNpix } from './healpix';
+import {
+  angToPixNest,
+  galacticLbToHealpixNest,
+  healpixNestToGalacticLb,
+  nsideToNpix,
+  pixToAngNest,
+} from './healpix';
+
+function galacticLbToIcrsHpx5(lDeg: number, bDeg: number): number {
+  const rad = Math.PI / 180;
+  const lRad = lDeg * rad;
+  const bRad = bDeg * rad;
+  const gx = Math.cos(bRad) * Math.cos(lRad);
+  const gy = Math.cos(bRad) * Math.sin(lRad);
+  const gz = Math.sin(bRad);
+  const m = EQUATORIAL_TO_GALACTIC_MATRIX;
+  const ex = m[0][0] * gx + m[1][0] * gy + m[2][0] * gz;
+  const ey = m[0][1] * gx + m[1][1] * gy + m[2][1] * gz;
+  const ez = m[0][2] * gx + m[1][2] * gy + m[2][2] * gz;
+  const theta = Math.acos(Math.min(1, Math.max(-1, ez)));
+  const phi = Math.atan2(ey, ex);
+  return angToPixNest(32, theta, phi);
+}
 
 function padCard(card: string): string {
   return card.padEnd(80, ' ').slice(0, 80);
@@ -298,12 +324,14 @@ function createSyntheticEmpiricalFixtures(dir: string): EmpiricalGalaxySourcePat
 
   // Gaia DR3 3D star grid (populated near [0.25, 0.25, 0] and [2.0, 0.5, 0])
   const gaiaPath = path.join(dir, 'gaia.csv');
+  const hpx45 = galacticLbToIcrsHpx5(45.0, 0.0);
+  const hpx14 = galacticLbToIcrsHpx5(14.0, 0.0);
   fs.writeFileSync(
     gaiaPath,
     [
       'hpx5,dist_bin,glon,glat,star_count',
-      '1,3,45.0,0.0,320',
-      '2,20,14.0,0.0,180',
+      `${hpx45},3,45.0,0.0,320`,
+      `${hpx14},20,14.0,0.0,180`,
     ].join('\n'),
   );
 
@@ -385,7 +413,7 @@ describe('galaxyField (two-regime GALX v2 dual-LOD synthesis)', () => {
     sharedDir = fs.mkdtempSync(path.join('/tmp', 'starmap-test-field-shared-'));
     const paths = createSyntheticEmpiricalFixtures(sharedDir);
     sharedResult = buildEmpiricalGalaxyFields(paths);
-  });
+  }, 60_000);
 
   afterAll(() => {
     if (sharedDir && fs.existsSync(sharedDir)) {
@@ -535,5 +563,77 @@ describe('galaxyField (two-regime GALX v2 dual-LOD synthesis)', () => {
     expect(sharedResult!.empiricalCounts.mivilleCoClouds).toBe(1);
     expect(sharedResult!.empiricalCounts.andersonHiiRegions).toBe(1);
     expect(sharedResult!.empiricalCounts.chenClouds).toBe(1);
+  });
+
+  it('assigns empirical confidence to low-density inner Gaia voxels quantising to rByte = 1', () => {
+    const dir = makeTempDir();
+    const paths = createSyntheticEmpiricalFixtures(dir);
+    writeSyntheticEdenhoferFits(paths.edenhofer1kpcPath, [150, 1250], 2, () => 0);
+    writeSyntheticEdenhoferFits(paths.edenhofer2kpcPath, [1100, 2000], 2, () => 0);
+
+    const hpxLocal = galacticLbToIcrsHpx5(0.0, 0.0);
+    // Choose a voxel in localField inside rSol in [1.5, 1.6) with |b| > 18 deg (zero Vergely check) and z > 0.35 (zero Edenhofer cavity)
+    const hpxTest = galacticLbToIcrsHpx5(0.0, 25.0);
+    const { thetaRad: thetaEq, phiRad: phiEq } = pixToAngNest(32, hpxTest);
+    const raHours = (phiEq * 12) / Math.PI;
+    const decDeg = 90 - (thetaEq * 180) / Math.PI;
+    const [gx, gy, gz] = equatorialToGalacticCartesian(raHours, decDeg, 1);
+    const lIcrs = ((Math.atan2(gy, gx) * 180) / Math.PI + 360) % 360;
+    const bIcrs = (Math.asin(Math.max(-1, Math.min(1, gz))) * 180) / Math.PI;
+    const galHpx = galacticLbToHealpixNest(32, lIcrs, bIcrs);
+    const { lDeg: lCenter, bDeg: bCenter } = healpixNestToGalacticLb(32, galHpx);
+    const lRad = (lCenter * Math.PI) / 180;
+    const bRad = (bCenter * Math.PI) / 180;
+    const targetR = 1.55;
+    const tx = targetR * Math.cos(bRad) * Math.cos(lRad);
+    const ty = targetR * Math.cos(bRad) * Math.sin(lRad);
+    const tz = targetR * Math.sin(bRad);
+    const fastLocalDims = { nx: 41, ny: 41, nz: 17 } as const;
+    const ix = Math.round(
+      ((tx - LOCAL_FIELD_BOUNDS_KPC.xMin) / (LOCAL_FIELD_BOUNDS_KPC.xMax - LOCAL_FIELD_BOUNDS_KPC.xMin)) *
+        (fastLocalDims.nx - 1),
+    );
+    const iy = Math.round(
+      ((ty - LOCAL_FIELD_BOUNDS_KPC.yMin) / (LOCAL_FIELD_BOUNDS_KPC.yMax - LOCAL_FIELD_BOUNDS_KPC.yMin)) *
+        (fastLocalDims.ny - 1),
+    );
+    const iz = Math.round(
+      ((tz - LOCAL_FIELD_BOUNDS_KPC.zMin) / (LOCAL_FIELD_BOUNDS_KPC.zMax - LOCAL_FIELD_BOUNDS_KPC.zMin)) *
+        (fastLocalDims.nz - 1),
+    );
+    const vx =
+      LOCAL_FIELD_BOUNDS_KPC.xMin +
+      (ix / (fastLocalDims.nx - 1)) * (LOCAL_FIELD_BOUNDS_KPC.xMax - LOCAL_FIELD_BOUNDS_KPC.xMin);
+    const vy =
+      LOCAL_FIELD_BOUNDS_KPC.yMin +
+      (iy / (fastLocalDims.ny - 1)) * (LOCAL_FIELD_BOUNDS_KPC.yMax - LOCAL_FIELD_BOUNDS_KPC.yMin);
+    const vz =
+      LOCAL_FIELD_BOUNDS_KPC.zMin +
+      (iz / (fastLocalDims.nz - 1)) * (LOCAL_FIELD_BOUNDS_KPC.zMax - LOCAL_FIELD_BOUNDS_KPC.zMin);
+    const rTest = Math.hypot(vx, vy, vz);
+    const distBinTest = Math.floor(rTest * 10);
+    const dv3 = Math.pow(0.4, 3) - Math.pow(0.3, 3);
+    const dvTest = Math.pow((distBinTest + 1) * 0.1, 3) - Math.pow(distBinTest * 0.1, 3);
+    const starCount3 = 100_000;
+    const starCountTest = Math.round((0.00392 / 1.09) * (dvTest / dv3) * starCount3);
+    fs.writeFileSync(
+      paths.gaiaStarGridCsvPath,
+      [
+        'hpx5,dist_bin,glon,glat,star_count',
+        `${hpxLocal},3,0.0,0.0,${starCount3}`,
+        `${hpxTest},${distBinTest},${lIcrs.toFixed(4)},${bIcrs.toFixed(4)},${starCountTest}`,
+      ].join('\n'),
+    );
+
+    const res = buildEmpiricalGalaxyFields(paths, {
+      macroDims: { nx: 9, ny: 9, nz: 5 },
+      localDims: fastLocalDims,
+    });
+    const { dims, voxels } = res.localField;
+    const off = (ix + dims.nx * (iy + dims.ny * iz)) * 4;
+    expect(voxels[off]).toBe(1);
+    expect(voxels[off + 1]).toBe(0);
+    expect(voxels[off + 2]).toBe(0);
+    expect(voxels[off + 3]).toBe(GALAXY_CONFIDENCE_CONFIRMED);
   });
 });

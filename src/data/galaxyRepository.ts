@@ -4,20 +4,30 @@ import {
   type GalaxyFieldPayload,
   type GalaxyMidplaneSlice,
 } from '../utils/galaxyFieldCodec';
+import { BoundedLruCache } from '../utils/lruCache';
 import { resolveManifestDataUrl } from './dataManifestRepository';
 
 export const MACRO_GALAXY_FIELD_LOGICAL_PATH = 'galaxy/macro-disc-density.bin';
 export const LOCAL_GALAXY_FIELD_LOGICAL_PATH = 'galaxy/local-tomography-density.bin';
+const MIDPLANE_SLICE_CACHE_LIMIT = 8;
+
+interface InFlightFieldRequest {
+  readonly controller: AbortController;
+  readonly promise: Promise<GalaxyFieldPayload>;
+  subscribers: number;
+}
 
 interface GalaxyFieldSlot {
   readonly logicalPath: string;
   readonly label: string;
   cached: GalaxyFieldPayload | undefined;
-  pending: Promise<GalaxyFieldPayload> | undefined;
+  pending: InFlightFieldRequest | undefined;
   readonly onLoaded?: () => void;
 }
 
-const midplaneSliceCache = new Map<string, GalaxyMidplaneSlice>();
+const midplaneSliceCache = new BoundedLruCache<string, GalaxyMidplaneSlice>(
+  MIDPLANE_SLICE_CACHE_LIMIT,
+);
 
 const macroFieldSlot: GalaxyFieldSlot = {
   logicalPath: MACRO_GALAXY_FIELD_LOGICAL_PATH,
@@ -40,25 +50,45 @@ function createAbortError(): DOMException {
   return new DOMException('The operation was aborted.', 'AbortError');
 }
 
-function withAbortSignal<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+function attachSlotSubscriber(
+  slot: GalaxyFieldSlot,
+  request: InFlightFieldRequest,
+  signal?: AbortSignal,
+): Promise<GalaxyFieldPayload> {
+  request.subscribers += 1;
   if (!signal) {
-    return promise;
+    return request.promise.finally(() => {
+      request.subscribers = Math.max(0, request.subscribers - 1);
+    });
   }
-  if (signal.aborted) {
-    return Promise.reject(createAbortError());
-  }
-  return new Promise<T>((resolve, reject) => {
+  return new Promise<GalaxyFieldPayload>((resolve, reject) => {
+    let settled = false;
     const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      request.subscribers = Math.max(0, request.subscribers - 1);
+      if (request.subscribers === 0) {
+        if (slot.pending === request) {
+          slot.pending = undefined;
+        }
+        request.controller.abort();
+      }
       reject(createAbortError());
     };
     signal.addEventListener('abort', onAbort, { once: true });
-    promise.then(
+    request.promise.then(
       (value) => {
+        if (settled) return;
+        settled = true;
         signal.removeEventListener('abort', onAbort);
+        request.subscribers = Math.max(0, request.subscribers - 1);
         resolve(value);
       },
       (err: unknown) => {
+        if (settled) return;
+        settled = true;
         signal.removeEventListener('abort', onAbort);
+        request.subscribers = Math.max(0, request.subscribers - 1);
         reject(err);
       },
     );
@@ -77,59 +107,51 @@ async function fetchGalaxyFieldSlot(
     throw createAbortError();
   }
 
-  let currentPending = slot.pending;
-  if (!currentPending) {
-    let onAbort: (() => void) | undefined;
-    if (signal) {
-      const handleAbort = () => {
-        signal.removeEventListener('abort', handleAbort);
-        if (slot.pending === currentPending) {
-          slot.pending = undefined;
-        }
-      };
-      onAbort = handleAbort;
-      signal.addEventListener('abort', handleAbort);
-    }
-
-    currentPending = (async () => {
+  let request = slot.pending;
+  if (!request) {
+    const controller = new AbortController();
+    const pendingPromise = (async (): Promise<GalaxyFieldPayload> => {
       try {
-        const url = await resolveManifestDataUrl(slot.logicalPath, fetchImpl, signal);
-        const response = signal
-          ? await fetchImpl(url, { signal })
-          : await fetchImpl(url);
+        const url = await resolveManifestDataUrl(
+          slot.logicalPath,
+          fetchImpl,
+          controller.signal,
+        );
+        if (controller.signal.aborted) {
+          throw createAbortError();
+        }
+        const response = await fetchImpl(url, { signal: controller.signal });
         if (!response.ok) {
           throw new Error(
             `Failed to load ${slot.label}: ${response.status} ${response.statusText}`.trim(),
           );
         }
-        if (signal?.aborted) {
+        if (controller.signal.aborted) {
           throw createAbortError();
         }
         const payload = decodeGalaxyField(await response.arrayBuffer());
+        if (controller.signal.aborted) {
+          throw createAbortError();
+        }
         slot.cached = payload;
         slot.onLoaded?.();
         return payload;
       } finally {
-        if (slot.pending === currentPending) {
+        if (slot.pending === request) {
           slot.pending = undefined;
-        }
-        if (signal && onAbort) {
-          signal.removeEventListener('abort', onAbort);
         }
       }
     })();
 
-    slot.pending = currentPending;
+    request = {
+      controller,
+      promise: pendingPromise,
+      subscribers: 0,
+    };
+    slot.pending = request;
   }
 
-  const guarded = currentPending.catch((err: unknown) => {
-    if (err instanceof Error && err.name === 'AbortError' && !signal?.aborted) {
-      return fetchGalaxyFieldSlot(slot, fetchImpl, signal);
-    }
-    throw err;
-  });
-
-  return withAbortSignal(guarded, signal);
+  return attachSlotSubscriber(slot, request, signal);
 }
 
 /**

@@ -284,4 +284,72 @@ describe('Galactic Structures & Distance Verification (AUD-044, AUD-051, DEC-R02
     expect(atnfRecord?.y).toBeCloseTo(aY, 6);
     expect(atnfRecord?.z).toBeCloseTo(aZ, 6);
   });
+
+  it('derives physical radiusPc from Cantat-Gaudin r50, OpenNGC MajAx, and Harris tidal/half-light columns', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'starmap-galactic-radii-test-'));
+    tempDirs.push(tmpDir);
+
+    const degToRad = Math.PI / 180;
+    const cgPath = path.join(tmpDir, 'cg_r50.dat');
+    fs.writeFileSync(
+      cgPath,
+      [
+        'Cluster\tRA_ICRS\tDE_ICRS\tr50\tN\tDistPc',
+        ' \tdeg\tdeg\tdeg\t \tpc',
+        '---\t---\t---\t---\t---\t---',
+        'Mock_CG_Radius\t83.818667\t-5.389667\t0.5\t95\t412',
+      ].join('\n'),
+      'utf-8',
+    );
+
+    const harrisPath = path.join(tmpDir, 'harris_radii.dat.gz');
+    fs.writeFileSync(
+      harrisPath,
+      [
+        'ID\tName\tRAJ2000\tDEJ2000\tRsun\tc\trc\trh',
+        ' \t \t"h:m:s"\t"d:m:s"\tkpc\t \tarcmin\tarcmin',
+        '---\t---\t---\t---\t---\t---\t---\t---',
+        'NGC 9991\tTidalGlob\t16 23 35.4\t-26 31 32\t4.0\t2.0\t0.3\t2.0',
+        'NGC 9992\tHalfLightGlob\t16 25 35.4\t-26 31 32\t5.0\t\t\t1.5',
+      ].join('\n'),
+      'utf-8',
+    );
+
+    const openNgcPath = path.join(tmpDir, 'open_ngc_majax.csv');
+    const ngcHeaders = Array.from({ length: 29 }, (_, idx) => `col${idx}`);
+    ngcHeaders[0] = 'Name';
+    ngcHeaders[1] = 'Type';
+    ngcHeaders[2] = 'RA';
+    ngcHeaders[3] = 'Dec';
+    ngcHeaders[5] = 'MajAx';
+    ngcHeaders[15] = 'Pax';
+    ngcHeaders[28] = 'Common names';
+    const ngcRow = Array.from({ length: 29 }, () => '');
+    ngcRow[0] = 'NGC9993';
+    ngcRow[1] = 'OCl';
+    ngcRow[2] = '05:35:16.5';
+    ngcRow[3] = '-05:23:23';
+    ngcRow[5] = '30.0';
+    ngcRow[15] = '2.5'; // distPc = 400
+    ngcRow[28] = 'Mock NGC Sized';
+    fs.writeFileSync(openNgcPath, `${ngcHeaders.join(';')}\n${ngcRow.join(';')}\n`, 'utf-8');
+
+    const loaded = loadAllGalacticStructures({
+      cantatGaudinPath: cgPath,
+      harrisGlobularsPath: harrisPath,
+      openNgcPath,
+    });
+
+    const cg = loaded.find((item) => item.id === 'cluster-mock-cg-radius');
+    expect(cg?.radiusPc).toBeCloseTo(412 * Math.tan(0.5 * degToRad), 4);
+
+    const harrisTidal = loaded.find((item) => item.id === 'globular-ngc-9991');
+    expect(harrisTidal?.radiusPc).toBeCloseTo(4000 * Math.tan(((0.3 * 100) / 60) * degToRad), 3);
+
+    const harrisHalfLight = loaded.find((item) => item.id === 'globular-ngc-9992');
+    expect(harrisHalfLight?.radiusPc).toBeCloseTo(5000 * Math.tan((1.5 / 60) * degToRad), 3);
+
+    const ngc = loaded.find((item) => item.id === 'ngc-ngc9993');
+    expect(ngc?.radiusPc).toBeCloseTo(400 * Math.tan((30.0 / 120) * degToRad), 4);
+  });
 });

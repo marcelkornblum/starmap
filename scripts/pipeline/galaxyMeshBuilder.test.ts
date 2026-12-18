@@ -50,6 +50,31 @@ function countBoundaryAndNonManifoldEdges(indices: Uint32Array): {
   return { edgeCount: counts.size, boundaryEdges, nonManifoldEdges };
 }
 
+function assertConsistentManifoldHalfEdges(indices: Uint32Array): void {
+  const directedCounts = new Map<string, number>();
+  const undirectedCounts = new Map<string, number>();
+  for (let i = 0; i < indices.length; i += 3) {
+    const tri = [indices[i]!, indices[i + 1]!, indices[i + 2]!] as const;
+    for (let e = 0; e < 3; e++) {
+      const u = tri[e]!;
+      const v = tri[(e + 1) % 3]!;
+      const dKey = `${u}->${v}`;
+      const uKey = u < v ? `${u}:${v}` : `${v}:${u}`;
+      directedCounts.set(dKey, (directedCounts.get(dKey) ?? 0) + 1);
+      undirectedCounts.set(uKey, (undirectedCounts.get(uKey) ?? 0) + 1);
+    }
+  }
+  expect(undirectedCounts.size).toBeGreaterThan(0);
+  for (const [uKey, count] of undirectedCounts.entries()) {
+    expect(count, `Edge ${uKey} should be shared by exactly 2 triangles`).toBe(2);
+    const [uStr, vStr] = uKey.split(':');
+    const fwd = `${uStr}->${vStr}`;
+    const rev = `${vStr}->${uStr}`;
+    expect(directedCounts.get(fwd), `Missing forward half-edge ${fwd}`).toBe(1);
+    expect(directedCounts.get(rev), `Missing reverse half-edge ${rev}`).toBe(1);
+  }
+}
+
 function assertValidUnitNormalsAndIndices(
   positions: Float32Array,
   normals: Float32Array,
@@ -343,6 +368,14 @@ describe('galaxyMeshBuilder', () => {
     expect(zeroBasedMeshes[0]!.entityId).toBe('0');
     expect(zeroBasedMeshes[0]!.name).toBe('Cloud 1');
 
+    // Unmatched or empty-id Cahlon fallback ID uses 'cloud-cahlon-<componentId>' prefix
+    const unmatchedFallbackMeshes = buildCahlon3dCloudMeshes(
+      [{ ...cloudsMeta[0]!, id: '' }],
+      voxelPoints.filter((p) => p.componentId === 1),
+    );
+    expect(unmatchedFallbackMeshes).toHaveLength(1);
+    expect(unmatchedFallbackMeshes[0]!.entityId).toBe('cloud-cahlon-1');
+
     const encoded = encodeGalaxyTile({
       lod: 1,
       sourceDigestBitmask: 0b10000,
@@ -381,6 +414,55 @@ describe('galaxyMeshBuilder', () => {
     expect(topo.boundaryEdges).toBe(0);
     expect(topo.nonManifoldEdges).toBe(0);
     expect(computeMeshSignedVolume(mesh.positionsKpc, mesh.indices)).toBeGreaterThan(0);
+
+    // Every undirected edge has opposing directed half-edges (u->v) and (v->u),
+    // and both end-cap pole normals point outward along -T_0 and +T_end
+    assertConsistentManifoldHalfEdges(mesh.indices);
+    const startPoleIdx = 48 * 10;
+    const endPoleIdx = startPoleIdx + 1;
+    const p0 = spinePointsPc[0]!;
+    const p1 = spinePointsPc[1]!;
+    const t0Len = Math.hypot(p1.xPc - p0.xPc, p1.yPc - p0.yPc, p1.zPc - p0.zPc);
+    const t0x = (p1.xPc - p0.xPc) / t0Len;
+    const t0y = (p1.yPc - p0.yPc) / t0Len;
+    const t0z = (p1.zPc - p0.zPc) / t0Len;
+    const startDot =
+      mesh.normals[startPoleIdx * 3]! * -t0x +
+      mesh.normals[startPoleIdx * 3 + 1]! * -t0y +
+      mesh.normals[startPoleIdx * 3 + 2]! * -t0z;
+    expect(startDot).toBeGreaterThan(0.5);
+
+    const pPrev = spinePointsPc[spinePointsPc.length - 2]!;
+    const pLast = spinePointsPc[spinePointsPc.length - 1]!;
+    const tEndLen = Math.hypot(pLast.xPc - pPrev.xPc, pLast.yPc - pPrev.yPc, pLast.zPc - pPrev.zPc);
+    const tEndX = (pLast.xPc - pPrev.xPc) / tEndLen;
+    const tEndY = (pLast.yPc - pPrev.yPc) / tEndLen;
+    const tEndZ = (pLast.zPc - pPrev.zPc) / tEndLen;
+    const endDot =
+      mesh.normals[endPoleIdx * 3]! * tEndX +
+      mesh.normals[endPoleIdx * 3 + 1]! * tEndY +
+      mesh.normals[endPoleIdx * 3 + 2]! * tEndZ;
+    expect(endDot).toBeGreaterThan(0.5);
+
+    // Marching Cubes sphere also has consistent opposing directed half-edges across every edge
+    const sphereSize = 18;
+    const sphereValues = new Float32Array(sphereSize * sphereSize * sphereSize);
+    const sphereBounds = { xMin: -2, xMax: 2, yMin: -2, yMax: 2, zMin: -2, zMax: 2 };
+    for (let iz = 0; iz < sphereSize; iz++) {
+      const z = sphereBounds.zMin + (iz / (sphereSize - 1)) * 4;
+      for (let iy = 0; iy < sphereSize; iy++) {
+        const y = sphereBounds.yMin + (iy / (sphereSize - 1)) * 4;
+        for (let ix = 0; ix < sphereSize; ix++) {
+          const x = sphereBounds.xMin + (ix / (sphereSize - 1)) * 4;
+          sphereValues[ix + sphereSize * (iy + sphereSize * iz)] = Math.exp(-(x * x + y * y + z * z) / 0.8);
+        }
+      }
+    }
+    const mcSphere = extractMarchingCubesIsosurface(
+      { nx: sphereSize, ny: sphereSize, nz: sphereSize, values: sphereValues, bounds: sphereBounds },
+      0.45,
+    );
+    assertConsistentManifoldHalfEdges(mcSphere.indices);
 
     const encoded = encodeGalaxyTile({
       lod: 0,

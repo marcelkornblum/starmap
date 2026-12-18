@@ -187,7 +187,7 @@ describe('galaxyRepository', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it('handles AbortSignal cancellation and clears pending promise so concurrent/subsequent retries succeed', async () => {
+  it('isolates caller AbortSignal cancellation via ref-counted internal AbortController', async () => {
     const macroBytes = makeFieldBytes(71);
     const preAborted = new AbortController();
     preAborted.abort();
@@ -198,9 +198,41 @@ describe('galaxyRepository', () => {
     );
     expect(idleFetch).not.toHaveBeenCalled();
 
-    const controller = new AbortController();
+    const controller1 = new AbortController();
+    let resolveSharedFetch: ((res: Response) => void) | undefined;
+    let internalSignalSeen: AbortSignal | undefined;
+    const sharedFetch = vi.fn<typeof fetch>(async (_url, init) => {
+      internalSignalSeen = init?.signal ?? undefined;
+      return new Promise<Response>((resolve, reject) => {
+        resolveSharedFetch = resolve;
+        init?.signal?.addEventListener(
+          'abort',
+          () => reject(new DOMException('The operation was aborted.', 'AbortError')),
+          { once: true },
+        );
+      });
+    });
+
+    const firstCall = fetchMacroGalaxyField(sharedFetch, controller1.signal);
+    const secondCall = fetchMacroGalaxyField(sharedFetch);
+
+    await vi.waitFor(() => expect(sharedFetch).toHaveBeenCalledTimes(1));
+    controller1.abort();
+
+    await expect(firstCall).rejects.toThrow(/aborted/i);
+    expect(sharedFetch).toHaveBeenCalledTimes(1);
+    expect(internalSignalSeen?.aborted).toBe(false);
+
+    resolveSharedFetch?.(new Response(toArrayBuffer(macroBytes), { status: 200 }));
+    const secondResult = await secondCall;
+    expect(secondResult.version).toBe(2);
+    expect(sharedFetch).toHaveBeenCalledTimes(1);
+
+    clearGalaxyRepositoryCache();
+
+    const soleController = new AbortController();
     let callCount = 0;
-    const abortableFetch = vi.fn<typeof fetch>(async (_url, init) => {
+    const abortableSoleFetch = vi.fn<typeof fetch>(async (_url, init) => {
       callCount++;
       if (callCount === 1) {
         return new Promise<Response>((_resolve, reject) => {
@@ -217,15 +249,30 @@ describe('galaxyRepository', () => {
       return new Response(toArrayBuffer(macroBytes), { status: 200 });
     });
 
-    const firstCall = fetchMacroGalaxyField(abortableFetch, controller.signal);
-    const secondCall = fetchMacroGalaxyField(abortableFetch);
+    const soleCall = fetchMacroGalaxyField(abortableSoleFetch, soleController.signal);
+    await vi.waitFor(() => expect(abortableSoleFetch).toHaveBeenCalledTimes(1));
+    soleController.abort();
+    await expect(soleCall).rejects.toThrow(/aborted/i);
 
-    controller.abort();
+    const recovered = await fetchMacroGalaxyField(abortableSoleFetch);
+    expect(recovered.version).toBe(2);
+    expect(abortableSoleFetch).toHaveBeenCalledTimes(2);
+  });
 
-    await expect(firstCall).rejects.toThrow(/aborted/i);
-    const secondResult = await secondCall;
-    expect(secondResult.version).toBe(2);
-    expect(abortableFetch).toHaveBeenCalledTimes(2);
+  it('bounds midplaneSliceCache to 8 entries via LRU eviction', () => {
+    const macro = makeFieldPayload(80, { nx: 4, ny: 3, nz: 3 });
+    seedGalaxyFields({ macro });
+
+    const slice1 = getMacroGalaxyMidplaneSlice(1, 1);
+    const slice2 = getMacroGalaxyMidplaneSlice(2, 2);
+    for (let i = 3; i <= 9; i++) {
+      getMacroGalaxyMidplaneSlice(i, i);
+    }
+
+    expect(getMacroGalaxyMidplaneSlice(2, 2)).toBe(slice2);
+    const recomputedSlice1 = getMacroGalaxyMidplaneSlice(1, 1);
+    expect(recomputedSlice1).toBeDefined();
+    expect(recomputedSlice1).not.toBe(slice1);
   });
 
   it('lazily computes and caches midplane slices per (width, height) once macro field is loaded', () => {

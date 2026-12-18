@@ -315,38 +315,14 @@ function evaluateSpurAzimuthWeight(arm: ReidSpiralArmDefinition, betaDeg: number
   return smoothstep(a0, a1, betaDeg) * (1 - smoothstep(a2, a3, betaDeg));
 }
 
-/**
- * Evaluates smooth Reid et al. (2019) Table 2 spiral-arm stellar and midplane gas overdensities
- * with zero procedural sin/cos noise modulation.
- */
-export function evaluateReid2019SpiralArmEnhancement(
-  xKpc: number,
-  yKpc: number,
-  zKpc: number,
-): ReidSpiralArmEvaluation {
-  const { rGalKpc, betaDeg, betaRad } = evaluateGalactocentricPolar(xKpc, yKpc);
-
-  const innerEnvelope = smoothstep(2.8, 4.2, rGalKpc);
-  const outerTruncation =
-    1 - smoothstep(BESANCON_DISC_PARAMS.truncationStartKpc, BESANCON_DISC_PARAMS.truncationEndKpc, rGalKpc);
-  const radialEnvelope = innerEnvelope * outerTruncation;
-
-  if (radialEnvelope <= 0) {
-    return {
-      stellarEnhancement: 0,
-      gasArmDensity: 0,
-      nearestArmId: null,
-      minArmOffsetKpc: Number.POSITIVE_INFINITY,
-    };
-  }
-
-  const zWarp = evaluateGalacticWarpKpc(rGalKpc, betaRad);
-  const zOffset = zKpc - zWarp;
-  const stellarZScale = 0.14 + 0.02 * Math.max(0, rGalKpc - BESANCON_DISC_PARAMS.flareStartKpc);
-  const gasZScale = 0.095 + 0.015 * Math.max(0, rGalKpc - BESANCON_DISC_PARAMS.flareStartKpc);
-  const stellarVertical = sechSquared(zOffset / stellarZScale);
-  const gasVertical = sechSquared(zOffset / gasZScale);
-
+function evaluateSpiralArmCrossSection(
+  rGalKpc: number,
+  betaDeg: number,
+): {
+  readonly combinedProfile: number;
+  readonly nearestArmId: ReidSpiralArmDefinition['id'] | null;
+  readonly minArmOffsetKpc: number;
+} {
   let maxArmSignal = 0;
   let sumArmSignal = 0;
   let nearestArmId: ReidSpiralArmDefinition['id'] | null = null;
@@ -381,7 +357,49 @@ export function evaluateReid2019SpiralArmEnhancement(
     }
   }
 
-  const combinedProfile = Math.min(1.25, 0.7 * maxArmSignal + 0.3 * sumArmSignal);
+  return {
+    combinedProfile: Math.min(1.25, 0.7 * maxArmSignal + 0.3 * sumArmSignal),
+    nearestArmId,
+    minArmOffsetKpc,
+  };
+}
+
+/**
+ * Evaluates smooth Reid et al. (2019) Table 2 spiral-arm stellar and midplane gas overdensities
+ * with zero procedural sin/cos noise modulation.
+ */
+export function evaluateReid2019SpiralArmEnhancement(
+  xKpc: number,
+  yKpc: number,
+  zKpc: number,
+): ReidSpiralArmEvaluation {
+  const { rGalKpc, betaDeg, betaRad } = evaluateGalactocentricPolar(xKpc, yKpc);
+
+  const innerEnvelope = smoothstep(2.8, 4.2, rGalKpc);
+  const outerTruncation =
+    1 - smoothstep(BESANCON_DISC_PARAMS.truncationStartKpc, BESANCON_DISC_PARAMS.truncationEndKpc, rGalKpc);
+  const radialEnvelope = innerEnvelope * outerTruncation;
+
+  if (radialEnvelope <= 0) {
+    return {
+      stellarEnhancement: 0,
+      gasArmDensity: 0,
+      nearestArmId: null,
+      minArmOffsetKpc: Number.POSITIVE_INFINITY,
+    };
+  }
+
+  const zWarp = evaluateGalacticWarpKpc(rGalKpc, betaRad);
+  const zOffset = zKpc - zWarp;
+  const stellarZScale = 0.14 + 0.02 * Math.max(0, rGalKpc - BESANCON_DISC_PARAMS.flareStartKpc);
+  const gasZScale = 0.095 + 0.015 * Math.max(0, rGalKpc - BESANCON_DISC_PARAMS.flareStartKpc);
+  const stellarVertical = sechSquared(zOffset / stellarZScale);
+  const gasVertical = sechSquared(zOffset / gasZScale);
+
+  const { combinedProfile, nearestArmId, minArmOffsetKpc } = evaluateSpiralArmCrossSection(
+    rGalKpc,
+    betaDeg,
+  );
   return {
     stellarEnhancement: radialEnvelope * stellarVertical * combinedProfile,
     gasArmDensity: radialEnvelope * gasVertical * combinedProfile,
@@ -452,32 +470,8 @@ export function evaluateFarDiscColumnXY(xKpc: number, yKpc: number): FarDiscColu
   const thickRadial = Math.exp(-(rGalKpc - GALACTIC_CENTRE_X_KPC) / thickScaleLengthKpc);
 
   const radialEnvelope = smoothstep(2.8, 4.2, rGalKpc) * truncation;
-  let combinedSpiralProfile = 0;
-  if (radialEnvelope > 0) {
-    let maxArmSignal = 0;
-    let sumArmSignal = 0;
-    for (const arm of REID_2019_SPIRAL_ARMS) {
-      const spurWeight = evaluateSpurAzimuthWeight(arm, betaDeg);
-      if (spurWeight <= 0) continue;
-      const minTurn = arm.isSpur ? 0 : -1;
-      const maxTurn = arm.isSpur ? 0 : 1;
-      for (let turn = minTurn; turn <= maxTurn; turn++) {
-        const betaUnwrapped = betaDeg + turn * 360;
-        const rArm = evaluateSpiralArmRadiusKpc(arm, betaUnwrapped);
-        if (rArm < 2.2 || rArm > 22.0) continue;
-        const pitchRad = getEffectivePitchRad(arm, betaUnwrapped);
-        const perpOffset = Math.abs(rGalKpc - rArm) * Math.cos(pitchRad);
-        const width = computeSpiralArmWidthKpc(rArm);
-        const gaussian = Math.exp(-0.5 * Math.pow(perpOffset / width, 2));
-        const weighted = gaussian * arm.relativeStrength * spurWeight;
-        sumArmSignal += weighted;
-        if (weighted > maxArmSignal) {
-          maxArmSignal = weighted;
-        }
-      }
-    }
-    combinedSpiralProfile = Math.min(1.25, 0.7 * maxArmSignal + 0.3 * sumArmSignal);
-  }
+  const combinedSpiralProfile =
+    radialEnvelope > 0 ? evaluateSpiralArmCrossSection(rGalKpc, betaDeg).combinedProfile : 0;
 
   const flareExcess = Math.max(0, rGalKpc - flareStartKpc);
   return {
@@ -544,18 +538,5 @@ export function evaluateFarDiscAstrophysicalModel(
   yKpc: number,
   zKpc: number,
 ): FarDiscModelEvaluation {
-  const bar = evaluateWegg2015BarDensity(xKpc, yKpc, zKpc);
-  const discEval = evaluateRobin2022DiscDensity(xKpc, yKpc, zKpc);
-  const spiralEval = evaluateReid2019SpiralArmEnhancement(xKpc, yKpc, zKpc);
-
-  const spiralStars = discEval.thin * 0.45 * spiralEval.stellarEnhancement;
-  const stars = bar + discEval.total + spiralStars;
-
-  return {
-    stars,
-    gas: spiralEval.gasArmDensity,
-    bar,
-    disc: discEval.total,
-    spiralStars,
-  };
+  return evaluateFarDiscAtZ(evaluateFarDiscColumnXY(xKpc, yKpc), zKpc);
 }

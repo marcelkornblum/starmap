@@ -169,6 +169,27 @@ describe('galaxyModels (peer-reviewed Milky Way analytical models)', () => {
     const fullEval = evaluateFarDiscAstrophysicalModel(-5.0, 6.0, 0.25);
     expect(colEval.stars).toBeCloseTo(fullEval.stars, 12);
     expect(colEval.gas).toBeCloseTo(fullEval.gas, 12);
+
+    // Cross-verify far-disc evaluation against standalone bar, disc, and spiral component models
+    const probePoints: ReadonlyArray<readonly [number, number, number]> = [
+      [GALACTIC_CENTRE_X_KPC - 1.2, 0.6, 0.15],
+      [0, 0, 0],
+      [-5.0, 6.0, 0.25],
+      [GALACTIC_CENTRE_X_KPC, 13.5, 0.35],
+      [GALACTIC_CENTRE_X_KPC - 20.0, 0, 0],
+    ];
+    for (const [px, py, pz] of probePoints) {
+      const combined = evaluateFarDiscAstrophysicalModel(px, py, pz);
+      const bar = evaluateWegg2015BarDensity(px, py, pz);
+      const disc = evaluateRobin2022DiscDensity(px, py, pz);
+      const spiral = evaluateReid2019SpiralArmEnhancement(px, py, pz);
+      const expectedSpiralStars = disc.thin * 0.45 * spiral.stellarEnhancement;
+      expect(combined.bar).toBeCloseTo(bar, 12);
+      expect(combined.disc).toBeCloseTo(disc.total, 12);
+      expect(combined.spiralStars).toBeCloseTo(expectedSpiralStars, 12);
+      expect(combined.stars).toBeCloseTo(bar + disc.total + expectedSpiralStars, 12);
+      expect(combined.gas).toBeCloseTo(spiral.gasArmDensity, 12);
+    }
   });
 
   it('evaluates Reid et al. (2019) Table 2 log-periodic spiral loci for all 5 arms', () => {

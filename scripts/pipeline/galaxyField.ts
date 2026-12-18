@@ -477,6 +477,7 @@ function synthesizeGridVoxels(grid: GridBuffers, data: EmpiricalDatasetsBundle):
   const { dims, boundsKpc, dxKpc, dyKpc, dzKpc } = grid;
   const voxels = new Uint8Array(grid.totalVoxels * 4);
   const localGaiaRef = data.gaiaGrid.referenceLocalDensity;
+  const maxAbsZ = Math.max(Math.abs(boundsKpc.zMin), Math.abs(boundsKpc.zMax));
   const zCoords = new Float64Array(dims.nz);
   for (let iz = 0; iz < dims.nz; iz++) {
     zCoords[iz] = voxelCoord(boundsKpc.zMin, dzKpc, iz);
@@ -492,7 +493,7 @@ function synthesizeGridVoxels(grid: GridBuffers, data: EmpiricalDatasetsBundle):
       const rXYKpc = Math.hypot(xKpc, yKpc);
       const rXYPc = rXYKpc * 1000;
       const farModelColumn: FarDiscColumnXY | null =
-        Math.hypot(rXYKpc, 1.5) > 3.5 ? evaluateFarDiscColumnXY(xKpc, yKpc) : null;
+        Math.hypot(rXYKpc, maxAbsZ) > 3.5 ? evaluateFarDiscColumnXY(xKpc, yKpc) : null;
 
       for (let iz = 0; iz < dims.nz; iz++) {
         const zKpc = zCoords[iz] ?? 0;
@@ -528,9 +529,10 @@ function synthesizeGridVoxels(grid: GridBuffers, data: EmpiricalDatasetsBundle):
         const splatStar = grid.splatStars[idx] ?? 0;
         const splatStarConf = grid.splatStarsConf[idx] ?? 0;
         const totalStar = Math.min(1, blendedBaseStar + splatStar * (1 - blendedBaseStar * 0.5));
+        const rByte = clampUint8(totalStar);
 
-        let starConf = GALAXY_CONFIDENCE_EMPTY;
-        if (totalStar > 0.002) {
+        let starConf: number = GALAXY_CONFIDENCE_EMPTY;
+        if (rByte > 0) {
           const baseStarConf =
             farModelWeight >= 0.5 || empStarConf === 0
               ? GALAXY_CONFIDENCE_PROJECTED
@@ -595,9 +597,10 @@ function synthesizeGridVoxels(grid: GridBuffers, data: EmpiricalDatasetsBundle):
 
         const weightedModelGas = farModelWeight * modelGas;
         const totalCloud = Math.min(1, empCloud + weightedModelGas * (1 - empCloud));
+        const gByte = clampUint8(totalCloud);
 
-        let cloudConf = GALAXY_CONFIDENCE_EMPTY;
-        if (totalCloud > 0.002) {
+        let cloudConf: number = GALAXY_CONFIDENCE_EMPTY;
+        if (gByte > 0) {
           if (empCloud > 0.05 && empCloudConf > 0) {
             cloudConf = empCloudConf;
           } else if (weightedModelGas > 0.002) {
@@ -662,8 +665,6 @@ function synthesizeGridVoxels(grid: GridBuffers, data: EmpiricalDatasetsBundle):
           }
         }
 
-        const rByte = clampUint8(totalStar);
-        const gByte = clampUint8(totalCloud);
         const bByte = clampUint8(cavity);
 
         let aByte: number = GALAXY_CONFIDENCE_EMPTY;
@@ -697,8 +698,14 @@ function synthesizeGridVoxels(grid: GridBuffers, data: EmpiricalDatasetsBundle):
  * Builds both CRC32-verified GALX v2 dual-LOD volumetric fields (`macro-disc-density` and
  * `local-tomography-density`) directly from the 13 empirical surveys and peer-reviewed far-disc models.
  */
+export interface BuildEmpiricalGalaxyFieldsOptions {
+  readonly macroDims?: GalaxyFieldDims;
+  readonly localDims?: GalaxyFieldDims;
+}
+
 export function buildEmpiricalGalaxyFields(
   paths: EmpiricalGalaxySourcePaths = DEFAULT_EMPIRICAL_GALAXY_SOURCE_PATHS,
+  options?: BuildEmpiricalGalaxyFieldsOptions,
 ): EmpiricalGalaxyFieldsResult {
   let sourceDigestBitmask = 0;
 
@@ -735,8 +742,10 @@ export function buildEmpiricalGalaxyFields(
   const chenClouds = loadChen2020Clouds(paths.chenCloudsTsvPath);
   sourceDigestBitmask |= GALAXY_SOURCE_BIT_CHEN_2020_CLOUDS;
 
-  const macroGrid = createGridBuffers(MACRO_FIELD_DIMS, MACRO_FIELD_BOUNDS_KPC);
-  const localGrid = createGridBuffers(LOCAL_FIELD_DIMS, LOCAL_FIELD_BOUNDS_KPC);
+  const macroDims = options?.macroDims ?? MACRO_FIELD_DIMS;
+  const localDims = options?.localDims ?? LOCAL_FIELD_DIMS;
+  const macroGrid = createGridBuffers(macroDims, MACRO_FIELD_BOUNDS_KPC);
+  const localGrid = createGridBuffers(localDims, LOCAL_FIELD_BOUNDS_KPC);
 
   withEdenhoferHealpixSampler(paths.edenhofer1kpcPath, (sampler1kpc) => {
     populateEdenhoferForGrid(macroGrid, sampler1kpc, macroGrid.eden1Density, 1300);
@@ -780,7 +789,7 @@ export function buildEmpiricalGalaxyFields(
 
   const macroBuffer = encodeGalaxyField({
     flags,
-    dims: MACRO_FIELD_DIMS,
+    dims: macroDims,
     boundsKpc: MACRO_FIELD_BOUNDS_KPC,
     sourceDigestBitmask,
     voxels: macroVoxels,
@@ -788,7 +797,7 @@ export function buildEmpiricalGalaxyFields(
 
   const localBuffer = encodeGalaxyField({
     flags,
-    dims: LOCAL_FIELD_DIMS,
+    dims: localDims,
     boundsKpc: LOCAL_FIELD_BOUNDS_KPC,
     sourceDigestBitmask,
     voxels: localVoxels,

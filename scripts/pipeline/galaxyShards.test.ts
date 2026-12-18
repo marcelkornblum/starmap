@@ -587,12 +587,80 @@ describe('galaxyShards', () => {
     const clicHull = consolidated.hulls.find((h) => h.entityId === 'clic-lic');
     expect(clicHull?.ellipsoid?.kindCode).toBe(GalaxyHullKindCode.LocalIsmCloud);
 
-    // Layer-referenced seed 'coalsack-nebula' preserves canonical ID while adopting Zucker ellipsoid
+    // Layer-referenced seed 'coalsack-nebula' preserves canonical ID, name, and description while adopting Zucker ellipsoid
     const coalsack = consolidated.structures.find((s) => s.id === 'coalsack-nebula');
     expect(coalsack).toBeDefined();
+    expect(coalsack!.name).toBe('Coalsack Nebula');
     expect(consolidated.structures.some((s) => s.id === 'zucker-coalsack')).toBe(false);
     const coalsackHull = consolidated.hulls.find((h) => h.entityId === 'coalsack-nebula');
     expect(coalsackHull?.ellipsoid).toBeDefined();
+    expect(coalsackHull?.ellipsoid?.name).toBe('Coalsack Nebula');
+
+    // Two distinct layer-referenced entities within dedup distance MUST NOT merge
+    const dualLayerDatasets = makeSyntheticBaseDatasets();
+    const firstCluster = dualLayerDatasets.baseStructures.find((s) => s.id === 'cluster-ngc-2516')!;
+    const layerDupDatasets: EmpiricalStructureDatasets = {
+      ...dualLayerDatasets,
+      baseStructures: [
+        ...dualLayerDatasets.baseStructures,
+        {
+          id: 'layer-cluster-twin',
+          name: 'Layer Cluster Twin',
+          type: 'OpenCluster',
+          x: firstCluster.x + 0.2,
+          y: firstCluster.y,
+          z: firstCluster.z,
+          dist: firstCluster.dist,
+          radiusPc: 12,
+          designations: ['Layer Twin'],
+          description: 'Distinct layer-referenced twin cluster.',
+          confidence: 'confirmed',
+        },
+        {
+          id: 'layer-pulsar-seed',
+          name: 'Seed Pulsar Alpha',
+          type: 'Pulsar',
+          x: 500,
+          y: 250,
+          z: 10,
+          dist: Math.hypot(500, 250, 10),
+          designations: ['PSR Seed Alpha'],
+          description: 'Seed pulsar without radius.',
+          confidence: 'confirmed',
+        },
+        {
+          id: 'pulsar-atnf-alpha',
+          name: 'PSR J0500+0250',
+          type: 'Pulsar',
+          x: 500.5,
+          y: 250.2,
+          z: 10,
+          dist: Math.hypot(500.5, 250.2, 10),
+          designations: ['J0500+0250'],
+          description: 'ATNF duplicate pulsar without radius.',
+          confidence: 'confirmed',
+        },
+      ],
+      layerReferencedIds: new Set([
+        'coalsack-nebula',
+        'sagittarius-a-star',
+        'carina-nebula',
+        'cluster-ngc-2516',
+        'layer-cluster-twin',
+      ]),
+    };
+    // Add a coincident non-seed cluster from baseStructures vs OpenNGC? Both layer-referenced twins have distinct sourceSurveys:
+    // Wait: cluster-ngc-2516 is bulk ('layer3'), while layer-cluster-twin is non-bulk ('seed'), so sourceSurveys differ!
+    const dualLayerConsolidated = deduplicateGalacticAndIsmCatalog(layerDupDatasets);
+    expect(dualLayerConsolidated.structures.some((s) => s.id === 'cluster-ngc-2516')).toBe(true);
+    expect(dualLayerConsolidated.structures.some((s) => s.id === 'layer-cluster-twin')).toBe(true);
+
+    // Point pulsars (characteristicRadiusPc = 0) participate in cross-survey dedup without emitting giant spheres
+    expect(dualLayerConsolidated.structures.some((s) => s.id === 'layer-pulsar-seed')).toBe(true);
+    expect(dualLayerConsolidated.structures.some((s) => s.id === 'pulsar-atnf-alpha')).toBe(false);
+    const mergedPulsar = dualLayerConsolidated.structures.find((s) => s.id === 'layer-pulsar-seed');
+    expect(mergedPulsar?.designations).toContain('J0500+0250');
+    expect(dualLayerConsolidated.hulls.some((h) => h.entityId === 'layer-pulsar-seed')).toBe(false);
 
     // Cahlon >= 40 3D meshes and duplicate Chen #1 merged into Cahlon mesh #1 (retaining Chen alias)
     expect(consolidated.counts.cahlonMeshes).toBe(42);

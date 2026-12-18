@@ -94,4 +94,15 @@ describe('healpix', () => {
     const ang = pixToAngNest(nside, nest);
     expect(angToPixNest(nside, ang.thetaRad, ang.phiRad)).toBe(nest);
   });
+
+  it('throws RangeError when non-finite angles or coordinates are provided', () => {
+    expect(() => angToPixRing(4, Number.NaN, 0)).toThrow(RangeError);
+    expect(() => angToPixRing(4, 0, Number.POSITIVE_INFINITY)).toThrow(RangeError);
+    expect(() => angToPixNest(4, Number.NEGATIVE_INFINITY, 0)).toThrow(RangeError);
+    expect(() => angToPixNest(4, 0, Number.NaN)).toThrow(RangeError);
+    expect(() => galacticLbToHealpixRing(4, Number.NaN, 0)).toThrow(RangeError);
+    expect(() => galacticLbToHealpixNest(4, 0, Number.POSITIVE_INFINITY)).toThrow(RangeError);
+    expect(() => galacticCartesianToHealpixNest(4, Number.POSITIVE_INFINITY, 0, 0)).toThrow(RangeError);
+    expect(() => galacticCartesianToHealpixNest(4, 0, Number.NaN, 0)).toThrow(RangeError);
+  });
 });

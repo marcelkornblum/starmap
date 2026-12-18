@@ -67,6 +67,7 @@ const PC_TO_KPC = 0.001;
 const KPC_TO_PC = 1000;
 const DEDUP_CELL_SIZE_PC = 100;
 const DEDUP_DISTANCE_FACTOR = 0.35;
+const MIN_DEDUP_RADIUS_PC = 5.0;
 const MIN_DEDUPLICATED_EMPIRICAL_STRUCTURES = 15_000;
 const MIN_LOCAL_BUBBLE_TRIANGLES = 1_000;
 const MIN_CAHLON_MESH_COUNT = 40;
@@ -434,7 +435,9 @@ export function deduplicateGalacticAndIsmCatalog(
       precedence: 4,
       characteristicRadiusPc: maxAxisPc,
       isCanonicalSeed: false,
-      isLayerReferenced: matchedSeed ? layerReferencedIds.has(matchedSeed.id) : false,
+      isLayerReferenced:
+        (matchedSeed ? layerReferencedIds.has(matchedSeed.id) : false) ||
+        layerReferencedIds.has(entityId),
       ellipsoid,
     });
   }
@@ -547,7 +550,7 @@ export function deduplicateGalacticAndIsmCatalog(
       precedence: 5,
       characteristicRadiusPc: mesh.characteristicRadiusPc,
       isCanonicalSeed: false,
-      isLayerReferenced: false,
+      isLayerReferenced: layerReferencedIds.has(mesh.entityId),
       massSolar: meta?.massSolar,
       mesh,
     });
@@ -639,7 +642,7 @@ export function deduplicateGalacticAndIsmCatalog(
       precedence: 4,
       characteristicRadiusPc: charRadiusPc,
       isCanonicalSeed: false,
-      isLayerReferenced: false,
+      isLayerReferenced: layerReferencedIds.has(entityId),
       ellipsoid,
     });
   }
@@ -704,7 +707,7 @@ export function deduplicateGalacticAndIsmCatalog(
       precedence: 4,
       characteristicRadiusPc: charRadiusPc,
       isCanonicalSeed: false,
-      isLayerReferenced: false,
+      isLayerReferenced: layerReferencedIds.has(entityId),
       ellipsoid,
     });
   }
@@ -751,7 +754,7 @@ export function deduplicateGalacticAndIsmCatalog(
       precedence: 3,
       characteristicRadiusPc: charRadiusPc,
       isCanonicalSeed: false,
-      isLayerReferenced: false,
+      isLayerReferenced: layerReferencedIds.has(entityId),
       massSolar: cloud.massSolar,
       ellipsoid,
     });
@@ -788,7 +791,7 @@ export function deduplicateGalacticAndIsmCatalog(
       precedence: 1,
       characteristicRadiusPc: 0,
       isCanonicalSeed: false,
-      isLayerReferenced: false,
+      isLayerReferenced: layerReferencedIds.has(entityId),
     });
   }
 
@@ -851,7 +854,7 @@ export function deduplicateGalacticAndIsmCatalog(
       precedence: 1,
       characteristicRadiusPc: charRadiusPc,
       isCanonicalSeed: false,
-      isLayerReferenced: false,
+      isLayerReferenced: layerReferencedIds.has(entityId),
       massSolar: cloud.massSolar,
       ellipsoid,
     });
@@ -910,7 +913,7 @@ export function deduplicateGalacticAndIsmCatalog(
       precedence: 1,
       characteristicRadiusPc: hii.radiusPc,
       isCanonicalSeed: false,
-      isLayerReferenced: false,
+      isLayerReferenced: layerReferencedIds.has(entityId),
       ellipsoid,
     });
   }
@@ -931,34 +934,36 @@ export function deduplicateGalacticAndIsmCatalog(
 
   for (const candidate of candidates) {
     let mergedInto: CandidateEntry | null = null;
-    if (candidate.characteristicRadiusPc > 0) {
-      const cx = toGridCell(candidate.record.x);
-      const cy = toGridCell(candidate.record.y);
-      const cz = toGridCell(candidate.record.z);
-      const searchSpan = 2;
+    const candidateDedupRadiusPc = Math.max(candidate.characteristicRadiusPc, MIN_DEDUP_RADIUS_PC);
+    const cx = toGridCell(candidate.record.x);
+    const cy = toGridCell(candidate.record.y);
+    const cz = toGridCell(candidate.record.z);
+    const searchSpan = 2;
 
-      for (let dz = -searchSpan; dz <= searchSpan && mergedInto === null; dz++) {
-        for (let dy = -searchSpan; dy <= searchSpan && mergedInto === null; dy++) {
-          for (let dx = -searchSpan; dx <= searchSpan && mergedInto === null; dx++) {
-            const bucket = grid.get(cellKey(cx + dx, cy + dy, cz + dz));
-            if (!bucket) continue;
-            for (const existing of bucket) {
-              if (existing.sourceSurvey === candidate.sourceSurvey) continue;
-              if (existing.physicalClass !== candidate.physicalClass) continue;
-              if (existing.characteristicRadiusPc <= 0) continue;
+    for (let dz = -searchSpan; dz <= searchSpan && mergedInto === null; dz++) {
+      for (let dy = -searchSpan; dy <= searchSpan && mergedInto === null; dy++) {
+        for (let dx = -searchSpan; dx <= searchSpan && mergedInto === null; dx++) {
+          const bucket = grid.get(cellKey(cx + dx, cy + dy, cz + dz));
+          if (!bucket) continue;
+          for (const existing of bucket) {
+            if (existing.sourceSurvey === candidate.sourceSurvey) continue;
+            if (existing.physicalClass !== candidate.physicalClass) continue;
+            if (candidate.isLayerReferenced && existing.isLayerReferenced) continue;
 
-              const thresholdPc =
-                DEDUP_DISTANCE_FACTOR *
-                Math.max(candidate.characteristicRadiusPc, existing.characteristicRadiusPc);
-              const sepPc = Math.hypot(
-                candidate.record.x - existing.record.x,
-                candidate.record.y - existing.record.y,
-                candidate.record.z - existing.record.z,
-              );
-              if (sepPc <= thresholdPc) {
-                mergedInto = existing;
-                break;
-              }
+            const existingDedupRadiusPc = Math.max(
+              existing.characteristicRadiusPc,
+              MIN_DEDUP_RADIUS_PC,
+            );
+            const thresholdPc =
+              DEDUP_DISTANCE_FACTOR * Math.max(candidateDedupRadiusPc, existingDedupRadiusPc);
+            const sepPc = Math.hypot(
+              candidate.record.x - existing.record.x,
+              candidate.record.y - existing.record.y,
+              candidate.record.z - existing.record.z,
+            );
+            if (sepPc <= thresholdPc) {
+              mergedInto = existing;
+              break;
             }
           }
         }
@@ -976,6 +981,7 @@ export function deduplicateGalacticAndIsmCatalog(
         ...(candidate.isLayerReferenced && !mergedInto.isLayerReferenced
           ? {
               id: candidate.id,
+              name: candidate.record.name,
               description: candidate.record.description,
             }
           : {}),
@@ -985,28 +991,30 @@ export function deduplicateGalacticAndIsmCatalog(
         mergedInto.isCanonicalSeed = candidate.isCanonicalSeed;
         mergedInto.isLayerReferenced = true;
         if (mergedInto.mesh) {
-          mergedInto.mesh = { ...mergedInto.mesh, entityId: candidate.id };
+          mergedInto.mesh = {
+            ...mergedInto.mesh,
+            entityId: candidate.id,
+            name: candidate.record.name,
+          };
         }
         if (mergedInto.ellipsoid) {
-          mergedInto.ellipsoid = { ...mergedInto.ellipsoid, entityId: candidate.id };
+          mergedInto.ellipsoid = {
+            ...mergedInto.ellipsoid,
+            entityId: candidate.id,
+            name: candidate.record.name,
+          };
         }
       }
       continue;
     }
 
     kept.push(candidate);
-    if (candidate.characteristicRadiusPc > 0) {
-      const key = cellKey(
-        toGridCell(candidate.record.x),
-        toGridCell(candidate.record.y),
-        toGridCell(candidate.record.z),
-      );
-      const bucket = grid.get(key);
-      if (bucket) {
-        bucket.push(candidate);
-      } else {
-        grid.set(key, [candidate]);
-      }
+    const key = cellKey(cx, cy, cz);
+    const bucket = grid.get(key);
+    if (bucket) {
+      bucket.push(candidate);
+    } else {
+      grid.set(key, [candidate]);
     }
   }
 

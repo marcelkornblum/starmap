@@ -202,4 +202,31 @@ LIC & \\phn$23.84 \\pm 0.90$ & $187.0$ & $-12.0$ & 79 \\\\
     expect(clouds[0]!.b0Deg).toBeCloseTo(-12.0, 2);
     expect(clouds[0]!.nSightlines).toBe(79);
   });
+
+  it('rejects malformed octal sizes, negative base-256 sizes, and truncated tar archives while accepting valid base-256 sizes', () => {
+    const badOctalHeader = createTarHeader('bad.txt', 0);
+    badOctalHeader.write('12xyz000000\0', 124, 'ascii');
+    const badOctalTar = Buffer.concat([badOctalHeader, Buffer.alloc(1024, 0)]);
+    expect(() => extractTarGzEntries(zlib.gzipSync(badOctalTar))).toThrow(/octal/i);
+
+    const negBase256Header = createTarHeader('neg.txt', 0);
+    negBase256Header.fill(0xff, 124, 136);
+    const negBase256Tar = Buffer.concat([negBase256Header, Buffer.alloc(1024, 0)]);
+    expect(() => extractTarGzEntries(zlib.gzipSync(negBase256Tar))).toThrow(/negative|size/i);
+
+    const truncHeader = createTarHeader('trunc.txt', 500);
+    const truncTar = Buffer.concat([truncHeader, Buffer.alloc(100, 0x41)]);
+    expect(() => extractTarGzEntries(zlib.gzipSync(truncTar))).toThrow(/truncated/i);
+
+    const validBase256Header = createTarHeader('b256.txt', 0);
+    validBase256Header.fill(0, 124, 136);
+    validBase256Header[124] = 0x80;
+    validBase256Header[135] = 5;
+    const b256Payload = padTarPayload(Buffer.from('hello', 'utf8'));
+    const validBase256Tar = Buffer.concat([validBase256Header, b256Payload, Buffer.alloc(1024, 0)]);
+    const entries = extractTarGzEntries(zlib.gzipSync(validBase256Tar));
+    expect(entries).toHaveLength(1);
+    expect(entries[0]!.size).toBe(5);
+    expect(entries[0]!.data.toString('utf8')).toBe('hello');
+  });
 });

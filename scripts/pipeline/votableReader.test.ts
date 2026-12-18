@@ -229,4 +229,48 @@ describe('votableReader', () => {
     expect(doc.rows[24999]!.val).toBeCloseTo(24.999, 3);
     expect(elapsedMs).toBeLessThan(1500);
   });
+
+  it('rejects truncated or negative BINARY variable-length arrays and decodes large unicodeChar strings without stack overflow', () => {
+    const truncatedPrefix = Buffer.from([0x00, 0x01]).toString('base64');
+    const xmlTruncPrefix = `<VOTABLE version="1.3"><RESOURCE><TABLE><FIELD name="s" datatype="char" arraysize="*"/><DATA><BINARY><STREAM encoding="base64">${truncatedPrefix}</STREAM></BINARY></DATA></TABLE></RESOURCE></VOTABLE>`;
+    expect(() => parseVotable(xmlTruncPrefix)).toThrow(/truncated/i);
+
+    const negBuf = Buffer.alloc(4);
+    negBuf.writeInt32BE(-5, 0);
+    const xmlNeg = `<VOTABLE version="1.3"><RESOURCE><TABLE><FIELD name="s" datatype="char" arraysize="*"/><DATA><BINARY><STREAM encoding="base64">${negBuf.toString('base64')}</STREAM></BINARY></DATA></TABLE></RESOURCE></VOTABLE>`;
+    expect(() => parseVotable(xmlNeg)).toThrow(/negative/i);
+
+    const truncPayload = Buffer.alloc(6);
+    truncPayload.writeInt32BE(10, 0);
+    truncPayload.write('ab', 4, 'ascii');
+    const xmlTruncPayload = `<VOTABLE version="1.3"><RESOURCE><TABLE><FIELD name="s" datatype="char" arraysize="*"/><DATA><BINARY><STREAM encoding="base64">${truncPayload.toString('base64')}</STREAM></BINARY></DATA></TABLE></RESOURCE></VOTABLE>`;
+    expect(() => parseVotable(xmlTruncPayload)).toThrow(/truncated/i);
+
+    const charCount = 120_000;
+    const unicodeBuf = Buffer.alloc(4 + charCount * 2);
+    unicodeBuf.writeInt32BE(charCount, 0);
+    for (let i = 0; i < charCount; i++) {
+      unicodeBuf.writeUInt16BE(0x0041 + (i % 26), 4 + i * 2);
+    }
+    const xmlUnicode = `<VOTABLE version="1.3"><RESOURCE><TABLE><FIELD name="u" datatype="unicodeChar" arraysize="*"/><DATA><BINARY><STREAM encoding="base64">${unicodeBuf.toString('base64')}</STREAM></BINARY></DATA></TABLE></RESOURCE></VOTABLE>`;
+    const docUnicode = parseVotable(xmlUnicode);
+    expect(docUnicode.rows).toHaveLength(1);
+    expect(typeof docUnicode.rows[0]!.u).toBe('string');
+    expect((docUnicode.rows[0]!.u as string).length).toBe(charCount);
+  });
+
+  it('parses self-closing <TABLE .../> elements as empty tables without swallowing subsequent tables', () => {
+    const xml = `<VOTABLE version="1.3"><RESOURCE>
+      <TABLE name="empty_tbl"/>
+      <TABLE name="second_tbl">
+        <FIELD name="id" datatype="int"/>
+        <DATA><TABLEDATA><TR><TD>42</TD></TR></TABLEDATA></DATA>
+      </TABLE>
+    </RESOURCE></VOTABLE>`;
+    const doc = parseVotable(xml);
+    expect(doc.tables).toHaveLength(2);
+    expect(doc.tables[0]).toEqual({ name: 'empty_tbl', id: undefined, fields: [], rows: [] });
+    expect(doc.tables[1]!.name).toBe('second_tbl');
+    expect(doc.tables[1]!.rows).toEqual([{ id: 42 }]);
+  });
 });

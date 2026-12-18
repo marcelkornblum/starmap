@@ -382,13 +382,28 @@ function decodeBinaryRows(streamBuffer: Buffer, fields: VotableField[], isBinary
 
       let count: number;
       if (parsedSize.isVariable) {
+        if (offset + 4 > streamBuffer.length) {
+          throw new Error(
+            `Truncated VOTable BINARY stream: cannot read variable-length prefix for field "${field.name}" at offset ${offset}`,
+          );
+        }
         count = streamBuffer.readInt32BE(offset);
+        if (count < 0) {
+          throw new Error(
+            `Invalid negative variable-length array count (${count}) for field "${field.name}" at offset ${offset}`,
+          );
+        }
         offset += 4;
       } else {
         count = parsedSize.fixedCount;
       }
 
       const byteLen = datatype === 'bit' ? Math.ceil(count / 8) : count * elemBytes;
+      if (offset + byteLen > streamBuffer.length) {
+        throw new Error(
+          `Truncated VOTable BINARY stream: field "${field.name}" requires ${byteLen} bytes at offset ${offset} (stream length ${streamBuffer.length})`,
+        );
+      }
 
       if (isNull) {
         offset += byteLen;
@@ -405,11 +420,16 @@ function decodeBinaryRows(streamBuffer: Buffer, fields: VotableField[], isBinary
       }
 
       if (datatype === 'unicodeChar') {
-        const chars: number[] = new Array(count);
-        for (let i = 0; i < count; i++) {
-          chars[i] = streamBuffer.readUInt16BE(offset + i * 2);
+        const chunks: string[] = [];
+        for (let i = 0; i < count; i += 4096) {
+          const end = Math.min(count, i + 4096);
+          const codeUnits: number[] = [];
+          for (let j = i; j < end; j++) {
+            codeUnits.push(streamBuffer.readUInt16BE(offset + j * 2));
+          }
+          chunks.push(String.fromCharCode(...codeUnits));
         }
-        const str = String.fromCharCode(...chars);
+        const str = chunks.join('');
         const nulIdx = str.indexOf('\0');
         row[field.name] = (nulIdx >= 0 ? str.slice(0, nulIdx) : str).trimEnd();
         offset += byteLen;
@@ -496,12 +516,27 @@ export function parseVotable(xml: string): VotableDocument {
     const openMatch = openRegex.exec(xml);
     if (!openMatch) break;
 
+    const rawAttrs = openMatch[1] ?? '';
+    const isSelfClosing = openMatch[0].trimEnd().endsWith('/>');
+    const cleanAttrText = isSelfClosing && rawAttrs.endsWith('/') ? rawAttrs.slice(0, -1) : rawAttrs;
+    const tableAttrs = parseAttributes(cleanAttrText);
+
+    if (isSelfClosing) {
+      tables.push({
+        name: tableAttrs.name,
+        id: tableAttrs.ID,
+        fields: [],
+        rows: [],
+      });
+      cursor = openMatch.index + openMatch[0].length;
+      continue;
+    }
+
     const bodyStart = openMatch.index + openMatch[0].length;
     closeRegex.lastIndex = bodyStart;
     const closeMatch = closeRegex.exec(xml);
     const bodyEnd = closeMatch ? closeMatch.index : xml.length;
     const tableBody = xml.slice(bodyStart, bodyEnd);
-    const tableAttrs = parseAttributes(openMatch[1] ?? '');
 
     tables.push(parseSingleTable(tableBody, tableAttrs));
     cursor = closeMatch ? bodyEnd + closeMatch[0].length : xml.length;

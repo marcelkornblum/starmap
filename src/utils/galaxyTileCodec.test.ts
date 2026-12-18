@@ -143,9 +143,11 @@ describe('galaxyTileCodec', () => {
       0, 0, 0, 0.1, 0, 0, 0, 0.1, 0,
     ]);
     expect(Array.from(mesh0.normals)).toEqual([0, 0, 1, 0, 0, 1, 0, 0, 1]);
+    expect(mesh0.indices).toBeInstanceOf(Uint16Array);
     expect(Array.from(mesh0.indices)).toEqual([0, 1, 2]);
 
     expect(mesh1.name).toBe('ρ Ophiuchi Cloud');
+    expect(mesh1.indices).toBeInstanceOf(Uint16Array);
     expect(Array.from(mesh1.indices)).toEqual([0, 1, 2, 0, 2, 3]);
 
     const [ell0] = decoded.ellipsoids;
@@ -323,5 +325,128 @@ describe('galaxyTileCodec', () => {
       true,
     );
     expect(() => decodeGalaxyTile(withTrailing)).toThrow();
+  });
+
+  it('serialises uint16 little-endian indices with 4-byte alignment padding and validates vertexCount <= 65535 and finite floats', () => {
+    const encodedUint16 = encodeGalaxyTile({
+      lod: 0,
+      sourceDigestBitmask: 1,
+      meshes: [
+        {
+          entityId: 'odd-tri',
+          name: 'Odd Tri',
+          kindCode: GalaxyHullKindCode.MolecularCloud,
+          confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+          characteristicRadiusPc: 10,
+          centerKpc: [0, 0, 0],
+          positionsKpc: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+          normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
+          indices: new Uint16Array([0, 1, 2]),
+        },
+      ],
+      ellipsoids: [
+        {
+          entityId: 'after-mesh',
+          name: 'After Mesh',
+          kindCode: GalaxyHullKindCode.HiiRegion,
+          confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+          characteristicRadiusPc: 5,
+          centerKpc: [1, 2, 3],
+          semiAxesKpc: [0.1, 0.1, 0.1],
+          quaternion: [0, 0, 0, 1],
+        },
+      ],
+    });
+
+    expect(encodedUint16.byteLength % 4).toBe(0);
+    const decoded = decodeGalaxyTile(encodedUint16);
+    expect(decoded.meshes[0]?.indices).toBeInstanceOf(Uint16Array);
+    expect(Array.from(decoded.meshes[0]?.indices ?? [])).toEqual([0, 1, 2]);
+    expect(decoded.ellipsoids[0]?.entityId).toBe('after-mesh');
+
+    const tooManyVerts = 65_536;
+    expect(() =>
+      encodeGalaxyTile({
+        lod: 0,
+        sourceDigestBitmask: 1,
+        meshes: [
+          {
+            entityId: 'over-limit',
+            name: 'Over Limit',
+            kindCode: GalaxyHullKindCode.MolecularCloud,
+            confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+            characteristicRadiusPc: 10,
+            centerKpc: [0, 0, 0],
+            positionsKpc: new Float32Array(tooManyVerts * 3),
+            normals: new Float32Array(tooManyVerts * 3),
+            indices: new Uint32Array([0, 1, 2]),
+          },
+        ],
+        ellipsoids: [],
+      }),
+    ).toThrow(/65535/);
+
+    expect(() =>
+      encodeGalaxyTile({
+        lod: 0,
+        sourceDigestBitmask: 1,
+        meshes: [
+          {
+            entityId: 'nan-pos',
+            name: 'NaN Pos',
+            kindCode: GalaxyHullKindCode.MolecularCloud,
+            confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+            characteristicRadiusPc: 10,
+            centerKpc: [0, 0, 0],
+            positionsKpc: new Float32Array([Number.NaN, 0, 0, 1, 0, 0, 0, 1, 0]),
+            normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
+            indices: new Uint16Array([0, 1, 2]),
+          },
+        ],
+        ellipsoids: [],
+      }),
+    ).toThrow(/non-finite/i);
+
+    expect(() =>
+      encodeGalaxyTile({
+        lod: 0,
+        sourceDigestBitmask: 1,
+        meshes: [
+          {
+            entityId: 'inf-norm',
+            name: 'Inf Norm',
+            kindCode: GalaxyHullKindCode.MolecularCloud,
+            confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+            characteristicRadiusPc: 10,
+            centerKpc: [0, 0, 0],
+            positionsKpc: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+            normals: new Float32Array([0, 0, Number.POSITIVE_INFINITY, 0, 0, 1, 0, 0, 1]),
+            indices: new Uint16Array([0, 1, 2]),
+          },
+        ],
+        ellipsoids: [],
+      }),
+    ).toThrow(/non-finite/i);
+
+    const overflowIndexTile = encodedUint16.slice();
+    const overflowView = new DataView(overflowIndexTile.buffer);
+    let strOff = 24;
+    const sCount = overflowView.getUint32(strOff, true);
+    strOff += 4;
+    let totalStrBytes = 0;
+    for (let i = 0; i < sCount; i++) {
+      totalStrBytes += overflowView.getUint32(strOff, true);
+      strOff += 4;
+    }
+    const meshHeaderStart = Math.ceil((strOff + totalStrBytes) / 4) * 4;
+    overflowView.setUint32(meshHeaderStart + 32, 0x8000_0001, true);
+    overflowView.setUint32(16, computeCrc32(overflowIndexTile.subarray(24)), true);
+    expect(() => decodeGalaxyTile(overflowIndexTile)).toThrow(/invalid or truncated/i);
+
+    const nonFiniteDecodeTile = encodedUint16.slice();
+    const nfView = new DataView(nonFiniteDecodeTile.buffer);
+    nfView.setFloat32(meshHeaderStart + 36, Number.NaN, true);
+    nfView.setUint32(16, computeCrc32(nonFiniteDecodeTile.subarray(24)), true);
+    expect(() => decodeGalaxyTile(nonFiniteDecodeTile)).toThrow(/float/i);
   });
 });

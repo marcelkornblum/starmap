@@ -1,24 +1,15 @@
-import {
-  GALAXY_CONFIDENCE_CANDIDATE,
-  GALAXY_CONFIDENCE_CONFIRMED,
-  GALAXY_CONFIDENCE_PROJECTED,
-  computeCrc32,
-} from './galaxyFieldCodec';
+import { GALAXY_CONFIDENCE_CANDIDATE, GALAXY_CONFIDENCE_CONFIRMED, GALAXY_CONFIDENCE_PROJECTED, computeCrc32 } from './galaxyFieldCodec';
 
 export const GALAXY_TILE_MAGIC = 'GTIL';
 export const GALAXY_TILE_VERSION = 1;
 export const GALAXY_TILE_HEADER_BYTES = 24;
 export const GALAXY_TILE_MIN_SEMI_AXIS_KPC = 1e-4;
+export const GALAXY_TILE_MAX_VERTICES = 65_535;
 
 /** Canonical string identifiers for volumetric hull and ellipsoid structure categories. */
 export type GalaxyHullKind =
-  | 'molecular-cloud'
-  | 'hii-region'
-  | 'cavity-bubble'
-  | 'supernova-remnant'
-  | 'stellar-cluster'
-  | 'radcliffe-spine'
-  | 'local-ism-cloud';
+  | 'molecular-cloud' | 'hii-region' | 'cavity-bubble' | 'supernova-remnant'
+  | 'stellar-cluster' | 'radcliffe-spine' | 'local-ism-cloud';
 
 /** Numeric hull classification codes stored in GTIL binary mesh and ellipsoid records. */
 export type GalaxyHullKindCode = 0 | 1 | 2 | 3 | 4 | 5 | 6;
@@ -50,10 +41,10 @@ export interface GalaxyTileEntityMetadata {
 }
 
 /** Decoded or encodable Taubin-smoothed triangle mesh block inside a GTIL tile. */
-export interface GalaxyTileMeshBlock extends GalaxyTileEntityMetadata {
+export interface GalaxyTileMeshBlock<TIndices extends Uint16Array | Uint32Array = Uint32Array> extends GalaxyTileEntityMetadata {
   readonly positionsKpc: Float32Array;
   readonly normals: Float32Array;
-  readonly indices: Uint32Array;
+  readonly indices: TIndices;
 }
 
 /** Decoded or encodable 3D-oriented analytical ellipsoid descriptor inside a GTIL tile. */
@@ -67,7 +58,7 @@ export interface GalaxyTileEncodeInput {
   readonly lod: GalaxyTileLod;
   readonly flags?: number;
   readonly sourceDigestBitmask: number;
-  readonly meshes: readonly GalaxyTileMeshBlock[];
+  readonly meshes: readonly GalaxyTileMeshBlock<Uint16Array | Uint32Array>[];
   readonly ellipsoids: readonly GalaxyTileEllipsoidRecord[];
 }
 
@@ -78,7 +69,7 @@ export interface GalaxyTilePayload {
   readonly flags: number;
   readonly sourceDigestBitmask: number;
   readonly payloadCrc32: number;
-  readonly meshes: readonly GalaxyTileMeshBlock[];
+  readonly meshes: readonly GalaxyTileMeshBlock<Uint16Array>[];
   readonly ellipsoids: readonly GalaxyTileEllipsoidRecord[];
 }
 
@@ -88,7 +79,7 @@ const ELLIPSOID_RECORD_BYTES = 56;
 const TEXT_ENCODER = new TextEncoder();
 const TEXT_DECODER = new TextDecoder('utf-8', { fatal: true });
 
-const align4 = (n: number): number => (n + 3) & ~3;
+const align4 = (n: number): number => Math.ceil(n / 4) * 4;
 const isLod = (v: number): v is GalaxyTileLod => v === 0 || v === 1 || v === 2;
 const isKindCode = (v: number): v is GalaxyHullKindCode => Number.isInteger(v) && v >= 0 && v <= 6;
 
@@ -98,16 +89,24 @@ function toByteView(buffer: ArrayBufferLike | Uint8Array): Uint8Array {
     : new Uint8Array(buffer);
 }
 
-function assertAllFinite(values: readonly number[], label: string): void {
-  for (const val of values) if (!Number.isFinite(val)) throw new Error(`Invalid GTIL ${label}: non-finite value`);
+function assertAllFinite(values: ArrayLike<number>, label: string): void {
+  for (let i = 0; i < values.length; i++) {
+    if (!Number.isFinite(values[i])) throw new Error(`Invalid GTIL ${label}: non-finite value`);
+  }
 }
 
 function assertValidMetadata(meta: GalaxyTileEntityMetadata): void {
   if (!isKindCode(meta.kindCode)) throw new Error(`Invalid GTIL kindCode: ${meta.kindCode}`);
-  if (meta.confidenceCode !== GALAXY_CONFIDENCE_CONFIRMED && meta.confidenceCode !== GALAXY_CONFIDENCE_CANDIDATE && meta.confidenceCode !== GALAXY_CONFIDENCE_PROJECTED) {
+  if (
+    meta.confidenceCode !== GALAXY_CONFIDENCE_CONFIRMED &&
+    meta.confidenceCode !== GALAXY_CONFIDENCE_CANDIDATE &&
+    meta.confidenceCode !== GALAXY_CONFIDENCE_PROJECTED
+  ) {
     throw new Error(`Invalid GTIL confidenceCode: ${meta.confidenceCode}`);
   }
-  if (!Number.isFinite(meta.characteristicRadiusPc) || meta.characteristicRadiusPc < 0) throw new Error(`Invalid GTIL characteristicRadiusPc: ${meta.characteristicRadiusPc}`);
+  if (!Number.isFinite(meta.characteristicRadiusPc) || meta.characteristicRadiusPc < 0) {
+    throw new Error(`Invalid GTIL characteristicRadiusPc: ${meta.characteristicRadiusPc}`);
+  }
   assertAllFinite(meta.centerKpc, 'centerKpc');
 }
 
@@ -138,10 +137,7 @@ function readEntityHeader(view: DataView, offset: number, strings: readonly stri
   const name = strings[view.getUint32(offset + 4, true)];
   if (entityId === undefined || name === undefined) throw new Error('Invalid GTIL string index');
   const meta: GalaxyTileEntityMetadata = {
-    entityId,
-    name,
-    kindCode: view.getUint8(offset + 8),
-    confidenceCode: view.getUint8(offset + 9),
+    entityId, name, kindCode: view.getUint8(offset + 8), confidenceCode: view.getUint8(offset + 9),
     characteristicRadiusPc: view.getFloat32(offset + 12, true),
     centerKpc: [view.getFloat32(offset + 16, true), view.getFloat32(offset + 20, true), view.getFloat32(offset + 24, true)],
   };
@@ -170,6 +166,41 @@ export function codeToGalaxyHullKind(code: number): GalaxyHullKind {
   return kind;
 }
 
+function validateMeshBlock(mesh: GalaxyTileMeshBlock<Uint16Array | Uint32Array>): number {
+  assertValidMetadata(mesh);
+  if (mesh.positionsKpc.length % 3 !== 0 || mesh.normals.length !== mesh.positionsKpc.length || mesh.indices.length % 3 !== 0) {
+    throw new Error('Invalid GTIL mesh buffer lengths');
+  }
+  const vertexCount = mesh.positionsKpc.length / 3;
+  if (vertexCount > GALAXY_TILE_MAX_VERTICES) throw new Error(`Invalid GTIL mesh vertex count ${vertexCount} > ${GALAXY_TILE_MAX_VERTICES}`);
+  assertAllFinite(mesh.positionsKpc, 'positionsKpc');
+  assertAllFinite(mesh.normals, 'normals');
+  for (let i = 0; i < mesh.indices.length; i++) {
+    const index = mesh.indices[i];
+    if (index === undefined || !Number.isInteger(index) || index < 0 || index >= vertexCount) {
+      throw new Error(`Invalid GTIL mesh index ${String(index)} for vertexCount ${vertexCount}`);
+    }
+  }
+  return vertexCount;
+}
+
+function writeMeshBlock(
+  view: DataView,
+  startOffset: number,
+  mesh: GalaxyTileMeshBlock<Uint16Array | Uint32Array>,
+  meta: { readonly idIdx: number; readonly nameIdx: number; readonly vertexCount: number },
+): number {
+  let offset = startOffset;
+  writeEntityHeader(view, offset, meta.idIdx, meta.nameIdx, mesh);
+  view.setUint32(offset + 28, meta.vertexCount, true);
+  view.setUint32(offset + 32, mesh.indices.length, true);
+  offset += MESH_HEADER_BYTES;
+  for (let i = 0; i < mesh.positionsKpc.length; i++) { view.setFloat32(offset, mesh.positionsKpc[i] ?? 0, true); offset += 4; }
+  for (let i = 0; i < mesh.normals.length; i++) { view.setFloat32(offset, mesh.normals[i] ?? 0, true); offset += 4; }
+  for (let i = 0; i < mesh.indices.length; i++) { view.setUint16(offset, mesh.indices[i] ?? 0, true); offset += 2; }
+  return startOffset + MESH_HEADER_BYTES + mesh.positionsKpc.length * 8 + align4(mesh.indices.length * 2);
+}
+
 /** Encodes Taubin-smoothed meshes and 3D-oriented ellipsoids into a 4-byte aligned GTIL v1 tile. */
 export function encodeGalaxyTile(input: GalaxyTileEncodeInput): Uint8Array {
   const { lod, sourceDigestBitmask, meshes, ellipsoids } = input;
@@ -182,13 +213,8 @@ export function encodeGalaxyTile(input: GalaxyTileEncodeInput): Uint8Array {
   let geometryBytes = 0;
 
   const meshMeta = meshes.map((mesh) => {
-    assertValidMetadata(mesh);
-    if (mesh.positionsKpc.length % 3 !== 0 || mesh.normals.length !== mesh.positionsKpc.length || mesh.indices.length % 3 !== 0) {
-      throw new Error('Invalid GTIL mesh buffer lengths');
-    }
-    const vertexCount = mesh.positionsKpc.length / 3;
-    for (const index of mesh.indices) if (index >= vertexCount) throw new Error(`Invalid GTIL mesh index ${index} >= ${vertexCount}`);
-    geometryBytes += MESH_HEADER_BYTES + mesh.positionsKpc.length * 8 + mesh.indices.length * 4;
+    const vertexCount = validateMeshBlock(mesh);
+    geometryBytes += MESH_HEADER_BYTES + mesh.positionsKpc.length * 8 + align4(mesh.indices.length * 2);
     return { idIdx: internString(mesh.entityId, strMap, strBytes), nameIdx: internString(mesh.name, strMap, strBytes), vertexCount };
   });
 
@@ -213,14 +239,7 @@ export function encodeGalaxyTile(input: GalaxyTileEncodeInput): Uint8Array {
 
   meshes.forEach((mesh, idx) => {
     const meta = meshMeta[idx];
-    if (!meta) return;
-    writeEntityHeader(view, offset, meta.idIdx, meta.nameIdx, mesh);
-    view.setUint32(offset + 28, meta.vertexCount, true);
-    view.setUint32(offset + 32, mesh.indices.length, true);
-    offset += MESH_HEADER_BYTES;
-    for (const v of mesh.positionsKpc) { view.setFloat32(offset, v, true); offset += 4; }
-    for (const v of mesh.normals) { view.setFloat32(offset, v, true); offset += 4; }
-    for (const v of mesh.indices) { view.setUint32(offset, v, true); offset += 4; }
+    if (meta) offset = writeMeshBlock(view, offset, mesh, meta);
   });
 
   ellipsoids.forEach((ell, idx) => {
@@ -283,50 +302,47 @@ export function decodeGalaxyTile(buffer: ArrayBufferLike | Uint8Array): GalaxyTi
     throw new Error('Invalid GTIL payload header bounds');
   }
 
-  const meshes: GalaxyTileMeshBlock[] = [];
+  const meshes: GalaxyTileMeshBlock<Uint16Array>[] = [];
   for (let i = 0; i < meshCount; i++) {
     if (offset + MESH_HEADER_BYTES > bytes.byteLength) throw new Error(`Truncated GTIL mesh header at ${i}`);
     const meta = readEntityHeader(view, offset, strings);
     const vertexCount = view.getUint32(offset + 28, true);
     const indexCount = view.getUint32(offset + 32, true);
     offset += MESH_HEADER_BYTES;
-
+    if (vertexCount > GALAXY_TILE_MAX_VERTICES) throw new Error(`Invalid GTIL mesh vertex count ${vertexCount} > ${GALAXY_TILE_MAX_VERTICES}`);
     const floatCount = vertexCount * 3;
-    if (indexCount % 3 !== 0 || floatCount * 8 + indexCount * 4 > bytes.byteLength - offset) {
+    const remainingBytes = bytes.byteLength - offset;
+    const paddedIndexBytes = align4(indexCount * 2);
+    if (indexCount % 3 !== 0 || floatCount * 8 > remainingBytes || paddedIndexBytes > remainingBytes - floatCount * 8) {
       throw new Error(`Invalid or truncated GTIL mesh geometry at ${i}`);
     }
     const positionsKpc = new Float32Array(floatCount);
     const normals = new Float32Array(floatCount);
     for (let j = 0; j < floatCount; j++) {
-      positionsKpc[j] = view.getFloat32(offset + j * 4, true);
-      normals[j] = view.getFloat32(offset + floatCount * 4 + j * 4, true);
+      const pos = view.getFloat32(offset + j * 4, true);
+      const norm = view.getFloat32(offset + floatCount * 4 + j * 4, true);
+      if (!Number.isFinite(pos) || !Number.isFinite(norm)) throw new Error(`Invalid GTIL mesh float at ${i}`);
+      positionsKpc[j] = pos;
+      normals[j] = norm;
     }
     offset += floatCount * 8;
-    const indices = new Uint32Array(indexCount);
+    const indices = new Uint16Array(indexCount);
     for (let j = 0; j < indexCount; j++) {
-      const idx = view.getUint32(offset + j * 4, true);
+      const idx = view.getUint16(offset + j * 2, true);
       if (idx >= vertexCount) throw new Error(`Invalid GTIL mesh vertex index ${idx} >= ${vertexCount}`);
       indices[j] = idx;
     }
-    offset += indexCount * 4;
+    offset += paddedIndexBytes;
     meshes.push({ ...meta, positionsKpc, normals, indices });
   }
 
-  if (ellipsoidCount * ELLIPSOID_RECORD_BYTES !== bytes.byteLength - offset) {
-    throw new Error('Invalid GTIL payload length for ellipsoid records');
-  }
-
+  if (ellipsoidCount * ELLIPSOID_RECORD_BYTES !== bytes.byteLength - offset) throw new Error('Invalid GTIL payload length for ellipsoid records');
   const ellipsoids: GalaxyTileEllipsoidRecord[] = [];
   for (let i = 0; i < ellipsoidCount; i++) {
     const meta = readEntityHeader(view, offset, strings);
     const f = (byteOff: number): number => view.getFloat32(offset + byteOff, true);
-    ellipsoids.push({
-      ...meta,
-      semiAxesKpc: clampSemiAxes([f(ENTITY_HEADER_BYTES), f(32), f(36)]),
-      quaternion: normalizeQuaternion([f(40), f(44), f(48), f(52)]),
-    });
+    ellipsoids.push({ ...meta, semiAxesKpc: clampSemiAxes([f(ENTITY_HEADER_BYTES), f(32), f(36)]), quaternion: normalizeQuaternion([f(40), f(44), f(48), f(52)]) });
     offset += ELLIPSOID_RECORD_BYTES;
   }
-
   return { version, lod, flags, sourceDigestBitmask, payloadCrc32, meshes, ellipsoids };
 }

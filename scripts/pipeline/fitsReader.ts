@@ -5,6 +5,7 @@ const FITS_CARD_SIZE = 80;
 const MAX_READ_CHUNK_BYTES = 16 * 1024 * 1024;
 const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
 const MIN_SAFE_BIGINT = BigInt(Number.MIN_SAFE_INTEGER);
+const VALID_FITS_BITPIX = new Set([8, 16, 32, 64, -32, -64]);
 
 export type FitsHeaderValue = string | number | boolean;
 export type FitsScalarValue = string | number | boolean | bigint | null;
@@ -340,7 +341,11 @@ function scanHdus(source: FitsByteSource): FitsHduInfo[] {
       kind = 'OTHER';
     }
 
-    const bitpix = Math.trunc(getNumberHeader(headers, 'BITPIX', 8));
+    const rawBitpix = headers.BITPIX;
+    const bitpix = rawBitpix === undefined ? 8 : typeof rawBitpix === 'number' ? rawBitpix : Number.NaN;
+    if (!VALID_FITS_BITPIX.has(bitpix)) {
+      throw new Error(`Invalid FITS BITPIX value in HDU ${hduIndex}: ${String(rawBitpix)}`);
+    }
     const naxis = Math.max(0, Math.trunc(getNumberHeader(headers, 'NAXIS', 0)));
     const naxes: number[] = [];
     for (let ax = 1; ax <= naxis; ax++) {
@@ -363,6 +368,15 @@ function scanHdus(source: FitsByteSource): FitsHduInfo[] {
       rawDataBytes === 0 ? 0 : Math.ceil(rawDataBytes / FITS_BLOCK_SIZE) * FITS_BLOCK_SIZE;
 
     const columns = kind === 'BINTABLE' ? buildBinTableColumns(headers) : undefined;
+    if (columns) {
+      const rowWidth = naxes[0] ?? 0;
+      const totalColumnBytes = columns.reduce((sum, col) => sum + col.byteSize, 0);
+      if (totalColumnBytes > rowWidth) {
+        throw new Error(
+          `FITS BINTABLE HDU ${hduIndex} column byte size sum (${totalColumnBytes}) exceeds NAXIS1 (${rowWidth})`,
+        );
+      }
+    }
 
     hdus.push({
       index: hduIndex,
@@ -600,6 +614,12 @@ function createFitsHandle(fd: number | null, source: FitsByteSource): FitsHandle
         throw new Error(`HDU ${hduIndex} is ${hdu.kind}, not a BINTABLE HDU`);
       }
       const rowWidth = hdu.naxes[0] ?? 0;
+      const totalColumnBytes = hdu.columns.reduce((sum, col) => sum + col.byteSize, 0);
+      if (totalColumnBytes > rowWidth) {
+        throw new Error(
+          `FITS BINTABLE HDU ${hduIndex} column byte size sum (${totalColumnBytes}) exceeds NAXIS1 (${rowWidth})`,
+        );
+      }
       const totalRows = hdu.naxes[1] ?? 0;
       if (startRow < 0 || startRow > totalRows) {
         throw new RangeError(`startRow ${startRow} out of range [0, ${totalRows}]`);

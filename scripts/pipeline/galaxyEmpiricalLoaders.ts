@@ -1,5 +1,11 @@
 import fs from 'node:fs';
 import { equatorialToGalacticCartesian } from '../../src/utils/astroCoordinates';
+import {
+  galacticSphericalToCartesian,
+  parseSexagesimalDeg,
+  parseSexagesimalHours,
+  parseVizierAsuTsv,
+} from './astroTextParsers';
 import { parseCsvRowsSync } from './csvParser';
 import { openFitsFile, type FitsCellValue, type FitsHduInfo } from './fitsReader';
 import { solveKinematicDistanceFromVlsr } from './galacticKinematics';
@@ -8,6 +14,7 @@ import {
   galacticCartesianToHealpixNest,
   galacticLbToHealpixNest,
   nsideToNpix,
+  pixToAngNest,
   ringToNest,
 } from './healpix';
 import { parseRedfieldLinsky2008ClicFromTar, type RedfieldClicCloud } from './tarGzReader';
@@ -16,6 +23,7 @@ import { parseVotableFile, type VotableValue } from './votableReader';
 export type { RedfieldClicCloud } from './tarGzReader';
 
 const DEG_TO_RAD = Math.PI / 180;
+const RAD_TO_DEG = 180 / Math.PI;
 const FITS_BINTABLE_CHUNK_ROWS = 32_768;
 const EDENHOFER_MAX_CACHED_SLABS = 8; // 8 * ~3.14 MiB = ~25.1 MiB (< 32 MiB)
 const GAIA_NSIDE_FINE = 32;
@@ -306,21 +314,6 @@ function assertNonEmptyFile(filePath: string, sourceLabel: string): void {
   }
 }
 
-function galacticSphericalToCartesian(
-  lDeg: number,
-  bDeg: number,
-  dist: number,
-): [number, number, number] {
-  const lRad = lDeg * DEG_TO_RAD;
-  const bRad = bDeg * DEG_TO_RAD;
-  const cosB = Math.cos(bRad);
-  return [
-    dist * cosB * Math.cos(lRad),
-    dist * cosB * Math.sin(lRad),
-    dist * Math.sin(bRad),
-  ];
-}
-
 function toFiniteNumber(value: FitsCellValue | VotableValue | string | undefined): number | null {
   if (typeof value === 'number') {
     return Number.isFinite(value) ? value : null;
@@ -348,80 +341,20 @@ function toCleanString(value: FitsCellValue | VotableValue | string | undefined)
   return '';
 }
 
-function parseSexagesimalHours(value: string): number {
-  const parts = value
-    .trim()
-    .split(/[\s:]+/)
-    .map((part) => Number(part));
-  const h = parts[0] ?? Number.NaN;
-  const m = parts[1] ?? 0;
-  const s = parts[2] ?? 0;
-  if (!Number.isFinite(h) || !Number.isFinite(m) || !Number.isFinite(s)) {
-    return Number.NaN;
-  }
-  return h + m / 60 + s / 3600;
-}
-
-function parseSexagesimalDeg(value: string): number {
-  const trimmed = value.trim();
-  if (!trimmed) return Number.NaN;
-  const sign = trimmed.startsWith('-') ? -1 : 1;
-  const parts = trimmed
-    .replace(/^[+-]/, '')
-    .split(/[\s:]+/)
-    .map((part) => Number(part));
-  const d = parts[0] ?? Number.NaN;
-  const m = parts[1] ?? 0;
-  const s = parts[2] ?? 0;
-  if (!Number.isFinite(d) || !Number.isFinite(m) || !Number.isFinite(s)) {
-    return Number.NaN;
-  }
-  return sign * (d + m / 60 + s / 3600);
-}
-
-function parseVizierAsuTsv(content: string): Array<Record<string, string>> | null {
-  const lines = content.split(/\r?\n/);
-  let headerIdx = -1;
-  for (let i = 0; i < lines.length; i++) {
-    const trimmed = (lines[i] ?? '').trim();
-    if (!trimmed || trimmed.startsWith('#')) continue;
-    headerIdx = i;
-    break;
-  }
-  if (headerIdx === -1) return null;
-
-  const headerLine = lines[headerIdx] ?? '';
-  if (!headerLine.includes('\t')) return null;
-
-  const headers = headerLine.split('\t').map((col) => col.trim());
-  let separatorIdx = -1;
-  for (let i = headerIdx + 1; i <= Math.min(headerIdx + 3, lines.length - 1); i++) {
-    const candidate = lines[i] ?? '';
-    if (!candidate.includes('\t')) continue;
-    const cells = candidate.split('\t').map((c) => c.trim());
-    if (cells.length === headers.length && cells.every((c) => /^-+$/.test(c))) {
-      separatorIdx = i;
-      break;
-    }
-  }
-  if (separatorIdx === -1) return null;
-
-  const rows: Array<Record<string, string>> = [];
-  for (let i = separatorIdx + 1; i < lines.length; i++) {
-    const line = lines[i] ?? '';
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#')) continue;
-    const cells = line.split('\t');
-    const row: Record<string, string> = {};
-    for (let c = 0; c < headers.length; c++) {
-      const key = headers[c];
-      if (key) {
-        row[key] = (cells[c] ?? '').trim();
-      }
-    }
-    rows.push(row);
-  }
-  return rows;
+function icrsHealpixNestToGalacticLb(
+  nside: number,
+  ipix: number,
+): { lDeg: number; bDeg: number } {
+  const { thetaRad, phiRad } = pixToAngNest(nside, ipix);
+  const decDeg = 90 - thetaRad * RAD_TO_DEG;
+  let raDeg = phiRad * RAD_TO_DEG;
+  if (raDeg < 0) raDeg += 360;
+  const [gx, gy, gz] = equatorialToGalacticCartesian(raDeg / 15, decDeg, 1);
+  let lDeg = Math.atan2(gy, gx) * RAD_TO_DEG;
+  if (lDeg < 0) lDeg += 360;
+  const rUnit = Math.hypot(gx, gy, gz);
+  const bDeg = rUnit > 0 ? Math.asin(Math.min(1, Math.max(-1, gz / rUnit))) * RAD_TO_DEG : 0;
+  return { lDeg, bDeg };
 }
 
 function extractNumericSeriesFromBinTable(
@@ -871,12 +804,42 @@ export function loadONeill2024LocalBubble(fitsPath: string): ONeillLocalBubbleSh
       throw new Error(`O'Neill Local Bubble FITS has 0 rows: ${fitsPath}`);
     }
 
-    const requiredCols = ['x', 'y', 'z', 'l', 'b', 'd', 'd_inner', 'd_outer'];
-    for (const colName of requiredCols) {
-      if (!findColumnName(hdu, [colName])) {
+    const xCol = findColumnName(hdu, ['x']);
+    const yCol = findColumnName(hdu, ['y']);
+    const zCol = findColumnName(hdu, ['z']);
+    const lCol = findColumnName(hdu, ['l']);
+    const bCol = findColumnName(hdu, ['b']);
+    const dCol = findColumnName(hdu, ['d']);
+    const dInnerCol = findColumnName(hdu, ['d_inner']);
+    const dOuterCol = findColumnName(hdu, ['d_outer']);
+    const requiredResolved: Array<[string, string | null]> = [
+      ['x', xCol],
+      ['y', yCol],
+      ['z', zCol],
+      ['l', lCol],
+      ['b', bCol],
+      ['d', dCol],
+      ['d_inner', dInnerCol],
+      ['d_outer', dOuterCol],
+    ];
+    for (const [colName, resolved] of requiredResolved) {
+      if (!resolved) {
         throw new Error(`O'Neill Local Bubble FITS lacks required column '${colName}': ${fitsPath}`);
       }
     }
+
+    const thickCol = findColumnName(hdu, ['thick']);
+    const nPeakCol = findColumnName(hdu, ['npeak']);
+    const aGCol = findColumnName(hdu, ['ag']);
+    const xInnerCol = findColumnName(hdu, ['x_inner']);
+    const yInnerCol = findColumnName(hdu, ['y_inner']);
+    const zInnerCol = findColumnName(hdu, ['z_inner']);
+    const xOuterCol = findColumnName(hdu, ['x_outer']);
+    const yOuterCol = findColumnName(hdu, ['y_outer']);
+    const zOuterCol = findColumnName(hdu, ['z_outer']);
+    const nxCol = findColumnName(hdu, ['nx']);
+    const nyCol = findColumnName(hdu, ['ny']);
+    const nzCol = findColumnName(hdu, ['nz']);
 
     const nside = inferHealpixNsideFromCount(totalRows) ?? 256;
     const npix = nsideToNpix(nside);
@@ -913,8 +876,8 @@ export function loadONeill2024LocalBubble(fitsPath: string): ONeillLocalBubbleSh
         const row = rows[i];
         if (!row) continue;
 
-        const lDeg = toFiniteNumber(row.l);
-        const bDeg = toFiniteNumber(row.b);
+        const lDeg = lCol ? toFiniteNumber(row[lCol]) : null;
+        const bDeg = bCol ? toFiniteNumber(row[bCol]) : null;
         const rowIndex = startRow + i;
         const ipix =
           lDeg !== null && bDeg !== null
@@ -925,9 +888,9 @@ export function loadONeill2024LocalBubble(fitsPath: string): ONeillLocalBubbleSh
 
         if (ipix < 0 || ipix >= npix) continue;
 
-        const dIn = toFiniteNumber(row.d_inner);
-        const dMid = toFiniteNumber(row.d);
-        const dOut = toFiniteNumber(row.d_outer);
+        const dIn = dInnerCol ? toFiniteNumber(row[dInnerCol]) : null;
+        const dMid = dCol ? toFiniteNumber(row[dCol]) : null;
+        const dOut = dOuterCol ? toFiniteNumber(row[dOuterCol]) : null;
         if (dIn !== null || dMid !== null || dOut !== null) {
           validPixelCount++;
         }
@@ -936,37 +899,37 @@ export function loadONeill2024LocalBubble(fitsPath: string): ONeillLocalBubbleSh
         if (dMid !== null) dCenterPc[ipix] = dMid;
         if (dOut !== null) dOuterPc[ipix] = dOut;
 
-        const thick = toFiniteNumber(row.thick);
-        const peak = toFiniteNumber(row.npeak);
-        const ag = toFiniteNumber(row.Ag);
+        const thick = thickCol ? toFiniteNumber(row[thickCol]) : null;
+        const peak = nPeakCol ? toFiniteNumber(row[nPeakCol]) : null;
+        const ag = aGCol ? toFiniteNumber(row[aGCol]) : null;
         if (thick !== null) thicknessPc[ipix] = thick;
         if (peak !== null) nPeak[ipix] = peak;
         if (ag !== null) aG[ipix] = ag;
 
-        const xVal = toFiniteNumber(row.x);
-        const yVal = toFiniteNumber(row.y);
-        const zVal = toFiniteNumber(row.z);
+        const xVal = xCol ? toFiniteNumber(row[xCol]) : null;
+        const yVal = yCol ? toFiniteNumber(row[yCol]) : null;
+        const zVal = zCol ? toFiniteNumber(row[zCol]) : null;
         if (xVal !== null) xPc[ipix] = xVal;
         if (yVal !== null) yPc[ipix] = yVal;
         if (zVal !== null) zPc[ipix] = zVal;
 
-        const xi = toFiniteNumber(row.x_inner);
-        const yi = toFiniteNumber(row.y_inner);
-        const zi = toFiniteNumber(row.z_inner);
+        const xi = xInnerCol ? toFiniteNumber(row[xInnerCol]) : null;
+        const yi = yInnerCol ? toFiniteNumber(row[yInnerCol]) : null;
+        const zi = zInnerCol ? toFiniteNumber(row[zInnerCol]) : null;
         if (xi !== null) xInnerPc[ipix] = xi;
         if (yi !== null) yInnerPc[ipix] = yi;
         if (zi !== null) zInnerPc[ipix] = zi;
 
-        const xo = toFiniteNumber(row.x_outer);
-        const yo = toFiniteNumber(row.y_outer);
-        const zo = toFiniteNumber(row.z_outer);
+        const xo = xOuterCol ? toFiniteNumber(row[xOuterCol]) : null;
+        const yo = yOuterCol ? toFiniteNumber(row[yOuterCol]) : null;
+        const zo = zOuterCol ? toFiniteNumber(row[zOuterCol]) : null;
         if (xo !== null) xOuterPc[ipix] = xo;
         if (yo !== null) yOuterPc[ipix] = yo;
         if (zo !== null) zOuterPc[ipix] = zo;
 
-        const nxVal = toFiniteNumber(row.nx);
-        const nyVal = toFiniteNumber(row.ny);
-        const nzVal = toFiniteNumber(row.nz);
+        const nxVal = nxCol ? toFiniteNumber(row[nxCol]) : null;
+        const nyVal = nyCol ? toFiniteNumber(row[nyCol]) : null;
+        const nzVal = nzCol ? toFiniteNumber(row[nzCol]) : null;
         if (nxVal !== null) nx[ipix] = nxVal;
         if (nyVal !== null) ny[ipix] = nyVal;
         if (nzVal !== null) nz[ipix] = nzVal;
@@ -1052,25 +1015,37 @@ export function loadCahlon2023Clouds(
     if (!t1Hdu) {
       throw new Error(`Cahlon Table1 FITS lacks BINTABLE HDU: ${table1FitsPath}`);
     }
+    const cloudCol = findColumnName(t1Hdu, ['cloud']);
+    const complexCol = findColumnName(t1Hdu, ['complex']);
+    const xCol = findColumnName(t1Hdu, ['x_pc', 'x']);
+    const yCol = findColumnName(t1Hdu, ['y_pc', 'y']);
+    const zCol = findColumnName(t1Hdu, ['z_pc', 'z']);
     const lonCol = findColumnName(t1Hdu, ['longtitude l', 'longitude l']);
     const latCol = findColumnName(t1Hdu, ['latitude b']);
-    if (!lonCol || !latCol || !findColumnName(t1Hdu, ['cloud'])) {
+    const distCol = findColumnName(t1Hdu, ['distance', 'dist']);
+    if (!cloudCol || !xCol || !yCol || !zCol || !lonCol || !latCol || !distCol) {
       throw new Error(`Cahlon Table1 FITS lacks required cloud/coordinate columns: ${table1FitsPath}`);
     }
+    const densityCol = findColumnName(t1Hdu, ['density']);
+    const peakDensityCol = findColumnName(t1Hdu, ['peak_density']);
+    const massCol = findColumnName(t1Hdu, ['mass']);
+    const radiusCol = findColumnName(t1Hdu, ['radius']);
+    const surfaceAreaCol = findColumnName(t1Hdu, ['surface_area']);
+    const volumeExactCol = findColumnName(t1Hdu, ['volume_exact']);
 
     const rows = t1Handle.readBinTableRows(t1Hdu.index);
     for (let idx = 0; idx < rows.length; idx++) {
       const row = rows[idx];
       if (!row) continue;
 
-      const cloudStr = toCleanString(row.cloud);
-      const complexStr = toCleanString(row.complex) || cloudStr;
-      const xPc = toFiniteNumber(row.x_pc);
-      const yPc = toFiniteNumber(row.y_pc);
-      const zPc = toFiniteNumber(row.z_pc);
+      const cloudStr = toCleanString(row[cloudCol]);
+      const complexStr = (complexCol ? toCleanString(row[complexCol]) : '') || cloudStr;
+      const xPc = toFiniteNumber(row[xCol]);
+      const yPc = toFiniteNumber(row[yCol]);
+      const zPc = toFiniteNumber(row[zCol]);
       const lDeg = toFiniteNumber(row[lonCol]);
       const bDeg = toFiniteNumber(row[latCol]);
-      const distancePc = toFiniteNumber(row.distance);
+      const distancePc = toFiniteNumber(row[distCol]);
       if (
         !cloudStr ||
         xPc === null ||
@@ -1096,12 +1071,12 @@ export function loadCahlon2023Clouds(
         lDeg,
         bDeg,
         distancePc,
-        density: toFiniteNumber(row.density) ?? 0,
-        peakDensity: toFiniteNumber(row.peak_density) ?? 0,
-        massSolar: toFiniteNumber(row.mass) ?? 0,
-        radiusPc: Math.max(1.0, toFiniteNumber(row.radius) ?? 5.0),
-        surfaceAreaPc2: toFiniteNumber(row.surface_area) ?? 0,
-        volumeExactPc3: toFiniteNumber(row.volume_exact) ?? 0,
+        density: (densityCol ? toFiniteNumber(row[densityCol]) : null) ?? 0,
+        peakDensity: (peakDensityCol ? toFiniteNumber(row[peakDensityCol]) : null) ?? 0,
+        massSolar: (massCol ? toFiniteNumber(row[massCol]) : null) ?? 0,
+        radiusPc: Math.max(1.0, (radiusCol ? toFiniteNumber(row[radiusCol]) : null) ?? 5.0),
+        surfaceAreaPc2: (surfaceAreaCol ? toFiniteNumber(row[surfaceAreaCol]) : null) ?? 0,
+        volumeExactPc3: (volumeExactCol ? toFiniteNumber(row[volumeExactCol]) : null) ?? 0,
       });
     }
   } finally {
@@ -1121,8 +1096,14 @@ export function loadCahlon2023Clouds(
     }
 
     const compCol = posHdu.columns?.find((c) => c.name.trim().toLowerCase() === 'componentid');
-    if (!compCol) {
-      throw new Error(`Cahlon Positions FITS lacks ComponentId column: ${positionsFitsPath}`);
+    const xPosCol = findColumnName(posHdu, ['x', 'x_pc']);
+    const yPosCol = findColumnName(posHdu, ['y', 'y_pc']);
+    const zPosCol = findColumnName(posHdu, ['z', 'z_pc']);
+    const lPosCol = findColumnName(posHdu, ['l', 'lon', 'glon']);
+    const bPosCol = findColumnName(posHdu, ['b', 'lat', 'glat']);
+    const dPosCol = findColumnName(posHdu, ['d', 'dist', 'distance']);
+    if (!compCol || !xPosCol || !yPosCol || !zPosCol || !lPosCol || !bPosCol || !dPosCol) {
+      throw new Error(`Cahlon Positions FITS lacks required columns: ${positionsFitsPath}`);
     }
 
     const tnullRaw = posHdu.headers[`TNULL${compCol.index}`];
@@ -1137,12 +1118,12 @@ export function loadCahlon2023Clouds(
         if (componentId === null || componentId === tnullValue || !Number.isInteger(componentId)) {
           continue;
         }
-        const xPc = toFiniteNumber(row.x);
-        const yPc = toFiniteNumber(row.y);
-        const zPc = toFiniteNumber(row.z);
-        const lDeg = toFiniteNumber(row.l);
-        const bDeg = toFiniteNumber(row.b);
-        const distancePc = toFiniteNumber(row.d);
+        const xPc = toFiniteNumber(row[xPosCol]);
+        const yPc = toFiniteNumber(row[yPosCol]);
+        const zPc = toFiniteNumber(row[zPosCol]);
+        const lDeg = toFiniteNumber(row[lPosCol]);
+        const bDeg = toFiniteNumber(row[bPosCol]);
+        const distancePc = toFiniteNumber(row[dPosCol]);
         if (
           xPc === null ||
           yPc === null ||
@@ -1452,21 +1433,27 @@ export function loadGaiaDr3StarGrid(csvPath: string): GaiaDr3StarGrid {
       if (!row) continue;
       const hpx5 = toFiniteNumber(row[hpxIdx]);
       const distBin = toFiniteNumber(row[binIdx]);
-      const glonDeg = toFiniteNumber(row[lonIdx]);
-      const glatDeg = toFiniteNumber(row[latIdx]);
+      const rawGlonDeg = toFiniteNumber(row[lonIdx]);
+      const rawGlatDeg = toFiniteNumber(row[latIdx]);
       const starCount = toFiniteNumber(row[countIdx]);
 
       if (
         hpx5 === null ||
         distBin === null ||
-        glonDeg === null ||
-        glatDeg === null ||
+        rawGlonDeg === null ||
+        rawGlatDeg === null ||
         starCount === null ||
         distBin < 0 ||
         starCount <= 0
       ) {
         continue;
       }
+
+      // Derive exact Galactic centre from ICRS Nested Level-5 HEALPix pixel so linear SQL AVG(l) across l=0/360 never wraps
+      const { lDeg: glonDeg, bDeg: glatDeg } =
+        Number.isInteger(hpx5) && hpx5 >= 0 && hpx5 < GAIA_NPIX_FINE
+          ? icrsHealpixNestToGalacticLb(GAIA_NSIDE_FINE, hpx5)
+          : { lDeg: rawGlonDeg, bDeg: rawGlatDeg };
 
       const rInnerKpc = distBin * 0.1;
       const rOuterKpc = (distBin + 1) * 0.1;
@@ -1498,8 +1485,6 @@ export function loadGaiaDr3StarGrid(csvPath: string): GaiaDr3StarGrid {
       string,
       { hpx5: number; distBin: number; sinLon: number; cosLon: number; sumLat: number; count: number }
     >();
-    const DEG_TO_RAD = Math.PI / 180;
-    const RAD_TO_DEG = 180 / Math.PI;
 
     for (let r = 1; r < rows.length; r++) {
       const row = rows[r];
@@ -1845,10 +1830,8 @@ export function loadAnderson2014WiseHii(tsvPath: string): AndersonHiiRecord[] {
       catalogKinematicKpc = dNear;
     } else if (kda === 'T' && dTp !== null && dTp > 0) {
       catalogKinematicKpc = dTp;
-    } else if (dNear !== null && dNear > 0 && dFar !== null && dFar > 0) {
-      const zFarAbsKpc = Math.abs(dFar * Math.sin(bDeg * DEG_TO_RAD));
-      catalogKinematicKpc = zFarAbsKpc > 0.1625 ? dNear : dNear;
     } else if (dNear !== null && dNear > 0) {
+      // Without an explicit KDA flag, favour conservative near-kinematic placement over unverified far distances.
       catalogKinematicKpc = dNear;
     } else if (dTp !== null && dTp > 0) {
       catalogKinematicKpc = dTp;

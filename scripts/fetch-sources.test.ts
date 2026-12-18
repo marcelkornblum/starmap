@@ -313,6 +313,134 @@ describe('fetch-sources', () => {
       expect(fs.existsSync(`${tempDestFile}.part`)).toBe(false);
       expect(fs.existsSync(tempDestFile)).toBe(false);
     });
+
+    it('rejects 0-byte HTTP 200 responses even when minBytes is omitted', async () => {
+      const mockFetch: typeof fetch = vi.fn(async () => new Response('', { status: 200 }));
+
+      await expect(
+        downloadFile('https://example.com/empty.dat', tempDestFile, {
+          fetchImpl: mockFetch,
+          maxRetries: 0,
+        }),
+      ).rejects.toThrow(/too small/i);
+      expect(fs.existsSync(tempDestFile)).toBe(false);
+
+      await expect(
+        downloadFile('https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=VII/195/catalog', tempGzFile, {
+          fetchImpl: mockFetch,
+          maxRetries: 0,
+        }),
+      ).rejects.toThrow(/too small/i);
+      expect(fs.existsSync(tempGzFile)).toBe(false);
+    });
+
+    it('inspects plain-text stream and gzip-compresses output when remote URL is uncompressed and destPath ends with .gz', async () => {
+      const tsvPayload = '#VizieR\nNGC104\t1.0\t2.0\n';
+      const mockFetch: typeof fetch = vi.fn(async () => new Response(tsvPayload, { status: 200 }));
+
+      const bytes = await downloadFile(
+        'https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=VII/195/catalog',
+        tempGzFile,
+        {
+          fetchImpl: mockFetch,
+          maxRetries: 0,
+        },
+      );
+
+      const diskBytes = fs.readFileSync(tempGzFile);
+      expect(bytes).toBe(diskBytes.length);
+      expect(diskBytes[0]).toBe(0x1f);
+      expect(diskBytes[1]).toBe(0x8b);
+      expect(zlib.gunzipSync(diskBytes).toString('utf8')).toBe(tsvPayload);
+
+      const htmlFetch: typeof fetch = vi.fn(
+        async () => new Response('<!DOCTYPE html><html>Error</html>', { status: 200 }),
+      );
+      await expect(
+        downloadFile(
+          'https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=VII/195/catalog',
+          tempGzFile,
+          { fetchImpl: htmlFetch, maxRetries: 0 },
+        ),
+      ).rejects.toThrow(/Unexpected HTML response/);
+    });
+
+    it('fast-fails non-retryable 4xx, payload inspection, minBytes, and checksum errors without sleeping through retries', async () => {
+      let count404 = 0;
+      const fetch404: typeof fetch = vi.fn(async () => {
+        count404++;
+        return new Response('Not Found', { status: 404, statusText: 'Not Found' });
+      });
+      await expect(
+        downloadFile('https://example.com/missing.fits', tempDestFile, {
+          fetchImpl: fetch404,
+          maxRetries: 3,
+          retryDelayMs: 25,
+        }),
+      ).rejects.toThrow(/404 Not Found/);
+      expect(count404).toBe(1);
+
+      let count429 = 0;
+      const fetch429: typeof fetch = vi.fn(async () => {
+        count429++;
+        if (count429 < 2) {
+          return new Response('Slow down', { status: 429, statusText: 'Too Many Requests' });
+        }
+        return new Response('ok', { status: 200 });
+      });
+      await expect(
+        downloadFile('https://example.com/rate-limited.txt', tempDestFile, {
+          fetchImpl: fetch429,
+          maxRetries: 2,
+          retryDelayMs: 5,
+        }),
+      ).resolves.toBe(2);
+      expect(count429).toBe(2);
+
+      let countHtml = 0;
+      const fetchHtml: typeof fetch = vi.fn(async () => {
+        countHtml++;
+        return new Response('<!DOCTYPE html><html>Oops</html>', { status: 200 });
+      });
+      await expect(
+        downloadFile('https://example.com/bad.csv', tempCsvFile, {
+          fetchImpl: fetchHtml,
+          maxRetries: 3,
+          retryDelayMs: 25,
+        }),
+      ).rejects.toThrow(/Unexpected HTML response/);
+      expect(countHtml).toBe(1);
+
+      let countMin = 0;
+      const fetchSmall: typeof fetch = vi.fn(async () => {
+        countMin++;
+        return new Response('tiny', { status: 200 });
+      });
+      await expect(
+        downloadFile('https://example.com/tiny.dat', tempDestFile, {
+          fetchImpl: fetchSmall,
+          maxRetries: 3,
+          retryDelayMs: 25,
+          minBytes: 100,
+        }),
+      ).rejects.toThrow(/too small/i);
+      expect(countMin).toBe(1);
+
+      let countMd5 = 0;
+      const fetchBadMd5: typeof fetch = vi.fn(async () => {
+        countMd5++;
+        return new Response('valid-content', { status: 200 });
+      });
+      await expect(
+        downloadFile('https://example.com/badmd5.dat', tempDestFile, {
+          fetchImpl: fetchBadMd5,
+          maxRetries: 3,
+          retryDelayMs: 25,
+          expectedMd5: '0'.repeat(32),
+        }),
+      ).rejects.toThrow(/MD5 checksum mismatch/i);
+      expect(countMd5).toBe(1);
+    });
   });
 
   describe('resolveSourceTimeoutMs', () => {
@@ -350,6 +478,41 @@ describe('fetch-sources', () => {
         expectedMd5: '0'.repeat(32),
       });
       expect(mismatchResult.valid).toBe(false);
+    });
+
+    it('rejects cached HTML error pages, Git LFS pointers, VizieR errors, and invalid gzipped caches', async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'starmap-cache-inspect-'));
+      tempDirs.push(dir);
+
+      const htmlCsv = path.join(dir, 'error.csv');
+      fs.writeFileSync(htmlCsv, '<!DOCTYPE html><html><body>502 Bad Gateway</body></html>');
+      const htmlResult = await verifyCachedFile(htmlCsv, { minBytes: 10 });
+      expect(htmlResult.valid).toBe(false);
+      expect(htmlResult.reason).toMatch(/HTML/i);
+
+      const lfsDat = path.join(dir, 'lfs.dat');
+      fs.writeFileSync(lfsDat, 'version https://git-lfs.github.com/spec/v1\noid sha256:abc\nsize 100\n');
+      const lfsResult = await verifyCachedFile(lfsDat, { minBytes: 10 });
+      expect(lfsResult.valid).toBe(false);
+      expect(lfsResult.reason).toMatch(/Git LFS/i);
+
+      const gzippedError = path.join(dir, 'vizier_error.dat.gz');
+      fs.writeFileSync(gzippedError, zlib.gzipSync('#VizieR\n#INFO Error=Bad table\n'));
+      const gzipErrResult = await verifyCachedFile(gzippedError, { minBytes: 10 });
+      expect(gzipErrResult.valid).toBe(false);
+      expect(gzipErrResult.reason).toMatch(/VizieR/i);
+
+      const plainHtmlInGz = path.join(dir, 'plain_html.dat.gz');
+      fs.writeFileSync(plainHtmlInGz, '<html><body>Server Error</body></html>');
+      const plainHtmlResult = await verifyCachedFile(plainHtmlInGz, { minBytes: 10 });
+      expect(plainHtmlResult.valid).toBe(false);
+      expect(plainHtmlResult.reason).toMatch(/HTML/i);
+
+      const validLargeGz = path.join(dir, 'valid.dat.gz');
+      const largeTsv = Array.from({ length: 200 }, (_, i) => `${i}\tStar_${i}\t12.34`).join('\n');
+      fs.writeFileSync(validLargeGz, zlib.gzipSync(largeTsv));
+      const validGzResult = await verifyCachedFile(validLargeGz, { minBytes: 10 });
+      expect(validGzResult.valid).toBe(true);
     });
   });
 
@@ -545,6 +708,39 @@ describe('fetch-sources', () => {
 
       expect(cachedSummaries[0]?.status).toBe('cached');
       expect(secondRunFetch).not.toHaveBeenCalled();
+    });
+
+    it('records an error summary when a non-declarative-seed source has no remoteUrl', async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'starmap-no-remote-'));
+      tempDirs.push(dir);
+      const missingPath = path.join(dir, 'missing.csv');
+
+      const summaries = await fetchAllDataSources(false, {
+        sources: [
+          {
+            id: 'missing-remote-url',
+            name: 'Missing Remote URL',
+            layer: 'galactic-structures',
+            authority: 'Test',
+            description: 'Test',
+            format: 'csv',
+            localCachePath: missingPath,
+            status: 'integrated',
+            enabled: true,
+            contributions: [],
+            targetArtifacts: [],
+          },
+        ],
+      });
+
+      expect(summaries).toHaveLength(1);
+      expect(summaries[0]).toMatchObject({
+        sourceId: 'missing-remote-url',
+        status: 'error',
+        bytes: 0,
+        message: 'Source has no remoteUrl configured',
+      });
+      expect(hasFetchFailures(summaries)).toBe(true);
     });
   });
 });

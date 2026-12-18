@@ -40,15 +40,28 @@ function readNullTerminatedAscii(buf: Buffer, start: number, end: number): strin
 function parseTarSize(buf: Buffer, start: number, end: number): number {
   const firstByte = buf[start] ?? 0;
   if ((firstByte & 0x80) !== 0) {
-    let val = firstByte & 0x7f;
+    if ((firstByte & 0x40) !== 0) {
+      throw new Error('Invalid negative base-256 tar entry size');
+    }
+    let val = firstByte & 0x3f;
     for (let i = start + 1; i < end; i++) {
       val = val * 256 + (buf[i] ?? 0);
+    }
+    if (!Number.isSafeInteger(val) || val < 0) {
+      throw new Error(`Invalid base-256 tar entry size: ${val}`);
     }
     return val;
   }
   const octal = readNullTerminatedAscii(buf, start, end).trim();
   if (!octal) return 0;
-  return Number.parseInt(octal, 8);
+  if (!/^[0-7]+$/.test(octal)) {
+    throw new Error(`Invalid octal tar entry size: "${octal}"`);
+  }
+  const parsed = Number.parseInt(octal, 8);
+  if (!Number.isSafeInteger(parsed) || parsed < 0) {
+    throw new Error(`Invalid tar entry size: ${parsed}`);
+  }
+  return parsed;
 }
 
 function isZeroBlock(buf: Buffer, offset: number): boolean {
@@ -91,7 +104,12 @@ export function extractTarEntries(tarBuffer: Buffer): TarEntry[] {
       : '';
 
     const dataStart = offset + TAR_BLOCK_SIZE;
-    const dataEnd = Math.min(tarBuffer.length, dataStart + size);
+    if (dataStart + size > tarBuffer.length) {
+      throw new Error(
+        `Truncated tar archive: entry "${rawName}" expects ${size} bytes at offset ${dataStart}, buffer length ${tarBuffer.length}`,
+      );
+    }
+    const dataEnd = dataStart + size;
     const payload = Buffer.from(tarBuffer.subarray(dataStart, dataEnd));
     const paddedSize = Math.ceil(size / TAR_BLOCK_SIZE) * TAR_BLOCK_SIZE;
     offset = dataStart + paddedSize;

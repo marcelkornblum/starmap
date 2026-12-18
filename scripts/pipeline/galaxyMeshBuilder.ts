@@ -2070,7 +2070,7 @@ export function buildCahlon3dCloudMeshes(
     }
 
     const cloudMeta = metaMap.get(componentId);
-    const entityId = cloudMeta && cloudMeta.id.trim().length > 0 ? cloudMeta.id : `cahlon-${componentId}`;
+    const entityId = cloudMeta && cloudMeta.id.trim().length > 0 ? cloudMeta.id : `cloud-cahlon-${componentId}`;
     const name = cloudMeta && (cloudMeta.name.trim().length > 0 || cloudMeta.complex.trim().length > 0)
       ? (cloudMeta.name.trim() || cloudMeta.complex.trim())
       : entityId;
@@ -2318,7 +2318,7 @@ export function buildRadcliffeWaveSpineMesh(
       const b = r1 + j;
       const c = r1 + jNext;
       const d = r0 + jNext;
-      indicesList.push(a, b, c, a, c, d);
+      indicesList.push(a, c, b, a, d, c);
     }
   }
 

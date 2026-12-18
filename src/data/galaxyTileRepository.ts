@@ -16,13 +16,17 @@ import { resolveManifestDataUrl } from './dataManifestRepository';
 export const GALAXY_SHARDS_INDEX_LOGICAL_PATH = 'galaxy/shards/index.json';
 export const DEFAULT_GALAXY_TILE_CACHE_LIMIT = 64;
 
+interface InFlightRequest<T> {
+  readonly controller: AbortController;
+  readonly promise: Promise<T>;
+  subscribers: number;
+}
+
 let tileCacheCapacity = DEFAULT_GALAXY_TILE_CACHE_LIMIT;
 let cachedShardsIndex: GalaxyShardsIndexManifest | undefined;
-let pendingShardsIndex: Promise<GalaxyShardsIndexManifest> | undefined;
+let pendingShardsIndex: InFlightRequest<GalaxyShardsIndexManifest> | undefined;
 
-let pendingTileCache = new BoundedLruCache<string, Promise<GalaxyTilePayload>>(
-  tileCacheCapacity,
-);
+const pendingTileCache = new Map<string, InFlightRequest<GalaxyTilePayload>>();
 let resolvedTileCache = new BoundedLruCache<string, GalaxyTilePayload>(
   tileCacheCapacity,
 );
@@ -40,25 +44,43 @@ function createAbortError(): DOMException {
   return new DOMException('The operation was aborted.', 'AbortError');
 }
 
-function withAbortSignal<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+function attachSubscriber<T>(
+  request: InFlightRequest<T>,
+  onLastSubscriberAbort: () => void,
+  signal?: AbortSignal,
+): Promise<T> {
+  request.subscribers += 1;
   if (!signal) {
-    return promise;
-  }
-  if (signal.aborted) {
-    return Promise.reject(createAbortError());
+    return request.promise.finally(() => {
+      request.subscribers = Math.max(0, request.subscribers - 1);
+    });
   }
   return new Promise<T>((resolve, reject) => {
+    let settled = false;
     const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      request.subscribers = Math.max(0, request.subscribers - 1);
+      if (request.subscribers === 0) {
+        onLastSubscriberAbort();
+        request.controller.abort();
+      }
       reject(createAbortError());
     };
     signal.addEventListener('abort', onAbort, { once: true });
-    promise.then(
+    request.promise.then(
       (value) => {
+        if (settled) return;
+        settled = true;
         signal.removeEventListener('abort', onAbort);
+        request.subscribers = Math.max(0, request.subscribers - 1);
         resolve(value);
       },
       (err: unknown) => {
+        if (settled) return;
+        settled = true;
         signal.removeEventListener('abort', onAbort);
+        request.subscribers = Math.max(0, request.subscribers - 1);
         reject(err);
       },
     );
@@ -131,7 +153,7 @@ function parseGalaxyShardsIndex(payload: unknown): GalaxyShardsIndexManifest {
 }
 
 /**
- * Returns the active LRU capacity for cached GTIL tiles and pending tile requests.
+ * Returns the active LRU capacity for resolved GTIL tiles in memory.
  */
 export const getGalaxyTileCacheCapacity = (): number => tileCacheCapacity;
 
@@ -140,16 +162,11 @@ export const getGalaxyTileCacheCapacity = (): number => tileCacheCapacity;
  * entries in recency order up to the new limit.
  */
 export const setGalaxyTileCacheCapacity = (limit: number): void => {
-  const nextPending = new BoundedLruCache<string, Promise<GalaxyTilePayload>>(limit);
   const nextResolved = new BoundedLruCache<string, GalaxyTilePayload>(limit);
-  for (const [key, value] of pendingTileCache.entries()) {
-    nextPending.set(key, value);
-  }
   for (const [key, value] of resolvedTileCache.entries()) {
     nextResolved.set(key, value);
   }
   tileCacheCapacity = nextResolved.limit;
-  pendingTileCache = nextPending;
   resolvedTileCache = nextResolved;
 };
 
@@ -159,6 +176,39 @@ export const setGalaxyTileCacheCapacity = (limit: number): void => {
 export const getCachedGalaxyShardsIndex = (): GalaxyShardsIndexManifest | undefined =>
   cachedShardsIndex;
 
+function createInFlightFetch<T>(
+  logicalPath: string,
+  errorLabel: string,
+  fetchImpl: typeof fetch,
+  decodeResponse: (response: Response) => Promise<T>,
+  onSuccess: (value: T) => void,
+  onClear: (controller: AbortController) => void,
+): InFlightRequest<T> {
+  const controller = new AbortController();
+  const promise = (async (): Promise<T> => {
+    try {
+      const url = await resolveManifestDataUrl(logicalPath, fetchImpl, controller.signal);
+      if (controller.signal.aborted) throw createAbortError();
+      const response = await fetchImpl(url, { signal: controller.signal });
+      if (!response.ok) {
+        throw new Error(`Failed to load ${errorLabel}: ${response.status} ${response.statusText}`.trim());
+      }
+      if (controller.signal.aborted) throw createAbortError();
+      const decoded = await decodeResponse(response);
+      if (controller.signal.aborted) throw createAbortError();
+      onSuccess(decoded);
+      return decoded;
+    } finally {
+      onClear(controller);
+    }
+  })();
+  return {
+    controller,
+    subscribers: 0,
+    promise,
+  };
+}
+
 /**
  * Fetches, validates (`v === COMPACT_SCHEMA_VERSION` and `tiles` array), and caches
  * `galaxy/shards/index.json` with concurrent request deduplication and abort handling.
@@ -167,78 +217,39 @@ export const fetchGalaxyShardsIndex = async (
   fetchImpl: typeof fetch = fetch,
   signal?: AbortSignal,
 ): Promise<GalaxyShardsIndexManifest> => {
-  if (cachedShardsIndex) {
-    return cachedShardsIndex;
-  }
-  if (signal?.aborted) {
-    throw createAbortError();
-  }
+  if (cachedShardsIndex) return cachedShardsIndex;
+  if (signal?.aborted) throw createAbortError();
 
-  let currentPending = pendingShardsIndex;
-  if (!currentPending) {
-    let onAbort: (() => void) | undefined;
-    if (signal) {
-      const handleAbort = () => {
-        signal.removeEventListener('abort', handleAbort);
-        if (pendingShardsIndex === currentPending) {
-          pendingShardsIndex = undefined;
-        }
-      };
-      onAbort = handleAbort;
-      signal.addEventListener('abort', handleAbort);
-    }
-
-    currentPending = (async () => {
-      try {
-        const url = await resolveManifestDataUrl(
-          GALAXY_SHARDS_INDEX_LOGICAL_PATH,
-          fetchImpl,
-          signal,
-        );
-        const response = signal
-          ? await fetchImpl(url, { signal })
-          : await fetchImpl(url);
-        if (!response.ok) {
-          throw new Error(
-            `Failed to load galaxy shards index: ${response.status} ${response.statusText}`.trim(),
-          );
-        }
-        if (signal?.aborted) {
-          throw createAbortError();
-        }
-        const payload: unknown = await response.json();
-        const manifest = parseGalaxyShardsIndex(payload);
+  let request = pendingShardsIndex;
+  if (!request) {
+    request = createInFlightFetch(
+      GALAXY_SHARDS_INDEX_LOGICAL_PATH,
+      'galaxy shards index',
+      fetchImpl,
+      async (response) => parseGalaxyShardsIndex(await response.json()),
+      (manifest) => {
         cachedShardsIndex = manifest;
-        return manifest;
-      } finally {
-        if (pendingShardsIndex === currentPending) {
-          pendingShardsIndex = undefined;
-        }
-        if (signal && onAbort) {
-          signal.removeEventListener('abort', onAbort);
-        }
-      }
-    })();
-
-    pendingShardsIndex = currentPending;
+      },
+      (controller) => {
+        if (pendingShardsIndex?.controller === controller) pendingShardsIndex = undefined;
+      },
+    );
+    pendingShardsIndex = request;
   }
 
-  const guarded = currentPending.catch((err: unknown) => {
-    if (err instanceof Error && err.name === 'AbortError' && !signal?.aborted) {
-      return fetchGalaxyShardsIndex(fetchImpl, signal);
-    }
-    throw err;
-  });
-
-  return withAbortSignal(guarded, signal);
+  return attachSubscriber(
+    request,
+    () => {
+      if (pendingShardsIndex === request) pendingShardsIndex = undefined;
+    },
+    signal,
+  );
 };
 
 /**
  * Synchronously retrieves a decoded GTIL spatial tile from the bounded LRU cache.
  */
-export const getCachedGalaxyTile = (
-  logicalPath: string,
-): GalaxyTilePayload | undefined =>
+export const getCachedGalaxyTile = (logicalPath: string): GalaxyTilePayload | undefined =>
   logicalPath ? resolvedTileCache.get(logicalPath) : undefined;
 
 /**
@@ -250,69 +261,37 @@ export const fetchGalaxyTile = async (
   fetchImpl: typeof fetch = fetch,
   signal?: AbortSignal,
 ): Promise<GalaxyTilePayload> => {
-  if (!logicalPath) {
-    throw new Error('Invalid galaxy tile logical path: empty string');
-  }
+  if (!logicalPath) throw new Error('Invalid galaxy tile logical path: empty string');
   const cached = resolvedTileCache.get(logicalPath);
-  if (cached) {
-    return cached;
-  }
-  if (signal?.aborted) {
-    throw createAbortError();
-  }
+  if (cached) return cached;
+  if (signal?.aborted) throw createAbortError();
 
-  let currentPending = pendingTileCache.get(logicalPath);
-  if (!currentPending) {
-    let onAbort: (() => void) | undefined;
-    if (signal) {
-      const handleAbort = () => {
-        signal.removeEventListener('abort', handleAbort);
-        if (pendingTileCache.peek(logicalPath) === currentPending) {
-          pendingTileCache.delete(logicalPath);
-        }
-      };
-      onAbort = handleAbort;
-      signal.addEventListener('abort', handleAbort);
-    }
-
-    currentPending = (async () => {
-      try {
-        const url = await resolveManifestDataUrl(logicalPath, fetchImpl, signal);
-        const response = signal
-          ? await fetchImpl(url, { signal })
-          : await fetchImpl(url);
-        if (!response.ok) {
-          throw new Error(
-            `Failed to load galaxy tile "${logicalPath}": ${response.status} ${response.statusText}`.trim(),
-          );
-        }
-        if (signal?.aborted) {
-          throw createAbortError();
-        }
-        const tile = decodeGalaxyTile(await response.arrayBuffer());
+  let request = pendingTileCache.get(logicalPath);
+  if (!request) {
+    request = createInFlightFetch(
+      logicalPath,
+      `galaxy tile "${logicalPath}"`,
+      fetchImpl,
+      async (response) => decodeGalaxyTile(await response.arrayBuffer()),
+      (tile) => {
         resolvedTileCache.set(logicalPath, tile);
-        return tile;
-      } finally {
-        if (pendingTileCache.peek(logicalPath) === currentPending) {
+      },
+      (controller) => {
+        if (pendingTileCache.get(logicalPath)?.controller === controller) {
           pendingTileCache.delete(logicalPath);
         }
-        if (signal && onAbort) {
-          signal.removeEventListener('abort', onAbort);
-        }
-      }
-    })();
-
-    pendingTileCache.set(logicalPath, currentPending);
+      },
+    );
+    pendingTileCache.set(logicalPath, request);
   }
 
-  const guarded = currentPending.catch((err: unknown) => {
-    if (err instanceof Error && err.name === 'AbortError' && !signal?.aborted) {
-      return fetchGalaxyTile(logicalPath, fetchImpl, signal);
-    }
-    throw err;
-  });
-
-  return withAbortSignal(guarded, signal);
+  return attachSubscriber(
+    request,
+    () => {
+      if (pendingTileCache.get(logicalPath) === request) pendingTileCache.delete(logicalPath);
+    },
+    signal,
+  );
 };
 
 /**

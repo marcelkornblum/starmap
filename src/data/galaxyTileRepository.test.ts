@@ -188,6 +188,36 @@ describe('galaxyTileRepository', () => {
     expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 
+  it('isolates caller AbortSignal cancellation on fetchGalaxyShardsIndex via ref-counted internal AbortController', async () => {
+    const validIndex = makeIndexManifest();
+    let resolveFetch: ((res: Response) => void) | undefined;
+    let internalSignal: AbortSignal | undefined;
+    const fetchMock = vi.fn<typeof fetch>((_url, init) => {
+      internalSignal = init?.signal ?? undefined;
+      return new Promise<Response>((resolve, reject) => {
+        resolveFetch = resolve;
+        init?.signal?.addEventListener(
+          'abort',
+          () => reject(new DOMException('The operation was aborted.', 'AbortError')),
+          { once: true },
+        );
+      });
+    });
+
+    const controller1 = new AbortController();
+    const p1 = fetchGalaxyShardsIndex(fetchMock, controller1.signal);
+    const p2 = fetchGalaxyShardsIndex(fetchMock);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    controller1.abort();
+
+    await expect(p1).rejects.toThrow(/aborted/i);
+    expect(internalSignal?.aborted).toBe(false);
+
+    resolveFetch?.(new Response(JSON.stringify(validIndex), { status: 200 }));
+    await expect(p2).resolves.toEqual(validIndex);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('resolves manifest URLs, decodes GTIL tiles, caches, and deduplicates concurrent requests', async () => {
     const logicalPath = 'galaxy/shards/lod1_0_0_0.bin';
     seedDataManifest({
@@ -218,7 +248,7 @@ describe('galaxyTileRepository', () => {
     expect(getCachedGalaxyTile(logicalPath)).toBe(a);
   });
 
-  it('clears pending tile promises on HTTP error, CRC32 failure, and AbortError so retries succeed', async () => {
+  it('clears pending tile promises on HTTP error, CRC32 failure, and sole-subscriber abort while isolating concurrent caller aborts', async () => {
     const logicalPath = 'galaxy/shards/lod1_1_0_0.bin';
     const validBytes = makeTileBytes('hii-wise-1');
     const badBytes = new Uint8Array(validBytes);
@@ -226,6 +256,8 @@ describe('galaxyTileRepository', () => {
     badBytes[lastIdx] = (badBytes[lastIdx] ?? 0) ^ 0xff;
 
     let attempt = 0;
+    let resolveConcurrent: ((res: Response) => void) | undefined;
+    let concurrentSignal: AbortSignal | undefined;
     const fetchMock = vi.fn<typeof fetch>(async (_url, init) => {
       attempt++;
       if (attempt === 1) {
@@ -246,20 +278,38 @@ describe('galaxyTileRepository', () => {
           init?.signal?.addEventListener('abort', rejectAbort, { once: true });
         });
       }
-      return new Response(toArrayBuffer(validBytes), { status: 200 });
+      concurrentSignal = init?.signal ?? undefined;
+      return new Promise<Response>((resolve, reject) => {
+        resolveConcurrent = resolve;
+        init?.signal?.addEventListener(
+          'abort',
+          () => reject(new DOMException('The operation was aborted.', 'AbortError')),
+          { once: true },
+        );
+      });
     });
 
     await expect(fetchGalaxyTile(logicalPath, fetchMock)).rejects.toThrow(/404 Not Found/);
     await expect(fetchGalaxyTile(logicalPath, fetchMock)).rejects.toThrow(/CRC32 mismatch/i);
 
-    const controller = new AbortController();
-    const abortedCall = fetchGalaxyTile(logicalPath, fetchMock, controller.signal);
+    const soleController = new AbortController();
+    const soleAbortedCall = fetchGalaxyTile(logicalPath, fetchMock, soleController.signal);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    soleController.abort();
+    await expect(soleAbortedCall).rejects.toThrow(/aborted/i);
+
+    const callerController = new AbortController();
+    const abortedCall = fetchGalaxyTile(logicalPath, fetchMock, callerController.signal);
     const concurrentCaller = fetchGalaxyTile(logicalPath, fetchMock);
-    controller.abort();
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
+    callerController.abort();
 
     await expect(abortedCall).rejects.toThrow(/aborted/i);
-    const retried = await concurrentCaller;
-    expect(retried.meshes[0]?.entityId).toBe('hii-wise-1');
+    expect(concurrentSignal?.aborted).toBe(false);
+    resolveConcurrent?.(new Response(toArrayBuffer(validBytes), { status: 200 }));
+
+    const resolved = await concurrentCaller;
+    expect(resolved.meshes[0]?.entityId).toBe('hii-wise-1');
     expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 
@@ -307,6 +357,39 @@ describe('galaxyTileRepository', () => {
     expect(results[1]?.meshes[0]?.entityId).toBe('co-miville-b');
     expect(results[2]).toBe(results[0]);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not evict active in-flight pending tile promises when prefetch batches exceed resolved LRU capacity', async () => {
+    setGalaxyTileCacheCapacity(2);
+    const paths = [0, 1, 2, 3, 4].map((i) => `galaxy/shards/batch_${i}.bin`);
+    const resolvers = new Map<string, (res: Response) => void>();
+
+    const fetchMock = vi.fn<typeof fetch>(
+      (url) =>
+        new Promise<Response>((resolve) => {
+          resolvers.set(String(url), resolve);
+        }),
+    );
+
+    const batchPromise = prefetchGalaxyTiles(paths, fetchMock);
+    const duplicateFirstPromise = fetchGalaxyTile(paths[0]!, fetchMock);
+
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(5));
+
+    paths.forEach((p, idx) => {
+      const resolver = resolvers.get(`/data/${p}`);
+      resolver?.(new Response(toArrayBuffer(makeTileBytes(`tile-${idx}`)), { status: 200 }));
+    });
+
+    const [batchResults, duplicateResult] = await Promise.all([
+      batchPromise,
+      duplicateFirstPromise,
+    ]);
+    expect(batchResults).toHaveLength(5);
+    expect(duplicateResult).toBe(batchResults[0]);
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+    expect(getCachedGalaxyTile(paths[0]!)).toBeUndefined();
+    expect(getCachedGalaxyTile(paths[4]!)).toBeDefined();
   });
 
   it('supports seeding and clearing index and tile caches', () => {

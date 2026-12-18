@@ -202,4 +202,17 @@ describe('Declarative Data Sources Registry', () => {
       expect(source?.remoteUrl).toBeTruthy();
     }
   });
+
+  it('configures ESA Gaia DR3 grouped ADQL as primary remoteUrl and Heidelberg DR4 TAP as fallbackUrl on galaxy-gaia-dr3-star-grid', () => {
+    const gaiaGrid = getDataSource('galaxy-gaia-dr3-star-grid');
+    expect(gaiaGrid).toBeDefined();
+    expect(gaiaGrid?.remoteUrl).toContain('https://gea.esac.esa.int/tap-server/tap/sync');
+    expect(gaiaGrid?.remoteUrl).toContain('AVG(l)+AS+glon');
+    expect(gaiaGrid?.remoteUrl).toContain('AVG(b)+AS+glat');
+    expect(gaiaGrid?.remoteUrl).toContain('COUNT(*)+AS+star_count');
+    expect(gaiaGrid?.remoteUrl).toContain('GROUP+BY+hpx5,dist_bin');
+    expect(gaiaGrid?.fallbackUrl).toBe(
+      'https://gaia.ari.uni-heidelberg.de/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=csv&QUERY=SELECT+source_id,l,b,parallax,parallax_error+FROM+gaiadr4.gaia_source+WHERE+random_index<100000',
+    );
+  });
 });

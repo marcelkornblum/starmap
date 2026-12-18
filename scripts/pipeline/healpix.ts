@@ -115,6 +115,9 @@ export function nsideToNpix(nside: number): number {
 
 export function angToPixRing(nside: number, thetaRad: number, phiRad: number): number {
   const npix = nsideToNpix(nside);
+  if (!Number.isFinite(thetaRad) || !Number.isFinite(phiRad)) {
+    throw new RangeError(`HEALPix angles must be finite numbers, got thetaRad=${thetaRad}, phiRad=${phiRad}`);
+  }
   const theta = clampTheta(thetaRad);
   const phi = normalizePhi(phiRad);
 
@@ -291,6 +294,9 @@ export function nestToRing(nside: number, ipixNest: number): number {
 }
 
 export function angToPixNest(nside: number, thetaRad: number, phiRad: number): number {
+  if (!Number.isFinite(thetaRad) || !Number.isFinite(phiRad)) {
+    throw new RangeError(`HEALPix angles must be finite numbers, got thetaRad=${thetaRad}, phiRad=${phiRad}`);
+  }
   return ringToNest(nside, angToPixRing(nside, thetaRad, phiRad));
 }
 
@@ -299,12 +305,18 @@ export function pixToAngNest(nside: number, ipix: number): { thetaRad: number; p
 }
 
 export function galacticLbToHealpixRing(nside: number, lDeg: number, bDeg: number): number {
+  if (!Number.isFinite(lDeg) || !Number.isFinite(bDeg)) {
+    throw new RangeError(`Galactic coordinates must be finite numbers, got l=${lDeg}, b=${bDeg}`);
+  }
   const thetaRad = (90 - bDeg) * DEG_TO_RAD;
   const phiRad = lDeg * DEG_TO_RAD;
   return angToPixRing(nside, thetaRad, phiRad);
 }
 
 export function galacticLbToHealpixNest(nside: number, lDeg: number, bDeg: number): number {
+  if (!Number.isFinite(lDeg) || !Number.isFinite(bDeg)) {
+    throw new RangeError(`Galactic coordinates must be finite numbers, got l=${lDeg}, b=${bDeg}`);
+  }
   const thetaRad = (90 - bDeg) * DEG_TO_RAD;
   const phiRad = lDeg * DEG_TO_RAD;
   return angToPixNest(nside, thetaRad, phiRad);
@@ -327,6 +339,9 @@ export function healpixNestToGalacticLb(nside: number, ipix: number): { lDeg: nu
 }
 
 export function galacticCartesianToHealpixNest(nside: number, x: number, y: number, z: number): number {
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
+    throw new RangeError(`Galactic Cartesian coordinates must be finite numbers, got (${x}, ${y}, ${z})`);
+  }
   const r = Math.hypot(x, y, z);
   if (r === 0) {
     validateNside(nside);

@@ -7,8 +7,15 @@ import {
   resolveDefaultStructureDescription,
   resolveStructureReticleType,
 } from '../../src/utils/astroPrecalculation';
+import {
+  parseSexagesimalDeg,
+  parseSexagesimalHours,
+  parseVizierAsuTsv,
+} from './astroTextParsers';
 import { parseCsvRowsSync } from './csvParser';
 import { FULL_GALACTIC_STRUCTURES } from './seedCatalogs';
+
+const DEG_TO_RAD = Math.PI / 180;
 
 export interface GalacticStructureSourcePaths {
   cantatGaudinPath?: string;
@@ -33,92 +40,42 @@ function readTextPossiblyGzipped(filePath: string): string {
   return buf.toString('utf-8');
 }
 
-function parseVizierAsuTsv(content: string): Array<Record<string, string>> | null {
-  const lines = content.split(/\r?\n/);
-  let headerIdx = -1;
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i] ?? '';
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#')) {
-      continue;
-    }
-    headerIdx = i;
-    break;
+function computeAngularRadiusPc(distPc: number, radiusDeg: number): number | undefined {
+  if (
+    !Number.isFinite(distPc) ||
+    distPc <= 0 ||
+    !Number.isFinite(radiusDeg) ||
+    radiusDeg <= 0 ||
+    radiusDeg >= 45
+  ) {
+    return undefined;
   }
-
-  if (headerIdx === -1) {
-    return null;
-  }
-
-  const headerLine = lines[headerIdx] ?? '';
-  if (!headerLine.includes('\t')) {
-    return null;
-  }
-
-  const headers = headerLine.split('\t').map((col) => col.trim());
-  let separatorIdx = -1;
-  for (let i = headerIdx + 1; i <= Math.min(headerIdx + 3, lines.length - 1); i++) {
-    const candidate = lines[i] ?? '';
-    if (!candidate.includes('\t')) {
-      continue;
-    }
-    const cells = candidate.split('\t').map((c) => c.trim());
-    if (cells.length === headers.length && cells.every((c) => /^-+$/.test(c))) {
-      separatorIdx = i;
-      break;
-    }
-  }
-
-  if (separatorIdx === -1) {
-    return null;
-  }
-
-  const rows: Array<Record<string, string>> = [];
-  for (let i = separatorIdx + 1; i < lines.length; i++) {
-    const line = lines[i] ?? '';
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#')) {
-      continue;
-    }
-    const cells = line.split('\t');
-    const row: Record<string, string> = {};
-    for (let c = 0; c < headers.length; c++) {
-      const key = headers[c];
-      if (key) {
-        row[key] = (cells[c] ?? '').trim();
-      }
-    }
-    rows.push(row);
-  }
-
-  return rows;
+  return distPc * Math.tan(radiusDeg * DEG_TO_RAD);
 }
 
-function parseSexagesimalHours(value: string): number {
-  const parts = value.trim().split(/[\s:]+/).map(Number);
-  const h = parts[0] ?? NaN;
-  const m = parts[1] ?? 0;
-  const s = parts[2] ?? 0;
-  if (isNaN(h) || isNaN(m) || isNaN(s)) {
-    return NaN;
+function computeGlobularRadiusPc(
+  distPc: number,
+  rtArcmin: number,
+  rcArcmin: number,
+  concentrationC: number,
+  rhArcmin: number,
+): number | undefined {
+  if (Number.isFinite(rtArcmin) && rtArcmin > 0) {
+    return computeAngularRadiusPc(distPc, rtArcmin / 60);
   }
-  return h + m / 60 + s / 3600;
-}
-
-function parseSexagesimalDeg(value: string): number {
-  const trimmed = value.trim();
-  if (!trimmed) {
-    return NaN;
+  if (
+    Number.isFinite(rcArcmin) &&
+    rcArcmin > 0 &&
+    Number.isFinite(concentrationC) &&
+    concentrationC > 0
+  ) {
+    const rtEstArcmin = rcArcmin * Math.pow(10, Math.min(3.5, concentrationC));
+    return computeAngularRadiusPc(distPc, rtEstArcmin / 60);
   }
-  const sign = trimmed.startsWith('-') ? -1 : 1;
-  const parts = trimmed.replace(/^[+-]/, '').split(/[\s:]+/).map(Number);
-  const d = parts[0] ?? NaN;
-  const m = parts[1] ?? 0;
-  const s = parts[2] ?? 0;
-  if (isNaN(d) || isNaN(m) || isNaN(s)) {
-    return NaN;
+  if (Number.isFinite(rhArcmin) && rhArcmin > 0) {
+    return computeAngularRadiusPc(distPc, rhArcmin / 60);
   }
-  return sign * (d + m / 60 + s / 3600);
+  return undefined;
 }
 
 export function loadAllGalacticStructures(paths?: GalacticStructureSourcePaths): GalacticStructureRecord[] {
@@ -150,6 +107,7 @@ export function loadAllGalacticStructures(paths?: GalacticStructureSourcePaths):
     plx: number,
     logAge: number,
     dmode: number,
+    r50Deg?: number,
   ) => {
     const dist = !isNaN(dmode) && dmode > 0
       ? Math.round(dmode * 100) / 100
@@ -165,6 +123,7 @@ export function loadAllGalacticStructures(paths?: GalacticStructureSourcePaths):
     }
 
     const [x, y, z] = equatorialToGalacticCartesian(raDeg / 15, decDeg, dist);
+    const radiusPc = r50Deg !== undefined ? computeAngularRadiusPc(dist, r50Deg) : undefined;
     addSeen(structId);
     addSeen(name);
     structures.push({
@@ -175,6 +134,7 @@ export function loadAllGalacticStructures(paths?: GalacticStructureSourcePaths):
       y,
       z,
       dist,
+      ...(radiusPc !== undefined ? { radiusPc } : {}),
       ageMyr: !isNaN(logAge) ? Math.round(Math.pow(10, logAge) / 1e6) : undefined,
       memberCount: !isNaN(nbStars) ? nbStars : undefined,
       designations: [name],
@@ -190,6 +150,7 @@ export function loadAllGalacticStructures(paths?: GalacticStructureSourcePaths):
     raHours: number,
     decDeg: number,
     distPc: number,
+    radiusPc?: number,
   ) => {
     if (!id || isNaN(raHours) || isNaN(decDeg) || isNaN(distPc) || distPc <= 0) return;
     const structId = `globular-${id.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
@@ -210,6 +171,7 @@ export function loadAllGalacticStructures(paths?: GalacticStructureSourcePaths):
       y,
       z,
       dist: distPc,
+      ...(radiusPc !== undefined && Number.isFinite(radiusPc) && radiusPc > 0 ? { radiusPc } : {}),
       designations: [id, ...(name && name !== id ? [name] : [])],
       description: resolveDefaultStructureDescription('GlobularCluster'),
       confidence: 'confirmed',
@@ -260,6 +222,7 @@ export function loadAllGalacticStructures(paths?: GalacticStructureSourcePaths):
           parseFloat(row['plx'] ?? ''),
           parseFloat(row['AgeNN'] ?? row['logAge'] ?? ''),
           parseFloat(row['DistPc'] ?? row['dmode'] ?? ''),
+          parseFloat(row['r50'] ?? row['r_50'] ?? ''),
         );
       }
     } else {
@@ -274,6 +237,7 @@ export function loadAllGalacticStructures(paths?: GalacticStructureSourcePaths):
           parseFloat(tokens[11] ?? ''),
           parseFloat(tokens[14] ?? ''),
           parseFloat(tokens[17] ?? ''),
+          parseFloat(tokens[5] ?? ''),
         );
       }
     }
@@ -297,7 +261,14 @@ export function loadAllGalacticStructures(paths?: GalacticStructureSourcePaths):
         const decDeg = /[\s:]/.test(decRaw.trim())
           ? parseSexagesimalDeg(decRaw)
           : parseFloat(row['_DE.icrs'] ?? row['DEdeg'] ?? '');
-        appendGlobularCluster(id, name, raHours, decDeg, distPc);
+        const radiusPc = computeGlobularRadiusPc(
+          distPc,
+          parseFloat(row['rt'] ?? row['r_t'] ?? ''),
+          parseFloat(row['rc'] ?? row['r_c'] ?? ''),
+          parseFloat(row['c'] ?? ''),
+          parseFloat(row['rh'] ?? row['r_h'] ?? ''),
+        );
+        appendGlobularCluster(id, name, raHours, decDeg, distPc, radiusPc);
       }
     } else {
       for (const line of content.split('\n')) {
@@ -312,12 +283,23 @@ export function loadAllGalacticStructures(paths?: GalacticStructureSourcePaths):
         const decM = parseFloat(line.substring(38, 40));
         const decS = parseFloat(line.substring(41, 43));
         const distPc = parseFloat(line.substring(55, 61)) * 1000;
+        const radiusPc =
+          line.length >= 210
+            ? computeGlobularRadiusPc(
+                distPc,
+                Number.NaN,
+                parseFloat(line.slice(199, 205)),
+                parseFloat(line.slice(192, 199)),
+                parseFloat(line.slice(205, 211)),
+              )
+            : undefined;
         appendGlobularCluster(
           id,
           name,
           raH + raM / 60 + raS / 3600,
           decSign * (decD + decM / 60 + decS / 3600),
           distPc,
+          radiusPc,
         );
       }
     }
@@ -360,6 +342,16 @@ export function loadAllGalacticStructures(paths?: GalacticStructureSourcePaths):
   const ngcPath = resolveOptionalRawFile(paths?.openNgcPath, 'data/raw/open_ngc.csv');
   if (ngcPath) {
     const rows = parseCsvRowsSync(fs.readFileSync(ngcPath, 'utf-8'), ';');
+    const ngcHeader = rows[0] ?? [];
+    const headerIdx = new Map<string, number>();
+    ngcHeader.forEach((col, idx) => {
+      headerIdx.set(col.trim().toLowerCase(), idx);
+    });
+    const majAxIdx = headerIdx.get('majax') ?? 5;
+    const paxIdx = headerIdx.get('pax') ?? 15;
+    const messierIdx = headerIdx.get('m') ?? 23;
+    const commonIdx = headerIdx.get('common names') ?? 28;
+
     for (let i = 1; i < rows.length; i++) {
       const parts = rows[i];
       if (!parts) continue;
@@ -367,16 +359,19 @@ export function loadAllGalacticStructures(paths?: GalacticStructureSourcePaths):
       const type = parts[1]?.trim();
       const raStr = parts[2]?.trim();
       const decStr = parts[3]?.trim();
-      const commonNames = parts[28]?.trim() || '';
-      const messier = parts[23]?.trim();
+      const commonNames = parts[commonIdx]?.trim() || '';
+      const messier = parts[messierIdx]?.trim();
 
       if (!name || !raStr || !decStr || (!messier && !commonNames && type !== 'OCl' && type !== 'GCl' && type !== 'PN')) {
         continue;
       }
 
-      const pax = parseFloat(parts[15] ?? '');
+      const pax = parseFloat(parts[paxIdx] ?? '');
       const distPc = !isNaN(pax) && pax > 0 ? Math.round((1000 / pax) * 100) / 100 : NaN;
       if (isNaN(distPc) || distPc <= 0) continue;
+
+      const majAxArcmin = parseFloat(parts[majAxIdx] ?? '');
+      const radiusPc = computeAngularRadiusPc(distPc, majAxArcmin / 120);
 
       const [raH, raM = 0, raS = 0] = raStr.split(':').map(Number);
       const decParts = decStr.split(':').map(Number);
@@ -413,6 +408,7 @@ export function loadAllGalacticStructures(paths?: GalacticStructureSourcePaths):
         y,
         z,
         dist: distPc,
+        ...(radiusPc !== undefined ? { radiusPc } : {}),
         designations: allDesigs,
         description: resolveDefaultStructureDescription(structType),
         confidence: 'confirmed',

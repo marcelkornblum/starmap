@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { afterEach, describe, expect, it } from 'vitest';
-import { galacticLbToHealpixNest, healpixNestToGalacticLb, nsideToNpix } from './healpix';
+import { EQUATORIAL_TO_GALACTIC_MATRIX } from '../../src/utils/astroCoordinates';
+import { angToPixNest, galacticLbToHealpixNest, healpixNestToGalacticLb, nsideToNpix } from './healpix';
 import {
   isInsideONeillLocalBubble,
   loadAnderson2014WiseHii,
@@ -69,6 +70,22 @@ function buildTarGz(files: Array<{ name: string; content: string }>): Buffer {
 function writeAsciiFixed(buf: Buffer, offset: number, value: string, width: number): void {
   const padded = value.padEnd(width, ' ').slice(0, width);
   buf.write(padded, offset, 'ascii');
+}
+
+function galacticLbToIcrsHpx5(lDeg: number, bDeg: number): number {
+  const rad = Math.PI / 180;
+  const lRad = lDeg * rad;
+  const bRad = bDeg * rad;
+  const gx = Math.cos(bRad) * Math.cos(lRad);
+  const gy = Math.cos(bRad) * Math.sin(lRad);
+  const gz = Math.sin(bRad);
+  const m = EQUATORIAL_TO_GALACTIC_MATRIX;
+  const ex = m[0][0] * gx + m[1][0] * gy + m[2][0] * gz;
+  const ey = m[0][1] * gx + m[1][1] * gy + m[2][1] * gz;
+  const ez = m[0][2] * gx + m[1][2] * gy + m[2][2] * gz;
+  const theta = Math.acos(Math.min(1, Math.max(-1, ez)));
+  const phi = Math.atan2(ey, ex);
+  return angToPixNest(32, theta, phi);
 }
 
 describe('galaxyEmpiricalLoaders', () => {
@@ -549,19 +566,20 @@ G & 184.5 & -20.5 & 5.2 & 1200 \\\\
     const dir = makeTempDir();
 
     // 1. Gaia DR3 CSV
+    const hpx45 = galacticLbToIcrsHpx5(45.0, 0.0);
     const gaiaPath = path.join(dir, 'gaia.csv');
     fs.writeFileSync(
       gaiaPath,
       [
         'hpx5,dist_bin,glon,glat,star_count',
-        '10,2,45.0,0.0,150',
-        '11,15,45.0,0.0,150',
+        `${hpx45},2,45.0,0.0,150`,
+        `${hpx45},15,45.0,0.0,150`,
       ].join('\n'),
     );
     const gaia = loadGaiaDr3StarGrid(gaiaPath);
     expect(gaia.cells).toHaveLength(2);
-    const nearDensity = sampleGaiaStarGridDensity(gaia, 0.25 * Math.SQRT1_2, 0.25 * Math.SQRT1_2, 0);
-    const farDensity = sampleGaiaStarGridDensity(gaia, 1.55 * Math.SQRT1_2, 1.55 * Math.SQRT1_2, 0);
+    const nearDensity = sampleGaiaStarGridDensity(gaia, gaia.cells[0]!.xKpc, gaia.cells[0]!.yKpc, gaia.cells[0]!.zKpc);
+    const farDensity = sampleGaiaStarGridDensity(gaia, gaia.cells[1]!.xKpc, gaia.cells[1]!.yKpc, gaia.cells[1]!.zKpc);
     expect(nearDensity).toBeGreaterThan(farDensity);
     expect(galacticLbToHealpixNest(16, 45.0, 0.0)).toBe(galacticLbToHealpixNest(32, 45.0, 0.0) >>> 2);
 
@@ -673,5 +691,196 @@ G & 184.5 & -20.5 & 5.2 & 1200 \\\\
     expect(wise[1]!.distanceKpc).toBeCloseTo(4.95, 3);
     expect(wise[1]!.confidence).toBe('candidate');
     expect(wise[2]!.distanceKpc).toBeCloseTo(3.2, 3);
+  });
+
+  it('resolves uppercase FITS TTYPEn headers in O Neill 2024 and Cahlon 2023 loaders', () => {
+    const dir = makeTempDir();
+    const nside = 2;
+    const npix = nsideToNpix(nside);
+    const primary = buildFitsHeader([
+      'SIMPLE  =                    T',
+      'BITPIX  =                    8',
+      'NAXIS   =                    0',
+    ]);
+
+    const upperOneillCols = [
+      'X', 'Y', 'Z', 'L', 'B', 'D', 'THICK', 'NPEAK', 'AG', 'MASS', 'GAMMA',
+      'NX', 'NY', 'NZ', 'D_INNER', 'D_OUTER', 'X_INNER', 'Y_INNER', 'Z_INNER',
+      'X_OUTER', 'Y_OUTER', 'Z_OUTER',
+    ];
+    const oneillCards = [
+      "XTENSION= 'BINTABLE'",
+      'BITPIX  =                    8',
+      'NAXIS   =                    2',
+      'NAXIS1  =                  176',
+      `NAXIS2  =                   ${npix}`,
+      'PCOUNT  =                    0',
+      'GCOUNT  =                    1',
+      'TFIELDS =                   22',
+      "ORDERING= 'NEST    '",
+    ];
+    upperOneillCols.forEach((col, i) => {
+      const n = i + 1;
+      oneillCards.push(`${`TTYPE${n}`.padEnd(8, ' ')}= '${col}'`);
+      oneillCards.push(`${`TFORM${n}`.padEnd(8, ' ')}= 'D'`);
+    });
+    const oneillBuf = Buffer.alloc(npix * 176);
+    for (let p = 0; p < npix; p++) {
+      const { lDeg, bDeg } = healpixNestToGalacticLb(nside, p);
+      const r = Math.PI / 180;
+      const ux = Math.cos(bDeg * r) * Math.cos(lDeg * r);
+      const uy = Math.cos(bDeg * r) * Math.sin(lDeg * r);
+      const uz = Math.sin(bDeg * r);
+      const vals = [
+        165 * ux, 165 * uy, 165 * uz, lDeg, bDeg, 165, 50, 2.5, 0.12, 1200, 1.0,
+        ux, uy, uz, 140, 190,
+        140 * ux, 140 * uy, 140 * uz,
+        190 * ux, 190 * uy, 190 * uz,
+      ];
+      vals.forEach((v, idx) => oneillBuf.writeDoubleBE(v, p * 176 + idx * 8));
+    }
+    const oneillPath = path.join(dir, 'oneill_upper.fits');
+    fs.writeFileSync(oneillPath, Buffer.concat([primary, buildFitsHeader(oneillCards), padFitsData(oneillBuf)]));
+
+    const shell = loadONeill2024LocalBubble(oneillPath);
+    expect(shell.validPixelCount).toBe(npix);
+    expect(shell.aG[0]).toBeCloseTo(0.12, 4);
+    expect(Number.isFinite(shell.xInnerPc[0])).toBe(true);
+    expect(isInsideONeillLocalBubble(shell, 80, 0, 0).inside).toBe(true);
+
+    const t1Cols: Array<[string, string]> = [
+      ['CLOUD', '15A'],
+      ['COMPLEX', '20A'],
+      ['X_PC', 'J'],
+      ['Y_PC', 'J'],
+      ['Z_PC', 'J'],
+      ['LONGTITUDE L', 'D'],
+      ['LATITUDE B', 'D'],
+      ['DISTANCE', 'J'],
+      ['DENSITY', 'J'],
+      ['PEAK_DENSITY', 'J'],
+      ['MASS', 'J'],
+      ['RADIUS', 'D'],
+      ['SURFACE_AREA', 'J'],
+      ['VOLUME_EXACT', 'J'],
+    ];
+    const t1Cards = [
+      "XTENSION= 'BINTABLE'",
+      'BITPIX  =                    8',
+      'NAXIS   =                    2',
+      'NAXIS1  =                   95',
+      'NAXIS2  =                    1',
+      'PCOUNT  =                    0',
+      'GCOUNT  =                    1',
+      `TFIELDS =                   ${t1Cols.length}`,
+    ];
+    t1Cols.forEach(([name, fmt], i) => {
+      const n = i + 1;
+      t1Cards.push(`${`TTYPE${n}`.padEnd(8, ' ')}= '${name}'`);
+      t1Cards.push(`${`TFORM${n}`.padEnd(8, ' ')}= '${fmt}'`);
+    });
+    const t1Data = Buffer.alloc(95);
+    let o = 0;
+    writeAsciiFixed(t1Data, o, '7', 15); o += 15;
+    writeAsciiFixed(t1Data, o, 'Perseus', 20); o += 20;
+    t1Data.writeInt32BE(-250, o); o += 4;
+    t1Data.writeInt32BE(90, o); o += 4;
+    t1Data.writeInt32BE(-100, o); o += 4;
+    t1Data.writeDoubleBE(160.0, o); o += 8;
+    t1Data.writeDoubleBE(-20.0, o); o += 8;
+    t1Data.writeInt32BE(290, o); o += 4;
+    t1Data.writeInt32BE(30, o); o += 4;
+    t1Data.writeInt32BE(85, o); o += 4;
+    t1Data.writeInt32BE(14000, o); o += 4;
+    t1Data.writeDoubleBE(21.5, o); o += 8;
+    t1Data.writeInt32BE(3800, o); o += 4;
+    t1Data.writeInt32BE(21000, o);
+
+    const posCols: Array<[string, string]> = [
+      ['COMPONENTID', 'J'],
+      ['X', 'J'],
+      ['Y', 'J'],
+      ['Z', 'J'],
+      ['L', 'D'],
+      ['B', 'D'],
+      ['D', 'D'],
+    ];
+    const posCards = [
+      "XTENSION= 'BINTABLE'",
+      'BITPIX  =                    8',
+      'NAXIS   =                    2',
+      'NAXIS1  =                   40',
+      'NAXIS2  =                    1',
+      'PCOUNT  =                    0',
+      'GCOUNT  =                    1',
+      'TFIELDS =                    7',
+    ];
+    posCols.forEach(([name, fmt], i) => {
+      const n = i + 1;
+      posCards.push(`${`TTYPE${n}`.padEnd(8, ' ')}= '${name}'`);
+      posCards.push(`${`TFORM${n}`.padEnd(8, ' ')}= '${fmt}'`);
+    });
+    const posData = Buffer.alloc(40);
+    posData.writeInt32BE(7, 0);
+    posData.writeInt32BE(-250, 4);
+    posData.writeInt32BE(90, 8);
+    posData.writeInt32BE(-100, 12);
+    posData.writeDoubleBE(160.0, 16);
+    posData.writeDoubleBE(-20.0, 24);
+    posData.writeDoubleBE(290.0, 32);
+
+    const cahlonT1Upper = path.join(dir, 'cahlon_t1_upper.fits');
+    const cahlonPosUpper = path.join(dir, 'cahlon_pos_upper.fits');
+    fs.writeFileSync(cahlonT1Upper, Buffer.concat([primary, buildFitsHeader(t1Cards), padFitsData(t1Data)]));
+    fs.writeFileSync(cahlonPosUpper, Buffer.concat([primary, buildFitsHeader(posCards), padFitsData(posData)]));
+
+    const cahlonUpper = loadCahlon2023Clouds(cahlonT1Upper, cahlonPosUpper);
+    expect(cahlonUpper.clouds).toHaveLength(1);
+    expect(cahlonUpper.clouds[0]!.complex).toBe('Perseus');
+    expect(cahlonUpper.clouds[0]!.xPc).toBe(-250);
+    expect(cahlonUpper.voxels).toHaveLength(1);
+    expect(cahlonUpper.voxels[0]!.xPc).toBe(-250);
+  });
+
+  it('recovers Galactic Centre meridian coordinates from ICRS hpx5 when pre-binned AVG(l) wraps to 180 deg', () => {
+    const dir = makeTempDir();
+    const gcHpx5 = galacticLbToIcrsHpx5(0.0, 0.0);
+    const csvPath = path.join(dir, 'gaia_gc_wrap.csv');
+    // Linear SQL AVG(l) across l=359.8 and l=0.2 collapses to 180.0 deg (-X anticentre)
+    fs.writeFileSync(
+      csvPath,
+      [
+        'hpx5,dist_bin,glon,glat,star_count',
+        `${gcHpx5},10,180.0,0.0,500`,
+      ].join('\n'),
+    );
+
+    const grid = loadGaiaDr3StarGrid(csvPath);
+    expect(grid.cells).toHaveLength(1);
+    const cell = grid.cells[0]!;
+    // Must place the cell near l ~ 0 deg (+X toward Galactic Centre), not at l=180 deg (-X)
+    expect(cell.xKpc).toBeGreaterThan(0.95);
+    expect(Math.abs(cell.yKpc)).toBeLessThan(0.1);
+    expect(cell.glonDeg < 5 || cell.glonDeg > 355).toBe(true);
+    expect(sampleGaiaStarGridDensity(grid, cell.xKpc, cell.yKpc, cell.zKpc)).toBeGreaterThan(0);
+    expect(sampleGaiaStarGridDensity(grid, -cell.xKpc, -cell.yKpc, -cell.zKpc)).toBe(0);
+  });
+
+  it('selects conservative near kinematic distance when WISE KDA is blank with both Dnear and Dfar present', () => {
+    const dir = makeTempDir();
+    const wisePath = path.join(dir, 'wise_blank_kda.tsv');
+    fs.writeFileSync(
+      wisePath,
+      [
+        'WISE\tCl\tGLON\tGLAT\tRad\tHIIName\tGroup\tName\tVi1\tVm1\tDnear\tDfar\tDtp\tKDA\tDist\te_Dist\tMeth',
+        '----\t--\t----\t----\t---\t-------\t-----\t----\t---\t---\t-----\t----\t---\t---\t----\t------\t----',
+        'G025.00+02.00\tK\t25.0\t2.0\t60\tHighZFar\t\t\t40.0\t\t2.8\t12.5\t\t\t\t\t',
+        'G026.00+00.20\tK\t26.0\t0.2\t60\tThinZFar\t\t\t42.0\t\t3.1\t11.8\t\t\t\t\t',
+      ].join('\n'),
+    );
+    const regions = loadAnderson2014WiseHii(wisePath);
+    expect(regions).toHaveLength(2);
+    expect(regions[0]!.distanceKpc).toBeCloseTo(2.8, 3);
+    expect(regions[1]!.distanceKpc).toBeCloseTo(3.1, 3);
   });
 });
