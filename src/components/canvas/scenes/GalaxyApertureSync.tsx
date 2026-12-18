@@ -106,7 +106,8 @@ class GalaxyApertureSyncController {
   private readonly throttle: GalaxyApertureThrottleController<GalaxyApertureCommitSnapshot>;
   private lastCommittedFocusKpc: readonly [number, number, number] | null = null;
   private lastCommittedRadiusKpc: number | null = null;
-  private lastEvaluatedFocusKpc: readonly [number, number, number] | null = null;
+  private readonly lastEvaluatedFocusKpc: [number, number, number] = [0, 0, 0];
+  private hasEvaluatedFocus = false;
   private lastEvaluatedRadiusKpc: number | null = null;
   private lastEvaluatedCutoff: number | null = null;
   private lastEvaluatedFocusedId: string | null = null;
@@ -144,7 +145,7 @@ class GalaxyApertureSyncController {
     this.grid = grid;
     this.landmarkById = landmarkById;
     this.indexDirty = true;
-    this.lastEvaluatedFocusKpc = null;
+    this.hasEvaluatedFocus = false;
   }
 
   tickAperture(
@@ -159,7 +160,7 @@ class GalaxyApertureSyncController {
     const prev = this.lastEvaluatedFocusKpc;
     if (
       !this.indexDirty &&
-      prev !== null &&
+      this.hasEvaluatedFocus &&
       this.lastEvaluatedRadiusKpc !== null &&
       cutoff === this.lastEvaluatedCutoff &&
       pinnedFocusedId === this.lastEvaluatedFocusedId &&
@@ -172,32 +173,37 @@ class GalaxyApertureSyncController {
       return;
     }
     this.indexDirty = false;
-    const focusPointKpc: readonly [number, number, number] = [focusTuple[0], focusTuple[1], focusTuple[2]];
-    this.lastEvaluatedFocusKpc = focusPointKpc;
+    prev[0] = focusTuple[0];
+    prev[1] = focusTuple[1];
+    prev[2] = focusTuple[2];
+    this.hasEvaluatedFocus = true;
     this.lastEvaluatedRadiusKpc = apertureRadiusKpc;
     this.lastEvaluatedCutoff = cutoff;
     this.lastEvaluatedFocusedId = pinnedFocusedId;
     this.lastEvaluatedSelectedId = pinnedSelectedId;
     const evaluation = rankGalaxyApertureCandidates({
-      grid: this.grid, focusKpc: focusPointKpc, apertureRadiusKpc, maxActiveEntities: cutoff,
+      grid: this.grid, focusKpc: focusTuple, apertureRadiusKpc, maxActiveEntities: cutoff,
       focusedEntityId: pinnedFocusedId, selectedEntityId: pinnedSelectedId, scratchIndices: this.scratchQueryIndices,
     });
-    const snapshot: GalaxyApertureCommitSnapshot = {
-      orderedIds: evaluation.orderedIds, evaluation, focusPointKpc, apertureRadiusKpc,
-    };
     const lastIds = this.throttle.getLastCommittedIds();
-    const idsChanged = lastIds === null || !areOrderedIdsEqual(lastIds, snapshot.orderedIds);
+    const idsChanged = lastIds === null || !areOrderedIdsEqual(lastIds, evaluation.orderedIds);
     if (!idsChanged) {
       const prevFocus = this.lastCommittedFocusKpc;
       const prevRadius = this.lastCommittedRadiusKpc;
       const frameMoved =
         prevFocus === null || prevRadius === null ||
-        Math.abs(focusPointKpc[0] - prevFocus[0]) > APERTURE_FRAME_EPSILON_KPC ||
-        Math.abs(focusPointKpc[1] - prevFocus[1]) > APERTURE_FRAME_EPSILON_KPC ||
-        Math.abs(focusPointKpc[2] - prevFocus[2]) > APERTURE_FRAME_EPSILON_KPC ||
+        Math.abs(focusTuple[0] - prevFocus[0]) > APERTURE_FRAME_EPSILON_KPC ||
+        Math.abs(focusTuple[1] - prevFocus[1]) > APERTURE_FRAME_EPSILON_KPC ||
+        Math.abs(focusTuple[2] - prevFocus[2]) > APERTURE_FRAME_EPSILON_KPC ||
         Math.abs(apertureRadiusKpc - prevRadius) > APERTURE_FRAME_EPSILON_KPC;
       if (!frameMoved) return;
     }
+    const snapshot: GalaxyApertureCommitSnapshot = {
+      orderedIds: evaluation.orderedIds,
+      evaluation,
+      focusPointKpc: [focusTuple[0], focusTuple[1], focusTuple[2]],
+      apertureRadiusKpc,
+    };
     this.throttle.submit(snapshot, !idsChanged);
   }
 
