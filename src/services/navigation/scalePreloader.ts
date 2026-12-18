@@ -1,14 +1,4 @@
 import { SOL_REFERENCE_TARGET } from '../../config/referenceTargets';
-import {
-  fetchDetailRecord,
-  fetchSolPrimaryShard,
-  fetchSummaryNode,
-  getCachedDetailRecord,
-  getCachedSummaryNode,
-  isSolPrimaryShardCached,
-} from '../../data/detailsRepository';
-import { getCachedCorpusForFilter } from '../../data/searchRepository';
-import { resolveSystemIdFromCorpus } from '../search/searchCorpusHelpers';
 import type { SpatialScale } from '../../utils/referenceFrameOrientation';
 
 export type SpatialCanvasScope = SpatialScale;
@@ -46,54 +36,77 @@ export function preloadSceneEntry(scope: SpatialCanvasScope): Promise<unknown> {
   return registeredSceneEntryPreloader ? registeredSceneEntryPreloader(scope) : Promise.resolve();
 }
 
-function resolvePreloadSystemId(targetId: string): string {
-  if (getCachedDetailRecord(targetId)) {
-    return targetId;
-  }
-  const corpus =
-    getCachedCorpusForFilter('startup') ??
-    getCachedCorpusForFilter('all') ??
-    getCachedCorpusForFilter('stars');
-  return corpus ? resolveSystemIdFromCorpus(targetId, corpus) : targetId;
-}
-
-function needsSystemDataPreload(resolvedId: string): boolean {
-  return (
-    !getCachedDetailRecord(resolvedId) ||
-    !getCachedSummaryNode(resolvedId) ||
-    (resolvedId === SOL_REFERENCE_TARGET.id && !isSolPrimaryShardCached())
-  );
-}
-
 /**
  * Preloads system manifest and summary records when transitioning into a stellar system
  * so entities are warm in cache prior to the atomic scene swap.
  */
-export function preloadSystemData(
+export async function preloadSystemData(
   targetId?: string,
   forceInTest = false,
 ): Promise<void> {
-  if (!targetId) return Promise.resolve();
+  if (!targetId) return;
+  if (!forceInTest && import.meta.env.MODE === 'test') {
+    return;
+  }
+  const [detailsRepo, searchRepo, corpusHelpers] = await Promise.all([
+    import('../../data/detailsRepository'),
+    import('../../data/searchRepository'),
+    import('../search/searchCorpusHelpers'),
+  ]);
+  const resolvedId = (() => {
+    if (detailsRepo.getCachedDetailRecord(targetId)) {
+      return targetId;
+    }
+    const corpus =
+      searchRepo.getCachedCorpusForFilter('startup') ??
+      searchRepo.getCachedCorpusForFilter('all') ??
+      searchRepo.getCachedCorpusForFilter('stars');
+    return corpus ? corpusHelpers.resolveSystemIdFromCorpus(targetId, corpus) : targetId;
+  })();
+  const needDetail = !detailsRepo.getCachedDetailRecord(resolvedId);
+  const needSummary = !detailsRepo.getCachedSummaryNode(resolvedId);
+  const needSolPrimary =
+    resolvedId === SOL_REFERENCE_TARGET.id && !detailsRepo.isSolPrimaryShardCached();
+  if (!needDetail && !needSummary && !needSolPrimary) {
+    return;
+  }
+  await Promise.all([
+    needDetail
+      ? detailsRepo.fetchDetailRecord(resolvedId).catch(() => undefined)
+      : Promise.resolve(undefined),
+    needSummary
+      ? detailsRepo.fetchSummaryNode(resolvedId).catch(() => undefined)
+      : Promise.resolve(undefined),
+    needSolPrimary
+      ? detailsRepo.fetchSolPrimaryShard().catch(() => false)
+      : Promise.resolve(false),
+  ]);
+}
+
+/**
+ * Preloads the macro Galactic volumetric field and spatial shards index when transitioning into `/galaxy`
+ * so volumetric stippling and tile hulls are warm in cache prior to the atomic scene swap.
+ */
+export function preloadGalaxyData(forceInTest = false): Promise<void> {
   if (!forceInTest && import.meta.env.MODE === 'test') {
     return Promise.resolve();
   }
-  const resolvedId = resolvePreloadSystemId(targetId);
-  const needDetail = !getCachedDetailRecord(resolvedId);
-  const needSummary = !getCachedSummaryNode(resolvedId);
-  const needSolPrimary =
-    resolvedId === SOL_REFERENCE_TARGET.id && !isSolPrimaryShardCached();
-  if (!needDetail && !needSummary && !needSolPrimary) {
-    return Promise.resolve();
-  }
   return Promise.all([
-    needDetail ? fetchDetailRecord(resolvedId).catch(() => undefined) : Promise.resolve(undefined),
-    needSummary ? fetchSummaryNode(resolvedId).catch(() => undefined) : Promise.resolve(undefined),
-    needSolPrimary ? fetchSolPrimaryShard().catch(() => false) : Promise.resolve(false),
+    import('../../data/galaxyRepository').then((mod) =>
+      mod.getCachedMacroGalaxyField()
+        ? undefined
+        : mod.fetchMacroGalaxyField().catch(() => undefined),
+    ),
+    import('../../data/galaxyTileRepository').then((mod) =>
+      mod.getCachedGalaxyShardsIndex()
+        ? undefined
+        : mod.fetchGalaxyShardsIndex().catch(() => undefined),
+    ),
   ]).then(() => undefined);
 }
 
 /**
- * Preloads the target scene chunk, route view chunk, and (for system transitions) backing data in parallel.
+ * Preloads the target scene chunk, route view chunk, and (for galaxy/system transitions) backing data in parallel.
  */
 export function preloadTargetScaleEntry(
   scope: SpatialScale,
@@ -105,11 +118,11 @@ export function preloadTargetScaleEntry(
     return scenePromise;
   }
   const viewPromise = preloadSpatialView(scope).catch(() => undefined);
+  if (scope === 'galaxy') {
+    return Promise.all([scenePromise, viewPromise, preloadGalaxyData(forceInTest)]);
+  }
   if (scope === 'system' && targetId) {
-    const resolvedId = resolvePreloadSystemId(targetId);
-    if (needsSystemDataPreload(resolvedId)) {
-      return Promise.all([scenePromise, viewPromise, preloadSystemData(targetId, forceInTest)]);
-    }
+    return Promise.all([scenePromise, viewPromise, preloadSystemData(targetId, forceInTest)]);
   }
   return Promise.all([scenePromise, viewPromise]);
 }

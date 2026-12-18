@@ -1,6 +1,7 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
+import { useIsomorphicLayoutEffect } from '../../../hooks/useIsomorphicLayoutEffect';
 import { useThreeTokenStore } from '../../../stores/useThreeTokenStore';
 import {
   fetchMacroGalaxyField,
@@ -27,8 +28,48 @@ export interface OuterGalaxyContourLayerProps {
   readonly opacity?: number;
 }
 
+interface ContourGpuResources {
+  readonly placeholderTex: THREE.DataTexture;
+  readonly geometry: THREE.PlaneGeometry;
+  readonly material: THREE.ShaderMaterial;
+}
+
+interface ContourBoundsXy {
+  readonly xMin: number;
+  readonly xMax: number;
+  readonly yMin: number;
+  readonly yMax: number;
+}
+
+interface ContourTokenColors {
+  readonly gridPrimaryColor: string;
+  readonly gridSecondaryColor: string;
+  readonly categoryOrbit: string;
+}
+
 const MIN_POSITIVE_BOUND = 1e-4;
 const RENDER_ORDER_CONTOURS = -5;
+
+function applyContourBounds(mesh: THREE.Mesh, bounds: ContourBoundsXy): void {
+  mesh.position.set((bounds.xMin + bounds.xMax) * 0.5, (bounds.yMin + bounds.yMax) * 0.5, 0);
+  mesh.scale.set(
+    Math.max(MIN_POSITIVE_BOUND, bounds.xMax - bounds.xMin),
+    Math.max(MIN_POSITIVE_BOUND, bounds.yMax - bounds.yMin),
+    1,
+  );
+}
+
+function applyContourColors(mat: THREE.ShaderMaterial, colors: ContourTokenColors): void {
+  const uniforms = mat.uniforms;
+  (uniforms.uGridPrimaryColor.value as THREE.Color).set(colors.gridPrimaryColor);
+  (uniforms.uGridSecondaryColor.value as THREE.Color).set(colors.gridSecondaryColor);
+  (uniforms.uCategoryOrbit.value as THREE.Color).set(colors.categoryOrbit);
+}
+
+function applyContourOpacity(mat: THREE.ShaderMaterial, opacity: number): void {
+  const safeOpacity = Number.isFinite(opacity) ? Math.min(1, Math.max(0, opacity)) : 1;
+  mat.uniforms.uOpacity.value = safeOpacity;
+}
 
 export const OuterGalaxyContourLayer: React.FC<OuterGalaxyContourLayerProps> = React.memo(
   ({ opacity = 1 }) => {
@@ -39,39 +80,42 @@ export const OuterGalaxyContourLayer: React.FC<OuterGalaxyContourLayerProps> = R
     const gridSecondaryColor = useThreeTokenStore((s) => s.tokens.gridSecondaryColor);
     const categoryOrbit = useThreeTokenStore((s) => s.tokens.categoryOrbit);
 
-    const resources = useMemo(() => {
+    const [resources, setResources] = useState<ContourGpuResources | null>(null);
+    const meshRef = useRef<THREE.Mesh>(null);
+    const materialRef = useRef<THREE.ShaderMaterial | null>(null);
+    const sliceTexRef = useRef<THREE.DataTexture | null>(null);
+    const contourBoundsRef = useRef<ContourBoundsXy>(DEFAULT_CONTOUR_BOUNDS_XY);
+    const invalidateRef = useRef(invalidate);
+    const opacityRef = useRef(opacity);
+    const tokensRef = useRef<ContourTokenColors>({
+      gridPrimaryColor,
+      gridSecondaryColor,
+      categoryOrbit,
+    });
+
+    useIsomorphicLayoutEffect(() => {
+      invalidateRef.current = invalidate;
+      opacityRef.current = opacity;
+      tokensRef.current = {
+        gridPrimaryColor,
+        gridSecondaryColor,
+        categoryOrbit,
+      };
+    });
+
+    useIsomorphicLayoutEffect(() => {
+      let active = true;
+      const controller = new AbortController();
       const placeholderTex = createEmptyDataTexture();
       const geometry = new THREE.PlaneGeometry(1, 1);
       const material = createOuterGalaxyContourMaterial(placeholderTex);
-      return { placeholderTex, geometry, material };
-    }, []);
 
-    const meshRef = useRef<THREE.Mesh>(null);
-    const materialRef = useRef<THREE.ShaderMaterial>(resources.material);
-    const sliceTexRef = useRef<THREE.DataTexture | null>(null);
+      applyContourColors(material, tokensRef.current);
+      applyContourOpacity(material, opacityRef.current);
+      materialRef.current = material;
+      contourBoundsRef.current = DEFAULT_CONTOUR_BOUNDS_XY;
 
-    useLayoutEffect(() => {
-      materialRef.current = resources.material;
-    }, [resources]);
-
-    useEffect(() => {
-      const uniforms = materialRef.current.uniforms;
-      (uniforms.uGridPrimaryColor.value as THREE.Color).set(gridPrimaryColor);
-      (uniforms.uGridSecondaryColor.value as THREE.Color).set(gridSecondaryColor);
-      (uniforms.uCategoryOrbit.value as THREE.Color).set(categoryOrbit);
-      invalidate();
-    }, [gridPrimaryColor, gridSecondaryColor, categoryOrbit, invalidate]);
-
-    useEffect(() => {
-      const safeOpacity = Number.isFinite(opacity) ? Math.min(1, Math.max(0, opacity)) : 1;
-      materialRef.current.uniforms.uOpacity.value = safeOpacity;
-      invalidate();
-    }, [opacity, invalidate]);
-
-    useLayoutEffect(() => {
-      let active = true;
-      const controller = new AbortController();
-      const mat = materialRef.current;
+      setResources({ placeholderTex, geometry, material });
 
       const applyMacroSlice = (field: GalaxyFieldPayload) => {
         if (!active) return;
@@ -83,25 +127,21 @@ export const OuterGalaxyContourLayer: React.FC<OuterGalaxyContourLayerProps> = R
         const prevTex = sliceTexRef.current;
         sliceTexRef.current = nextTex;
 
-        const uniforms = mat.uniforms;
+        const uniforms = material.uniforms;
         uniforms.uMidplaneTex.value = nextTex;
         uniforms.uHasSlice.value = 1;
 
         const { xMin, xMax, yMin, yMax } = field.boundsKpc;
+        contourBoundsRef.current = { xMin, xMax, yMin, yMax };
         (uniforms.uBoundsMin.value as THREE.Vector2).set(xMin, yMin);
         (uniforms.uBoundsMax.value as THREE.Vector2).set(xMax, yMax);
 
         if (meshRef.current) {
-          meshRef.current.position.set((xMin + xMax) * 0.5, (yMin + yMax) * 0.5, 0);
-          meshRef.current.scale.set(
-            Math.max(MIN_POSITIVE_BOUND, xMax - xMin),
-            Math.max(MIN_POSITIVE_BOUND, yMax - yMin),
-            1,
-          );
+          applyContourBounds(meshRef.current, contourBoundsRef.current);
         }
 
         prevTex?.dispose();
-        invalidate();
+        invalidateRef.current();
       };
 
       const cachedMacro = getCachedMacroGalaxyField();
@@ -116,16 +156,40 @@ export const OuterGalaxyContourLayer: React.FC<OuterGalaxyContourLayerProps> = R
       return () => {
         active = false;
         controller.abort();
+        materialRef.current = null;
+        contourBoundsRef.current = DEFAULT_CONTOUR_BOUNDS_XY;
         sliceTexRef.current?.dispose();
         sliceTexRef.current = null;
-        resources.placeholderTex.dispose();
-        resources.geometry.dispose();
-        resources.material.dispose();
+        placeholderTex.dispose();
+        geometry.dispose();
+        material.dispose();
       };
-    }, [resources, invalidate]);
+    }, []);
+
+    useIsomorphicLayoutEffect(() => {
+      if (meshRef.current) {
+        applyContourBounds(meshRef.current, contourBoundsRef.current);
+      }
+    }, [resources]);
+
+    useEffect(() => {
+      const mat = materialRef.current;
+      if (!mat) return;
+      applyContourColors(mat, { gridPrimaryColor, gridSecondaryColor, categoryOrbit });
+      invalidateRef.current();
+    }, [resources, gridPrimaryColor, gridSecondaryColor, categoryOrbit]);
+
+    useEffect(() => {
+      const mat = materialRef.current;
+      if (!mat) return;
+      applyContourOpacity(mat, opacity);
+      invalidateRef.current();
+    }, [resources, opacity]);
 
     useFrame(({ gl }) => {
-      const uniforms = materialRef.current.uniforms;
+      const mat = materialRef.current;
+      if (!mat) return;
+      const uniforms = mat.uniforms;
       const pixelRatio = typeof gl.getPixelRatio === 'function' ? gl.getPixelRatio() : 1;
       uniforms.uPixelRatio.value = Math.max(1, Number.isFinite(pixelRatio) ? pixelRatio : 1);
 
@@ -144,22 +208,14 @@ export const OuterGalaxyContourLayer: React.FC<OuterGalaxyContourLayerProps> = R
       }
     });
 
+    if (!resources) return null;
+
     return (
       <mesh
         ref={meshRef}
         name="galaxy-outer-contour-layer"
         geometry={resources.geometry}
         material={resources.material}
-        position={[
-          (DEFAULT_CONTOUR_BOUNDS_XY.xMin + DEFAULT_CONTOUR_BOUNDS_XY.xMax) * 0.5,
-          (DEFAULT_CONTOUR_BOUNDS_XY.yMin + DEFAULT_CONTOUR_BOUNDS_XY.yMax) * 0.5,
-          0,
-        ]}
-        scale={[
-          DEFAULT_CONTOUR_BOUNDS_XY.xMax - DEFAULT_CONTOUR_BOUNDS_XY.xMin,
-          DEFAULT_CONTOUR_BOUNDS_XY.yMax - DEFAULT_CONTOUR_BOUNDS_XY.yMin,
-          1,
-        ]}
         renderOrder={RENDER_ORDER_CONTOURS}
         frustumCulled={false}
         raycast={NOOP_RAYCAST}

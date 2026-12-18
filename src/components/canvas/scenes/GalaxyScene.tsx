@@ -1,7 +1,5 @@
-import React, { useCallback } from 'react';
+import React from 'react';
 import { MACRO_GALAXY_FRAME } from '../../../config/referenceFrames';
-import { SOL_REFERENCE_TARGET } from '../../../config/referenceTargets';
-import { useCameraStore } from '../../../stores/useCameraStore';
 import type { GalaxyTileEntityMetadata } from '../../../utils/galaxyTileCodec';
 import type { SpatialEntityDefinition } from '../entity';
 import { GalaxyTileHullsLayer } from '../galaxy/GalaxyTileHullsLayer';
@@ -39,16 +37,6 @@ export const GalaxyScene: React.FC<GalaxySceneProps> = React.memo(({
 }) => {
   const entities = useResolvedGalaxyLandmarks(additionalEntities);
 
-  const handleInspectEntity = useCallback(
-    (entityId: string) => {
-      if (entityId === SOL_REFERENCE_TARGET.id) {
-        useCameraStore.getState().setSavedNeighbourhoodCamera(null);
-      }
-      onInspectEntity?.(entityId);
-    },
-    [onInspectEntity],
-  );
-
   return (
     <SpatialViewport
       frame={MACRO_GALAXY_FRAME}
@@ -56,7 +44,7 @@ export const GalaxyScene: React.FC<GalaxySceneProps> = React.memo(({
       minCameraDistance={minCameraDistance}
       maxCameraDistance={maxCameraDistance}
       initialSelectedId={initialSelectedId}
-      onInspect={handleInspectEntity}
+      onInspect={onInspectEntity}
       onSelect={onSelectEntity}
       onFocusChange={onFocusChange}
       debugHitarea={debugHitarea}

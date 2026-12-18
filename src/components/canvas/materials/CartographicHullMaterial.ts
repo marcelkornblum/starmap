@@ -87,10 +87,12 @@ export class CartographicHullMaterial extends THREE.ShaderMaterial {
   declare uniforms: CartographicHullUniforms;
   private _patternMode: CartographicHullPatternMode;
   private readonly _instanced: boolean;
+  private readonly _useVertexConfidence: boolean;
 
   constructor(params: CartographicHullMaterialParameters = {}) {
     const patternMode: CartographicHullPatternMode = params.patternMode ?? 'cloud-hachure';
     const instanced = Boolean(params.instanced);
+    const useVertexConfidence = Boolean(params.useVertexConfidence);
     const defaultPrimary =
       patternMode === 'cavity-hatch'
         ? CARTOGRAPHIC_HULL_DEFAULT_CAVITY_COLOR
@@ -140,11 +142,15 @@ export class CartographicHullMaterial extends THREE.ShaderMaterial {
       },
     };
 
+    const defines: Record<string, number> = {};
+    if (instanced) defines.HULL_INSTANCED = 1;
+    if (useVertexConfidence) defines.HULL_VERTEX_CONFIDENCE = 1;
+
     super({
       uniforms,
       vertexShader: CARTOGRAPHIC_HULL_VERTEX_SHADER,
       fragmentShader: CARTOGRAPHIC_HULL_FRAGMENT_SHADER,
-      defines: instanced ? { HULL_INSTANCED: 1 } : {},
+      defines,
       transparent: true,
       depthWrite: false,
       depthTest: true,
@@ -153,6 +159,7 @@ export class CartographicHullMaterial extends THREE.ShaderMaterial {
 
     this._patternMode = patternMode;
     this._instanced = instanced;
+    this._useVertexConfidence = useVertexConfidence;
   }
 
   get patternMode(): CartographicHullPatternMode {
@@ -161,6 +168,10 @@ export class CartographicHullMaterial extends THREE.ShaderMaterial {
 
   get instanced(): boolean {
     return this._instanced;
+  }
+
+  get useVertexConfidence(): boolean {
+    return this._useVertexConfidence;
   }
 
   get color(): THREE.Color {

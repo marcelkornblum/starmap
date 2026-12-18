@@ -6,6 +6,7 @@ export type CartographicHullPatternCode = 0 | 1;
 export interface CartographicHullMaterialParameters {
   readonly patternMode?: CartographicHullPatternMode;
   readonly instanced?: boolean;
+  readonly useVertexConfidence?: boolean;
   readonly color?: THREE.ColorRepresentation;
   readonly secondaryColor?: THREE.ColorRepresentation;
   readonly opacity?: number;
@@ -61,6 +62,10 @@ export const CARTOGRAPHIC_HULL_VERTEX_SHADER = /* glsl */ `
 
   #ifdef HULL_INSTANCED
     attribute float aConfidence;
+  #else
+    #ifdef HULL_VERTEX_CONFIDENCE
+      attribute float aConfidence;
+    #endif
   #endif
 
   varying vec3 vWorldPos;
@@ -99,7 +104,11 @@ export const CARTOGRAPHIC_HULL_VERTEX_SHADER = /* glsl */ `
     #ifdef HULL_INSTANCED
       vConfidence = clamp(aConfidence, 0.0, 1.0);
     #else
-      vConfidence = clamp(uConfidence, 0.0, 1.0);
+      #ifdef HULL_VERTEX_CONFIDENCE
+        vConfidence = clamp(aConfidence, 0.0, 1.0);
+      #else
+        vConfidence = clamp(uConfidence, 0.0, 1.0);
+      #endif
     #endif
 
     gl_Position = projectionMatrix * mvPosition;

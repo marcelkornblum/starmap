@@ -237,7 +237,7 @@ describe('GalaxyScene', () => {
     });
   });
 
-  it('clears savedNeighbourhoodCamera when inspecting Sol and preserves it for other entities', () => {
+  it('delegates inspect callbacks cleanly without mutating savedNeighbourhoodCamera directly in GalaxyScene', () => {
     seedDetailRecord(SOL_REFERENCE_TARGET.id, {
       kind: 'system',
       record: {
@@ -299,7 +299,7 @@ describe('GalaxyScene', () => {
     act(() => {
       capturedViewportProps.onInspect?.(SOL_REFERENCE_TARGET.id);
     });
-    expect(useCameraStore.getState().savedNeighbourhoodCamera).toBeNull();
+    expect(useCameraStore.getState().savedNeighbourhoodCamera).toEqual(stalePose);
     expect(onInspectEntity).toHaveBeenCalledWith(SOL_REFERENCE_TARGET.id);
   });
 });

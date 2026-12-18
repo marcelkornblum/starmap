@@ -15,7 +15,11 @@ import { useCameraStore } from '../../../stores/useCameraStore';
 import { useUIStore } from '../../../stores/useUIStore';
 import { computeOpticalCenterOffsetPx } from '../../../utils/viewportSafeRect';
 import { useOptionalRouter, useSpaLocation } from '../../../hooks/useSpaLocation';
-import { isSpatialRoutePathname, parseSpatialRouteTarget } from '../../../utils/spatialRoute';
+import {
+  isSpatialRoutePathname,
+  parseGalaxyPoseModeFromSearch,
+  parseSpatialRouteTarget,
+} from '../../../utils/spatialRoute';
 import { CanvasLayer } from './CanvasLayer';
 import { preloadWebGLHost } from './canvasWebGLHostLoader';
 import { preloadTargetScaleEntry } from '../../../services/navigation/scalePreloader';
@@ -39,6 +43,14 @@ export const RootCanvasHost: React.FC = () => {
   const resolvedInitialTargetId = stageProps
     ? stageProps.targetId
     : initialRouteTarget?.targetId;
+  const initialSearchStr =
+    router?.state?.location?.searchStr ??
+    (typeof window !== 'undefined' ? window.location.search : '');
+  const resolvedPoseMode =
+    stageProps?.poseMode ??
+    (resolvedInitialScope === 'galaxy'
+      ? parseGalaxyPoseModeFromSearch(initialSearchStr)
+      : undefined);
   const shouldActivateCanvas = isStageActive || initialRouteTarget !== null;
   const [hasActivatedSpatialCanvas, setHasActivatedSpatialCanvas] =
     useState(shouldActivateCanvas);
@@ -178,6 +190,7 @@ export const RootCanvasHost: React.FC = () => {
       <CanvasLayer
         isRootHost
         scope={resolvedInitialScope}
+        poseMode={resolvedPoseMode}
         targetId={resolvedInitialTargetId}
         centerId={stageProps?.centerId}
         centerCoordinates={stageProps?.centerCoordinates}
@@ -197,6 +210,7 @@ export const RootCanvasHost: React.FC = () => {
     ),
     [
       resolvedInitialScope,
+      resolvedPoseMode,
       resolvedInitialTargetId,
       stageProps?.centerId,
       stageProps?.centerCoordinates,

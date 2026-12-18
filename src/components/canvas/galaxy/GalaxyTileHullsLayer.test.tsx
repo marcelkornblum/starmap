@@ -1,5 +1,7 @@
+import React, { useLayoutEffect } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import ReactThreeTest from '@react-three/test-renderer';
+import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { MACRO_GALAXY_FRAME } from '../../../config/referenceFrames';
 import { clearDataManifestCache } from '../../../data/dataManifestRepository';
@@ -15,6 +17,7 @@ import { useThreeTokenStore } from '../../../stores/useThreeTokenStore';
 import type {
   GalaxyShardsIndexManifest,
   GalaxyShardTileDescriptor,
+  GalaxyTileLod,
 } from '../../../types/galaxyShards';
 import {
   GALAXY_CONFIDENCE_CANDIDATE,
@@ -37,10 +40,11 @@ import { GalaxyTileHullsLayer } from './GalaxyTileHullsLayer';
 function makeDescriptor(
   tileId: string,
   boundsKpc: readonly [number, number, number, number, number, number],
+  lod: GalaxyTileLod = 0,
 ): GalaxyShardTileDescriptor {
   return {
     tileId,
-    lod: 0,
+    lod,
     logicalPath: `galaxy/shards/${tileId}.bin`,
     boundsKpc,
     meshCount: 1,
@@ -108,10 +112,11 @@ function makeEllipsoid(
 function makePayload(
   meshes: readonly GalaxyTileMeshBlock<Uint16Array>[],
   ellipsoids: readonly GalaxyTileEllipsoidRecord[],
+  lod: GalaxyTileLod = 0,
 ): GalaxyTilePayload {
   return {
     version: 1,
-    lod: 0,
+    lod,
     flags: 0,
     sourceDigestBitmask: GALAXY_SOURCE_BIT_MIVILLE_2017_CO,
     payloadCrc32: 1,
@@ -119,6 +124,14 @@ function makePayload(
     ellipsoids,
   };
 }
+
+const CameraPositionSync: React.FC<{ readonly z: number }> = ({ z }) => {
+  const camera = useThree((s) => s.camera);
+  useLayoutEffect(() => {
+    camera.position.set(0, 0, z);
+  }, [camera, z]);
+  return null;
+};
 
 describe('GalaxyTileHullsLayer', () => {
   beforeEach(() => {
@@ -341,6 +354,252 @@ describe('GalaxyTileHullsLayer', () => {
       return child.geometry.getIndex()?.array instanceof Uint32Array;
     });
     expect(hasUint32Index).toBe(true);
+
+    await renderer.unmount();
+  });
+
+  it('survives React.StrictMode double-mount and invalidate changes cleanly and disposes on final unmount', async () => {
+    const desc = makeDescriptor('strict-tile', [-1, -1, -1, 1, 1, 1]);
+    seedGalaxyTile(
+      desc.logicalPath,
+      makePayload([makeMesh('strict-cloud')], [makeEllipsoid('strict-ell')]),
+    );
+    seedGalaxyShardsIndex(makeManifest([desc]));
+
+    let setStoreState: ((partial: { invalidate: () => void }) => void) | undefined;
+    const CaptureSet: React.FC = () => {
+      const set = useThree((s) => s.set);
+      useLayoutEffect(() => {
+        setStoreState = set as unknown as (partial: { invalidate: () => void }) => void;
+      }, [set]);
+      return null;
+    };
+
+    const onActiveEntitiesChange = vi.fn<(entities: readonly GalaxyTileEntityMetadata[]) => void>();
+    const renderer = await ReactThreeTest.create(
+      <React.StrictMode>
+        <SpatialFrameProvider frame={MACRO_GALAXY_FRAME} focusPoint={[0, 0, 0]} lockToFocusPoint={false}>
+          <CaptureSet />
+          <GalaxyTileHullsLayer
+            getMaxUploadsPerFrame={() => 4}
+            opacity={0.7}
+            onActiveEntitiesChange={onActiveEntitiesChange}
+          />
+        </SpatialFrameProvider>
+      </React.StrictMode>,
+    );
+
+    const group = renderer.scene.find((node) => node.props.name === 'galaxy-tile-hulls-layer')
+      .instance as THREE.Group;
+
+    await renderer.advanceFrames(1, 0.016);
+    expect(group.children).toHaveLength(2);
+
+    const regularMesh = group.children.find(
+      (c): c is THREE.Mesh => c instanceof THREE.Mesh && !(c instanceof THREE.InstancedMesh),
+    )!;
+    const instMesh = group.children.find(
+      (c): c is THREE.InstancedMesh => c instanceof THREE.InstancedMesh,
+    )!;
+    const mat = regularMesh.material as CartographicHullMaterial;
+    expect(mat.uniforms.uOpacity.value).toBeCloseTo(0.7);
+
+    await vi.waitFor(() => expect(onActiveEntitiesChange).toHaveBeenCalledTimes(1));
+
+    const geomDisposeSpy = vi.spyOn(regularMesh.geometry, 'dispose');
+    const instDisposeSpy = vi.spyOn(instMesh, 'dispose');
+    const matDisposeSpy = vi.spyOn(mat, 'dispose');
+
+    const nextInvalidate = vi.fn();
+    await ReactThreeTest.act(async () => {
+      setStoreState?.({ invalidate: nextInvalidate });
+    });
+    await renderer.advanceFrames(1, 0.016);
+    expect(geomDisposeSpy).not.toHaveBeenCalled();
+    expect(instDisposeSpy).not.toHaveBeenCalled();
+    expect(matDisposeSpy).not.toHaveBeenCalled();
+
+    await renderer.unmount();
+    expect(geomDisposeSpy).toHaveBeenCalledTimes(1);
+    expect(instDisposeSpy).toHaveBeenCalledTimes(1);
+    expect(matDisposeSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('calls InstancedMesh.prototype.dispose and clones unitSphereGeometry without mutating attributes across rebuilds', async () => {
+    const instDisposeProtoSpy = vi.spyOn(THREE.InstancedMesh.prototype, 'dispose');
+    const descNear = makeDescriptor('ell-near', [-1, -1, -1, 1, 1, 1]);
+    const descFar = makeDescriptor('ell-far', [40, 40, -1, 42, 42, 1]);
+    seedGalaxyTile(descNear.logicalPath, makePayload([], [makeEllipsoid('e-near')]));
+    seedGalaxyTile(descFar.logicalPath, makePayload([], [makeEllipsoid('e-far')]));
+    seedGalaxyShardsIndex(makeManifest([descNear, descFar]));
+
+    const renderer = await ReactThreeTest.create(
+      <SpatialFrameProvider frame={MACRO_GALAXY_FRAME} focusPoint={[0, 0, 0]} lockToFocusPoint={false}>
+        <GalaxyTileHullsLayer getMaxUploadsPerFrame={() => 4} />
+      </SpatialFrameProvider>,
+    );
+
+    const group = renderer.scene.find((node) => node.props.name === 'galaxy-tile-hulls-layer')
+      .instance as THREE.Group;
+
+    await renderer.advanceFrames(1, 0.016);
+    const firstInst = group.children[0] as THREE.InstancedMesh;
+    const firstPosAttr = firstInst.geometry.getAttribute('position');
+    const firstNormAttr = firstInst.geometry.getAttribute('normal');
+    const firstIndexAttr = firstInst.geometry.getIndex();
+    expect(firstPosAttr.count).toBeGreaterThan(0);
+
+    await ReactThreeTest.act(async () => {
+      await renderer.update(
+        <SpatialFrameProvider frame={MACRO_GALAXY_FRAME} focusPoint={[41, 41, 0]} lockToFocusPoint={false}>
+          <GalaxyTileHullsLayer getMaxUploadsPerFrame={() => 4} />
+        </SpatialFrameProvider>,
+      );
+    });
+    await renderer.advanceFrames(1, 0.016);
+
+    expect(instDisposeProtoSpy).toHaveBeenCalledTimes(1);
+    const secondInst = group.children[0] as THREE.InstancedMesh;
+    expect(secondInst).not.toBe(firstInst);
+    expect(secondInst.geometry.getAttribute('position')).not.toBe(firstPosAttr);
+    expect(secondInst.geometry.getAttribute('normal')).not.toBe(firstNormAttr);
+    expect(secondInst.geometry.getIndex()).not.toBe(firstIndexAttr);
+    expect(secondInst.geometry.getAttribute('position').count).toBe(firstPosAttr.count);
+    expect(secondInst.geometry.getAttribute('normal').count).toBe(firstNormAttr.count);
+    expect(secondInst.geometry.getIndex()?.count).toBe(firstIndexAttr?.count);
+
+    await renderer.unmount();
+    expect(instDisposeProtoSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('binds per-vertex aConfidence attributes and useVertexConfidence materials on merged and coalesced mixed chunks', async () => {
+    const meshes: GalaxyTileMeshBlock<Uint16Array>[] = [
+      makeMesh('mixed-conf', GalaxyHullKindCode.MolecularCloud, GALAXY_CONFIDENCE_CONFIRMED, 45_000),
+      makeMesh('mixed-cand', GalaxyHullKindCode.MolecularCloud, GALAXY_CONFIDENCE_CANDIDATE, 45_000),
+      makeMesh('mixed-proj', GalaxyHullKindCode.MolecularCloud, GALAXY_CONFIDENCE_PROJECTED, 45_000),
+    ];
+    for (let i = 0; i < 12; i++) {
+      meshes.push(
+        makeMesh(`extra-${i}`, GalaxyHullKindCode.MolecularCloud, GALAXY_CONFIDENCE_CONFIRMED, 45_000),
+      );
+    }
+    const desc = makeDescriptor('mixed-dense-tile', [-2, -2, -1, 2, 2, 1]);
+    seedGalaxyTile(desc.logicalPath, makePayload(meshes, []));
+    seedGalaxyShardsIndex(makeManifest([desc]));
+
+    const renderer = await ReactThreeTest.create(
+      <SpatialFrameProvider frame={MACRO_GALAXY_FRAME} focusPoint={[0, 0, 0]} lockToFocusPoint={false}>
+        <GalaxyTileHullsLayer getMaxUploadsPerFrame={() => 4} />
+      </SpatialFrameProvider>,
+    );
+
+    const group = renderer.scene.find((node) => node.props.name === 'galaxy-tile-hulls-layer')
+      .instance as THREE.Group;
+
+    await renderer.advanceFrames(1, 0.016);
+
+    expect(group.children).toHaveLength(1);
+    const mergedMesh = group.children[0] as THREE.Mesh;
+    const mat = mergedMesh.material as CartographicHullMaterial;
+    expect(mat.useVertexConfidence).toBe(true);
+    expect(mat.defines?.HULL_VERTEX_CONFIDENCE).toBe(1);
+    expect(mergedMesh.geometry.getIndex()?.array).toBeInstanceOf(Uint32Array);
+
+    const confAttr = mergedMesh.geometry.getAttribute('aConfidence') as THREE.BufferAttribute;
+    expect(confAttr).toBeInstanceOf(THREE.BufferAttribute);
+    expect(confAttr.getX(0)).toBeCloseTo(1.0, 5);
+    expect(confAttr.getX(45_000)).toBeCloseTo(0.67, 5);
+    expect(confAttr.getX(90_000)).toBeCloseTo(0.33, 5);
+
+    await renderer.unmount();
+  });
+
+  it('rebuilds and disposes only the affected LOD bucket when LOD 2 tiles upload or evict', async () => {
+    const descLod0 = makeDescriptor('tile_0_0_0', [-2, -2, -1, 2, 2, 1], 0);
+    const descLod2 = makeDescriptor('tile_2_0_0_0', [-0.2, -0.2, -0.1, 0.2, 0.2, 0.1], 2);
+    seedGalaxyTile(
+      descLod0.logicalPath,
+      makePayload([makeMesh('lod0-cloud')], [makeEllipsoid('lod0-ell')], 0),
+    );
+    seedGalaxyTile(
+      descLod2.logicalPath,
+      makePayload(
+        [makeMesh('lod2-cav', GalaxyHullKindCode.CavityBubble, GALAXY_CONFIDENCE_CANDIDATE)],
+        [makeEllipsoid('lod2-ell', GalaxyHullKindCode.SupernovaRemnant)],
+        2,
+      ),
+    );
+    seedGalaxyShardsIndex(makeManifest([descLod0, descLod2]));
+
+    const renderer = await ReactThreeTest.create(
+      <SpatialFrameProvider frame={MACRO_GALAXY_FRAME} focusPoint={[0, 0, 0]} lockToFocusPoint={false}>
+        <CameraPositionSync z={14.5} />
+        <GalaxyTileHullsLayer getMaxUploadsPerFrame={() => 4} />
+      </SpatialFrameProvider>,
+    );
+
+    const group = renderer.scene.find((node) => node.props.name === 'galaxy-tile-hulls-layer')
+      .instance as THREE.Group;
+
+    await renderer.advanceFrames(1, 0.016);
+    expect(group.children).toHaveLength(2);
+
+    const lod0Mesh = group.children.find(
+      (c): c is THREE.Mesh => c instanceof THREE.Mesh && !(c instanceof THREE.InstancedMesh),
+    )!;
+    const lod0Inst = group.children.find(
+      (c): c is THREE.InstancedMesh => c instanceof THREE.InstancedMesh,
+    )!;
+    const lod0MeshGeomDisposeSpy = vi.spyOn(lod0Mesh.geometry, 'dispose');
+    const lod0InstGeomDisposeSpy = vi.spyOn(lod0Inst.geometry, 'dispose');
+    const lod0InstDisposeSpy = vi.spyOn(lod0Inst, 'dispose');
+
+    await ReactThreeTest.act(async () => {
+      await renderer.update(
+        <SpatialFrameProvider frame={MACRO_GALAXY_FRAME} focusPoint={[0, 0, 0]} lockToFocusPoint={false}>
+          <CameraPositionSync z={2.0} />
+          <GalaxyTileHullsLayer getMaxUploadsPerFrame={() => 4} />
+        </SpatialFrameProvider>,
+      );
+    });
+    await renderer.advanceFrames(1, 0.016);
+
+    expect(group.children).toHaveLength(4);
+    expect(group.children).toContain(lod0Mesh);
+    expect(group.children).toContain(lod0Inst);
+    expect(lod0MeshGeomDisposeSpy).not.toHaveBeenCalled();
+    expect(lod0InstGeomDisposeSpy).not.toHaveBeenCalled();
+    expect(lod0InstDisposeSpy).not.toHaveBeenCalled();
+
+    const lod2Mesh = group.children.find(
+      (c): c is THREE.Mesh => c instanceof THREE.Mesh && !(c instanceof THREE.InstancedMesh) && c !== lod0Mesh,
+    )!;
+    const lod2Inst = group.children.find(
+      (c): c is THREE.InstancedMesh => c instanceof THREE.InstancedMesh && c !== lod0Inst,
+    )!;
+    const lod2MeshGeomDisposeSpy = vi.spyOn(lod2Mesh.geometry, 'dispose');
+    const lod2InstGeomDisposeSpy = vi.spyOn(lod2Inst.geometry, 'dispose');
+    const lod2InstDisposeSpy = vi.spyOn(lod2Inst, 'dispose');
+
+    await ReactThreeTest.act(async () => {
+      await renderer.update(
+        <SpatialFrameProvider frame={MACRO_GALAXY_FRAME} focusPoint={[0, 0, 0]} lockToFocusPoint={false}>
+          <CameraPositionSync z={3.2} />
+          <GalaxyTileHullsLayer getMaxUploadsPerFrame={() => 4} />
+        </SpatialFrameProvider>,
+      );
+    });
+    await renderer.advanceFrames(1, 0.016);
+
+    expect(group.children).toHaveLength(2);
+    expect(group.children).toContain(lod0Mesh);
+    expect(group.children).toContain(lod0Inst);
+    expect(lod2MeshGeomDisposeSpy).toHaveBeenCalledTimes(1);
+    expect(lod2InstGeomDisposeSpy).toHaveBeenCalledTimes(1);
+    expect(lod2InstDisposeSpy).toHaveBeenCalledTimes(1);
+    expect(lod0MeshGeomDisposeSpy).not.toHaveBeenCalled();
+    expect(lod0InstGeomDisposeSpy).not.toHaveBeenCalled();
+    expect(lod0InstDisposeSpy).not.toHaveBeenCalled();
 
     await renderer.unmount();
   });

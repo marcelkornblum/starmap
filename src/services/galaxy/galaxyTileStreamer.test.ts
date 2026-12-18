@@ -29,6 +29,7 @@ import {
 import {
   GalaxyTileStreamer,
   MAX_GALAXY_HULL_DRAW_CALLS,
+  MAX_RENDERABLE_ELLIPSOID_SEMI_AXIS_KPC,
   selectActiveTileIds,
 } from './galaxyTileStreamer';
 
@@ -351,7 +352,7 @@ describe('galaxyTileStreamer', () => {
     ]);
 
     const totalEllipsoidInstances = batch.ellipsoidBatches.reduce((sum, b) => sum + b.count, 0);
-    expect(totalEllipsoidInstances).toBe(560);
+    expect(totalEllipsoidInstances).toBe(480);
     expect(batch.activeEntities).toHaveLength(72 + 560);
 
     const cloudBatch = batch.ellipsoidBatches.find((b) => b.patternMode === 'cloud-hachure');
@@ -422,5 +423,102 @@ describe('galaxyTileStreamer', () => {
     expect(gpuDisposeSpy).toHaveBeenCalledTimes(1);
     expect(evictedBatches).toEqual([['tile-a'], ['tile-b']]);
     expect(streamer.getBatchSnapshot().totalDrawCalls).toBe(0);
+  });
+
+  it('tracks dirtyLods incrementally so uploading and evicting LOD 2 preserves LOD 0 bucket identity', () => {
+    const descLod0 = makeDescriptor('tile_0_0_0', 0, [-2, -2, -1, 2, 2, 1]);
+    const descLod2 = makeDescriptor('tile_2_0_0_0', 2, [-0.25, -0.25, -0.25, 0.25, 0.25, 0.25]);
+    seedGalaxyTile(
+      descLod0.logicalPath,
+      makeTilePayload(0, [makeMesh('lod0-cloud')], [makeEllipsoid('lod0-ell')]),
+    );
+    seedGalaxyTile(
+      descLod2.logicalPath,
+      makeTilePayload(2, [makeMesh('lod2-cav', GalaxyHullKindCode.CavityBubble)], []),
+    );
+    seedGalaxyShardsIndex(makeManifest([descLod0, descLod2]));
+
+    const streamer = new GalaxyTileStreamer({ getMaxUploadsPerFrame: () => 4 });
+
+    const tickLod0Only = streamer.tick(0, 0, 0, 2.0, 14.5);
+    expect(tickLod0Only.changed).toBe(true);
+    expect(tickLod0Only.uploadedTileIds).toEqual(['tile_0_0_0']);
+    const lod0BucketRef = tickLod0Only.batch.lodBuckets[0];
+    expect(lod0BucketRef.drawCalls).toBe(2);
+
+    const tickLod2Enter = streamer.tick(0, 0, 0, 1.0, 2.0);
+    expect(tickLod2Enter.changed).toBe(true);
+    expect(tickLod2Enter.uploadedTileIds).toEqual(['tile_2_0_0_0']);
+    expect(tickLod2Enter.batch.dirtyLods).toEqual([2]);
+    expect(tickLod2Enter.batch.lodBuckets[0]).toBe(lod0BucketRef);
+    expect(tickLod2Enter.batch.lodBuckets[2].drawCalls).toBe(1);
+    expect(tickLod2Enter.batch.totalDrawCalls).toBe(3);
+
+    const tickLod2Exit = streamer.tick(0, 0, 0, 1.0, 3.2);
+    expect(tickLod2Exit.changed).toBe(true);
+    expect(tickLod2Exit.evictedTileIds).toEqual(['tile_2_0_0_0']);
+    expect(tickLod2Exit.batch.dirtyLods).toEqual([2]);
+    expect(tickLod2Exit.batch.lodBuckets[0]).toBe(lod0BucketRef);
+    expect(tickLod2Exit.batch.lodBuckets[2].drawCalls).toBe(0);
+
+    streamer.dispose();
+  });
+
+  it('excludes StellarCluster and unphysical > 0.45 kpc outlier ellipsoids from hull rendering while keeping activeEntities and firing onQueueReady', async () => {
+    const desc = makeDescriptor('tile_outlier', 0, [-2, -2, -1, 2, 2, 1]);
+    const clusterEll = makeEllipsoid('ngc-cluster', GalaxyHullKindCode.StellarCluster);
+    const giantOutlierEll: GalaxyTileEllipsoidRecord = {
+      ...makeEllipsoid('kinematic-outlier', GalaxyHullKindCode.MolecularCloud),
+      semiAxesKpc: [MAX_RENDERABLE_ELLIPSOID_SEMI_AXIS_KPC + 0.5, 0.2, 0.1],
+    };
+    const validCloudEll = makeEllipsoid('valid-gmc', GalaxyHullKindCode.MolecularCloud);
+    const encoded = encodeGalaxyTile({
+      lod: 0,
+      sourceDigestBitmask: GALAXY_SOURCE_BIT_MIVILLE_2017_CO,
+      meshes: [],
+      ellipsoids: [clusterEll, giantOutlierEll, validCloudEll],
+    });
+
+    seedDataManifest({
+      v: 1,
+      generatedAt: '2026-01-01T00:00:00.000Z',
+      files: {
+        'galaxy/shards/index.json': 'galaxy/shards/index.json',
+        [desc.logicalPath]: desc.logicalPath,
+      },
+    });
+
+    const onQueueReady = vi.fn();
+    const fetchMock = vi.fn<typeof fetch>(async (url) => {
+      const urlStr = String(url);
+      if (urlStr.endsWith('index.json')) {
+        return new Response(JSON.stringify(makeManifest([desc])), { status: 200 });
+      }
+      return new Response(toArrayBuffer(encoded), { status: 200 });
+    });
+
+    const streamer = new GalaxyTileStreamer({
+      fetchImpl: fetchMock,
+      getMaxUploadsPerFrame: () => 4,
+      onQueueReady,
+    });
+
+    expect(streamer.tick(0, 0, 0, 3.0, 14.0).changed).toBe(false);
+    await vi.waitFor(() => expect(onQueueReady).toHaveBeenCalledTimes(1));
+
+    expect(streamer.tick(0, 0, 0, 3.0, 14.0).changed).toBe(false);
+    await vi.waitFor(() => expect(onQueueReady).toHaveBeenCalledTimes(2));
+
+    const uploaded = streamer.tick(0, 0, 0, 3.0, 14.0);
+    expect(uploaded.changed).toBe(true);
+    expect(uploaded.batch.activeEntities.map((e) => e.entityId)).toEqual([
+      'ngc-cluster',
+      'kinematic-outlier',
+      'valid-gmc',
+    ]);
+    expect(uploaded.batch.ellipsoidBatches).toHaveLength(1);
+    expect(uploaded.batch.ellipsoidBatches[0]?.count).toBe(1);
+
+    streamer.dispose();
   });
 });

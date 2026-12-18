@@ -127,9 +127,11 @@ describe('CartographicHullMaterial & cartographicHullShaders', () => {
     });
 
     expect(mat.instanced).toBe(true);
+    expect(mat.useVertexConfidence).toBe(false);
     expect(mat.patternMode).toBe('cavity-hatch');
     expect(mat.uniforms.uPatternMode.value).toBe(1);
     expect(mat.defines?.HULL_INSTANCED).toBe(1);
+    expect(mat.defines?.HULL_VERTEX_CONFIDENCE).toBeUndefined();
     expect(CARTOGRAPHIC_HULL_VERTEX_SHADER).toContain('#ifdef USE_INSTANCING');
     expect(CARTOGRAPHIC_HULL_VERTEX_SHADER).toContain('instanceMatrix');
     expect(CARTOGRAPHIC_HULL_VERTEX_SHADER).toContain('#ifdef HULL_INSTANCED');
@@ -143,6 +145,26 @@ describe('CartographicHullMaterial & cartographicHullShaders', () => {
 
     mesh.dispose();
     sphereGeom.dispose();
+    mat.dispose();
+  });
+
+  it('supports per-vertex aConfidence on non-instanced merged meshes via useVertexConfidence', () => {
+    const defaultMat = new CartographicHullMaterial();
+    expect(defaultMat.useVertexConfidence).toBe(false);
+    expect(defaultMat.defines?.HULL_VERTEX_CONFIDENCE).toBeUndefined();
+    defaultMat.dispose();
+
+    const mat = new CartographicHullMaterial({
+      patternMode: 'cloud-hachure',
+      useVertexConfidence: true,
+    });
+
+    expect(mat.instanced).toBe(false);
+    expect(mat.useVertexConfidence).toBe(true);
+    expect(mat.defines?.HULL_INSTANCED).toBeUndefined();
+    expect(mat.defines?.HULL_VERTEX_CONFIDENCE).toBe(1);
+    expect(CARTOGRAPHIC_HULL_VERTEX_SHADER).toContain('HULL_VERTEX_CONFIDENCE');
+
     mat.dispose();
   });
 

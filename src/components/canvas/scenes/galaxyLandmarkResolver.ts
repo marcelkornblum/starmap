@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { PC_PER_KPC } from '../../../config/galaxyPoseConstants';
 import {
   GALACTIC_CENTRE_TARGET_ID,
   SOL_REFERENCE_TARGET,
@@ -14,8 +15,6 @@ import {
 } from '../../../data/detailsRepository';
 import type { CelestialClassification } from '../../../types/spatial';
 import type { SpatialEntityDefinition } from '../entity';
-
-const PC_PER_KPC = 1000;
 
 const VALID_CLASSIFICATIONS: ReadonlySet<string> = new Set<CelestialClassification>([
   'star',

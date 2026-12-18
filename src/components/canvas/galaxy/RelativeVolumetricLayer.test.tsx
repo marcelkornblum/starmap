@@ -1,5 +1,7 @@
+import React, { useLayoutEffect } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import ReactThreeTest from '@react-three/test-renderer';
+import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RelativeVolumetricLayer } from './RelativeVolumetricLayer';
 import { SpatialFrameProvider } from '../instrument/SpatialFrameProvider';
@@ -296,5 +298,127 @@ describe('RelativeVolumetricLayer', () => {
     expect((mat.uniforms.uCategoryOrbit.value as THREE.Color).getHexString()).toBe('6677cc');
 
     await renderer.unmount();
+  });
+
+  it('survives React.StrictMode double-mount cleanly and preserves loaded GALX bounds when opacity updates or invalidate changes', async () => {
+    const disposedObjects = new Set<unknown>();
+    const origGeomDispose = THREE.BoxGeometry.prototype.dispose;
+    const origMatDispose = THREE.ShaderMaterial.prototype.dispose;
+    const origTexDispose = THREE.Data3DTexture.prototype.dispose;
+    const geomProtoSpy = vi
+      .spyOn(THREE.BoxGeometry.prototype, 'dispose')
+      .mockImplementation(function (this: THREE.BoxGeometry) {
+        disposedObjects.add(this);
+        return origGeomDispose.call(this);
+      });
+    const matProtoSpy = vi
+      .spyOn(THREE.ShaderMaterial.prototype, 'dispose')
+      .mockImplementation(function (this: THREE.ShaderMaterial) {
+        disposedObjects.add(this);
+        return origMatDispose.call(this);
+      });
+    const texProtoSpy = vi
+      .spyOn(THREE.Data3DTexture.prototype, 'dispose')
+      .mockImplementation(function (this: THREE.Data3DTexture) {
+        disposedObjects.add(this);
+        return origTexDispose.call(this);
+      });
+
+    const macro = createSampleField(
+      { xMin: -10, xMax: 26.5, yMin: -19, yMax: 19, zMin: -1.5, zMax: 1.5 },
+      { nx: 4, ny: 4, nz: 3 },
+      [120, 50, 20, GALAXY_CONFIDENCE_CONFIRMED],
+    );
+    const local = createSampleField(
+      { xMin: -3, xMax: 3, yMin: -3, yMax: 3, zMin: -0.75, zMax: 0.75 },
+      { nx: 4, ny: 4, nz: 4 },
+      [160, 90, 60, GALAXY_CONFIDENCE_CONFIRMED],
+    );
+    seedGalaxyFields({ macro, local });
+
+    let setStoreState: ((partial: { invalidate: () => void }) => void) | undefined;
+    const CaptureSet: React.FC = () => {
+      const set = useThree((s) => s.set);
+      useLayoutEffect(() => {
+        setStoreState = set as unknown as (partial: { invalidate: () => void }) => void;
+      }, [set]);
+      return null;
+    };
+
+    const renderer = await ReactThreeTest.create(
+      <React.StrictMode>
+        <SpatialFrameProvider frame={GALACTIC_FRAME}>
+          <CaptureSet />
+          <RelativeVolumetricLayer opacity={0.75} />
+        </SpatialFrameProvider>
+      </React.StrictMode>,
+    );
+
+    geomProtoSpy.mockRestore();
+    matProtoSpy.mockRestore();
+    texProtoSpy.mockRestore();
+
+    const meshNode = renderer.scene.find((node) => node.props.name === 'galaxy-relative-volumetric-layer');
+    expect(meshNode.props.position).toBeUndefined();
+    expect(meshNode.props.scale).toBeUndefined();
+    const mesh = meshNode.instance as THREE.Mesh;
+    const mat = mesh.material as THREE.ShaderMaterial;
+    const macroTex = mat.uniforms.uMacroField.value as THREE.Data3DTexture;
+    const localTex = mat.uniforms.uLocalField.value as THREE.Data3DTexture;
+
+    expect(disposedObjects.has(mesh.geometry)).toBe(false);
+    expect(disposedObjects.has(mat)).toBe(false);
+    expect(disposedObjects.has(macroTex)).toBe(false);
+    expect(disposedObjects.has(localTex)).toBe(false);
+
+    expect(mesh.geometry).toBeInstanceOf(THREE.BoxGeometry);
+    expect(mat.uniforms.uHasMacroField.value).toBe(1);
+    expect(mat.uniforms.uHasLocalField.value).toBe(1);
+    expect(mat.uniforms.uOpacity.value).toBeCloseTo(0.75);
+    expect(mesh.position.x).toBeCloseTo(8.25);
+    expect(mesh.scale.x).toBeCloseTo(36.5);
+    expect(mesh.scale.y).toBeCloseTo(38);
+    expect(mesh.scale.z).toBeCloseTo(3);
+
+    await renderer.advanceFrames(1, 0.016);
+    expect(mat.uniforms.uBaselineDensity.value).toBeGreaterThan(0.5);
+
+    const geomDisposeSpy = vi.spyOn(mesh.geometry, 'dispose');
+    const matDisposeSpy = vi.spyOn(mat, 'dispose');
+    const macroDisposeSpy = vi.spyOn(macroTex, 'dispose');
+    const localDisposeSpy = vi.spyOn(localTex, 'dispose');
+
+    const nextInvalidate = vi.fn();
+    await ReactThreeTest.act(async () => {
+      setStoreState?.({ invalidate: nextInvalidate });
+    });
+
+    await ReactThreeTest.act(async () => {
+      await renderer.update(
+        <React.StrictMode>
+          <SpatialFrameProvider frame={GALACTIC_FRAME}>
+            <CaptureSet />
+            <RelativeVolumetricLayer opacity={0.4} />
+          </SpatialFrameProvider>
+        </React.StrictMode>,
+      );
+    });
+
+    expect(nextInvalidate).toHaveBeenCalled();
+    expect(mat.uniforms.uOpacity.value).toBeCloseTo(0.4);
+    expect(mesh.position.x).toBeCloseTo(8.25);
+    expect(mesh.scale.x).toBeCloseTo(36.5);
+    expect(mesh.scale.y).toBeCloseTo(38);
+    expect(mesh.scale.z).toBeCloseTo(3);
+    expect(geomDisposeSpy).not.toHaveBeenCalled();
+    expect(matDisposeSpy).not.toHaveBeenCalled();
+    expect(macroDisposeSpy).not.toHaveBeenCalled();
+    expect(localDisposeSpy).not.toHaveBeenCalled();
+
+    await renderer.unmount();
+    expect(geomDisposeSpy).toHaveBeenCalledTimes(1);
+    expect(matDisposeSpy).toHaveBeenCalledTimes(1);
+    expect(macroDisposeSpy).toHaveBeenCalledTimes(1);
+    expect(localDisposeSpy).toHaveBeenCalledTimes(1);
   });
 });

@@ -388,4 +388,101 @@ describe('GalaxyCameraController', () => {
     expect(useUIStore.getState().isCameraTransitioning).toBe(false);
     expect(mockControls.target.x).toBeCloseTo(GALAXY_SOLAR_QUADRANT_POSE.target[0], 4);
   });
+
+  it('explicitly overrides stale savedGalaxyCamera when mounting with poseMode="solar-quadrant" (both direct mount and arrival glide)', () => {
+    const staleGalaxyPose = {
+      position: [-12, -40, 18] as [number, number, number],
+      target: [8.178, 0, 0] as [number, number, number],
+      up: [0, 0, 1] as [number, number, number],
+      zoom: 1.4,
+      focalDistance: 44.6,
+    };
+    useCameraStore.getState().setSavedGalaxyCamera(staleGalaxyPose);
+
+    const { unmount } = render(
+      withTransitionProvider(createElement(GalaxyCameraController, { poseMode: 'solar-quadrant' })),
+    );
+
+    expect(mockControls.target.x).toBeCloseTo(GALAXY_SOLAR_QUADRANT_POSE.target[0], 5);
+    expect(mockControls.target.y).toBeCloseTo(GALAXY_SOLAR_QUADRANT_POSE.target[1], 5);
+    expect(mockControls.target.z).toBeCloseTo(GALAXY_SOLAR_QUADRANT_POSE.target[2], 5);
+    expect(mockCamera.position.x).toBeCloseTo(GALAXY_SOLAR_QUADRANT_POSE.position[0], 5);
+    expect(mockCamera.position.y).toBeCloseTo(GALAXY_SOLAR_QUADRANT_POSE.position[1], 5);
+    expect(mockCamera.position.z).toBeCloseTo(GALAXY_SOLAR_QUADRANT_POSE.position[2], 5);
+    expect(mockCamera.position.distanceTo(mockControls.target)).toBeCloseTo(10.5, 4);
+    unmount();
+
+    // Arrival glide with stale savedGalaxyCamera must also glide into GALAXY_SOLAR_QUADRANT_POSE
+    const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(12000);
+    useCameraStore.getState().setSavedGalaxyCamera(staleGalaxyPose);
+    setPendingCrossScaleArrival({
+      direction: 'out',
+      targetScope: 'galaxy',
+      durationSec: 0.9,
+      frameTiltRad: 0,
+      tiltAxis: [1, 0, 0],
+    });
+
+    render(
+      withTransitionProvider(createElement(GalaxyCameraController, { poseMode: 'solar-quadrant' })),
+    );
+    act(() => {
+      advanceTransitionFrames([12000, 12900], nowSpy);
+    });
+
+    expect(mockControls.target.x).toBeCloseTo(GALAXY_SOLAR_QUADRANT_POSE.target[0], 4);
+    expect(mockControls.target.y).toBeCloseTo(GALAXY_SOLAR_QUADRANT_POSE.target[1], 4);
+    expect(mockCamera.position.x).toBeCloseTo(GALAXY_SOLAR_QUADRANT_POSE.position[0], 4);
+    expect(mockCamera.position.y).toBeCloseTo(GALAXY_SOLAR_QUADRANT_POSE.position[1], 4);
+    expect(mockCamera.position.z).toBeCloseTo(GALAXY_SOLAR_QUADRANT_POSE.position[2], 4);
+  });
+
+  it('clamps pan/distance, syncs useCameraStore target [4.2, 0, 0] (28.0 kpc), and populates savedGalaxyCamera when OrbitControls attaches on Render 2', () => {
+    activeMockControls = undefined;
+
+    const { rerender } = render(
+      withTransitionProvider(createElement(GalaxyCameraController)),
+    );
+
+    expect(useCameraStore.getState().savedGalaxyCamera).toBeNull();
+
+    // Render 2: OrbitControls attaches with default [0,0,0] target and must immediately align, clamp, sync, and persist
+    activeMockControls = mockControls;
+    rerender(withTransitionProvider(createElement(GalaxyCameraController)));
+
+    expect(mockControls.target.x).toBeCloseTo(GALAXY_LANDING_POSE.target[0], 5);
+    expect(mockControls.target.y).toBeCloseTo(GALAXY_LANDING_POSE.target[1], 5);
+    expect(mockControls.target.z).toBeCloseTo(GALAXY_LANDING_POSE.target[2], 5);
+    expect(useCameraStore.getState().target).toEqual(GALAXY_LANDING_POSE.target);
+    expect(useCameraStore.getState().focalDistance).toBeCloseTo(28.0, 4);
+    expect(useCameraStore.getState().savedGalaxyCamera).toEqual({
+      position: [...GALAXY_LANDING_POSE.position],
+      target: [...GALAXY_LANDING_POSE.target],
+      up: [...GALAXY_LANDING_POSE.up],
+      zoom: 1,
+      focalDistance: 28,
+    });
+  });
+
+  it('recenters back to landing pose on triggerRecenter when hasExplicitCenter is false', () => {
+    const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(15000);
+    render(withTransitionProvider(createElement(GalaxyCameraController)));
+
+    // User pans away from [4.2, 0, 0] without URL explicit center
+    mockControls.target.set(12, -4, 1);
+    mockCamera.position.set(4, -28, 13);
+
+    act(() => {
+      useCameraStore.getState().triggerRecenter();
+    });
+    expect(useUIStore.getState().isCameraTransitioning).toBe(true);
+
+    act(() => {
+      advanceTransitionFrames([15000, 16500], nowSpy);
+    });
+    expect(useUIStore.getState().isCameraTransitioning).toBe(false);
+    expect(mockControls.target.x).toBeCloseTo(GALAXY_LANDING_POSE.target[0], 4);
+    expect(mockControls.target.y).toBeCloseTo(GALAXY_LANDING_POSE.target[1], 4);
+    expect(mockControls.target.z).toBeCloseTo(GALAXY_LANDING_POSE.target[2], 4);
+  });
 });

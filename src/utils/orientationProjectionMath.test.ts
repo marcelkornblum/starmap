@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { FRAME_BY_SCALE } from './referenceFrameOrientation';
 import {
   CANONICAL_ISOMETRIC_POSE,
   FRAME_BY_SCOPE,
@@ -183,7 +184,8 @@ describe('orientationProjectionMath', () => {
     expect(rotatedNode.y).toBeCloseTo(100 - 50 * Math.sin((30 * Math.PI) / 180), 2);
   });
 
-  it('exports FRAME_BY_SCOPE, formatDistanceValue, and resolveEffectiveCameraOrientation', () => {
+  it('exports FRAME_BY_SCOPE reusing FRAME_BY_SCALE, formatDistanceValue, and resolveEffectiveCameraOrientation', () => {
+    expect(FRAME_BY_SCOPE).toBe(FRAME_BY_SCALE);
     expect(FRAME_BY_SCOPE.galaxy.unit).toBe('kpc');
     expect(FRAME_BY_SCOPE.neighbourhood.unit).toBe('pc');
     expect(FRAME_BY_SCOPE.system.unit).toBe('AU');

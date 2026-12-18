@@ -2,65 +2,37 @@ import * as THREE from 'three';
 import {
   GalaxyTileStreamer,
   MAX_GALAXY_HULL_DRAW_CALLS,
-  type GalaxyConfidenceTier,
-  type GalaxyEllipsoidInstanceBatch,
   type GalaxyHullBatchSnapshot,
-  type GalaxyHullPatternMode,
-  type GalaxyMergedMeshChunk,
   type GalaxyTileStreamerOptions,
 } from '../../../services/galaxy/galaxyTileStreamer';
 import type { GalaxyShardsIndexManifest } from '../../../types/galaxyShards';
 import type { GalaxyTileEntityMetadata } from '../../../utils/galaxyTileCodec';
-import { NOOP_RAYCAST } from '../engineConfig';
-import { CartographicHullMaterial } from '../materials/CartographicHullMaterial';
-import { CARTOGRAPHIC_HULL_DEFAULT_OUTSIDE_ALPHA_SCALE } from '../materials/cartographicHullShaders';
+import type { CartographicHullMaterial } from '../materials/CartographicHullMaterial';
+import {
+  buildChunkMesh,
+  buildEllipsoidInstancedMesh,
+  createLodGpuBucket,
+  createPooledHullMaterial,
+  disposeLodBucket,
+  type LodGpuBucket,
+} from './galaxyTileHullsGpuMeshes';
 
-const GALAXY_HULL_NEAR_FADE: readonly [number, number] = [0.08, 0.35];
-const GALAXY_HULL_ZOOM_FADE: readonly [number, number] = [0.55, 6.0];
-const GALAXY_HULL_CLOSE_OPACITY_SCALE = 0.72;
-const GALAXY_HULL_OPACITY_SCALE = 1.0;
-const RENDER_ORDER_HULLS = -2;
 const DEFAULT_APERTURE_KPC = 3.0;
 const DEFAULT_CAM_DIST_KPC = 28.0;
-const CONFIDENCE_CONFIRMED = 1.0;
-const CONFIDENCE_CANDIDATE = 0.67;
-const CONFIDENCE_PROJECTED = 0.33;
 const SPHERE_WIDTH_SEGMENTS = 20;
 const SPHERE_HEIGHT_SEGMENTS = 14;
-
-function createPooledMaterial(
-  patternMode: GalaxyHullPatternMode,
-  instanced: boolean,
-  confidence: number,
-): CartographicHullMaterial {
-  return new CartographicHullMaterial({
-    patternMode,
-    instanced,
-    confidence,
-    nearFadeRange: GALAXY_HULL_NEAR_FADE,
-    zoomFadeRange: GALAXY_HULL_ZOOM_FADE,
-    closeOpacityScale: GALAXY_HULL_CLOSE_OPACITY_SCALE,
-    opacityScale: GALAXY_HULL_OPACITY_SCALE,
-    outsideAlphaScale: CARTOGRAPHIC_HULL_DEFAULT_OUTSIDE_ALPHA_SCALE,
-    side: THREE.DoubleSide,
-  });
-}
 
 export class GalaxyTileHullsController {
   private readonly streamer: GalaxyTileStreamer;
   private readonly unitSphereGeometry: THREE.SphereGeometry;
-  private readonly cloudConfirmedMat: CartographicHullMaterial;
-  private readonly cloudCandidateMat: CartographicHullMaterial;
-  private readonly cloudProjectedMat: CartographicHullMaterial;
-  private readonly cavityConfirmedMat: CartographicHullMaterial;
-  private readonly cavityCandidateMat: CartographicHullMaterial;
-  private readonly cavityProjectedMat: CartographicHullMaterial;
+  private readonly cloudMeshMat: CartographicHullMaterial;
+  private readonly cavityMeshMat: CartographicHullMaterial;
   private readonly cloudInstancedMat: CartographicHullMaterial;
   private readonly cavityInstancedMat: CartographicHullMaterial;
   private readonly cloudMaterials: readonly CartographicHullMaterial[];
   private readonly cavityMaterials: readonly CartographicHullMaterial[];
   private readonly allMaterials: readonly CartographicHullMaterial[];
-  private readonly activeGeometries: THREE.BufferGeometry[] = [];
+  private readonly lodBuckets: readonly [LodGpuBucket, LodGpuBucket, LodGpuBucket];
   private activeGroup: THREE.Group | null = null;
   private readonly defaultGetMaxUploads: (() => number) | undefined;
   private fetchImplOverride: typeof fetch | undefined;
@@ -89,28 +61,15 @@ export class GalaxyTileHullsController {
       SPHERE_HEIGHT_SEGMENTS,
     );
 
-    this.cloudConfirmedMat = createPooledMaterial('cloud-hachure', false, CONFIDENCE_CONFIRMED);
-    this.cloudCandidateMat = createPooledMaterial('cloud-hachure', false, CONFIDENCE_CANDIDATE);
-    this.cloudProjectedMat = createPooledMaterial('cloud-hachure', false, CONFIDENCE_PROJECTED);
-    this.cavityConfirmedMat = createPooledMaterial('cavity-hatch', false, CONFIDENCE_CONFIRMED);
-    this.cavityCandidateMat = createPooledMaterial('cavity-hatch', false, CONFIDENCE_CANDIDATE);
-    this.cavityProjectedMat = createPooledMaterial('cavity-hatch', false, CONFIDENCE_PROJECTED);
-    this.cloudInstancedMat = createPooledMaterial('cloud-hachure', true, CONFIDENCE_CONFIRMED);
-    this.cavityInstancedMat = createPooledMaterial('cavity-hatch', true, CONFIDENCE_CONFIRMED);
+    this.cloudMeshMat = createPooledHullMaterial('cloud-hachure', false, true);
+    this.cavityMeshMat = createPooledHullMaterial('cavity-hatch', false, true);
+    this.cloudInstancedMat = createPooledHullMaterial('cloud-hachure', true, false);
+    this.cavityInstancedMat = createPooledHullMaterial('cavity-hatch', true, false);
 
-    this.cloudMaterials = [
-      this.cloudConfirmedMat,
-      this.cloudCandidateMat,
-      this.cloudProjectedMat,
-      this.cloudInstancedMat,
-    ];
-    this.cavityMaterials = [
-      this.cavityConfirmedMat,
-      this.cavityCandidateMat,
-      this.cavityProjectedMat,
-      this.cavityInstancedMat,
-    ];
+    this.cloudMaterials = [this.cloudMeshMat, this.cloudInstancedMat];
+    this.cavityMaterials = [this.cavityMeshMat, this.cavityInstancedMat];
     this.allMaterials = [...this.cloudMaterials, ...this.cavityMaterials];
+    this.lodBuckets = [createLodGpuBucket(), createLodGpuBucket(), createLodGpuBucket()];
 
     this.notifyEntitiesTask = () => {
       this.pendingNotificationScheduled = false;
@@ -209,7 +168,10 @@ export class GalaxyTileHullsController {
       safeAperture,
       safeCamDist,
     );
-    if (!tickResult.changed) return;
+    if (!tickResult.changed) {
+      if (this.streamer.getPendingUploadCount() > 0) invalidate?.();
+      return;
+    }
 
     this.rebuildGroup(group, tickResult.batch);
     invalidate?.();
@@ -217,68 +179,6 @@ export class GalaxyTileHullsController {
       this.pendingNotificationScheduled = true;
       queueMicrotask(this.notifyEntitiesTask);
     }
-  }
-
-  private resolveChunkMaterial(
-    mode: GalaxyHullPatternMode,
-    tier: GalaxyConfidenceTier | 'mixed',
-  ): CartographicHullMaterial {
-    if (mode === 'cavity-hatch') {
-      if (tier === 'candidate') return this.cavityCandidateMat;
-      if (tier === 'projected') return this.cavityProjectedMat;
-      return this.cavityConfirmedMat;
-    }
-    if (tier === 'candidate') return this.cloudCandidateMat;
-    if (tier === 'projected') return this.cloudProjectedMat;
-    return this.cloudConfirmedMat;
-  }
-
-  private buildChunkMesh(chunk: GalaxyMergedMeshChunk): THREE.Mesh {
-    const geom = new THREE.BufferGeometry();
-    geom.setAttribute('position', new THREE.BufferAttribute(chunk.positionsKpc, 3));
-    geom.setAttribute('normal', new THREE.BufferAttribute(chunk.normals, 3));
-    geom.setIndex(new THREE.BufferAttribute(chunk.indices, 1));
-    geom.computeBoundingSphere();
-
-    const mat = this.resolveChunkMaterial(chunk.patternMode, chunk.confidenceTier);
-    const mesh = new THREE.Mesh(geom, mat);
-    mesh.raycast = NOOP_RAYCAST;
-    mesh.renderOrder = RENDER_ORDER_HULLS;
-    this.activeGeometries.push(geom);
-    return mesh;
-  }
-
-  private buildEllipsoidInstancedMesh(batch: GalaxyEllipsoidInstanceBatch): THREE.InstancedMesh {
-    const geom = new THREE.BufferGeometry();
-    const posAttr = this.unitSphereGeometry.getAttribute('position');
-    const normAttr = this.unitSphereGeometry.getAttribute('normal');
-    const indexAttr = this.unitSphereGeometry.getIndex();
-    if (posAttr) geom.setAttribute('position', posAttr);
-    if (normAttr) geom.setAttribute('normal', normAttr);
-    if (indexAttr) geom.setIndex(indexAttr);
-    geom.setAttribute('aConfidence', new THREE.InstancedBufferAttribute(batch.aConfidence, 1));
-
-    const mat =
-      batch.patternMode === 'cavity-hatch' ? this.cavityInstancedMat : this.cloudInstancedMat;
-    const instMesh = new THREE.InstancedMesh(geom, mat, batch.count);
-    if (instMesh.instanceMatrix.array instanceof Float32Array) {
-      instMesh.instanceMatrix.array.set(batch.instanceMatrices);
-    }
-    instMesh.instanceMatrix.needsUpdate = true;
-    instMesh.count = batch.count;
-    instMesh.frustumCulled = false;
-    instMesh.raycast = NOOP_RAYCAST;
-    instMesh.renderOrder = RENDER_ORDER_HULLS;
-    this.activeGeometries.push(geom);
-    return instMesh;
-  }
-
-  private disposeActiveGeometries(group: THREE.Group | null): void {
-    for (let i = 0; i < this.activeGeometries.length; i++) {
-      this.activeGeometries[i]?.dispose();
-    }
-    this.activeGeometries.length = 0;
-    group?.clear();
   }
 
   private rebuildGroup(group: THREE.Group, batch: GalaxyHullBatchSnapshot): void {
@@ -289,18 +189,29 @@ export class GalaxyTileHullsController {
       );
     }
 
-    this.disposeActiveGeometries(group);
+    for (let lodIdx = 0; lodIdx < batch.lodBuckets.length; lodIdx++) {
+      const lodSnapshot = batch.lodBuckets[lodIdx];
+      const gpuBucket = this.lodBuckets[lodIdx];
+      if (!lodSnapshot || !gpuBucket || gpuBucket.revision === lodSnapshot.revision) continue;
 
-    for (let i = 0; i < batch.meshChunks.length; i++) {
-      const chunk = batch.meshChunks[i];
-      if (!chunk || chunk.vertexCount === 0 || chunk.indexCount === 0) continue;
-      group.add(this.buildChunkMesh(chunk));
-    }
+      disposeLodBucket(gpuBucket, group);
 
-    for (let i = 0; i < batch.ellipsoidBatches.length; i++) {
-      const ellBatch = batch.ellipsoidBatches[i];
-      if (!ellBatch || ellBatch.count <= 0) continue;
-      group.add(this.buildEllipsoidInstancedMesh(ellBatch));
+      for (let i = 0; i < lodSnapshot.meshChunks.length; i++) {
+        const chunk = lodSnapshot.meshChunks[i];
+        if (!chunk || chunk.vertexCount === 0 || chunk.indexCount === 0) continue;
+        const mat = chunk.patternMode === 'cavity-hatch' ? this.cavityMeshMat : this.cloudMeshMat;
+        group.add(buildChunkMesh(chunk, mat, gpuBucket));
+      }
+
+      for (let i = 0; i < lodSnapshot.ellipsoidBatches.length; i++) {
+        const ellBatch = lodSnapshot.ellipsoidBatches[i];
+        if (!ellBatch || ellBatch.count <= 0) continue;
+        const mat =
+          ellBatch.patternMode === 'cavity-hatch' ? this.cavityInstancedMat : this.cloudInstancedMat;
+        group.add(buildEllipsoidInstancedMesh(this.unitSphereGeometry, ellBatch, mat, gpuBucket));
+      }
+
+      gpuBucket.revision = lodSnapshot.revision;
     }
   }
 
@@ -308,7 +219,11 @@ export class GalaxyTileHullsController {
     if (this.isDisposed) return;
     this.isDisposed = true;
     this.onActiveEntitiesChange = undefined;
-    this.disposeActiveGeometries(this.activeGroup);
+    for (let i = 0; i < this.lodBuckets.length; i++) {
+      const bucket = this.lodBuckets[i];
+      if (bucket) disposeLodBucket(bucket, this.activeGroup);
+    }
+    this.activeGroup?.clear();
     this.activeGroup = null;
     this.unitSphereGeometry.dispose();
     for (let i = 0; i < this.allMaterials.length; i++) {

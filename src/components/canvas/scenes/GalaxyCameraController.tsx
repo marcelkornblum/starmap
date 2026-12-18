@@ -17,6 +17,7 @@ import {
   DEFAULT_GALAXY_MAX_PAN_RADIUS_KPC,
   type GalaxyControlsLike,
   clampGalaxyCameraDistance,
+  clampGalaxyPanAndDistance,
   syncGalaxyControlsConstraints,
 } from './galaxyCameraClamp';
 import {
@@ -144,12 +145,14 @@ export const GalaxyCameraController: React.FC<GalaxyCameraControllerProps> = ({
       return;
     }
 
-    if (!isInitialMount && !hasExplicitCenter && isPoseModeSame && isDistSame) {
-      if (!hasRestoredRef.current && controls && isTargetSame && isTickSame) {
+    if (!isInitialMount && !hasExplicitCenter && isPoseModeSame && isDistSame && isTickSame) {
+      if (!hasRestoredRef.current && controls && isTargetSame) {
         const applied = prevTargetRef.current;
         controls.target.set(applied[0], applied[1], applied[2]);
         controls.update?.();
+        clampGalaxyPanAndDistance(camera, controls, maxPanRadiusKpc);
         hasRestoredRef.current = true;
+        syncAndPersistGalaxyPose(camera, controls, applied, persistGalaxyPose);
         invalidate?.();
       }
       prevControlsRef.current = controls;
@@ -186,6 +189,7 @@ export const GalaxyCameraController: React.FC<GalaxyCameraControllerProps> = ({
       const applied = prevTargetRef.current;
       controls.target.set(applied[0], applied[1], applied[2]);
       controls.update?.();
+      clampGalaxyPanAndDistance(camera, controls, maxPanRadiusKpc);
       hasRestoredRef.current = true;
       syncAndPersistGalaxyPose(camera, controls, applied, persistGalaxyPose);
       prevControlsRef.current = controls;
@@ -202,10 +206,20 @@ export const GalaxyCameraController: React.FC<GalaxyCameraControllerProps> = ({
       invalidate?.();
     };
 
+    const isAlreadyAtTarget = controls?.target
+      ? Math.hypot(
+          controls.target.x - nextTargetTuple[0],
+          controls.target.y - nextTargetTuple[1],
+          controls.target.z - nextTargetTuple[2],
+        ) < 1e-4
+      : false;
+
     if (!isPoseModeSame || clampedDistance !== undefined) {
       transitionToPose({ position: nextPose.position, target: nextTargetTuple, up: nextPose.up, fov: nextPose.fov }, { onComplete });
     } else if (isCameraTiltedOffGalacticUp(camera)) {
       transitionToPose({ target: nextTargetTuple, ...resolveGalacticRestorePose(camera, nextTargetTuple) }, { onComplete });
+    } else if (isAlreadyAtTarget) {
+      onComplete();
     } else {
       transitionTo(nextTargetTuple, { onComplete });
     }

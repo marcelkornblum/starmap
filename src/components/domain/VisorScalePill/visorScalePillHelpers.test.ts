@@ -258,6 +258,35 @@ describe('visorScalePillHelpers', () => {
       expect(evaluateAction(baseGalaxyOrientation, offOrientationGalaxy)).toBe('reorient');
     });
 
+    it('advances across reorient -> reset-zoom -> reset-position -> all-ready on galaxy scope using MACRO_GALAXY_FRAME canonical poses', () => {
+      const pannedTiltedGalaxy = makeLivePose(50, [10, 5, 2], {
+        position: [10, 5, 52],
+        up: [0, 1, 0],
+      });
+      expect(evaluateAction(baseGalaxyOrientation, pannedTiltedGalaxy)).toBe('reorient');
+
+      // Step 1 settled along canonical [-8/28, -24/28, 12/28] direction at distance 50 around [10,5,2]
+      const reorientedGalaxy = makeLivePose(50, [10, 5, 2], {
+        position: [10 + (-8 / 28) * 50, 5 + (-24 / 28) * 50, 2 + (12 / 28) * 50],
+        up: [0, 0, 1],
+      });
+      expect(evaluateAction(baseGalaxyOrientation, reorientedGalaxy)).toBe('reset-zoom');
+
+      // Step 2 settled at canonical 28.0 kpc distance around [10,5,2]
+      const zoomResetGalaxy = makeLivePose(28, [10, 5, 2], {
+        position: [10 - 8, 5 - 24, 2 + 12],
+        up: [0, 0, 1],
+      });
+      expect(evaluateAction(baseGalaxyOrientation, zoomResetGalaxy)).toBe('reset-position');
+
+      // Step 3 settled at MACRO_GALAXY_FRAME default target [4.2,0,0] and defaultPosition [-3.8,-24,12]
+      const fullyResetGalaxy = makeLivePose(28, [4.2, 0, 0], {
+        position: [-3.8, -24, 12],
+        up: [0, 0, 1],
+      });
+      expect(evaluateAction(baseGalaxyOrientation, fullyResetGalaxy)).toBe('all-ready');
+    });
+
     it('advances through reorient -> reset-zoom -> reset-position -> all-ready when inFlightStep is provided', () => {
       const offEverything = makeLivePose(60, [5, -2, 1], { position: [5, -2, 61], up: [0, 1, 0] });
       expect(evaluateAction(baseNeighbourhoodOrientation, offEverything)).toBe('reorient');

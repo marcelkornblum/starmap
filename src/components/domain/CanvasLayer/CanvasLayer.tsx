@@ -14,6 +14,7 @@ import styles from './CanvasLayer.module.css';
 
 export interface CanvasLayerProps {
   readonly scope: SpatialScale;
+  readonly poseMode?: 'landing' | 'solar-quadrant';
   readonly targetId?: string;
   readonly centerId?: string;
   readonly centerCoordinates?: readonly [number, number, number];
@@ -40,6 +41,7 @@ const useIsomorphicLayoutEffect =
 export const CanvasLayer: React.FC<CanvasLayerProps> = React.memo((props) => {
   const {
     scope,
+    poseMode,
     targetId,
     centerId,
     centerCoordinates,
@@ -95,6 +97,7 @@ export const CanvasLayer: React.FC<CanvasLayerProps> = React.memo((props) => {
       setStageCallbacks({ onInspect, onSelect, onFocusChange, onTouchPointerMissed });
       setStageProps({
         scope,
+        poseMode,
         targetId,
         centerId,
         centerCoordinates,
@@ -112,6 +115,7 @@ export const CanvasLayer: React.FC<CanvasLayerProps> = React.memo((props) => {
   }, [
     isRootHost,
     scope,
+    poseMode,
     targetId,
     centerId,
     centerCoordinates,
@@ -149,6 +153,7 @@ export const CanvasLayer: React.FC<CanvasLayerProps> = React.memo((props) => {
         data-slot={isSlot ? 'true' : undefined}
         data-testid={resolvedTestId}
         data-scope={scope}
+        data-pose-mode={poseMode}
         data-target-id={targetId}
         data-center-id={centerId}
         data-center-coords={
@@ -171,6 +176,7 @@ export const CanvasLayer: React.FC<CanvasLayerProps> = React.memo((props) => {
       className={styles.canvasLayer}
       data-testid={resolvedTestId}
       data-scope={scope}
+      data-pose-mode={poseMode}
       data-target-id={targetId}
       data-center-id={centerId}
       data-center-coords={
@@ -189,6 +195,7 @@ export const CanvasLayer: React.FC<CanvasLayerProps> = React.memo((props) => {
         <Suspense fallback={null}>
           <LazyCanvasWebGLHost
             scope={scope}
+            poseMode={poseMode}
             targetId={targetId}
             centerId={centerId}
             centerCoordinates={centerCoordinates}

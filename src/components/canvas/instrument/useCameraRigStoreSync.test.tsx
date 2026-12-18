@@ -7,7 +7,12 @@ import { useCameraRigStoreSync } from './useCameraRigStoreSync';
 import type { CameraRigThreeState } from './useCameraRigProjection';
 import type { OrbitControlsLike } from './cameraRigZoomAndPan';
 import { CameraTransitionProvider } from './useCameraTransition';
-import { GALACTIC_FRAME, PLANETARY_FRAME, SYSTEM_FRAME } from '../../../config/referenceFrames';
+import {
+  GALACTIC_FRAME,
+  MACRO_GALAXY_FRAME,
+  PLANETARY_FRAME,
+  SYSTEM_FRAME,
+} from '../../../config/referenceFrames';
 import {
   STANDARD_CAMERA_DISTANCES,
   getStandardInitialCamera,
@@ -506,5 +511,81 @@ describe('useCameraRigStoreSync', () => {
     expect(setPoseSpy).toHaveBeenCalledTimes(1);
     expect(useCameraStore.getState().target).toEqual([12, -4, 7]);
     setPoseSpy.mockRestore();
+  });
+
+  it('derives galaxy standard distance from MACRO_GALAXY_FRAME (28.0 kpc), lands on canonical MACRO_GALAXY_FRAME orientation across radial, reset-zoom, and reset-position, and persists savedGalaxyCamera without touching savedNeighbourhoodCamera', () => {
+    setReducedMotion(true);
+    const sentinelNeighbourhood = {
+      position: [1, -2, 3] as [number, number, number],
+      target: [0, 0, 0] as [number, number, number],
+      up: [0, 0, 1] as [number, number, number],
+      zoom: 1,
+      focalDistance: 3.74,
+      centerKey: '0,0,0',
+    };
+    useCameraStore.getState().setSavedNeighbourhoodCamera(sentinelNeighbourhood);
+
+    const defPos = MACRO_GALAXY_FRAME.camera.defaultPosition!;
+    const defTarget = MACRO_GALAXY_FRAME.camera.defaultTarget;
+    const expectedBasis = buildCameraBasis(defPos, defTarget, [0, 0, 1]);
+
+    target.set(10, 5, 2);
+    persistentTargetRef.current.set(10, 5, 2);
+    camera.position.set(10, 5, 52);
+    camera.up.set(0, 1, 0);
+    camera.zoom = 1.6;
+    camera.updateProjectionMatrix();
+
+    renderSyncHook(MACRO_GALAXY_FRAME);
+
+    // Step 1: reorient (radial) -> preserves target [10,5,2] and distance 50, aligns to MACRO_GALAXY_FRAME canonical orientation
+    act(() => { useCameraStore.getState().applyPreset('radial'); });
+    expect(camera.position.distanceTo(target)).toBeCloseTo(50, 2);
+    expect(target.toArray()).toEqual([10, 5, 2]);
+    expect(camera.up.toArray()).toEqual([0, 0, 1]);
+    const radialBasis = buildCameraBasis(
+      [camera.position.x, camera.position.y, camera.position.z],
+      [target.x, target.y, target.z],
+      [camera.up.x, camera.up.y, camera.up.z],
+    );
+    expect(radialBasis.elevationDeg).toBeCloseTo(expectedBasis.elevationDeg, 2);
+    expect(radialBasis.azimuthDeg).toBeCloseTo(expectedBasis.azimuthDeg, 2);
+    expect(useCameraStore.getState().savedGalaxyCamera).toBeNull();
+
+    // Seed savedGalaxyCamera so reset-zoom updates it ('if-present')
+    useCameraStore.getState().setSavedGalaxyCamera({
+      position: [camera.position.x, camera.position.y, camera.position.z],
+      target: [10, 5, 2],
+      up: [0, 0, 1],
+      zoom: 1.6,
+      focalDistance: 50,
+    });
+
+    // Step 2: reset-zoom -> preserves target [10,5,2], restores 28.0 kpc distance and zoom 1, updates savedGalaxyCamera
+    act(() => { useCameraStore.getState().resetZoom(); });
+    expect(camera.position.distanceTo(target)).toBeCloseTo(28.0, 2);
+    expect(camera.zoom).toBe(1.0);
+    expect(target.toArray()).toEqual([10, 5, 2]);
+    expect(useCameraStore.getState().savedGalaxyCamera?.focalDistance).toBeCloseTo(28.0, 2);
+    expect(useCameraStore.getState().savedGalaxyCamera?.target).toEqual([10, 5, 2]);
+
+    // Step 3: reset-position -> returns target to [4.2,0,0] and position to [-3.8,-24,12], persists savedGalaxyCamera
+    act(() => { useCameraStore.getState().resetPosition(); });
+    expect(target.toArray()).toEqual([...defTarget]);
+    expect(camera.position.x).toBeCloseTo(defPos[0], 3);
+    expect(camera.position.y).toBeCloseTo(defPos[1], 3);
+    expect(camera.position.z).toBeCloseTo(defPos[2], 3);
+    expect(camera.up.toArray()).toEqual([0, 0, 1]);
+    expect(camera.zoom).toBe(1.0);
+
+    const savedGalaxy = useCameraStore.getState().savedGalaxyCamera;
+    expect(savedGalaxy).not.toBeNull();
+    expect(savedGalaxy?.target).toEqual([...defTarget]);
+    expect(savedGalaxy?.position[0]).toBeCloseTo(defPos[0], 3);
+    expect(savedGalaxy?.position[1]).toBeCloseTo(defPos[1], 3);
+    expect(savedGalaxy?.position[2]).toBeCloseTo(defPos[2], 3);
+    expect(savedGalaxy?.focalDistance).toBeCloseTo(28.0, 3);
+    expect(savedGalaxy?.zoom).toBe(1.0);
+    expect(useCameraStore.getState().savedNeighbourhoodCamera).toEqual(sentinelNeighbourhood);
   });
 });

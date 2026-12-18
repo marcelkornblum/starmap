@@ -1,7 +1,12 @@
 import * as THREE from 'three';
+import {
+  GALAXY_SOLAR_QUADRANT_AZIMUTH_FROM_NEG_Y_DEG,
+  GALAXY_SOLAR_QUADRANT_DISTANCE_KPC,
+  GALAXY_SOLAR_QUADRANT_ELEVATION_DEG,
+  GALAXY_SOLAR_QUADRANT_TARGET_KPC,
+} from '../../../config/galaxyPoseConstants';
 import { MACRO_GALAXY_FRAME } from '../../../config/referenceFrames';
-import { useCameraStore, type SavedGalaxyCameraPose } from '../../../stores/useCameraStore';
-import { useSettingsStore } from '../../../stores/useSettingsStore';
+import type { SavedGalaxyCameraPose, SearchFrameRequest } from '../../../stores/useCameraStore';
 import { resolvePositiveFiniteDistance } from './cameraControllerUtils';
 
 export type GalaxyPoseMode = 'landing' | 'solar-quadrant';
@@ -17,6 +22,7 @@ export interface GalaxyLandingPose {
 
 export interface ResolveGalaxyLandingPoseOptions {
   readonly saved?: SavedGalaxyCameraPose | null;
+  readonly pendingSearchFrame?: SearchFrameRequest | null;
   readonly poseMode?: GalaxyPoseMode;
   readonly target?: readonly [number, number, number];
   readonly distance?: number;
@@ -26,10 +32,6 @@ const DEG_TO_RAD = Math.PI / 180;
 const ZERO_AXIS_LENGTH_SQ_EPSILON = 1e-6;
 const TARGET_MATCH_EPSILON = 0.05;
 const DEFAULT_GALAXY_UP: readonly [number, number, number] = [0, 0, 1];
-const SOLAR_QUADRANT_TARGET: readonly [number, number, number] = [0.4, 0.2, 0.0];
-const SOLAR_QUADRANT_DISTANCE_KPC = 10.5;
-const SOLAR_QUADRANT_AZIMUTH_DEG = 24;
-const SOLAR_QUADRANT_ELEVATION_DEG = 34;
 
 const DEFAULT_LANDING_TARGET: readonly [number, number, number] = [
   MACRO_GALAXY_FRAME.camera.defaultTarget[0],
@@ -53,17 +55,19 @@ const DEFAULT_LANDING_DISTANCE_KPC = Math.hypot(
 );
 
 /**
- * Computes a Galactic-frame camera pose from spherical azimuth (deg from -Y) and elevation (deg above XY).
+ * Computes a Galactic-frame camera pose using the `fromNegY` azimuth convention
+ * (`azimuthFromNegYDeg` measured from `-Y` towards `-X`: `dx = -rXy * sin(az)`, `dy = -rXy * cos(az)`),
+ * distinct from the `fromNegX` bearing used in `orientationProjectionMath.ts`.
  */
 export function computeGalaxyPoseFromSpherical(
   target: readonly [number, number, number],
   distance: number,
-  azimuthDeg: number,
+  azimuthFromNegYDeg: number,
   elevationDeg: number,
   fov: number = MACRO_GALAXY_FRAME.camera.baseFov,
 ): GalaxyLandingPose {
   const safeDistance = resolvePositiveFiniteDistance(distance) ?? DEFAULT_LANDING_DISTANCE_KPC;
-  const azRad = azimuthDeg * DEG_TO_RAD;
+  const azRad = azimuthFromNegYDeg * DEG_TO_RAD;
   const elRad = elevationDeg * DEG_TO_RAD;
   const rXy = safeDistance * Math.cos(elRad);
   const dx = -rXy * Math.sin(azRad);
@@ -96,10 +100,10 @@ export const GALAXY_LANDING_POSE: GalaxyLandingPose = {
  * Canonical Solar Quadrant /galaxy landing pose used when navigating up via the Galaxy breadcrumb.
  */
 export const GALAXY_SOLAR_QUADRANT_POSE: GalaxyLandingPose = computeGalaxyPoseFromSpherical(
-  SOLAR_QUADRANT_TARGET,
-  SOLAR_QUADRANT_DISTANCE_KPC,
-  SOLAR_QUADRANT_AZIMUTH_DEG,
-  SOLAR_QUADRANT_ELEVATION_DEG,
+  GALAXY_SOLAR_QUADRANT_TARGET_KPC,
+  GALAXY_SOLAR_QUADRANT_DISTANCE_KPC,
+  GALAXY_SOLAR_QUADRANT_AZIMUTH_FROM_NEG_Y_DEG,
+  GALAXY_SOLAR_QUADRANT_ELEVATION_DEG,
   MACRO_GALAXY_FRAME.camera.baseFov,
 );
 
@@ -157,13 +161,12 @@ function buildPoseFromDirection(
 }
 
 /**
- * Resolves the target landing pose for /galaxy scene mounts, breadcrumb returns, saved poses, and search framing.
+ * Purely resolves the target landing pose for /galaxy scene mounts, breadcrumb returns, saved poses, and search framing.
  */
 export function resolveGalaxyLandingPose(
   options: ResolveGalaxyLandingPoseOptions = {},
 ): GalaxyLandingPose {
-  const cameraStore = useCameraStore.getState();
-  const pendingSearchFrame = cameraStore.pendingSearchFrame;
+  const { pendingSearchFrame } = options;
 
   if (pendingSearchFrame) {
     const frameTarget: [number, number, number] = [
@@ -171,16 +174,6 @@ export function resolveGalaxyLandingPose(
       pendingSearchFrame.target[1],
       pendingSearchFrame.target[2],
     ];
-    if (pendingSearchFrame.unlockOrthographic) {
-      const settings = useSettingsStore.getState();
-      if (settings.projection === 'top-down') {
-        settings.setProjection('3d');
-      }
-      if (cameraStore.isLocked || cameraStore.mode === 'orthographic') {
-        cameraStore.setLocked(false);
-      }
-    }
-    cameraStore.clearSearchFrame();
     const safeDist =
       resolvePositiveFiniteDistance(pendingSearchFrame.distance) ?? GALAXY_LANDING_POSE.distance;
     const dirVec = resolveUnitDirectionOrFallback(pendingSearchFrame.direction, GALAXY_LANDING_POSE);
@@ -194,7 +187,7 @@ export function resolveGalaxyLandingPose(
 
   const poseMode: GalaxyPoseMode = options.poseMode ?? 'landing';
   const basePose = poseMode === 'solar-quadrant' ? GALAXY_SOLAR_QUADRANT_POSE : GALAXY_LANDING_POSE;
-  const saved = options.saved !== undefined ? options.saved : cameraStore.savedGalaxyCamera;
+  const saved = options.saved ?? null;
 
   if (poseMode !== 'solar-quadrant' && saved && options.distance === undefined) {
     const targetMatches =

@@ -243,4 +243,102 @@ describe('crossScaleChoreography', () => {
     nowSpy.mockReturnValue(1000 + config.preloadMaxHoldSec * 1000);
     expect(options?.isReadyToComplete?.()).toBe(true);
   });
+
+  it('executes 3-beat zoom-in choreography on galaxy (rank 0) -> neighbourhood (rank 1) centred on [0,0,0] and reverse zoom-out on neighbourhood -> galaxy', async () => {
+    const config = DEFAULT_CROSS_SCALE_CHOREOGRAPHY_CONFIG;
+    const durations = computeCrossScaleStageDurations(config);
+    const activeCamera = new THREE.PerspectiveCamera(45, 1, 0.1, 400);
+    activeCamera.position.set(-3.8, -24, 12);
+    const activeControls = { target: new THREE.Vector3(4.2, 0, 0) };
+
+    const transitionToPose = vi.fn<
+      (pose: CameraTransitionPose, options?: CameraTransitionOptions) => void
+    >();
+    const onBeforeSwap = vi.fn();
+    const onCommitFinal = vi.fn();
+
+    launchCrossScaleDeparture({
+      committedScope: 'galaxy',
+      committedCenterCoordinates: [4.2, 0, 0],
+      requestedScope: 'neighbourhood',
+      activeCamera,
+      activeControls,
+      outerStore: null,
+      preloadPromise: Promise.resolve(),
+      transitionToPose,
+      isTokenCurrent: () => true,
+      detachBeat1Listener: vi.fn(),
+      setBeat1Cleanup: vi.fn(),
+      resolveFinalScope: () => 'neighbourhood',
+      onBeforeSwap,
+      onCommitFinal,
+      onAbortAndCommit: vi.fn(),
+    });
+
+    await Promise.resolve();
+
+    const preview = getCrossScalePlanePreviewState();
+    expect(preview.active).toBe(true);
+    expect(preview.mode).toBe('expanding');
+    expect(preview.position).toEqual([0, 0, 0]);
+
+    for (let elapsed = 0; elapsed <= durations.previewSec + 0.05; elapsed += 0.05) {
+      stepCrossScalePlanePreview(0.05);
+    }
+
+    expect(transitionToPose).toHaveBeenCalledTimes(1);
+    const [inPose, inOpts] = transitionToPose.mock.calls[0];
+    expect(inPose.target).toEqual([0, 0, 0]);
+    expect(inPose.frameTiltRad).toBe(0);
+    inOpts?.onComplete?.();
+    expect(onCommitFinal).toHaveBeenCalledWith(config.minSceneScale);
+    expect(consumePendingCrossScaleArrival('neighbourhood')).toMatchObject({
+      direction: 'in',
+      targetScope: 'neighbourhood',
+      frameTiltRad: 0,
+    });
+
+    // Reverse: neighbourhood (rank 1) -> galaxy (rank 0)
+    clearPendingCrossScaleArrival();
+    resetCrossScaleSceneScale();
+    transitionToPose.mockClear();
+    onCommitFinal.mockClear();
+    activeCamera.position.set(0, -35, 20);
+    activeControls.target.set(0, 0, 0);
+
+    launchCrossScaleDeparture({
+      committedScope: 'neighbourhood',
+      requestedScope: 'galaxy',
+      activeCamera,
+      activeControls,
+      outerStore: null,
+      preloadPromise: Promise.resolve(),
+      transitionToPose,
+      isTokenCurrent: () => true,
+      detachBeat1Listener: vi.fn(),
+      setBeat1Cleanup: vi.fn(),
+      resolveFinalScope: () => 'galaxy',
+      onBeforeSwap,
+      onCommitFinal,
+      onAbortAndCommit: vi.fn(),
+    });
+
+    await Promise.resolve();
+
+    expect(transitionToPose).toHaveBeenCalledTimes(1);
+    const [outPose, outOpts] = transitionToPose.mock.calls[0];
+    expect(outPose.target).toEqual([0, 0, 0]);
+    outOpts?.onProgress?.(0.5);
+    expect(getCrossScaleSceneScale()).toBeCloseTo(
+      computeCrossScaleSceneScale(0.5, 'out', config.minSceneScale),
+      6,
+    );
+    outOpts?.onComplete?.();
+    expect(onCommitFinal).toHaveBeenCalledWith(1);
+    expect(consumePendingCrossScaleArrival('galaxy')).toMatchObject({
+      direction: 'out',
+      targetScope: 'galaxy',
+      frameTiltRad: 0,
+    });
+  });
 });

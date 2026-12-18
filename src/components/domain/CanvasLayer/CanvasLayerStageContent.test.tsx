@@ -86,6 +86,21 @@ function setMockReducedMotion(reduced: boolean) {
   });
 }
 
+vi.mock('../../canvas/scenes/GalaxySceneEntry', () => ({
+  default: (props: { poseMode?: string; centerId?: string }) =>
+    createElement('div', {
+      'data-testid': 'mock-galaxy-scene',
+      'data-pose-mode': props.poseMode,
+      'data-center-id': props.centerId,
+    }),
+  GalaxySceneContent: (props: { poseMode?: string; centerId?: string }) =>
+    createElement('div', {
+      'data-testid': 'mock-galaxy-scene',
+      'data-pose-mode': props.poseMode,
+      'data-center-id': props.centerId,
+    }),
+}));
+
 vi.mock('../../canvas/scenes/GalacticSceneEntry', () => ({
   default: (props: { centerId?: string }) => {
     galacticSceneRenderCenters.push(props.centerId);
@@ -1391,6 +1406,244 @@ describe('CrossScaleStageHost', () => {
     );
     expect(screen.getByTestId('mock-galactic-scene').getAttribute('data-center-id')).toBe('sol');
     expect(useUIStore.getState().isCameraTransitioning).toBe(false);
+    unmount();
+  });
+
+  it('executes symmetrical 3-beat choreography for galaxy <-> neighbourhood, isolating savedGalaxyCamera, honouring solar-quadrant breadcrumb return, and bypassing stale savedNeighbourhoodCamera on Sol dive', async () => {
+    const config = DEFAULT_CROSS_SCALE_CHOREOGRAPHY_CONFIG;
+    const durations = computeCrossScaleStageDurations(config);
+    const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(20000);
+    const preloadSpy = vi
+      .spyOn(scalePreloader, 'preloadTargetScaleEntry')
+      .mockResolvedValue(undefined);
+
+    let currentPathname = '/galaxy';
+    let currentSearchStr = '';
+    const historyListeners = new Set<() => void>();
+    const mockRouter: AppRouterAdapter = {
+      get state() {
+        return { location: { pathname: currentPathname, searchStr: currentSearchStr } };
+      },
+      history: {
+        subscribe: (cb) => {
+          historyListeners.add(cb);
+          return () => historyListeners.delete(cb);
+        },
+      },
+    };
+
+    // 1. Seed stale savedNeighbourhoodCamera before diving into Sol from /galaxy
+    useCameraStore.getState().setSavedNeighbourhoodCamera({
+      position: [12, -18, 9],
+      target: [5, 5, 1],
+      up: [0, 0, 1],
+      zoom: 1,
+      focalDistance: 23,
+      centerKey: '5,5,1',
+    });
+
+    mockCamera.position.set(-3.8, -24, 12);
+    mockControls.target.set(4.2, 0, 0);
+
+    const { rerender, unmount } = render(
+      <CanvasRouterBridgeContext.Provider value={mockRouter}>
+        <CameraTransitionProvider>
+          <CrossScaleStageHost scope="galaxy" poseMode="landing" isSpatialSceneMounted />
+        </CameraTransitionProvider>
+      </CanvasRouterBridgeContext.Provider>,
+    );
+    expect(await screen.findByTestId('mock-galaxy-scene')).toBeInTheDocument();
+
+    // Sol inspect clears savedNeighbourhoodCamera via CrossScaleStageHost when transitioning galaxy -> /neighbourhood?center=sol
+    act(() => {
+      currentPathname = '/neighbourhood';
+      currentSearchStr = '?center=sol';
+      setPendingSpatialNavigationHref('/neighbourhood?center=sol');
+    });
+
+    expect(preloadSpy).toHaveBeenCalledWith('neighbourhood', undefined);
+    expect(getCrossScalePlanePreviewState().mode).toBe('expanding');
+    expect(getCrossScalePlanePreviewState().position).toEqual([0, 0, 0]);
+    expect(useCameraStore.getState().savedGalaxyCamera?.target).toEqual([4.2, 0, 0]);
+    expect(useCameraStore.getState().savedNeighbourhoodCamera).toBeNull();
+
+    let t = 20000;
+    act(() => {
+      t = advanceDuration(t, durations.previewSec * 1000, nowSpy);
+    });
+    await act(async () => {
+      await Promise.resolve();
+      t = advanceDuration(t, durations.departureSec * 1000, nowSpy);
+    });
+    act(() => {
+      currentPathname = '/neighbourhood';
+      currentSearchStr = '?center=sol';
+      for (const listener of historyListeners) listener();
+    });
+    rerender(
+      <CanvasRouterBridgeContext.Provider value={mockRouter}>
+        <CameraTransitionProvider>
+          <CrossScaleStageHost
+            scope="neighbourhood"
+            centerId="sol"
+            centerCoordinates={[0, 0, 0]}
+            isSpatialSceneMounted
+          />
+        </CameraTransitionProvider>
+      </CanvasRouterBridgeContext.Provider>,
+    );
+    act(() => {
+      t = advanceDuration(t, durations.departureSec * 1000, nowSpy);
+    });
+
+    const galacticScene = await screen.findByTestId('mock-galactic-scene');
+    expect(galacticScene.getAttribute('data-center-id')).toBe('sol');
+    expect(useCameraStore.getState().savedNeighbourhoodCamera).toBeNull();
+    expect(consumePendingCrossScaleArrival('neighbourhood')).toMatchObject({
+      direction: 'in',
+      targetScope: 'neighbourhood',
+    });
+
+    // 2. Reverse: Galaxy breadcrumb from /neighbourhood to /galaxy?pose=solar-quadrant
+    preloadSpy.mockClear();
+    mockCamera.position.set(0, -35, 20);
+    mockControls.target.set(0, 0, 0);
+
+    act(() => {
+      setPendingSpatialNavigationHref('/galaxy?pose=solar-quadrant');
+    });
+
+    expect(preloadSpy).toHaveBeenCalledWith('galaxy', undefined);
+    expect(screen.getByTestId('mock-galactic-scene')).toBeInTheDocument();
+
+    await act(async () => {
+      await Promise.resolve();
+      t = advanceDuration(t, durations.departureSec * 1000, nowSpy);
+    });
+    act(() => {
+      currentPathname = '/galaxy';
+      currentSearchStr = '?pose=solar-quadrant';
+      for (const listener of historyListeners) listener();
+    });
+    rerender(
+      <CanvasRouterBridgeContext.Provider value={mockRouter}>
+        <CameraTransitionProvider>
+          <CrossScaleStageHost scope="galaxy" poseMode="solar-quadrant" isSpatialSceneMounted />
+        </CameraTransitionProvider>
+      </CanvasRouterBridgeContext.Provider>,
+    );
+    act(() => {
+      t = advanceDuration(t, durations.departureSec * 1000, nowSpy);
+    });
+
+    const returnedGalaxy = await screen.findByTestId('mock-galaxy-scene');
+    expect(returnedGalaxy.getAttribute('data-pose-mode')).toBe('solar-quadrant');
+    expect(consumePendingCrossScaleArrival('galaxy')).toMatchObject({
+      direction: 'out',
+      targetScope: 'galaxy',
+    });
+
+    // 3. Reduced motion breadcrumb return also forwards solar-quadrant immediately before view props catch up
+    setMockReducedMotion(true);
+    act(() => {
+      currentPathname = '/neighbourhood';
+      currentSearchStr = '';
+      for (const listener of historyListeners) listener();
+    });
+    rerender(
+      <CanvasRouterBridgeContext.Provider value={mockRouter}>
+        <CameraTransitionProvider>
+          <CrossScaleStageHost scope="neighbourhood" centerId="sol" isSpatialSceneMounted />
+        </CameraTransitionProvider>
+      </CanvasRouterBridgeContext.Provider>,
+    );
+    expect(await screen.findByTestId('mock-galactic-scene')).toBeInTheDocument();
+
+    act(() => {
+      setPendingSpatialNavigationHref('/galaxy?pose=solar-quadrant');
+    });
+    const immediateGalaxy = await screen.findByTestId('mock-galaxy-scene');
+    expect(immediateGalaxy.getAttribute('data-pose-mode')).toBe('solar-quadrant');
+
+    unmount();
+  });
+
+  it('clears savedNeighbourhoodCamera when navigating galaxy -> /neighbourhood?center=sol via Minimap link while preserving it for non-Sol targets', async () => {
+    setMockReducedMotion(true);
+    vi.spyOn(scalePreloader, 'preloadTargetScaleEntry').mockResolvedValue(undefined);
+
+    const stalePose = {
+      position: [12, -18, 9] as [number, number, number],
+      target: [5, 5, 1] as [number, number, number],
+      up: [0, 0, 1] as [number, number, number],
+      zoom: 1,
+      focalDistance: 23,
+      centerKey: '5,5,1',
+    };
+    useCameraStore.getState().setSavedNeighbourhoodCamera(stalePose);
+
+    let currentPathname = '/galaxy';
+    let currentSearchStr = '';
+    const historyListeners = new Set<() => void>();
+    const mockRouter: AppRouterAdapter = {
+      get state() {
+        return { location: { pathname: currentPathname, searchStr: currentSearchStr } };
+      },
+      history: {
+        subscribe: (cb) => {
+          historyListeners.add(cb);
+          return () => historyListeners.delete(cb);
+        },
+      },
+    };
+
+    const { rerender, unmount } = render(
+      <CanvasRouterBridgeContext.Provider value={mockRouter}>
+        <CameraTransitionProvider>
+          <CrossScaleStageHost scope="galaxy" poseMode="landing" isSpatialSceneMounted />
+        </CameraTransitionProvider>
+      </CanvasRouterBridgeContext.Provider>,
+    );
+    expect(await screen.findByTestId('mock-galaxy-scene')).toBeInTheDocument();
+
+    // Non-Sol galaxy -> neighbourhood preserves savedNeighbourhoodCamera
+    act(() => {
+      currentPathname = '/neighbourhood';
+      currentSearchStr = '?center=sirius';
+      for (const listener of historyListeners) listener();
+    });
+    rerender(
+      <CanvasRouterBridgeContext.Provider value={mockRouter}>
+        <CameraTransitionProvider>
+          <CrossScaleStageHost scope="neighbourhood" centerId="sirius" isSpatialSceneMounted />
+        </CameraTransitionProvider>
+      </CanvasRouterBridgeContext.Provider>,
+    );
+    expect(await screen.findByTestId('mock-galactic-scene')).toBeInTheDocument();
+    expect(useCameraStore.getState().savedNeighbourhoodCamera).toEqual(stalePose);
+
+    // Return to galaxy, then click Minimap Sol link (/neighbourhood?center=sol) before props catch up
+    act(() => {
+      currentPathname = '/galaxy';
+      currentSearchStr = '';
+      for (const listener of historyListeners) listener();
+    });
+    rerender(
+      <CanvasRouterBridgeContext.Provider value={mockRouter}>
+        <CameraTransitionProvider>
+          <CrossScaleStageHost scope="galaxy" poseMode="landing" isSpatialSceneMounted />
+        </CameraTransitionProvider>
+      </CanvasRouterBridgeContext.Provider>,
+    );
+    expect(await screen.findByTestId('mock-galaxy-scene')).toBeInTheDocument();
+
+    act(() => {
+      currentPathname = '/neighbourhood';
+      currentSearchStr = '?center=sol';
+      for (const listener of historyListeners) listener();
+    });
+    expect(await screen.findByTestId('mock-galactic-scene')).toBeInTheDocument();
+    expect(useCameraStore.getState().savedNeighbourhoodCamera).toBeNull();
     unmount();
   });
 });

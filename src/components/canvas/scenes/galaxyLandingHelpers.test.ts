@@ -1,4 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  GALAXY_SOLAR_QUADRANT_AZIMUTH_FROM_NEG_Y_DEG,
+  GALAXY_SOLAR_QUADRANT_DISTANCE_KPC,
+  GALAXY_SOLAR_QUADRANT_ELEVATION_DEG,
+  GALAXY_SOLAR_QUADRANT_TARGET_KPC,
+} from '../../../config/galaxyPoseConstants';
 import { MACRO_GALAXY_FRAME } from '../../../config/referenceFrames';
 import { useCameraStore, type SavedGalaxyCameraPose } from '../../../stores/useCameraStore';
 import { useSettingsStore } from '../../../stores/useSettingsStore';
@@ -30,10 +36,10 @@ describe('galaxyLandingHelpers', () => {
   });
 
   it('defines canonical GALAXY_SOLAR_QUADRANT_POSE at 10.5 kpc, azimuth 24 deg, elevation 34 deg', () => {
-    expect(GALAXY_SOLAR_QUADRANT_POSE.target).toEqual([0.4, 0.2, 0.0]);
+    expect(GALAXY_SOLAR_QUADRANT_POSE.target).toEqual(GALAXY_SOLAR_QUADRANT_TARGET_KPC);
     expect(GALAXY_SOLAR_QUADRANT_POSE.up).toEqual([0, 0, 1]);
     expect(GALAXY_SOLAR_QUADRANT_POSE.fov).toBe(MACRO_GALAXY_FRAME.camera.baseFov);
-    expect(GALAXY_SOLAR_QUADRANT_POSE.distance).toBeCloseTo(10.5, 6);
+    expect(GALAXY_SOLAR_QUADRANT_POSE.distance).toBeCloseTo(GALAXY_SOLAR_QUADRANT_DISTANCE_KPC, 6);
 
     const dx = GALAXY_SOLAR_QUADRANT_POSE.position[0] - GALAXY_SOLAR_QUADRANT_POSE.target[0];
     const dy = GALAXY_SOLAR_QUADRANT_POSE.position[1] - GALAXY_SOLAR_QUADRANT_POSE.target[1];
@@ -43,9 +49,9 @@ describe('galaxyLandingHelpers', () => {
     const elevationDeg = (Math.asin(dz / actualDistance) * 180) / Math.PI;
     const azimuthDeg = (Math.acos(-dy / rXy) * 180) / Math.PI;
 
-    expect(actualDistance).toBeCloseTo(10.5, 5);
-    expect(elevationDeg).toBeCloseTo(34, 5);
-    expect(azimuthDeg).toBeCloseTo(24, 5);
+    expect(actualDistance).toBeCloseTo(GALAXY_SOLAR_QUADRANT_DISTANCE_KPC, 5);
+    expect(elevationDeg).toBeCloseTo(GALAXY_SOLAR_QUADRANT_ELEVATION_DEG, 5);
+    expect(azimuthDeg).toBeCloseTo(GALAXY_SOLAR_QUADRANT_AZIMUTH_FROM_NEG_Y_DEG, 5);
     expect(dx).toBeLessThan(0);
     expect(dy).toBeLessThan(0);
     expect(dz).toBeGreaterThan(0);
@@ -80,7 +86,7 @@ describe('galaxyLandingHelpers', () => {
     });
     useCameraStore.getState().setSavedGalaxyCamera(savedGalaxy);
 
-    const restoredFromStore = resolveGalaxyLandingPose();
+    const restoredFromStore = resolveGalaxyLandingPose({ saved: savedGalaxy });
     expect(restoredFromStore.position).toEqual(savedGalaxy.position);
     expect(restoredFromStore.target).toEqual(savedGalaxy.target);
     expect(restoredFromStore.up).toEqual(savedGalaxy.up);
@@ -90,7 +96,7 @@ describe('galaxyLandingHelpers', () => {
       4,
     );
 
-    const solarQuadrantOverride = resolveGalaxyLandingPose({ poseMode: 'solar-quadrant' });
+    const solarQuadrantOverride = resolveGalaxyLandingPose({ saved: savedGalaxy, poseMode: 'solar-quadrant' });
     expect(solarQuadrantOverride).toEqual(GALAXY_SOLAR_QUADRANT_POSE);
     expect(useCameraStore.getState().savedNeighbourhoodCamera?.target).toEqual([10, 10, 10]);
   });
@@ -112,7 +118,7 @@ describe('galaxyLandingHelpers', () => {
     ).toBeCloseTo(16, 5);
   });
 
-  it('consumes pendingSearchFrame with zero-axis guards and unlocks orthographic mode when requested', () => {
+  it('is completely pure when computing a pendingSearchFrame pose without mutating camera or settings stores', () => {
     useSettingsStore.getState().setProjection('top-down');
     useCameraStore.getState().setLocked(true);
     useCameraStore.getState().requestSearchFrame([8.178, 0, 0], 14, {
@@ -120,8 +126,9 @@ describe('galaxyLandingHelpers', () => {
       up: [0, 0, 0],
       unlockOrthographic: true,
     });
+    const pendingFrame = useCameraStore.getState().pendingSearchFrame;
 
-    const pose = resolveGalaxyLandingPose();
+    const pose = resolveGalaxyLandingPose({ pendingSearchFrame: pendingFrame });
 
     expect(pose.target).toEqual([8.178, 0, 0]);
     expect(pose.up).toEqual([0, 0, 1]);
@@ -133,9 +140,10 @@ describe('galaxyLandingHelpers', () => {
         pose.position[2],
       ),
     ).toBeCloseTo(14, 5);
-    expect(useCameraStore.getState().pendingSearchFrame).toBeNull();
-    expect(useSettingsStore.getState().projection).toBe('3d');
-    expect(useCameraStore.getState().isLocked).toBe(false);
-    expect(useCameraStore.getState().mode).toBe('perspective');
+    // Pure resolver leaves stores completely untouched
+    expect(useCameraStore.getState().pendingSearchFrame).toBe(pendingFrame);
+    expect(useSettingsStore.getState().projection).toBe('top-down');
+    expect(useCameraStore.getState().isLocked).toBe(true);
+    expect(useCameraStore.getState().mode).toBe('orthographic');
   });
 });

@@ -2,25 +2,40 @@ import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { useOptionalRouter, useSpaLocation } from '../../../hooks/useSpaLocation';
 import type { SpatialScale } from '../../../utils/referenceFrameOrientation';
 import {
+  getPendingSpatialNavigationPoseMode,
   getPendingSpatialNavigationTarget,
+  parseGalaxyPoseModeFromSearch,
   parseSpatialNavigationTarget,
   setPendingSpatialNavigationHref,
   subscribePendingSpatialRoute,
+  type GalaxyPoseMode,
   type SpatialWorkspace,
 } from '../../../utils/spatialRoute';
 import { isMatchingSceneTarget } from './crossScaleStageHelpers';
 
 const READY_SWAP_FALLBACK_TIMEOUT_MS = 800;
 
-function extractPendingLocationPathname(state: unknown): string | undefined {
+function extractPendingLocationInfo(state: unknown): {
+  readonly pathname?: string;
+  readonly searchStr?: string;
+} {
   if (typeof state !== 'object' || state === null || !('pendingLocation' in state)) {
-    return undefined;
+    return {};
   }
   const pending = state.pendingLocation;
-  if (typeof pending !== 'object' || pending === null || !('pathname' in pending)) {
-    return undefined;
+  if (typeof pending !== 'object' || pending === null) {
+    return {};
   }
-  return typeof pending.pathname === 'string' ? pending.pathname : undefined;
+  const rec = pending as Record<string, unknown>;
+  const pathname = typeof rec.pathname === 'string' ? rec.pathname : undefined;
+  let searchStr = typeof rec.searchStr === 'string' ? rec.searchStr : undefined;
+  if (!searchStr && typeof rec.search === 'object' && rec.search !== null) {
+    const poseVal = (rec.search as Record<string, unknown>).pose;
+    if (poseVal === 'solar-quadrant' || poseVal === 'landing') {
+      searchStr = `?pose=${poseVal}`;
+    }
+  }
+  return { pathname, searchStr };
 }
 
 export function useRequestedSpatialTarget(
@@ -32,6 +47,7 @@ export function useRequestedSpatialTarget(
   readonly requestedScope: SpatialScale;
   readonly requestedTargetId: string | undefined;
   readonly requestedWorkspace: SpatialWorkspace;
+  readonly requestedPoseMode: GalaxyPoseMode | undefined;
 } {
   const router = useOptionalRouter();
   const location = useSpaLocation();
@@ -40,15 +56,31 @@ export function useRequestedSpatialTarget(
     getPendingSpatialNavigationTarget,
     getPendingSpatialNavigationTarget,
   );
+  const pendingIntentPoseMode = useSyncExternalStore(
+    subscribePendingSpatialRoute,
+    getPendingSpatialNavigationPoseMode,
+    getPendingSpatialNavigationPoseMode,
+  );
   const currentLocationTarget = parseSpatialNavigationTarget(location.pathname);
-  const pendingLocationPathname = extractPendingLocationPathname(router?.state);
-  const pendingLocationTarget = pendingLocationPathname
-    ? parseSpatialNavigationTarget(pendingLocationPathname)
+  const pendingInfo = extractPendingLocationInfo(router?.state);
+  const pendingLocationTarget = pendingInfo.pathname
+    ? parseSpatialNavigationTarget(pendingInfo.pathname)
     : null;
   const routeTarget =
     router && isSpatialSceneMounted
       ? (pendingIntentTarget ?? pendingLocationTarget ?? currentLocationTarget)
       : null;
+
+  let requestedPoseMode: GalaxyPoseMode | undefined;
+  if (routeTarget?.scope === 'galaxy') {
+    if (pendingIntentTarget) {
+      requestedPoseMode = pendingIntentPoseMode;
+    } else if (pendingLocationTarget) {
+      requestedPoseMode = parseGalaxyPoseModeFromSearch(pendingInfo.searchStr ?? '');
+    } else {
+      requestedPoseMode = parseGalaxyPoseModeFromSearch(location.search);
+    }
+  }
 
   useEffect(() => {
     if (
@@ -71,6 +103,7 @@ export function useRequestedSpatialTarget(
     requestedScope: routeTarget?.scope ?? fallbackScope,
     requestedTargetId: routeTarget ? routeTarget.targetId : fallbackTargetId,
     requestedWorkspace: routeTarget?.workspace ?? 'map',
+    requestedPoseMode,
   };
 }
 

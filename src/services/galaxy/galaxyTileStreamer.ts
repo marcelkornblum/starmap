@@ -1,42 +1,35 @@
 import {
-  fetchGalaxyShardsIndex,
-  fetchGalaxyTile,
-  getCachedGalaxyShardsIndex,
-  getCachedGalaxyTile,
+  fetchGalaxyShardsIndex, fetchGalaxyTile, getCachedGalaxyShardsIndex, getCachedGalaxyTile,
 } from '../../data/galaxyTileRepository';
-import type { GalaxyShardsIndexManifest, GalaxyShardTileDescriptor } from '../../types/galaxyShards';
+import type {
+  GalaxyShardsIndexManifest, GalaxyShardTileDescriptor, GalaxyTileLod,
+} from '../../types/galaxyShards';
 import type { GalaxyTilePayload } from '../../utils/galaxyTileCodec';
 import { getDeviceTierBudget } from '../deviceTierService';
 import { EMPTY_GALAXY_BATCH_SNAPSHOT, buildHullBatchSnapshot, type GalaxyHullBatchSnapshot } from './galaxyTileBatching';
 import { distanceToAabbKpc, selectActiveTileIds, type GalaxyLodBandState } from './galaxyTileSelection';
 
 export {
-  MAX_GALAXY_HULL_DRAW_CALLS,
-  classifyHullPatternMode,
-  mapConfidenceCodeToFloat,
-  buildHullBatchSnapshot,
-  type GalaxyConfidenceTier,
-  type GalaxyEllipsoidInstanceBatch,
-  type GalaxyHullBatchSnapshot,
-  type GalaxyHullPatternMode,
-  type GalaxyMergedMeshChunk,
+  MAX_GALAXY_HULL_DRAW_CALLS, MAX_DRAW_CALLS_PER_LOD, MAX_RENDERABLE_ELLIPSOID_SEMI_AXIS_KPC,
+  GALAXY_CONFIDENCE_FLOAT_CONFIRMED, GALAXY_CONFIDENCE_FLOAT_CANDIDATE, GALAXY_CONFIDENCE_FLOAT_PROJECTED,
+  classifyHullPatternMode, isRenderableVolumetricEllipsoid, isRenderableVolumetricHullKind,
+  mapConfidenceCodeToFloat, buildHullBatchSnapshot, type GalaxyConfidenceTier,
+  type GalaxyEllipsoidInstanceBatch, type GalaxyHullBatchBuildOptions, type GalaxyHullBatchSnapshot,
+  type GalaxyHullPatternMode, type GalaxyLodHullBucket, type GalaxyMergedMeshChunk,
 } from './galaxyTileBatching';
 export { distanceToAabbKpc, selectActiveTileIds, type GalaxyLodBandState } from './galaxyTileSelection';
 
 const DEFAULT_MAX_UPLOADS_PER_FRAME = 1;
 
-export interface DisposableGpuResource {
-  dispose: () => void;
-}
-
+export interface DisposableGpuResource { dispose: () => void; }
 export interface GalaxyTileStreamerOptions {
   readonly manifest?: GalaxyShardsIndexManifest;
   readonly fetchImpl?: typeof fetch;
   readonly getMaxUploadsPerFrame?: () => number;
+  readonly onQueueReady?: () => void;
   readonly onEvict?: (evictedTileIds: readonly string[]) => void;
   readonly onError?: (error: unknown, tileId?: string) => void;
 }
-
 export interface GalaxyTileTickResult {
   readonly changed: boolean;
   readonly evictedTileIds: readonly string[];
@@ -52,6 +45,7 @@ const defaultGetMaxUploadsPerFrame = (): number => getDeviceTierBudget().maxGpuU
 export class GalaxyTileStreamer {
   private readonly fetchImpl: typeof fetch;
   private readonly getMaxUploadsPerFrame: () => number;
+  private readonly onQueueReady?: () => void;
   private readonly onEvict?: (evictedTileIds: readonly string[]) => void;
   private readonly onError?: (error: unknown, tileId?: string) => void;
   private manifest: GalaxyShardsIndexManifest | undefined;
@@ -69,11 +63,10 @@ export class GalaxyTileStreamer {
   private readonly scratchMissingTiles: GalaxyShardTileDescriptor[] = [];
   private readonly scratchEvictedIds: string[] = [];
   private readonly scratchUploadedIds: string[] = [];
+  private readonly scratchDirtyLods = new Set<GalaxyTileLod>();
   private readonly scratchTickResult = {
-    changed: false,
-    evictedTileIds: this.scratchEvictedIds,
-    uploadedTileIds: this.scratchUploadedIds,
-    batch: EMPTY_GALAXY_BATCH_SNAPSHOT,
+    changed: false, evictedTileIds: this.scratchEvictedIds,
+    uploadedTileIds: this.scratchUploadedIds, batch: EMPTY_GALAXY_BATCH_SNAPSHOT,
   };
   private batchSnapshot: GalaxyHullBatchSnapshot = EMPTY_GALAXY_BATCH_SNAPSHOT;
   private revision = 0;
@@ -82,6 +75,7 @@ export class GalaxyTileStreamer {
   constructor(options: GalaxyTileStreamerOptions = {}) {
     this.fetchImpl = options.fetchImpl ?? fetch;
     this.getMaxUploadsPerFrame = options.getMaxUploadsPerFrame ?? defaultGetMaxUploadsPerFrame;
+    this.onQueueReady = options.onQueueReady;
     this.onEvict = options.onEvict;
     this.onError = options.onError;
     if (options.manifest) this.setManifest(options.manifest);
@@ -99,33 +93,21 @@ export class GalaxyTileStreamer {
 
   /** Registers a GPU resource for deterministic `.dispose()` cleanup when the streamer is disposed. */
   trackGpuResource(resource: DisposableGpuResource): void {
-    if (this.isDisposed) {
-      resource.dispose();
-      return;
-    }
+    if (this.isDisposed) { resource.dispose(); return; }
     this.trackedResources.add(resource);
   }
 
   /** Returns the latest draw-call-capped hull batch snapshot. */
-  getBatchSnapshot(): GalaxyHullBatchSnapshot {
-    return this.batchSnapshot;
-  }
+  getBatchSnapshot(): GalaxyHullBatchSnapshot { return this.batchSnapshot; }
 
   /** Returns the number of decoded tiles waiting for GPU upload budget. */
-  getPendingUploadCount(): number {
-    return this.readyQueue.length;
-  }
+  getPendingUploadCount(): number { return this.readyQueue.length; }
 
   /** Updates LOD selection, evicts out-of-range tiles, queues fetches, and drains up to maxGpuUploadsPerFrame. */
-  tick(
-    focusX: number,
-    focusY: number,
-    focusZ: number,
-    apertureRadiusKpc: number,
-    cameraDistanceKpc: number,
-  ): GalaxyTileTickResult {
+  tick(focusX: number, focusY: number, focusZ: number, apertureRadiusKpc: number, cameraDistanceKpc: number): GalaxyTileTickResult {
     this.scratchEvictedIds.length = 0;
     this.scratchUploadedIds.length = 0;
+    this.scratchDirtyLods.clear();
     if (this.isDisposed) {
       this.scratchTickResult.changed = false;
       this.scratchTickResult.batch = this.batchSnapshot;
@@ -148,7 +130,9 @@ export class GalaxyTileStreamer {
     const changed = this.scratchEvictedIds.length > 0 || this.scratchUploadedIds.length > 0;
     if (changed) {
       this.revision += 1;
-      this.batchSnapshot = buildHullBatchSnapshot(this.residentTiles, this.revision);
+      this.batchSnapshot = buildHullBatchSnapshot(this.residentTiles, this.revision, {
+        previousSnapshot: this.batchSnapshot, dirtyLods: this.scratchDirtyLods,
+      });
       if (this.scratchEvictedIds.length > 0) this.onEvict?.(this.scratchEvictedIds);
     }
     this.scratchTickResult.changed = changed;
@@ -165,6 +149,7 @@ export class GalaxyTileStreamer {
         if (this.isDisposed || controller.signal.aborted) return;
         this.manifestFetchController = null;
         this.setManifest(manifest);
+        this.onQueueReady?.();
       })
       .catch((err: unknown) => {
         if (this.manifestFetchController === controller) this.manifestFetchController = null;
@@ -173,36 +158,27 @@ export class GalaxyTileStreamer {
   }
 
   private updateFrameSelection(
-    focusX: number,
-    focusY: number,
-    focusZ: number,
-    apertureRadiusKpc: number,
-    cameraDistanceKpc: number,
+    focusX: number, focusY: number, focusZ: number, apertureRadiusKpc: number, cameraDistanceKpc: number,
   ): void {
     if (!this.manifest) return;
     this.activeDesiredIds.clear();
     for (const id of this.prevDesiredIds) this.activeDesiredIds.add(id);
     selectActiveTileIds(
-      this.manifest,
-      focusX,
-      focusY,
-      focusZ,
-      apertureRadiusKpc,
-      cameraDistanceKpc,
-      this.activeDesiredIds,
-      this.bandState,
+      this.manifest, focusX, focusY, focusZ, apertureRadiusKpc, cameraDistanceKpc,
+      this.activeDesiredIds, this.bandState,
     );
 
     for (const prevId of this.prevDesiredIds) {
       if (this.activeDesiredIds.has(prevId)) continue;
       const inflight = this.inFlightFetches.get(prevId);
-      if (inflight) {
-        inflight.abort();
-        this.inFlightFetches.delete(prevId);
-      }
+      if (inflight) { inflight.abort(); this.inFlightFetches.delete(prevId); }
       this.fetchedPayloads.delete(prevId);
       this.removeFromReadyQueue(prevId);
-      if (this.residentTiles.delete(prevId)) this.scratchEvictedIds.push(prevId);
+      const evictedPayload = this.residentTiles.get(prevId);
+      if (evictedPayload && this.residentTiles.delete(prevId)) {
+        this.scratchEvictedIds.push(prevId);
+        this.scratchDirtyLods.add(evictedPayload.lod);
+      }
     }
 
     this.scratchMissingTiles.length = 0;
@@ -228,12 +204,8 @@ export class GalaxyTileStreamer {
       const desc = this.scratchMissingTiles[i];
       if (!desc) continue;
       const cached = getCachedGalaxyTile(desc.logicalPath);
-      if (cached) {
-        this.fetchedPayloads.set(desc.tileId, cached);
-        this.readyQueue.push(desc.tileId);
-      } else {
-        this.startTileFetch(desc);
-      }
+      if (cached) { this.fetchedPayloads.set(desc.tileId, cached); this.readyQueue.push(desc.tileId); }
+      else this.startTileFetch(desc);
     }
   }
 
@@ -245,8 +217,10 @@ export class GalaxyTileStreamer {
         if (this.inFlightFetches.get(desc.tileId) === controller) this.inFlightFetches.delete(desc.tileId);
         if (this.isDisposed || controller.signal.aborted || !this.prevDesiredIds.has(desc.tileId)) return;
         if (!this.residentTiles.has(desc.tileId) && !this.fetchedPayloads.has(desc.tileId)) {
+          const wasQueueEmpty = this.readyQueue.length === 0;
           this.fetchedPayloads.set(desc.tileId, payload);
           this.readyQueue.push(desc.tileId);
+          if (wasQueueEmpty) this.onQueueReady?.();
         }
       })
       .catch((err: unknown) => {
@@ -283,6 +257,7 @@ export class GalaxyTileStreamer {
       if (!payload || !this.prevDesiredIds.has(tileId)) continue;
       this.residentTiles.set(tileId, payload);
       this.scratchUploadedIds.push(tileId);
+      this.scratchDirtyLods.add(payload.lod);
       uploaded += 1;
     }
   }

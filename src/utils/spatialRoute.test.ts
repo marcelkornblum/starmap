@@ -1,9 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
+  getPendingSpatialNavigationPoseMode,
   getPendingSpatialNavigationTarget,
   isDiscoverPathname,
   isSpatialRoutePathname,
   normalizeRoutePathname,
+  parseGalaxyPoseModeFromSearch,
   parseSpatialNavigationTarget,
   parseSpatialRouteTarget,
   parseSpatialWorkspace,
@@ -323,5 +325,31 @@ describe('parseSpatialWorkspace and parseSpatialNavigationTarget', () => {
     });
     expect(parseSpatialNavigationTarget('/guide')).toBeNull();
     expect(parseSpatialNavigationTarget('/discover/foo')).toBeNull();
+  });
+});
+
+describe('galaxy poseMode route helpers', () => {
+  beforeEach(() => {
+    setPendingSpatialNavigationHref(null);
+  });
+
+  it('parses galaxy poseMode from search strings and tracks pending galaxy poseMode separately', () => {
+    expect(parseGalaxyPoseModeFromSearch('?pose=solar-quadrant')).toBe('solar-quadrant');
+    expect(parseGalaxyPoseModeFromSearch('?pose=landing')).toBe('landing');
+    expect(parseGalaxyPoseModeFromSearch('?pose=other')).toBeUndefined();
+    expect(parseGalaxyPoseModeFromSearch('')).toBeUndefined();
+
+    setPendingSpatialNavigationHref('/galaxy?pose=solar-quadrant');
+    expect(getPendingSpatialNavigationTarget()).toEqual({
+      scope: 'galaxy',
+      workspace: 'map',
+    });
+    expect(getPendingSpatialNavigationPoseMode()).toBe('solar-quadrant');
+
+    setPendingSpatialNavigationHref('/galaxy');
+    expect(getPendingSpatialNavigationPoseMode()).toBeUndefined();
+
+    setPendingSpatialNavigationHref('/neighbourhood');
+    expect(getPendingSpatialNavigationPoseMode()).toBeUndefined();
   });
 });

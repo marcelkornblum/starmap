@@ -1,5 +1,7 @@
+import React, { useLayoutEffect } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import ReactThreeTest from '@react-three/test-renderer';
+import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { OuterGalaxyContourLayer } from './OuterGalaxyContourLayer';
 import { SpatialFrameProvider } from '../instrument/SpatialFrameProvider';
@@ -231,5 +233,111 @@ describe('OuterGalaxyContourLayer', () => {
     expect((mat.uniforms.uCategoryOrbit.value as THREE.Color).getHexString()).toBe('8866dd');
 
     await renderer.unmount();
+  });
+
+  it('survives React.StrictMode double-mount cleanly and preserves loaded GALX bounds when opacity updates or invalidate changes', async () => {
+    const disposedObjects = new Set<unknown>();
+    const origGeomDispose = THREE.PlaneGeometry.prototype.dispose;
+    const origMatDispose = THREE.ShaderMaterial.prototype.dispose;
+    const origTexDispose = THREE.DataTexture.prototype.dispose;
+    const geomProtoSpy = vi
+      .spyOn(THREE.PlaneGeometry.prototype, 'dispose')
+      .mockImplementation(function (this: THREE.PlaneGeometry) {
+        disposedObjects.add(this);
+        return origGeomDispose.call(this);
+      });
+    const matProtoSpy = vi
+      .spyOn(THREE.ShaderMaterial.prototype, 'dispose')
+      .mockImplementation(function (this: THREE.ShaderMaterial) {
+        disposedObjects.add(this);
+        return origMatDispose.call(this);
+      });
+    const texProtoSpy = vi
+      .spyOn(THREE.DataTexture.prototype, 'dispose')
+      .mockImplementation(function (this: THREE.DataTexture) {
+        disposedObjects.add(this);
+        return origTexDispose.call(this);
+      });
+
+    const macro = createMacroField(
+      { xMin: -10, xMax: 26.5, yMin: -19, yMax: 19, zMin: -1.5, zMax: 1.5 },
+      { nx: 4, ny: 4, nz: 3 },
+      [130, 70, 105, GALAXY_CONFIDENCE_CANDIDATE],
+    );
+    seedGalaxyFields({ macro });
+
+    let setStoreState: ((partial: { invalidate: () => void }) => void) | undefined;
+    const CaptureSet: React.FC = () => {
+      const set = useThree((s) => s.set);
+      useLayoutEffect(() => {
+        setStoreState = set as unknown as (partial: { invalidate: () => void }) => void;
+      }, [set]);
+      return null;
+    };
+
+    const renderer = await ReactThreeTest.create(
+      <React.StrictMode>
+        <SpatialFrameProvider frame={GALACTIC_FRAME}>
+          <CaptureSet />
+          <OuterGalaxyContourLayer opacity={0.65} />
+        </SpatialFrameProvider>
+      </React.StrictMode>,
+    );
+
+    geomProtoSpy.mockRestore();
+    matProtoSpy.mockRestore();
+    texProtoSpy.mockRestore();
+
+    const meshNode = renderer.scene.find((node) => node.props.name === 'galaxy-outer-contour-layer');
+    expect(meshNode.props.position).toBeUndefined();
+    expect(meshNode.props.scale).toBeUndefined();
+    const mesh = meshNode.instance as THREE.Mesh;
+    const mat = mesh.material as THREE.ShaderMaterial;
+    const midplaneTex = mat.uniforms.uMidplaneTex.value as THREE.DataTexture;
+
+    expect(disposedObjects.has(mesh.geometry)).toBe(false);
+    expect(disposedObjects.has(mat)).toBe(false);
+    expect(disposedObjects.has(midplaneTex)).toBe(false);
+
+    expect(mesh.geometry).toBeInstanceOf(THREE.PlaneGeometry);
+    expect(mat.uniforms.uHasSlice.value).toBe(1);
+    expect(mat.uniforms.uOpacity.value).toBeCloseTo(0.65);
+    expect(mesh.position.x).toBeCloseTo(8.25);
+    expect(mesh.scale.x).toBeCloseTo(36.5);
+    expect(mesh.scale.y).toBeCloseTo(38);
+
+    const geomDisposeSpy = vi.spyOn(mesh.geometry, 'dispose');
+    const matDisposeSpy = vi.spyOn(mat, 'dispose');
+    const texDisposeSpy = vi.spyOn(midplaneTex, 'dispose');
+
+    const nextInvalidate = vi.fn();
+    await ReactThreeTest.act(async () => {
+      setStoreState?.({ invalidate: nextInvalidate });
+    });
+
+    await ReactThreeTest.act(async () => {
+      await renderer.update(
+        <React.StrictMode>
+          <SpatialFrameProvider frame={GALACTIC_FRAME}>
+            <CaptureSet />
+            <OuterGalaxyContourLayer opacity={0.35} />
+          </SpatialFrameProvider>
+        </React.StrictMode>,
+      );
+    });
+
+    expect(nextInvalidate).toHaveBeenCalled();
+    expect(mat.uniforms.uOpacity.value).toBeCloseTo(0.35);
+    expect(mesh.position.x).toBeCloseTo(8.25);
+    expect(mesh.scale.x).toBeCloseTo(36.5);
+    expect(mesh.scale.y).toBeCloseTo(38);
+    expect(geomDisposeSpy).not.toHaveBeenCalled();
+    expect(matDisposeSpy).not.toHaveBeenCalled();
+    expect(texDisposeSpy).not.toHaveBeenCalled();
+
+    await renderer.unmount();
+    expect(geomDisposeSpy).toHaveBeenCalledTimes(1);
+    expect(matDisposeSpy).toHaveBeenCalledTimes(1);
+    expect(texDisposeSpy).toHaveBeenCalledTimes(1);
   });
 });
