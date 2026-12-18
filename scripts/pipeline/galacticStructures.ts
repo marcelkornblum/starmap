@@ -149,11 +149,11 @@ export function loadAllGalacticStructures(paths?: GalacticStructureSourcePaths):
   if (atnfPath) {
     const lines = fs.readFileSync(atnfPath, 'utf-8').split('\n');
     for (const line of lines) {
-      if (line.length < 40) continue;
+      if (line.length < 137) continue;
       const jname = line.substring(0, 12).trim();
-      const raDeg = parseFloat(line.substring(24, 38).trim());
-      const decDeg = parseFloat(line.substring(60, 76).trim());
-      const distKpc = parseFloat(line.substring(114, 122).trim());
+      const raDeg = parseFloat(line.substring(22, 36).trim());
+      const decDeg = parseFloat(line.substring(64, 78).trim());
+      const distKpc = parseFloat(line.substring(129, 137).trim());
 
       if (isNaN(raDeg) || isNaN(decDeg) || isNaN(distKpc) || distKpc <= 0 || !jname) continue;
 

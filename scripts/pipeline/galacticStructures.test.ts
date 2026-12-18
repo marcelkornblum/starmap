@@ -142,17 +142,12 @@ describe('Galactic Structures & Distance Verification (AUD-044, AUD-051, DEC-R02
       '  1.90  0.00  0.00';
     fs.writeFileSync(harrisPath, zlib.gzipSync(`${harrisLine}\n`));
 
-    // 3. ATNF Pulsar mock row (fixed-width)
     const atnfPath = path.join(tmpDir, 'atnf.dat');
-    const atnfLine =
-      'J0534+2209  ' +
-      ' '.repeat(12) +
-      '83.63322      ' +
-      ' '.repeat(22) +
-      '22.01446        ' +
-      ' '.repeat(38) +
-      '2.00    ';
-    fs.writeFileSync(atnfPath, `${atnfLine}\n`, 'utf-8');
+    const atnfLines = [
+      'J0534+2209  0531+29    83.6332215000   82.8808541667  2.09e-05   22.0144613114   21.9817750000  1.67e-05     0       1.50    2.50    2.00 0 aa',
+      'J2129-4753            322.4924344436  321.6900000000  3.75e-05  -47.8986509539  -48.1100000000  2.50e-05     0       0.00    0.00   12.72 0 aa',
+    ];
+    fs.writeFileSync(atnfPath, `${atnfLines.join('\n')}\n`, 'utf-8');
 
     // 4. OpenNGC mock row (semicolon-delimited CSV, 29+ columns)
     const openNgcPath = path.join(tmpDir, 'open_ngc.csv');
@@ -197,7 +192,8 @@ describe('Galactic Structures & Distance Verification (AUD-044, AUD-051, DEC-R02
       -(26 + 31 / 60 + 32 / 3600),
       1900,
     );
-    assertGalacticProjection('pulsar-j0534-2209', 83.63322 / 15, 22.01446, 2000);
+    assertGalacticProjection('pulsar-j0534-2209', 83.6332215 / 15, 22.0144613114, 2000);
+    assertGalacticProjection('pulsar-j2129-4753', 322.4924344436 / 15, -47.8986509539, 12720);
     assertGalacticProjection(
       'ngc-ngc9997',
       5 + 35 / 60 + 16.5 / 3600,
