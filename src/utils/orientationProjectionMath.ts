@@ -1,9 +1,4 @@
-import {
-  GALACTIC_FRAME,
-  MACRO_GALAXY_FRAME,
-  PLANETARY_FRAME,
-  SYSTEM_FRAME,
-} from '../config/referenceFrames';
+import { GALACTIC_FRAME, MACRO_GALAXY_FRAME, PLANETARY_FRAME, SYSTEM_FRAME } from '../config/referenceFrames';
 import { DEG_TO_RADIANS, RADIANS_TO_DEG } from './astroCoordinates';
 
 export interface OrientationCameraInput {
@@ -45,6 +40,9 @@ export const CANONICAL_ISOMETRIC_POSE = {
 const EPSILON = 1e-6;
 const DEPTH_FRONT_EPSILON = 1e-5;
 const DEFAULT_RING_SEGMENTS = 64;
+const DEFAULT_FALLBACK_DISTANCE = 20;
+const DEFAULT_GALAXY_FALLBACK_DISTANCE_KPC = 28.0;
+const DEFAULT_GALAXY_FALLBACK_POSITION: Vec3Tuple = [-3.8, -24, 12];
 
 function normalize3(x: number, y: number, z: number): [number, number, number] {
   const len = Math.hypot(x, y, z);
@@ -57,12 +55,7 @@ function fmt(n: number): string {
 }
 
 function rotatePointAroundNode(
-  x0: number,
-  y0: number,
-  cosInc: number,
-  sinInc: number,
-  ux: number,
-  uy: number,
+  x0: number, y0: number, cosInc: number, sinInc: number, ux: number, uy: number,
 ): [number, number, number] {
   const uDotV = ux * x0 + uy * y0;
   const crossZ = ux * y0 - uy * x0;
@@ -71,11 +64,7 @@ function rotatePointAroundNode(
 }
 
 /** Builds an orthonormal camera basis (`right`, `up`, `forward`, `azimuthDeg`, `elevationDeg`). */
-export function buildCameraBasis(
-  position: Vec3Tuple,
-  target: Vec3Tuple,
-  up: Vec3Tuple,
-): CameraBasis {
+export function buildCameraBasis(position: Vec3Tuple, target: Vec3Tuple, up: Vec3Tuple): CameraBasis {
   let [fx, fy, fz] = normalize3(target[0] - position[0], target[1] - position[1], target[2] - position[2]);
   if (fx === 0 && fy === 0 && fz === 0) [fx, fy, fz] = normalize3(14, 22, -15);
 
@@ -110,11 +99,7 @@ export function buildCameraBasis(
 
 /** Orthographically projects a 3D world point onto 2D SVG coordinates and signed `forward` depth. */
 export function projectPoint3D(
-  point: Vec3Tuple,
-  basis: CameraBasis,
-  cx: number,
-  cy: number,
-  scale: number,
+  point: Vec3Tuple, basis: CameraBasis, cx: number, cy: number, scale: number,
 ): ProjectedPoint {
   const [px, py, pz] = point;
   return {
@@ -143,12 +128,7 @@ export function projectOrbitalPoint3D(options: {
   const incRad = options.inclinationDeg * DEG_TO_RADIANS;
   const nodeRad = options.ascendingNodeDeg * DEG_TO_RADIANS;
   const [wx, wy, wz] = rotatePointAroundNode(
-    xLocal,
-    yLocal,
-    Math.cos(incRad),
-    Math.sin(incRad),
-    Math.cos(nodeRad),
-    Math.sin(nodeRad),
+    xLocal, yLocal, Math.cos(incRad), Math.sin(incRad), Math.cos(nodeRad), Math.sin(nodeRad),
   );
   return projectPoint3D([wx, wy, wz], options.basis, options.cx, options.cy, options.scale);
 }
@@ -264,19 +244,32 @@ export function isInitialUntouchedPose(pos: Vec3Tuple, target: Vec3Tuple, up: Ve
 export function resolveSphericalFallbackPose(
   orientation: OrientationCameraInput,
 ): { position: Vec3Tuple; target: Vec3Tuple; up: Vec3Tuple; distance: number } {
+  const isGalaxy = orientation.scope === 'galaxy';
+  const defaultDist = isGalaxy ? DEFAULT_GALAXY_FALLBACK_DISTANCE_KPC : DEFAULT_FALLBACK_DISTANCE;
   const dist =
     typeof orientation.cameraDistance === 'number' && Number.isFinite(orientation.cameraDistance) && orientation.cameraDistance > 0
       ? orientation.cameraDistance
-      : 20;
+      : defaultDist;
+  const target: Vec3Tuple = isGalaxy ? MACRO_GALAXY_FRAME.camera.defaultTarget : CANONICAL_ISOMETRIC_POSE.target;
   if (orientation.cameraAzimuthDeg === undefined && orientation.cameraElevationDeg === undefined) {
-    return { position: [0, -30, 18], target: CANONICAL_ISOMETRIC_POSE.target, up: CANONICAL_ISOMETRIC_POSE.up, distance: dist };
+    if (isGalaxy) {
+      const defPos = MACRO_GALAXY_FRAME.camera.defaultPosition ?? DEFAULT_GALAXY_FALLBACK_POSITION;
+      const [ux, uy, uz] = normalize3(defPos[0] - target[0], defPos[1] - target[1], defPos[2] - target[2]);
+      return {
+        position: [target[0] + ux * dist, target[1] + uy * dist, target[2] + uz * dist],
+        target,
+        up: CANONICAL_ISOMETRIC_POSE.up,
+        distance: dist,
+      };
+    }
+    return { position: [0, -30, 18], target, up: CANONICAL_ISOMETRIC_POSE.up, distance: dist };
   }
   const azRad = (orientation.cameraAzimuthDeg ?? 45) * DEG_TO_RADIANS;
   const elRad = (orientation.cameraElevationDeg ?? 30) * DEG_TO_RADIANS;
   const cosEl = Math.cos(elRad);
   return {
-    position: [-dist * cosEl * Math.cos(azRad), -dist * cosEl * Math.sin(azRad), dist * Math.sin(elRad)],
-    target: [0, 0, 0],
+    position: [target[0] - dist * cosEl * Math.cos(azRad), target[1] - dist * cosEl * Math.sin(azRad), target[2] + dist * Math.sin(elRad)],
+    target,
     up: [0, 0, 1],
     distance: dist,
   };

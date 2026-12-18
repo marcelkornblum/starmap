@@ -182,6 +182,40 @@ describe('minimapHudHelpers', () => {
       expect(extremeZ.observerPlaneFootprint.y).toBeCloseTo(abovePlane.observerPlaneFootprint.y, 4);
     });
 
+    it('uses 0° tilt and kpc (~1.5 kpc disc half-height) Z-plane offset scaling for galaxy scope', () => {
+      const basis = buildCameraBasis([-3.8, -24, 12], [4.2, 0, 0], [0, 0, 1]);
+
+      const galaxyOnPlane = buildMinimapProjection(
+        makeOrientation({ scope: 'galaxy', coordinatesPc: [4.2, 0, 0], planeInclinationDeg: 60.19 }),
+        basis,
+        28,
+      );
+      const neighbourhoodOnPlane = buildMinimapProjection(
+        makeOrientation({ scope: 'neighbourhood', coordinatesPc: [4.2, 0, 0] }),
+        basis,
+        28,
+      );
+      expect(galaxyOnPlane.sectorPolygon).toBe(neighbourhoodOnPlane.sectorPolygon);
+      expect(galaxyOnPlane.hasPlaneZOffset).toBe(false);
+
+      const galaxyOffset = buildMinimapProjection(
+        makeOrientation({ scope: 'galaxy', coordinatesPc: [0, 0, 0.3] }),
+        basis,
+        28,
+      );
+      expect(galaxyOffset.hasPlaneZOffset).toBe(true);
+      expect(galaxyOffset.observerPlaneFootprint.y).toBeGreaterThan(galaxyOffset.observerPos.y);
+
+      const galaxyExtremeOffset = buildMinimapProjection(
+        makeOrientation({ scope: 'galaxy', coordinatesPc: [0, 0, 1.5] }),
+        basis,
+        28,
+      );
+      expect(galaxyExtremeOffset.observerPlaneFootprint.y).toBeGreaterThan(
+        galaxyOffset.observerPlaneFootprint.y,
+      );
+    });
+
     it('applies cumulative cross-scale Galactic tilt across neighbourhood, system, and planet scopes from orientation metadata', () => {
       const basis = buildCameraBasis([0, -30, 18], [0, 0, 0], [0, 0, 1]);
 
@@ -275,6 +309,15 @@ describe('minimapHudHelpers', () => {
       const nearPlanet = computeZoomBarFillWidth('planet', 3);
       const farPlanet = computeZoomBarFillWidth('planet', 200);
       expect(nearPlanet).toBeGreaterThan(farPlanet);
+
+      expect(computeZoomBarFillWidth('galaxy', 0.55)).toBe(ZOOM_TRACK_WIDTH);
+      expect(computeZoomBarFillWidth('galaxy', 0.2)).toBe(ZOOM_TRACK_WIDTH);
+      expect(computeZoomBarFillWidth('galaxy', 95)).toBe(Number((0.05 * ZOOM_TRACK_WIDTH).toFixed(1)));
+      expect(computeZoomBarFillWidth('galaxy', 150)).toBe(Number((0.05 * ZOOM_TRACK_WIDTH).toFixed(1)));
+      expect(computeZoomBarFillWidth('galaxy', 28)).toBeGreaterThan(
+        computeZoomBarFillWidth('galaxy', 95),
+      );
+      expect(computeZoomBarFillWidth('galaxy', 28)).toBeLessThan(ZOOM_TRACK_WIDTH);
     });
   });
 

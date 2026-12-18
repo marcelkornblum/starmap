@@ -13,7 +13,10 @@ import { SpatialShell } from '../components/domain/SpatialShell';
 import type { CompactSearchEntry } from '../utils/compactDataTypes';
 import { isDiscoverPathname, normalizeRoutePathname } from '../utils/spatialRoute';
 import { SOL_REFERENCE_TARGET } from '../config/referenceTargets';
-import { buildDiscoverBreadcrumbs } from '../services/details/detailsBreadcrumbs';
+import {
+  buildDiscoverBreadcrumbs,
+  buildNeighbourhoodViewBreadcrumbs,
+} from '../services/details/detailsBreadcrumbs';
 import { prefetchEntitySelection } from '../services/details/prefetchEntitySelection';
 import { handleSpatialTouchPointerMissed } from './spatialTouchMiss';
 import { useNeighbourhoodViewModel } from './useNeighbourhoodViewModel';
@@ -24,8 +27,9 @@ export interface NeighbourhoodViewProps {
   readonly locationSearch?: string;
 }
 
-const NEIGHBOURHOOD_BREADCRUMBS = [{ label: 'Neighbourhood' }];
-const NEIGHBOURHOOD_BREADCRUMBS_NODE = <Breadcrumbs items={NEIGHBOURHOOD_BREADCRUMBS} />;
+const NEIGHBOURHOOD_BREADCRUMBS_NODE = (
+  <Breadcrumbs items={buildNeighbourhoodViewBreadcrumbs()} />
+);
 
 const renderNeighbourhoodSearchResultItem = (
   result: React.ComponentProps<typeof SearchResultItem>['result'],

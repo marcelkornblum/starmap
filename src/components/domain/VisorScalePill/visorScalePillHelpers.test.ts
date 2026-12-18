@@ -20,6 +20,18 @@ import {
   resolveVisorPillNextAction,
 } from './visorScalePillHelpers';
 
+const baseGalaxyOrientation: MinimapOrientationSummary = {
+  scope: 'galaxy',
+  anchorId: 'milky-way',
+  anchorName: 'Milky Way',
+  systemId: 'milky-way',
+  systemName: 'Milky Way',
+  coordinatesPc: [4.2, 0, 0],
+  focusedMarker: null,
+  selectedMarkers: [],
+  markers: [],
+};
+
 const baseNeighbourhoodOrientation: MinimapOrientationSummary = {
   scope: 'neighbourhood',
   anchorId: 'sol',
@@ -140,6 +152,7 @@ describe('visorScalePillHelpers', () => {
       ).toEqual([-0.9, 2.4, -2.9]);
       expect(resolveEffectiveTargetCoords(baseSystemOrientation, untouched)).toEqual([0, 0, 0]);
       expect(resolveEffectiveTargetCoords(basePlanetOrientation, untouched)).toEqual([0, 0, 0]);
+      expect(resolveEffectiveTargetCoords(baseGalaxyOrientation, untouched)).toEqual([4.2, 0, 0]);
     });
   });
 
@@ -148,6 +161,7 @@ describe('visorScalePillHelpers', () => {
       const untouched = {
         ...INITIAL_CAMERA_STATE,
       };
+      expect(evaluateAction(baseGalaxyOrientation, untouched)).toBe('all-ready');
       expect(evaluateAction(baseNeighbourhoodOrientation, untouched)).toBe('all-ready');
       expect(evaluateAction(baseSystemOrientation, untouched)).toBe('all-ready');
       expect(evaluateAction(basePlanetOrientation, untouched)).toBe('all-ready');
@@ -216,6 +230,32 @@ describe('visorScalePillHelpers', () => {
     it('returns all-ready when orientation, zoom, and target all match canonical defaults within tolerances', () => {
       const canonical = makeLivePose(STANDARD_CAMERA_DISTANCES.galactic, [0.01, -0.01, 0]);
       expect(evaluateAction(baseNeighbourhoodOrientation, canonical)).toBe('all-ready');
+    });
+
+    it('evaluates galaxy scope against MACRO_GALAXY_FRAME canonical target [4.2,0,0], 28.0 kpc distance, and landing orientation', () => {
+      const canonicalGalaxyLive = makeLivePose(28, [4.2, 0, 0], {
+        position: [-3.8, -24, 12],
+        up: [0, 0, 1],
+      });
+      expect(evaluateAction(baseGalaxyOrientation, canonicalGalaxyLive)).toBe('all-ready');
+
+      const offOriginGalaxy = makeLivePose(28, [0, 0, 0], {
+        position: [-8, -24, 12],
+        up: [0, 0, 1],
+      });
+      expect(evaluateAction(baseGalaxyOrientation, offOriginGalaxy)).toBe('reset-position');
+
+      const offZoomGalaxy = makeLivePose(10.5, [4.2, 0, 0], {
+        position: [1.2, -9, 4.5],
+        up: [0, 0, 1],
+      });
+      expect(evaluateAction(baseGalaxyOrientation, offZoomGalaxy)).toBe('reset-zoom');
+
+      const offOrientationGalaxy = makeLivePose(28, [4.2, 0, 0], {
+        position: [4.2, 0, 28],
+        up: [0, 1, 0],
+      });
+      expect(evaluateAction(baseGalaxyOrientation, offOrientationGalaxy)).toBe('reorient');
     });
 
     it('advances through reorient -> reset-zoom -> reset-position -> all-ready when inFlightStep is provided', () => {

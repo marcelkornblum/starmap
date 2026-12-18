@@ -1,9 +1,11 @@
+import { MACRO_GALAXY_FRAME } from '../../../config/referenceFrames';
 import type {
   MinimapOrientationSummary,
   MinimapScope,
 } from '../../../services/details/detailsNavigationTypes';
 import type { CameraProjectionMode } from '../../../stores/useCameraStore';
 import {
+  buildCameraBasis,
   isInitialUntouchedPose,
   type EffectiveCameraOrientation,
   type Vec3Tuple,
@@ -20,6 +22,14 @@ export interface VisorPillPoseInput {
 }
 
 const ORIGIN_TUPLE: Vec3Tuple = [0, 0, 0];
+const GALAXY_STANDARD_DISTANCE_KPC = 28.0;
+const GALAXY_FALLBACK_POSITION: Vec3Tuple = [-3.8, -24, 12];
+const GALAXY_STANDARD_TARGET: Vec3Tuple = MACRO_GALAXY_FRAME.camera.defaultTarget;
+const GALAXY_CANONICAL_BASIS = buildCameraBasis(
+  MACRO_GALAXY_FRAME.camera.defaultPosition ?? GALAXY_FALLBACK_POSITION,
+  GALAXY_STANDARD_TARGET,
+  [0, 0, 1],
+);
 const CANONICAL_ELEVATION_DEG = 32;
 const CANONICAL_AZIMUTH_DEG = 14;
 const ELEVATION_TOLERANCE_DEG = 1.5;
@@ -30,6 +40,8 @@ const ORIGIN_TOLERANCE = 0.05;
 
 function resolveStandardDistanceForScope(scope: MinimapScope): number {
   switch (scope) {
+    case 'galaxy':
+      return GALAXY_STANDARD_DISTANCE_KPC;
     case 'neighbourhood':
       return STANDARD_CAMERA_DISTANCES.galactic;
     case 'system':
@@ -45,6 +57,9 @@ export function resolveEffectiveTargetCoords(
 ): Vec3Tuple {
   if (!isInitialUntouchedPose(livePose.position, livePose.target, livePose.up)) {
     return livePose.target;
+  }
+  if (orientation.scope === 'galaxy') {
+    return GALAXY_STANDARD_TARGET;
   }
   if (orientation.scope === 'neighbourhood') {
     return orientation.coordinatesPc ?? ORIGIN_TUPLE;
@@ -94,11 +109,19 @@ export function resolveVisorPillNextAction(params: {
   ) {
     isCanonicalOrientation = true;
   } else {
+    const canonicalElevationDeg =
+      orientation.scope === 'galaxy'
+        ? GALAXY_CANONICAL_BASIS.elevationDeg
+        : CANONICAL_ELEVATION_DEG;
+    const canonicalAzimuthDeg =
+      orientation.scope === 'galaxy'
+        ? GALAXY_CANONICAL_BASIS.azimuthDeg
+        : CANONICAL_AZIMUTH_DEG;
     const elevOk =
-      Math.abs(effectiveCamera.basis.elevationDeg - CANONICAL_ELEVATION_DEG) <=
+      Math.abs(effectiveCamera.basis.elevationDeg - canonicalElevationDeg) <=
       ELEVATION_TOLERANCE_DEG;
     const azDiff = Math.abs(
-      ((((effectiveCamera.basis.azimuthDeg - CANONICAL_AZIMUTH_DEG) % 360) + 540) % 360) - 180,
+      ((((effectiveCamera.basis.azimuthDeg - canonicalAzimuthDeg) % 360) + 540) % 360) - 180,
     );
     const azOk = azDiff <= AZIMUTH_TOLERANCE_DEG;
     const upOk =
@@ -119,10 +142,15 @@ export function resolveVisorPillNextAction(params: {
     isCanonicalZoom = distOk && zoomOk;
   }
 
+  const canonicalTarget =
+    orientation.scope === 'galaxy' ? GALAXY_STANDARD_TARGET : ORIGIN_TUPLE;
   const effectiveTarget = resolveEffectiveTargetCoords(orientation, livePose);
   let isCanonicalPosition =
-    Math.hypot(effectiveTarget[0], effectiveTarget[1], effectiveTarget[2]) <=
-    ORIGIN_TOLERANCE;
+    Math.hypot(
+      effectiveTarget[0] - canonicalTarget[0],
+      effectiveTarget[1] - canonicalTarget[1],
+      effectiveTarget[2] - canonicalTarget[2],
+    ) <= ORIGIN_TOLERANCE;
 
   if (inFlightStep === 'reorient') {
     isCanonicalOrientation = true;

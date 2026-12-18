@@ -240,4 +240,35 @@ describe('orientationProjectionMath', () => {
     expect(fromLive?.distance).toBeCloseTo(14.14, 2);
     expect(fromLive?.basis.elevationDeg).toBeCloseTo(45, 1);
   });
+
+  it('uses MACRO_GALAXY_FRAME default target [4.2, 0, 0] and 28.0 kpc spherical fallback pose for galaxy scope', () => {
+    const galaxyPose = resolveSphericalFallbackPose({ scope: 'galaxy' });
+    expect(galaxyPose.distance).toBe(28);
+    expect(galaxyPose.target).toEqual([4.2, 0, 0]);
+    expect(galaxyPose.up).toEqual([0, 0, 1]);
+    expect(galaxyPose.position[0]).toBeCloseTo(-3.8, 5);
+    expect(galaxyPose.position[1]).toBeCloseTo(-24, 5);
+    expect(galaxyPose.position[2]).toBeCloseTo(12, 5);
+
+    const galaxyCustomDist = resolveSphericalFallbackPose({
+      scope: 'galaxy',
+      cameraDistance: 14,
+    });
+    expect(galaxyCustomDist.distance).toBe(14);
+    expect(galaxyCustomDist.target).toEqual([4.2, 0, 0]);
+    expect(galaxyCustomDist.position[0]).toBeCloseTo(0.2, 5);
+    expect(galaxyCustomDist.position[1]).toBeCloseTo(-12, 5);
+    expect(galaxyCustomDist.position[2]).toBeCloseTo(6, 5);
+
+    const galaxyCustomAngles = resolveSphericalFallbackPose({
+      scope: 'galaxy',
+      cameraAzimuthDeg: 0,
+      cameraElevationDeg: 0,
+      cameraDistance: 10,
+    });
+    expect(galaxyCustomAngles.target).toEqual([4.2, 0, 0]);
+    expect(galaxyCustomAngles.position[0]).toBeCloseTo(-5.8, 5);
+    expect(galaxyCustomAngles.position[1]).toBeCloseTo(0, 5);
+    expect(galaxyCustomAngles.position[2]).toBeCloseTo(0, 5);
+  });
 });

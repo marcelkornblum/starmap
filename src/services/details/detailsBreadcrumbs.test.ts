@@ -1,26 +1,46 @@
 import { describe, expect, it } from 'vitest';
 import type { ActiveLayerCardModel } from '../layerCardNavigation';
 import {
+  GALAXY_SOLAR_QUADRANT_HREF,
+  buildGalaxyViewBreadcrumbs,
+  buildNeighbourhoodViewBreadcrumbs,
   buildSystemViewBreadcrumbs,
   buildPlanetViewBreadcrumbs,
   buildDiscoverBreadcrumbs,
 } from './detailsBreadcrumbs';
 
 describe('detailsBreadcrumbs', () => {
+  it('constructs breadcrumbs for galaxy view', () => {
+    expect(GALAXY_SOLAR_QUADRANT_HREF).toBe('/galaxy?pose=solar-quadrant');
+    expect(buildGalaxyViewBreadcrumbs()).toEqual([{ label: 'Galaxy' }]);
+  });
+
+  it('constructs breadcrumbs for neighbourhood view in Map workspace', () => {
+    expect(buildNeighbourhoodViewBreadcrumbs()).toEqual([
+      { label: 'Galaxy', href: GALAXY_SOLAR_QUADRANT_HREF },
+      { label: 'Neighbourhood' },
+    ]);
+  });
+
   it('constructs breadcrumbs for system view', () => {
     const breadcrumbs = buildSystemViewBreadcrumbs(null, 'tau-ceti');
-    expect(breadcrumbs).toHaveLength(2);
-    expect(breadcrumbs[0]?.label).toBe('Neighbourhood');
-    expect(breadcrumbs[0]?.href).toBe('/neighbourhood');
-    expect(breadcrumbs[1]?.label).toBe('Tau Ceti');
+    expect(breadcrumbs).toHaveLength(3);
+    expect(breadcrumbs[0]?.label).toBe('Galaxy');
+    expect(breadcrumbs[0]?.href).toBe(GALAXY_SOLAR_QUADRANT_HREF);
+    expect(breadcrumbs[1]?.label).toBe('Neighbourhood');
+    expect(breadcrumbs[1]?.href).toBe('/neighbourhood');
+    expect(breadcrumbs[2]?.label).toBe('Tau Ceti');
   });
 
   it('constructs breadcrumbs for planet view', () => {
     const breadcrumbs = buildPlanetViewBreadcrumbs(null, null, 'earth');
-    expect(breadcrumbs).toHaveLength(3);
-    expect(breadcrumbs[0]?.label).toBe('Neighbourhood');
-    expect(breadcrumbs[1]?.label).toBe('System');
-    expect(breadcrumbs[2]?.label).toBe('Earth');
+    expect(breadcrumbs).toHaveLength(4);
+    expect(breadcrumbs[0]?.label).toBe('Galaxy');
+    expect(breadcrumbs[0]?.href).toBe(GALAXY_SOLAR_QUADRANT_HREF);
+    expect(breadcrumbs[1]?.label).toBe('Neighbourhood');
+    expect(breadcrumbs[1]?.href).toBe('/neighbourhood');
+    expect(breadcrumbs[2]?.label).toBe('System');
+    expect(breadcrumbs[3]?.label).toBe('Earth');
   });
 
   describe('buildDiscoverBreadcrumbs', () => {

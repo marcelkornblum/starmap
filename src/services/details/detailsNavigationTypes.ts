@@ -59,7 +59,7 @@ export interface FocusedPreviewSummary {
   readonly orbitElements: readonly PreviewOrbitElement[];
 }
 
-export type MinimapScope = 'neighbourhood' | 'system' | 'planet';
+export type MinimapScope = 'galaxy' | 'neighbourhood' | 'system' | 'planet';
 
 export interface MinimapMarkerItem {
   readonly id: string;
