@@ -1,8 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { renderHook } from '@testing-library/react';
+import { useFrame } from '@react-three/fiber';
 import ReactThreeTest from '@react-three/test-renderer';
 import {
   GALACTIC_FRAME,
+  MACRO_GALAXY_FRAME,
   SYSTEM_FRAME,
   PLANETARY_FRAME,
   SpatialFrameProvider,
@@ -278,5 +280,79 @@ describe('Spatial frame ownership (one provider per viewport)', () => {
 
     expect(capturedFade).toBe(0);
     await renderer.unmount();
+  });
+
+  it('derives initial cameraDistance from frame defaultPosition/defaultTarget and clamps aperture per frame', async () => {
+    let targetDist = 1.047;
+    let capturedState: ReturnType<typeof useSpatialFrame>['frameRef']['current'] | null = null;
+
+    const CameraAndProbe = () => {
+      capturedState = useSpatialFrame().frameRef.current;
+      useFrame(({ camera }) => {
+        const frame = capturedState?.frame;
+        const target = frame?.camera.defaultTarget ?? [0, 0, 0];
+        if ('fov' in camera && typeof camera.fov === 'number' && frame) {
+          camera.fov = frame.camera.baseFov;
+        }
+        camera.position.set(target[0], target[1], target[2] + targetDist);
+      }, -200);
+      return null;
+    };
+
+    const macroRenderer = await ReactThreeTest.create(
+      <SpatialFrameProvider
+        frame={MACRO_GALAXY_FRAME}
+        focusPoint={MACRO_GALAXY_FRAME.camera.defaultTarget}
+        lockToFocusPoint={false}
+      >
+        <CameraAndProbe />
+      </SpatialFrameProvider>,
+    );
+
+    expect(capturedState!.cameraDistance).toBeCloseTo(28.0, 6);
+
+    await macroRenderer.advanceFrames(1, 0.016);
+    expect(capturedState!.apertureRadius).toBeCloseTo(
+      MACRO_GALAXY_FRAME.radius * (1.047 / (MACRO_GALAXY_FRAME.radius * MACRO_GALAXY_FRAME.referenceDistanceMultiplier)),
+      4,
+    );
+
+    targetDist = 0.55;
+    await macroRenderer.advanceFrames(1, 0.016);
+    expect(capturedState!.apertureRadius).toBeCloseTo(
+      MACRO_GALAXY_FRAME.radius * (0.55 / (MACRO_GALAXY_FRAME.radius * MACRO_GALAXY_FRAME.referenceDistanceMultiplier)),
+      4,
+    );
+
+    targetDist = 0.2;
+    await macroRenderer.advanceFrames(1, 0.016);
+    expect(capturedState!.apertureRadius).toBeCloseTo(
+      MACRO_GALAXY_FRAME.radius * (0.55 / (MACRO_GALAXY_FRAME.radius * MACRO_GALAXY_FRAME.referenceDistanceMultiplier)),
+      4,
+    );
+
+    await macroRenderer.unmount();
+
+    targetDist = 1.0;
+    const galacticRenderer = await ReactThreeTest.create(
+      <SpatialFrameProvider
+        frame={GALACTIC_FRAME}
+        focusPoint={GALACTIC_FRAME.camera.defaultTarget}
+        lockToFocusPoint={false}
+      >
+        <CameraAndProbe />
+      </SpatialFrameProvider>,
+    );
+
+    await galacticRenderer.advanceFrames(1, 0.016);
+    const expectedClampedGalactic =
+      GALACTIC_FRAME.radius * (3.5 / (GALACTIC_FRAME.radius * GALACTIC_FRAME.referenceDistanceMultiplier));
+    expect(capturedState!.apertureRadius).toBeCloseTo(expectedClampedGalactic, 4);
+
+    targetDist = 3.5;
+    await galacticRenderer.advanceFrames(1, 0.016);
+    expect(capturedState!.apertureRadius).toBeCloseTo(expectedClampedGalactic, 4);
+
+    await galacticRenderer.unmount();
   });
 });

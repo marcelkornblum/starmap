@@ -5,6 +5,7 @@ import { useCanvasStageStore } from '../../../stores/useCanvasStageStore';
 import { setStageCallbacks } from '../../../stores/canvasStageCallbacks';
 import { useOptionalRouter, useSpaLocation } from '../../../hooks/useSpaLocation';
 import { isSpatialRoutePathname } from '../../../utils/spatialRoute';
+import type { SpatialScale } from '../../../utils/referenceFrameOrientation';
 import { RootCanvasStageContext } from './RootCanvasStageContext';
 import { canMountWebGLCanvas } from './webglSupport';
 import { LazyCanvasWebGLHost, preloadWebGLHost } from './canvasWebGLHostLoader';
@@ -12,7 +13,7 @@ import './sceneEntryLoader';
 import styles from './CanvasLayer.module.css';
 
 export interface CanvasLayerProps {
-  readonly scope: 'neighbourhood' | 'system' | 'planet';
+  readonly scope: SpatialScale;
   readonly targetId?: string;
   readonly centerId?: string;
   readonly centerCoordinates?: readonly [number, number, number];

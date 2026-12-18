@@ -1,5 +1,6 @@
 import type {
   CelestialClassification,
+  ReferenceFrame,
   SpatialEntityDefinition,
 } from '../../types/spatial';
 import type { CelestialSymbolType } from '../../types/astro';
@@ -95,6 +96,7 @@ export interface MinimapOrientationSummary {
 }
 
 export interface ResolveGalacticInstrumentApertureInput {
+  readonly frame?: ReferenceFrame;
   readonly cameraState?: SceneCameraUrlState;
   readonly corpus?: readonly CompactSearchEntry[];
   readonly focusedEntity?: SpatialEntityDefinition | null;

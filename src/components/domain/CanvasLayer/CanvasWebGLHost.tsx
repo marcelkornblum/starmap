@@ -22,11 +22,12 @@ import {
   useOptionalRouter,
 } from '../../../hooks/useSpaLocation';
 import { CrossScaleStageHost } from './CanvasLayerStageContent';
+import type { SpatialScale } from '../../../utils/referenceFrameOrientation';
 import { CanvasClampGlow } from './CanvasClampGlow';
 import styles from './CanvasLayer.module.css';
 
 export interface CanvasWebGLHostProps {
-  readonly scope: 'neighbourhood' | 'system' | 'planet';
+  readonly scope: SpatialScale;
   readonly targetId?: string;
   readonly centerId?: string;
   readonly centerCoordinates?: readonly [number, number, number];

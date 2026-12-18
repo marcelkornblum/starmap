@@ -3,13 +3,14 @@ import type {
   JourneyChordLeg,
   SpatialEntityDefinition,
 } from '../types/spatial';
+import type { SpatialScale } from '../utils/referenceFrameOrientation';
 import { resetStageCallbacks } from './canvasStageCallbacks';
 
 export interface CanvasStageData<
   TEntity = SpatialEntityDefinition,
   TLeg = JourneyChordLeg,
 > {
-  readonly scope: 'neighbourhood' | 'system' | 'planet';
+  readonly scope: SpatialScale;
   readonly targetId?: string;
   readonly centerId?: string;
   readonly centerCoordinates?: readonly [number, number, number];

@@ -29,6 +29,7 @@ export const COMPACT_SOLAR_BODY_TAG = 'sol' as const;
 const EARTH_ID = 'earth';
 const TAU_CETI_ID = 'tau-ceti';
 const TAU_CETI_E_ID = 'tau-ceti-e';
+export const GALACTIC_CENTRE_TARGET_ID = 'sagittarius-a-star';
 
 export const SOL_REFERENCE_TARGET: StructuralReferenceTarget = {
   id: SOL_ID,

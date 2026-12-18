@@ -18,6 +18,8 @@ export type {
   Vec3Tuple,
 };
 
+export const DEFAULT_MIN_APERTURE_CLAMP_DISTANCE = 3.5;
+
 export const QUADRANTS = [
   { qx: 1, qy: 1 },
   { qx: -1, qy: 1 },
