@@ -3,6 +3,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test, expect, type Page } from 'playwright/test';
+import {
+  equatorialCartesianToGalactic,
+  equatorialToGalacticCartesian,
+} from '../src/utils/astroCoordinates';
 import { getSafeCanvasCenter, getViewOffsetPx } from './helpers/safeCanvasCenter';
 
 interface SelectionSample {
@@ -501,11 +505,11 @@ test.describe('System Selection Latency & Focused Interaction Performance Guard'
     const posAfterPan = rawPos.split(',').map(Number) as [number, number, number];
 
     const nonSolCandidates: Array<{ id: string; name: string; pos: [number, number, number] }> = [
-      { id: 'hip-32349', name: 'Sirius', pos: [-0.494, 2.477, -0.759] },
-      { id: 'gaia-5164707970261890560', name: 'Epsilon Eridani', pos: [1.902, 2.522, -0.638] },
-      { id: 'hip-71683', name: 'Alpha Centauri', pos: [-0.495, -0.414, -1.157] },
-      { id: 'gaia-4472832130942575872', name: "Barnard's Star", pos: [-0.057, -1.815, 0.149] },
-      { id: 'luhman-16', name: 'Luhman 16', pos: [-1.008, -1.613, -0.587] },
+      { id: 'hip-32349', name: 'Sirius', pos: equatorialCartesianToGalactic(-0.494, 2.477, -0.759) },
+      { id: 'gaia-5164707970261890560', name: 'Epsilon Eridani', pos: equatorialCartesianToGalactic(1.902, 2.522, -0.638) },
+      { id: 'hip-71683', name: 'Alpha Centauri', pos: equatorialCartesianToGalactic(-0.495, -0.414, -1.157) },
+      { id: 'gaia-4472832130942575872', name: "Barnard's Star", pos: equatorialCartesianToGalactic(-0.057, -1.815, 0.149) },
+      { id: 'luhman-16', name: 'Luhman 16', pos: equatorialToGalacticCartesian(10.824, -53.319, 1.998) },
     ];
 
     const viewOffsetAfterPan = await getViewOffsetPx(page);

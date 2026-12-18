@@ -15,21 +15,21 @@ const SAMPLE_NEIGHBOURHOOD_CORPUS: readonly CompactSearchEntry[] = [
   {
     i: 'alpha-centauri',
     n: 'Alpha Centauri',
-    p: [-0.47, 1.32, -0.33],
+    p: [0.95, -0.93, -0.02],
     m: [-0.27, 'G2V', 1, 1],
     c: 'stars',
   },
   {
     i: 'barnard-star',
     n: "Barnard's Star",
-    p: [-0.05, 1.81, 0.49],
+    p: [1.52, 0.92, 0.45],
     m: [9.54, 'M4V', 0],
     c: 'stars',
   },
   {
     i: 'tau-ceti',
     n: 'Tau Ceti',
-    p: [-3.1, -0.4, -2.0],
+    p: [-1.03, 0.13, -3.5],
     m: [3.5, 'G8V', 4, 1],
     c: 'stars',
   },
@@ -45,7 +45,7 @@ const SAMPLE_NEIGHBOURHOOD_CORPUS: readonly CompactSearchEntry[] = [
     k: 2,
     n: 'Tau Ceti e',
     s: 'tau-ceti',
-    p: [-3.1, -0.4, -2.0],
+    p: [-1.03, 0.13, -3.5],
     z: 1,
   },
 ];
@@ -81,7 +81,7 @@ describe('neighbourhoodBodiesExtractor', () => {
         {
           id: 'alpha-centauri',
           name: 'Alpha Centauri',
-          position: [-0.47, 1.32, -0.33],
+          position: [0.95, -0.93, -0.02],
           classification: 'stellar-system',
         },
         {
@@ -117,15 +117,15 @@ describe('neighbourhoodBodiesExtractor', () => {
     expect(summary.systems[0]?.distanceFromFocusLy).toBe(0);
 
     expect(summary.systems[1]?.id).toBe('alpha-centauri');
-    expect(summary.systems[1]?.distanceFromFocusPc).toBe(1.44);
-    expect(summary.systems[1]?.distanceFromFocusLy).toBe(4.7);
+    expect(summary.systems[1]?.distanceFromFocusPc).toBe(1.33);
+    expect(summary.systems[1]?.distanceFromFocusLy).toBe(4.3);
     expect(summary.systems[1]?.distanceGuideHref).toBe('/guide/metrics/distance?focus=alpha-centauri');
 
     expect(summary.systems[2]?.id).toBe('barnard-star');
-    expect(summary.systems[2]?.distanceFromFocusPc).toBe(1.88);
+    expect(summary.systems[2]?.distanceFromFocusPc).toBe(1.83);
 
     expect(summary.systems[3]?.id).toBe('tau-ceti');
-    expect(summary.systems[3]?.distanceFromFocusPc).toBe(3.71);
+    expect(summary.systems[3]?.distanceFromFocusPc).toBe(3.65);
   });
 
   it('resolves parent system slug when child planet/star is focused on NeighbourhoodView', () => {
@@ -134,7 +134,7 @@ describe('neighbourhoodBodiesExtractor', () => {
       focusedEntity: {
         id: 'tau-ceti-e',
         name: 'Tau Ceti e',
-        position: [-3.1, -0.4, -2.0],
+        position: [-1.03, 0.13, -3.5],
         classification: 'terrestrial',
       },
     });

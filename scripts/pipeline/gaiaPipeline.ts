@@ -3,7 +3,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import zlib from 'node:zlib';
 import type { SystemManifest, SystemSummaryNode, SystemTag } from '../../src/types/astro';
-import { equatorialToCartesian } from '../../src/utils/astroCoordinates';
+import { equatorialToGalacticCartesian } from '../../src/utils/astroCoordinates';
 import { computeSystemHazardMask } from '../../src/utils/astroHazards';
 import { resolveStellarClassificationFromSpectrum, resolveStellarReticleType } from '../../src/utils/astroPrecalculation';
 import { collectStarLookupKeys } from '../../src/utils/nomenclature';
@@ -79,7 +79,7 @@ export async function buildGaiaDataPipeline(
       pmra: number, pmdec: number, rv: number | null, gmag: number, bpmag: number, rpmag: number,
       hygMatch: HygCrossMatch | undefined, ePlx?: number, exoHostOverride?: ExoHostIngestOverride,
     ) {
-      const [rawX, rawY, rawZ] = equatorialToCartesian(ra / 15, dec, dist);
+      const [rawX, rawY, rawZ] = equatorialToGalacticCartesian(ra / 15, dec, dist);
       const [x, y, z] = [round3(rawX), round3(rawY), round3(rawZ)];
       const velocity = computeGaiaKinematics(ra, dec, dist, isNaN(pmra) ? 0 : pmra, isNaN(pmdec) ? 0 : pmdec, rv);
       totalKinematics++;

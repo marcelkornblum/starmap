@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { DEFAULT_GALACTIC_UP } from '../components/canvas/scenes/galacticCameraHelpers';
 import {
   isAlreadyAtTarget,
   navigateWithPendingClear,
@@ -20,6 +21,8 @@ import {
   findCanonLayerById,
   toCanonicalLayerSlug,
 } from '../utils/datasetLayerSlugs';
+import { isInitialUntouchedPose } from '../utils/orientationProjectionMath';
+import { MIN_SEARCH_FRAMING_DISTANCE_PC } from '../utils/searchFraming';
 import { parseSpatialRouteTarget } from '../utils/spatialRoute';
 import { resolveAppHref } from '../utils/url';
 
@@ -30,6 +33,7 @@ interface LastFramedOverview {
   readonly key: string;
   readonly kind: 'enter-scale' | 'frame-neighbourhood';
   readonly matchCount: number;
+  readonly usedCustomUp?: boolean;
 }
 
 export interface UseLayerOverviewFramingParams {
@@ -57,6 +61,7 @@ export function useLayerOverviewFraming({
   router,
 }: UseLayerOverviewFramingParams): void {
   const lastFramedRef = useRef<LastFramedOverview | null>(null);
+  const hasActiveCustomUpRef = useRef<boolean>(false);
   const locationRef = useRef({ pathname, search, router });
 
   useEffect(() => {
@@ -68,7 +73,34 @@ export function useLayerOverviewFraming({
   const activeLayerSlug = activeLayerCard?.layerSlug ?? null;
 
   useEffect(() => {
-    if (!isDiscover || activeMode !== 'overview' || !activeLayerId) {
+    if (!isDiscover || !activeLayerId) {
+      const hadCustomUp =
+        lastFramedRef.current?.usedCustomUp === true || hasActiveCustomUpRef.current;
+      lastFramedRef.current = null;
+      hasActiveCustomUpRef.current = false;
+      if (
+        parseSpatialRouteTarget(pathname)?.scope === 'neighbourhood' &&
+        !useUIStore.getState().isCameraTransitioning
+      ) {
+        const cam = useCameraStore.getState();
+        if (
+          !cam.isLocked &&
+          cam.mode === 'perspective' &&
+          cam.pendingSearchFrame === null &&
+          cam.up[2] < 0.9999 &&
+          (hadCustomUp || !isInitialUntouchedPose(cam.position, cam.target, cam.up))
+        ) {
+          cam.requestSearchFrame(
+            cam.target,
+            Math.max(cam.focalDistance, MIN_SEARCH_FRAMING_DISTANCE_PC),
+            { up: DEFAULT_GALACTIC_UP },
+          );
+        }
+      }
+      return;
+    }
+
+    if (activeMode !== 'overview') {
       lastFramedRef.current = null;
       return;
     }
@@ -124,6 +156,7 @@ export function useLayerOverviewFraming({
         kind: 'enter-scale',
         matchCount: 1,
       };
+      hasActiveCustomUpRef.current = false;
       const {
         pathname: currentPathname,
         search: currentSearch,
@@ -150,11 +183,14 @@ export function useLayerOverviewFraming({
     const applyNeighbourhoodFraming = (
       nextAction: Extract<SearchFramingAction, { kind: 'frame-neighbourhood' }>,
     ): void => {
+      const usedCustomUp = nextAction.up !== undefined && nextAction.up[2] < 0.9999;
       lastFramedRef.current = {
         key: overviewKey,
         kind: 'frame-neighbourhood',
         matchCount: nextAction.matchCount,
+        usedCustomUp,
       };
+      hasActiveCustomUpRef.current = usedCustomUp;
       const hasFrameOptions =
         nextAction.direction !== undefined ||
         nextAction.up !== undefined ||

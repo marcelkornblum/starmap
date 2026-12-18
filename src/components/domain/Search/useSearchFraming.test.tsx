@@ -948,6 +948,7 @@ describe('useSearchFraming', () => {
       search: '?q=titan',
       target: [5, -2, 3],
       distance: 42,
+      up: [0, 1, 0],
     });
 
     // Unmount Neighbourhood SearchRoot and mount System SearchRoot (cross-scale transition)
@@ -1351,5 +1352,80 @@ describe('useSearchFraming', () => {
     expect(frame).not.toBeNull();
     expect(frame?.target).toEqual([0, 0, 0]);
     expect(frame?.distance).toBe(DEFAULT_SINGLE_RESULT_DISTANCE_PC);
+  });
+
+  it('snapshots and restores preSearchOrigin.up when clearing search', () => {
+    const { router } = createMockRouter('/neighbourhood', '');
+    useCameraStore.getState().setCameraPose({
+      position: [12, -10, 20],
+      target: [2, -3, 4],
+      up: [0.2, 0.8, 0.5],
+      focalDistance: 23,
+    });
+
+    const keplerResults = searchCatalog(FRAMING_CORPUS, {
+      query: 'Kepler',
+      filter: 'all',
+    });
+
+    const { result, rerender } = renderHook(
+      (props: UseSearchFramingOptions) => useSearchFraming(props),
+      {
+        initialProps: {
+          enabled: true,
+          activePathname: '/neighbourhood',
+          activeSearch: '',
+          query: '',
+          filter: 'all',
+          status: 'idle',
+          results: searchCatalog([], { query: '', filter: 'all' }),
+          initialCorpus: FRAMING_CORPUS,
+          router,
+        } as UseSearchFramingOptions,
+      },
+    );
+
+    act(() => {
+      result.current.markUserSearchActivity();
+    });
+    rerender({
+      enabled: true,
+      activePathname: '/neighbourhood',
+      activeSearch: '?q=Kepler',
+      query: 'Kepler',
+      filter: 'all',
+      status: 'ready',
+      results: keplerResults,
+      initialCorpus: FRAMING_CORPUS,
+      router,
+    });
+
+    act(() => {
+      vi.advanceTimersByTime(SEARCH_FRAMING_SETTLE_MS);
+    });
+
+    expect(useCameraStore.getState().preSearchOrigin?.up).toEqual([0.2, 0.8, 0.5]);
+
+    act(() => {
+      useCameraStore.getState().clearSearchFrame();
+      result.current.cancelSearchFraming();
+    });
+    rerender({
+      enabled: true,
+      activePathname: '/neighbourhood',
+      activeSearch: '',
+      query: '',
+      filter: 'all',
+      status: 'idle',
+      results: searchCatalog([], { query: '', filter: 'all' }),
+      initialCorpus: FRAMING_CORPUS,
+      router,
+    });
+
+    expect(useCameraStore.getState().pendingSearchFrame).toMatchObject({
+      target: [2, -3, 4],
+      distance: 23,
+      up: [0.2, 0.8, 0.5],
+    });
   });
 });

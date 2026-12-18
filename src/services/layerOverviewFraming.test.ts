@@ -56,19 +56,19 @@ const TEST_CORPUS: readonly CompactSearchEntry[] = [
     i: 'gaia-2452378776434477184',
     k: 1,
     n: 'Tau Ceti',
-    p: [3.65, -0.5, 0.2],
+    p: [-1.03, 0.13, -3.5],
   },
   {
     i: 'gaia-5853498713190525696',
     k: 1,
     n: 'Alpha Centauri',
-    p: [-0.45, -1.1, -0.7],
+    p: [0.95, -0.93, -0.02],
   },
   {
     i: 'gaia-5164707970261890560',
     k: 1,
     n: 'Epsilon Eridani',
-    p: [3.2, 0.4, -0.3],
+    p: [-2.07, -0.59, -2.39],
   },
 ];
 
@@ -372,8 +372,8 @@ describe('layerOverviewFraming', () => {
       const action = resolveLayerOverviewFramingAction(layer, TEST_CORPUS, options);
       const expected = computeEarthSkyFraming(
         [
-          [3.65, -0.5, 0.2],
-          [3.2, 0.4, -0.3],
+          [-1.03, 0.13, -3.5],
+          [-2.07, -0.59, -2.39],
         ],
         options,
       );
@@ -499,7 +499,7 @@ describe('layerOverviewFraming', () => {
           category: 'planets',
           entityKind: 'planet',
           href: '/system/tau-ceti?center=tau-ceti-e-base&focus=tau-ceti-e-base',
-          position: [3.65, -0.5, 0.2],
+          position: [-1.03, 0.13, -3.5],
           isSolarSystem: false,
           systemId: 'gaia-2452378776434477184',
           parentBodyId: undefined,
@@ -543,7 +543,7 @@ describe('layerOverviewFraming', () => {
           category: 'planets',
           entityKind: 'moon',
           href: '/planet/polyphemus?center=pandora&focus=pandora',
-          position: [-0.45, -1.1, -0.7],
+          position: [0.95, -0.93, -0.02],
           isSolarSystem: false,
           systemId: 'gaia-5853498713190525696',
           parentBodyId: 'polyphemus',
@@ -599,7 +599,7 @@ describe('layerOverviewFraming', () => {
           i: 'hip-71683',
           k: 1,
           n: 'Alpha Centauri',
-          p: [-0.495, -0.414, -1.157],
+          p: [0.95, -0.93, -0.02],
         },
       ];
       const layer: DatasetLayerManifest = {
@@ -627,7 +627,7 @@ describe('layerOverviewFraming', () => {
           category: 'stars',
           entityKind: 'star-system',
           href: '/neighbourhood?center=alpha-centauri&focus=hip-71683',
-          position: [-0.495, -0.414, -1.157],
+          position: [0.95, -0.93, -0.02],
           isSolarSystem: false,
           systemId: 'gaia-5853498713190525696',
           parentBodyId: undefined,

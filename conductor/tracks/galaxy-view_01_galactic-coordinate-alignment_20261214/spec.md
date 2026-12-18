@@ -46,6 +46,7 @@ Currently, `GALACTIC_FRAME` (`src/config/referenceFrames.ts`) labels `+X` as `CO
 
 ### 4.3 Earth-Sky Constellation Framing & Astrometry UI
 - Update `computeEarthSkyFraming` (`src/utils/earthSkyFraming.ts`) so `worldUp` uses `NCP_GALACTIC_UNIT` when `|dot(lookDir, NCP_GALACTIC_UNIT)| <= POLAR_DOT_THRESHOLD` (falling back orthogonally near the poles), keeping every constellation oriented upright as seen from Earth.
+- Restore Galactic `up = [0, 0, 1]` on perspective camera transitions when exiting an `earth-sky` constellation viewpoint (e.g. closing `LayerCard`, switching layers, searching, or `?center=` focus) without disturbing locked orthographic views.
 - Update `DetailsAstrometrySection.tsx` label from `Coordinates (J2000 pc)` to `Coordinates (Galactic pc)`.
 
 ## 5. Non-Functional Requirements

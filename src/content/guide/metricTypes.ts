@@ -188,7 +188,7 @@ export const METRIC_ALIASES: Readonly<Record<string, string>> = {
 };
 
 export const METRIC_LABEL_TO_SLUG: Readonly<Record<string, string>> = {
-  'Galactic Coordinates': 'galactic-coordinates', 'Galactic Coordinates (J2000)': 'galactic-coordinates', Coordinates: 'galactic-coordinates', Position: 'galactic-coordinates',
+  'Galactic Coordinates': 'galactic-coordinates', 'Galactic Coordinates (J2000)': 'galactic-coordinates', 'Coordinates (Galactic pc)': 'galactic-coordinates', Coordinates: 'galactic-coordinates', Position: 'galactic-coordinates',
   'Stellar Magnitude': 'stellar-magnitude', 'Stellar Magnitude (Apparent V & Absolute M_V)': 'stellar-magnitude', 'Apparent Magnitude': 'stellar-magnitude', 'Absolute Magnitude': 'stellar-magnitude', Magnitude: 'stellar-magnitude',
   'Stellar Mass': 'stellar-mass', 'Mass (Star)': 'stellar-mass', 'Stellar Radius': 'stellar-radius', 'Radius (Star)': 'stellar-radius',
   'Bolometric Luminosity': 'stellar-luminosity', 'Bolometric Stellar Luminosity': 'stellar-luminosity', 'Stellar Luminosity': 'stellar-luminosity', Luminosity: 'stellar-luminosity',

@@ -115,7 +115,11 @@ export const useSearchFraming = ({
       const origin = camStore.preSearchOrigin;
       if (origin !== null) {
         camStore.clearPreSearchOrigin();
-        camStore.requestSearchFrame(origin.target, origin.distance);
+        camStore.requestSearchFrame(
+          origin.target,
+          origin.distance,
+          origin.up ? { up: origin.up } : undefined,
+        );
         if (origin.pathname !== activePathname) {
           const returnHref = buildPreSearchReturnHref(
             origin.pathname,
@@ -197,6 +201,7 @@ export const useSearchFraming = ({
             search: currentSearch,
             target: [cam.target[0], cam.target[1], cam.target[2]],
             distance: Math.max(cam.focalDistance, MIN_SEARCH_FRAMING_DISTANCE_PC),
+            up: [cam.up[0], cam.up[1], cam.up[2]],
           });
         }
       };

@@ -8,11 +8,68 @@ import { useUIStore } from '../../../stores/useUIStore';
 import type { AppRouterAdapter, StarmapSearchParams } from '../../../hooks/useSpaLocation';
 import { hasPendingCrossScaleArrival } from '../instrument/crossScaleArrivalState';
 import type { CameraTransitionApi } from '../instrument/useCameraTransition';
+import { getStandardInitialCamera } from '../cartography';
 import {
   type OrbitControlsLike,
   applyCameraSavedZoom,
   getCameraZoom,
 } from './cameraControllerUtils';
+
+export const DEFAULT_GALACTIC_UP: readonly [number, number, number] = [0, 0, 1];
+const GALACTIC_UP_DOT_THRESHOLD = 0.9999;
+const POLAR_DIR_Z_THRESHOLD = 0.999;
+
+/**
+ * Returns `true` only for perspective cameras whose `up` vector is tilted away from Galactic North (`[0, 0, 1]`).
+ * Never returns `true` for orthographic cameras so locked top-down cartography views stay untouched.
+ */
+export function isCameraTiltedOffGalacticUp(camera: THREE.Camera): boolean {
+  if (!(camera instanceof THREE.PerspectiveCamera)) return false;
+  const upLen = camera.up.length();
+  return upLen <= 1e-6 || camera.up.z / upLen < GALACTIC_UP_DOT_THRESHOLD;
+}
+
+function isGalacticUpVector(up: readonly [number, number, number]): boolean {
+  const len = Math.hypot(up[0], up[1], up[2]);
+  return len > 1e-6 && up[2] / len >= GALACTIC_UP_DOT_THRESHOLD;
+}
+
+/**
+ * Resolves the Galactic up-vector restoration pose, adding a non-polar direction from
+ * `getStandardInitialCamera` whenever the resulting view direction is near a Galactic pole.
+ */
+export function resolveGalacticRestorePose(
+  camera: THREE.Camera,
+  target: readonly [number, number, number],
+  explicitDirection?: readonly [number, number, number],
+): {
+  readonly up: readonly [number, number, number];
+  readonly direction?: readonly [number, number, number];
+} {
+  const dirVec = explicitDirection
+    ? new THREE.Vector3(explicitDirection[0], explicitDirection[1], explicitDirection[2])
+    : new THREE.Vector3(
+        camera.position.x - target[0],
+        camera.position.y - target[1],
+        camera.position.z - target[2],
+      );
+  const len = dirVec.length();
+  if (Number.isFinite(len) && len > 1e-6 && Math.abs(dirVec.z / len) < POLAR_DIR_Z_THRESHOLD) {
+    return { up: DEFAULT_GALACTIC_UP };
+  }
+
+  const tgt: [number, number, number] = [target[0], target[1], target[2]];
+  const initialCam = getStandardInitialCamera(1, tgt);
+  const fallbackDir = new THREE.Vector3(
+    initialCam.position[0] - tgt[0],
+    initialCam.position[1] - tgt[1],
+    initialCam.position[2] - tgt[2],
+  ).normalize();
+  return {
+    up: DEFAULT_GALACTIC_UP,
+    direction: [fallbackDir.x, fallbackDir.y, fallbackDir.z],
+  };
+}
 
 export interface CameraPoseSnapshot {
   readonly position: [number, number, number];
@@ -111,11 +168,7 @@ export function applyImmediateCameraPose(
   return false;
 }
 
-export function formatCenterCoordString(
-  x: number,
-  y: number,
-  z: number,
-): string {
+export function formatCenterCoordString(x: number, y: number, z: number): string {
   return `${x.toFixed(1)},${y.toFixed(1)},${z.toFixed(1)}`;
 }
 
@@ -127,16 +180,10 @@ export function navigatePanCenterToRouter(
 ): void {
   if (!controls || !router || typeof router.navigate !== 'function') return;
   const tgt = controls.target;
-  const distFromTarget = Math.hypot(
-    tgt.x - refTarget.x,
-    tgt.y - refTarget.y,
-    tgt.z - refTarget.z,
-  );
-  if (distFromTarget <= 0.05) return;
+  if (Math.hypot(tgt.x - refTarget.x, tgt.y - refTarget.y, tgt.z - refTarget.z) <= 0.05) return;
 
   const coordStr = formatCenterCoordString(tgt.x, tgt.y, tgt.z);
-  const centerParam = router.state?.location?.search?.center;
-  if (centerParam === coordStr) return;
+  if (router.state?.location?.search?.center === coordStr) return;
 
   pendingPanTargetRef.current = coordStr;
   void router.navigate({
@@ -153,7 +200,7 @@ export function syncCameraPoseSnapshotToStore(
   camera: THREE.Camera,
   controls: OrbitControlsLike | undefined,
   fallbackTarget: readonly [number, number, number],
-): void {
+): CameraPoseSnapshot {
   const snapshot = computeCameraPoseSnapshot(camera, controls, fallbackTarget);
   useCameraStore.getState().setCameraPose({
     position: snapshot.position,
@@ -162,6 +209,7 @@ export function syncCameraPoseSnapshotToStore(
     zoom: snapshot.zoom,
     focalDistance: snapshot.focalDistance,
   });
+  return snapshot;
 }
 
 export function syncAndPersistGalacticPose(
@@ -170,17 +218,8 @@ export function syncAndPersistGalacticPose(
   fallbackTarget: readonly [number, number, number],
   persistNeighbourhoodPose: boolean,
 ): void {
-  const snapshot = computeCameraPoseSnapshot(camera, controls, fallbackTarget);
-  useCameraStore.getState().setCameraPose({
-    position: snapshot.position,
-    target: snapshot.target,
-    up: snapshot.up,
-    zoom: snapshot.zoom,
-    focalDistance: snapshot.focalDistance,
-  });
-  if (controls) {
-    persistCameraPoseToStore(snapshot, persistNeighbourhoodPose, true);
-  }
+  const snapshot = syncCameraPoseSnapshotToStore(camera, controls, fallbackTarget);
+  if (controls) persistCameraPoseToStore(snapshot, persistNeighbourhoodPose, true);
 }
 
 export function bindGalacticControlsListeners(params: {
@@ -191,22 +230,14 @@ export function bindGalacticControlsListeners(params: {
   pendingPanTargetRef: { current: string | null };
   saveCurrentNeighbourhoodPose: (force?: boolean) => void;
 }): (() => void) | undefined {
-  const {
-    controls,
-    persistNeighbourhoodPose,
-    router,
-    targetPosRef,
-    pendingPanTargetRef,
-    saveCurrentNeighbourhoodPose,
-  } = params;
-  if (!persistNeighbourhoodPose) return undefined;
-  if (!controls?.addEventListener || !controls?.removeEventListener) return undefined;
+  const { controls, persistNeighbourhoodPose, router, targetPosRef, pendingPanTargetRef, saveCurrentNeighbourhoodPose } = params;
+  if (!persistNeighbourhoodPose || !controls?.addEventListener || !controls?.removeEventListener) {
+    return undefined;
+  }
 
   const handleChange = () => {
-    if (useUIStore.getState().isCameraTransitioning) return;
-    saveCurrentNeighbourhoodPose(false);
+    if (!useUIStore.getState().isCameraTransitioning) saveCurrentNeighbourhoodPose(false);
   };
-
   const handleEnd = () => {
     if (useUIStore.getState().isCameraTransitioning) return;
     saveCurrentNeighbourhoodPose(true);
@@ -216,10 +247,7 @@ export function bindGalacticControlsListeners(params: {
   controls.addEventListener('change', handleChange);
   controls.addEventListener('end', handleEnd);
   return () => {
-    if (
-      !useUIStore.getState().isCameraTransitioning &&
-      !hasPendingCrossScaleArrival()
-    ) {
+    if (!useUIStore.getState().isCameraTransitioning && !hasPendingCrossScaleArrival()) {
       saveCurrentNeighbourhoodPose(true);
     }
     controls.removeEventListener?.('change', handleChange);
@@ -238,22 +266,8 @@ export function dispatchPendingSearchFrame(params: {
   onSettled: () => void;
   prevTargetRef: { current: [number, number, number] };
 }): void {
-  const {
-    request,
-    camera,
-    controls,
-    transitionTo,
-    transitionToPose,
-    saveCurrentNeighbourhoodPose,
-    invalidate,
-    onSettled,
-    prevTargetRef,
-  } = params;
-  const frameTarget: [number, number, number] = [
-    request.target[0],
-    request.target[1],
-    request.target[2],
-  ];
+  const { request, camera, controls, transitionTo, transitionToPose, saveCurrentNeighbourhoodPose, invalidate, onSettled, prevTargetRef } = params;
+  const frameTarget: [number, number, number] = [request.target[0], request.target[1], request.target[2]];
   prevTargetRef.current = frameTarget;
 
   const onComplete = () => {
@@ -264,20 +278,31 @@ export function dispatchPendingSearchFrame(params: {
   };
 
   if (request.direction || request.up) {
+    const resolvedUp = request.up ?? (isCameraTiltedOffGalacticUp(camera) ? DEFAULT_GALACTIC_UP : undefined);
+    const restorePose =
+      resolvedUp !== undefined && isGalacticUpVector(resolvedUp) && camera instanceof THREE.PerspectiveCamera
+        ? resolveGalacticRestorePose(camera, frameTarget, request.direction)
+        : undefined;
+    const resolvedDir = restorePose?.direction ?? request.direction;
     transitionToPose(
       {
         target: frameTarget,
         distance: request.distance,
-        ...(request.direction ? { direction: request.direction } : {}),
-        ...(request.up ? { up: request.up } : {}),
+        ...(resolvedDir ? { direction: resolvedDir } : {}),
+        ...(resolvedUp ? { up: resolvedUp } : {}),
       },
       { onComplete },
     );
     return;
   }
 
-  transitionTo(frameTarget, {
-    targetDistance: request.distance,
-    onComplete,
-  });
+  if (isCameraTiltedOffGalacticUp(camera)) {
+    transitionToPose(
+      { target: frameTarget, distance: request.distance, ...resolveGalacticRestorePose(camera, frameTarget) },
+      { onComplete },
+    );
+    return;
+  }
+
+  transitionTo(frameTarget, { targetDistance: request.distance, onComplete });
 }

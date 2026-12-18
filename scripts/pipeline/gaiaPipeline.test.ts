@@ -4,8 +4,11 @@ import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import type { StarmapNode } from '../../src/types/astro';
+import { equatorialToCartesian, equatorialToGalacticCartesian } from '../../src/utils/astroCoordinates';
 import { decodeBinarySector, BINARY_SECTOR_MAGIC } from '../../src/utils/binarySectorCodec';
+import { formatSectorId } from '../../src/utils/sectorMath';
 import { buildGaiaDataPipeline } from './gaiaPipeline';
+import { round3 } from './gaiaSeedIngest';
 
 function makeGcnsLine(f: {
   sourceId: string;
@@ -119,6 +122,28 @@ describe('Data Pipeline - buildGaiaDataPipeline (Streaming & Active Shards)', ()
       const parsed: StarmapNode[] = JSON.parse(fs.readFileSync(tempJsonPath, 'utf-8'));
       expect(parsed[0].name).toBe('Sol');
 
+      const line1Node = parsed.find((n) => n.name.includes('123456789012345678'));
+      expect(line1Node).toBeDefined();
+      const line1Galactic = equatorialToGalacticCartesian(15.0 / 15, 10.0, 1000.0 / 768.0).map(round3);
+      const line1Equatorial = equatorialToCartesian(15.0 / 15, 10.0, 1000.0 / 768.0).map(round3);
+      expect([line1Node?.x, line1Node?.y, line1Node?.z]).toEqual(line1Galactic);
+      expect([line1Node?.x, line1Node?.y, line1Node?.z]).not.toEqual(line1Equatorial);
+
+      const line2Node = parsed.find((n) => n.name.includes('987654321098765432'));
+      expect(line2Node).toBeDefined();
+      const line2Galactic = equatorialToGalacticCartesian(30.0 / 15, 20.0, 1000.0 / 20.0).map(round3);
+      const line2Equatorial = equatorialToCartesian(30.0 / 15, 20.0, 1000.0 / 20.0).map(round3);
+      expect([line2Node?.x, line2Node?.y, line2Node?.z]).toEqual(line2Galactic);
+      expect([line2Node?.x, line2Node?.y, line2Node?.z]).not.toEqual(line2Equatorial);
+
+      const starsSearch = JSON.parse(
+        fs.readFileSync(path.join(tempSearchDir, 'stars.json'), 'utf8'),
+      ) as { d: Array<{ i: string; p?: [number, number, number] }> };
+      expect(starsSearch.d.find((e) => e.i === 'gaia-123456789012345678')?.p).toEqual(line1Galactic);
+
+      const line2SectorId = formatSectorId(line2Galactic[0]!, line2Galactic[1]!, line2Galactic[2]!);
+      expect(fs.existsSync(path.join(tempPartitionsDir, `${line2SectorId}.bin`))).toBe(true);
+
       const originSectorBinPath = path.join(tempPartitionsDir, 'sector_+000_+000_+000.bin');
       expect(fs.existsSync(originSectorBinPath)).toBe(true);
       const originSectorJsonPath = path.join(tempPartitionsDir, 'sector_+000_+000_+000.json');
@@ -222,20 +247,22 @@ describe('Data Pipeline - buildGaiaDataPipeline (Streaming & Active Shards)', ()
     const boundaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'starmap-gaia-boundary-'));
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
-      // Positive boundary: dist = 1000 / 40.0006 = 24.999625... -> round3(rawX) = 25 -> sector_+025_+000_+000
+      // Positive boundary along Galactic +X (l=0, b=0 -> RA=266.405 deg, Dec=-28.9362 deg):
+      // dist = 1000 / 40.0006 = 24.999625... -> round3(rawX) = 25 -> sector_+025_+000_+000
       const posBoundary = makeGcnsLine({
         sourceId: '111111111111111111',
-        ra: 0.0,
-        dec: 0.0,
+        ra: 266.405,
+        dec: -28.9362,
         plx: 40.0006,
         ePlx: 0.05,
         gmag: 3.0,
       });
-      // Negative boundary: ra=180 deg, dist = 1000 / 39.9994 = 25.000375... -> rawX = -25.000375 -> round3 = -25 -> sector_-025_+000_+000
+      // Negative boundary along Galactic -X (l=180, b=0 -> RA=86.405 deg, Dec=28.9362 deg):
+      // dist = 1000 / 39.9994 = 25.000375... -> rawX = -25.000375 -> round3 = -25 -> sector_-025_+000_+000
       const negBoundary = makeGcnsLine({
         sourceId: '222222222222222222',
-        ra: 180.0,
-        dec: 0.0,
+        ra: 86.405,
+        dec: 28.9362,
         plx: 39.9994,
         ePlx: 0.05,
         gmag: 3.0,

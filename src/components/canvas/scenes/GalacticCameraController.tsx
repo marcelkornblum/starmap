@@ -21,7 +21,9 @@ import {
   computeCameraPoseSnapshot,
   dispatchPendingSearchFrame,
   formatCenterCoordString,
+  isCameraTiltedOffGalacticUp,
   persistCameraPoseToStore,
+  resolveGalacticRestorePose,
   syncAndPersistGalacticPose,
   syncCameraPoseSnapshotToStore,
 } from './galacticCameraHelpers';
@@ -184,18 +186,20 @@ export const GalacticCameraController: React.FC<GalacticCameraControllerProps> =
       return;
     }
 
+    const commitTrackingRefs = (nextTarget: [number, number, number]) => {
+      prevTargetRef.current = nextTarget;
+      prevDistanceRef.current = distance ?? Number.NaN;
+      prevRecenterTickRef.current = recenterTick;
+      prevControlsRef.current = controls;
+    };
+
     const saved = persistNeighbourhoodPose ? useCameraStore.getState().savedNeighbourhoodCamera : null;
     const arrival = isInitialMount ? consumePendingCrossScaleArrival('neighbourhood') : null;
 
     if (arrival) {
       isArrivalInFlightRef.current = true;
       const landing = resolveGalacticLandingPose(
-        saved,
-        targetX,
-        targetY,
-        targetZ,
-        distance,
-        hasExplicitCenter,
+        saved, targetX, targetY, targetZ, distance, hasExplicitCenter,
       );
       startCrossScaleArrivalGlide({
         camera,
@@ -215,16 +219,13 @@ export const GalacticCameraController: React.FC<GalacticCameraControllerProps> =
           hasRestoredRef.current = Boolean(liveControls);
           syncAndPersistGalacticPose(camera, liveControls, landing.target, persistNeighbourhoodPose);
         },
-        onCancel: () => {
-          isArrivalInFlightRef.current = false;
-        },
+        onCancel: () => { isArrivalInFlightRef.current = false; },
       });
-      prevTargetRef.current = landing.isTransientZero
-        ? [landing.target[0], landing.target[1], landing.target[2]]
-        : [targetX, targetY, targetZ];
-      prevDistanceRef.current = distance ?? Number.NaN;
-      prevRecenterTickRef.current = recenterTick;
-      prevControlsRef.current = controls;
+      commitTrackingRefs(
+        landing.isTransientZero
+          ? [landing.target[0], landing.target[1], landing.target[2]]
+          : [targetX, targetY, targetZ],
+      );
       invalidate?.();
       return;
     }
@@ -236,21 +237,11 @@ export const GalacticCameraController: React.FC<GalacticCameraControllerProps> =
       distance === undefined
     ) {
       const restored = tryRestoreSavedNeighbourhoodPose({
-        camera,
-        controls,
-        saved,
-        targetX,
-        targetY,
-        targetZ,
-        hasExplicitCenter,
-        saveCurrentNeighbourhoodPose,
+        camera, controls, saved, targetX, targetY, targetZ, hasExplicitCenter, saveCurrentNeighbourhoodPose,
       });
       if (restored) {
         if (restored.appliedControls) hasRestoredRef.current = true;
-        prevTargetRef.current = restored.resolvedTarget;
-        prevDistanceRef.current = distance ?? Number.NaN;
-        prevRecenterTickRef.current = recenterTick;
-        prevControlsRef.current = controls;
+        commitTrackingRefs(restored.resolvedTarget);
         invalidate?.();
         return;
       }
@@ -258,19 +249,10 @@ export const GalacticCameraController: React.FC<GalacticCameraControllerProps> =
 
     if (isInitialMount && !saved) {
       const appliedControls = applyDefaultInitialGalacticPose({
-        camera,
-        controls,
-        targetX,
-        targetY,
-        targetZ,
-        distance,
-        saveCurrentNeighbourhoodPose,
+        camera, controls, targetX, targetY, targetZ, distance, saveCurrentNeighbourhoodPose,
       });
       if (appliedControls) hasRestoredRef.current = true;
-      prevTargetRef.current = [targetX, targetY, targetZ];
-      prevDistanceRef.current = distance ?? Number.NaN;
-      prevRecenterTickRef.current = recenterTick;
-      prevControlsRef.current = controls;
+      commitTrackingRefs([targetX, targetY, targetZ]);
       invalidate?.();
       return;
     }
@@ -286,24 +268,34 @@ export const GalacticCameraController: React.FC<GalacticCameraControllerProps> =
 
     const resolvedDistance = resolvePositiveFiniteDistance(distance);
     const consumedPendingSlug = useCameraStore.getState().pendingCenterSlug;
+    const targetTuple: [number, number, number] = [targetX, targetY, targetZ];
+    const onComplete = () => {
+      hasRestoredRef.current = true;
+      if (consumedPendingSlug && useCameraStore.getState().pendingCenterSlug === consumedPendingSlug) {
+        useCameraStore.getState().setPendingCenterSlug(null);
+      }
+      syncCameraPoseSnapshotToStore(camera, controls, targetTuple);
+      saveCurrentNeighbourhoodPose(true);
+      invalidate?.();
+    };
 
-    transitionTo([targetX, targetY, targetZ], {
-      ...(resolvedDistance !== undefined ? { targetDistance: resolvedDistance } : {}),
-      onComplete: () => {
-        hasRestoredRef.current = true;
-        if (consumedPendingSlug && useCameraStore.getState().pendingCenterSlug === consumedPendingSlug) {
-          useCameraStore.getState().setPendingCenterSlug(null);
-        }
-        syncCameraPoseSnapshotToStore(camera, controls, [targetX, targetY, targetZ]);
-        saveCurrentNeighbourhoodPose(true);
-        invalidate?.();
-      },
-    });
+    if (isCameraTiltedOffGalacticUp(camera)) {
+      transitionToPose(
+        {
+          target: targetTuple,
+          ...(resolvedDistance !== undefined ? { distance: resolvedDistance } : {}),
+          ...resolveGalacticRestorePose(camera, targetTuple),
+        },
+        { onComplete },
+      );
+    } else {
+      transitionTo(targetTuple, {
+        ...(resolvedDistance !== undefined ? { targetDistance: resolvedDistance } : {}),
+        onComplete,
+      });
+    }
 
-    prevTargetRef.current = [targetX, targetY, targetZ];
-    prevDistanceRef.current = distance ?? Number.NaN;
-    prevRecenterTickRef.current = recenterTick;
-    prevControlsRef.current = controls;
+    commitTrackingRefs(targetTuple);
   }, [
     targetX, targetY, targetZ, distance, hasExplicitCenter, persistNeighbourhoodPose,
     recenterTick, camera, controls, outerStore, invalidate,

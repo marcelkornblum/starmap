@@ -78,6 +78,26 @@ describe('SystemManifest Type & Fixtures', () => {
     const tauCeti = (systemFixture as SystemManifest[]).find((s) => s.id === 'tau-ceti');
     expect(tauCeti).toBeDefined();
     expect(tauCeti?.dist).toBeCloseTo(3.65, 2);
+    // Galactic J2000 coordinates rotated from Equatorial (3.154, 1.539, -1.002)
+    expect(tauCeti?.x).toBeCloseTo(-1.032, 3);
+    expect(tauCeti?.y).toBeCloseTo(0.125, 3);
+    expect(tauCeti?.z).toBeCloseTo(-3.498, 3);
+    expect(tauCeti?.velocity?.vx).toBeCloseTo(18.84, 2);
+    expect(tauCeti?.velocity?.vy).toBeCloseTo(29.41, 2);
+    expect(tauCeti?.velocity?.vz).toBeCloseTo(13.22, 2);
+    expect(tauCeti?.velocity?.speed).toBeCloseTo(37.35, 2);
+    expect(tauCeti?.velocity?.radialVelocity).toBeCloseTo(-17.0, 1);
+
+    if (!tauCeti?.velocity || tauCeti.velocity.radialVelocity === undefined) {
+      throw new Error('Expected Tau Ceti velocity and radialVelocity to be defined');
+    }
+    const { x, y, z, velocity } = tauCeti;
+    const radialVelocity = tauCeti.velocity.radialVelocity;
+    const distFromOrigin = Math.hypot(x, y, z);
+    const radialFromDot = (x * velocity.vx + y * velocity.vy + z * velocity.vz) / distFromOrigin;
+    expect(Math.abs(radialFromDot - radialVelocity)).toBeLessThanOrEqual(0.15);
+    expect(Math.abs(Math.hypot(velocity.vx, velocity.vy, velocity.vz) - velocity.speed)).toBeLessThanOrEqual(0.05);
+    expect(tauCeti?.sectorId).toBe('sector_-025_+000_-025');
     expect(tauCeti?.stars[0].spectralType).toBe('G8.5V');
     expect(tauCeti?.planets.length).toBe(4);
 

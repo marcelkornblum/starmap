@@ -1,5 +1,5 @@
 import type { ExoplanetRecord, SystemManifest, SystemSummaryNode, SystemTag } from '../../src/types/astro';
-import { DEG_TO_RADIANS, equatorialToCartesian, RADIANS_TO_DEG } from '../../src/utils/astroCoordinates';
+import { DEG_TO_RADIANS, equatorialToGalacticCartesian, RADIANS_TO_DEG } from '../../src/utils/astroCoordinates';
 import { computeSystemHazardMask } from '../../src/utils/astroHazards';
 import { resolveStellarClassificationFromSpectrum, resolveStellarReticleType } from '../../src/utils/astroPrecalculation';
 import { collectStarLookupKeys, normalizeCleanKey } from '../../src/utils/nomenclature';
@@ -18,7 +18,7 @@ import type { HygCrossMatch } from './types';
 const SPATIAL_CELL_SIZE_PC = 0.25;
 const SPATIAL_MAX_DIST_SQ_PC2 = SPATIAL_CELL_SIZE_PC * SPATIAL_CELL_SIZE_PC;
 const ANGULAR_BIN_DEG = 0.5;
-const NUM_DEC_BINS = Math.round(180 / ANGULAR_BIN_DEG);
+const NUM_LAT_BINS = Math.round(180 / ANGULAR_BIN_DEG);
 const MAX_ANGULAR_SEP_DEG = 0.05;
 const MAX_CHORD_SQ = (2 * Math.sin(MAX_ANGULAR_SEP_DEG * 0.5 * DEG_TO_RADIANS)) ** 2;
 const MAX_RELATIVE_DIST_DIFF = 0.05;
@@ -134,10 +134,19 @@ interface AngularBucketEntry {
   uz: number;
 }
 
-function getNumRaBinsForDecBin(decBin: number): number {
-  const centerDec = decBin * ANGULAR_BIN_DEG - 90 + ANGULAR_BIN_DEG * 0.5;
-  const cosDec = Math.max(0.05, Math.cos(centerDec * DEG_TO_RADIANS));
-  return Math.max(1, Math.round((360 * cosDec) / ANGULAR_BIN_DEG));
+function getNumLonBinsForLatBin(latBin: number): number {
+  const centerLat = latBin * ANGULAR_BIN_DEG - 90 + ANGULAR_BIN_DEG * 0.5;
+  const cosLat = Math.max(0.05, Math.cos(centerLat * DEG_TO_RADIANS));
+  return Math.max(1, Math.round((360 * cosLat) / ANGULAR_BIN_DEG));
+}
+
+/** Projects a Cartesian vector into unit direction and Galactic angular bin coordinates. */
+function projectVectorToGalacticAngles(x: number, y: number, z: number, norm: number) {
+  const [ux, uy, uz] = [x / norm, y / norm, z / norm];
+  const latDeg = Math.asin(Math.max(-1, Math.min(1, uz))) * RADIANS_TO_DEG;
+  const lonDeg = ((Math.atan2(uy, ux) * RADIANS_TO_DEG) + 360) % 360;
+  const latBin = Math.min(NUM_LAT_BINS - 1, Math.max(0, Math.floor((latDeg + 90) / ANGULAR_BIN_DEG)));
+  return { ux, uy, uz, latDeg, lonDeg, latBin };
 }
 
 /**
@@ -161,13 +170,10 @@ function buildSpatialCatalogLookup(cataloguedSummaries: readonly SystemSummaryNo
     if (!cell3D) grid3D.set(key3D, (cell3D = []));
     cell3D.push(summary);
 
-    const [ux, uy, uz] = [summary.x / norm, summary.y / norm, summary.z / norm];
-    const decDeg = Math.asin(Math.max(-1, Math.min(1, uz))) * RADIANS_TO_DEG;
-    const raDeg = ((Math.atan2(uy, ux) * RADIANS_TO_DEG) + 360) % 360;
-    const decBin = Math.min(NUM_DEC_BINS - 1, Math.max(0, Math.floor((decDeg + 90) / ANGULAR_BIN_DEG)));
-    const numRaBins = getNumRaBinsForDecBin(decBin);
-    const raBin = Math.min(numRaBins - 1, Math.max(0, Math.floor((raDeg / 360) * numRaBins)));
-    const angKey = `${decBin}_${raBin}`;
+    const { ux, uy, uz, lonDeg, latBin } = projectVectorToGalacticAngles(summary.x, summary.y, summary.z, norm);
+    const numLonBins = getNumLonBinsForLatBin(latBin);
+    const lonBin = Math.min(numLonBins - 1, Math.max(0, Math.floor((lonDeg / 360) * numLonBins)));
+    const angKey = `${latBin}_${lonBin}`;
     let angCell = angularGrid.get(angKey);
     if (!angCell) angularGrid.set(angKey, (angCell = []));
     angCell.push({ summary, dist, ux, uy, uz });
@@ -177,8 +183,6 @@ function buildSpatialCatalogLookup(cataloguedSummaries: readonly SystemSummaryNo
     x: number,
     y: number,
     z: number,
-    raDeg: number,
-    decDeg: number,
     distPc: number,
   ): SystemSummaryNode | undefined {
     if (distPc <= 100) {
@@ -208,32 +212,29 @@ function buildSpatialCatalogLookup(cataloguedSummaries: readonly SystemSummaryNo
 
     const norm = Math.hypot(x, y, z);
     if (norm <= 0) return undefined;
-    const [ux, uy, uz] = [x / norm, y / norm, z / norm];
-    const raNorm = ((raDeg % 360) + 360) % 360;
-    const decClamped = Math.max(-90, Math.min(90, decDeg));
-    const decBin = Math.min(NUM_DEC_BINS - 1, Math.max(0, Math.floor((decClamped + 90) / ANGULAR_BIN_DEG)));
-    const cosAtDec = Math.cos(Math.min(89.999, Math.abs(decClamped)) * DEG_TO_RADIANS);
-    const raHalfSpanDeg = cosAtDec > 1e-4 ? Math.min(180, MAX_ANGULAR_SEP_DEG / cosAtDec) : 180;
+    const { ux, uy, uz, latDeg, lonDeg, latBin } = projectVectorToGalacticAngles(x, y, z, norm);
+    const cosAtLat = Math.cos(Math.min(89.999, Math.abs(latDeg)) * DEG_TO_RADIANS);
+    const lonHalfSpanDeg = cosAtLat > 1e-4 ? Math.min(180, MAX_ANGULAR_SEP_DEG / cosAtLat) : 180;
 
     let best: SystemSummaryNode | undefined;
     let bestChordSq = MAX_CHORD_SQ;
 
-    for (let dDec = -1; dDec <= 1; dDec++) {
-      const candDecBin = decBin + dDec;
-      if (candDecBin < 0 || candDecBin >= NUM_DEC_BINS) continue;
-      const candNumRaBins = getNumRaBinsForDecBin(candDecBin);
-      const centerRaBin = Math.min(candNumRaBins - 1, Math.max(0, Math.floor((raNorm / 360) * candNumRaBins)));
-      const dRaMax = Math.min(
-        Math.floor(candNumRaBins / 2),
-        Math.max(1, Math.ceil(raHalfSpanDeg / (360 / candNumRaBins))),
+    for (let dLat = -1; dLat <= 1; dLat++) {
+      const candLatBin = latBin + dLat;
+      if (candLatBin < 0 || candLatBin >= NUM_LAT_BINS) continue;
+      const candNumLonBins = getNumLonBinsForLatBin(candLatBin);
+      const centerLonBin = Math.min(candNumLonBins - 1, Math.max(0, Math.floor((lonDeg / 360) * candNumLonBins)));
+      const dLonMax = Math.min(
+        Math.floor(candNumLonBins / 2),
+        Math.max(1, Math.ceil(lonHalfSpanDeg / (360 / candNumLonBins))),
       );
-      const scanAllRa = dRaMax * 2 + 1 >= candNumRaBins;
-      const startRa = scanAllRa ? 0 : -dRaMax;
-      const endRa = scanAllRa ? candNumRaBins - 1 : dRaMax;
+      const scanAllLon = dLonMax * 2 + 1 >= candNumLonBins;
+      const startLon = scanAllLon ? 0 : -dLonMax;
+      const endLon = scanAllLon ? candNumLonBins - 1 : dLonMax;
 
-      for (let step = startRa; step <= endRa; step++) {
-        const candRaBin = scanAllRa ? step : (centerRaBin + step + candNumRaBins) % candNumRaBins;
-        const bucket = angularGrid.get(`${candDecBin}_${candRaBin}`);
+      for (let step = startLon; step <= endLon; step++) {
+        const candLonBin = scanAllLon ? step : (centerLonBin + step + candNumLonBins) % candNumLonBins;
+        const bucket = angularGrid.get(`${candLatBin}_${candLonBin}`);
         if (!bucket) continue;
         for (const cand of bucket) {
           if (Math.abs(cand.dist - distPc) / Math.max(distPc, 1) > MAX_RELATIVE_DIST_DIFF) continue;
@@ -297,8 +298,8 @@ export function emitStandaloneExoplanetHosts(params: {
     const unmatchedPlanets = planets.filter((p) => !matchedExoplanetIds.has(p.id));
     if (unmatchedPlanets.length === 0) continue;
 
-    const [x, y, z] = equatorialToCartesian(host.raDeg / 15, host.decDeg, host.distPc);
-    const spatialMatch = findSpatialMatch(x, y, z, host.raDeg, host.decDeg, host.distPc);
+    const [x, y, z] = equatorialToGalacticCartesian(host.raDeg / 15, host.decDeg, host.distPc);
+    const spatialMatch = findSpatialMatch(x, y, z, host.distPc);
     if (spatialMatch) {
       for (const p of unmatchedPlanets) matchedExoplanetIds.add(p.id);
       attachPlanetsToExisting?.(spatialMatch, group, unmatchedPlanets);

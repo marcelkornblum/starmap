@@ -47,7 +47,11 @@ function getCumulativeScopeTiltDeg(orientation: MinimapOrientationSummary): numb
   return systemTiltDeg + axialTiltDeg;
 }
 
-function rotateAroundAxes(
+/**
+ * Rotates a 3D Galactic vector around the orbital line of nodes defined by `ascendingNodeDeg`
+ * using `Rz(node) * Rx(inclination) * Rz(-node)`.
+ */
+export function rotateAroundAxes(
   x: number,
   y: number,
   z: number,
@@ -61,9 +65,11 @@ function rotateAroundAxes(
   const sinI = Math.sin(inc);
   const cosN = Math.cos(node);
   const sinN = Math.sin(node);
-  const y1 = y * cosI - z * sinI;
-  const z1 = y * sinI + z * cosI;
-  return [x * cosN - y1 * sinN, x * sinN + y1 * cosN, z1];
+  const x0 = x * cosN + y * sinN;
+  const y0 = -x * sinN + y * cosN;
+  const y1 = y0 * cosI - z * sinI;
+  const z1 = y0 * sinI + z * cosI;
+  return [x0 * cosN - y1 * sinN, x0 * sinN + y1 * cosN, z1];
 }
 
 function buildArrowheadPolygon(tip: ProjectedPoint, tail: ProjectedPoint, size = 4.0): string {

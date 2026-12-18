@@ -1028,4 +1028,58 @@ describe('GalacticCameraController Camera Ownership & Choreography', () => {
     expect(activeMockControls.target.z).toBeCloseTo(30, 4);
     expect(mockCamera.position.distanceTo(activeMockControls.target)).toBeCloseTo(142, 3);
   });
+
+  it('restores Galactic up = [0, 0, 1] on ?center= / focus target change when PerspectiveCamera is tilted, and leaves OrthographicCamera untouched', () => {
+    const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(23000);
+    mockCamera.position.set(0, 0, 50);
+    mockCamera.up.set(0.2, 0.8, 0.5).normalize();
+
+    const { rerender } = render(
+      withTransitionProvider(
+        createElement(GalacticCameraController, {
+          target: [0, 0, 0],
+        }),
+      ),
+    );
+
+    rerender(
+      withTransitionProvider(
+        createElement(GalacticCameraController, {
+          target: [8, -4, 2],
+        }),
+      ),
+    );
+
+    act(() => {
+      advanceTransitionFrames([23000, 24500], nowSpy);
+    });
+
+    expect(mockControls.target.toArray()).toEqual([8, -4, 2]);
+    expect(mockCamera.up.x).toBeCloseTo(0, 4);
+    expect(mockCamera.up.y).toBeCloseTo(0, 4);
+    expect(mockCamera.up.z).toBeCloseTo(1, 4);
+
+    // Orthographic top-down camera keeps up = [0, 1, 0] on target change
+    const orthoCam = new THREE.OrthographicCamera(-20, 20, 15, -15, 0.1, 1000);
+    orthoCam.position.set(8, -4, 50);
+    orthoCam.up.set(0, 1, 0);
+    activeMockCamera = orthoCam;
+    act(() => {
+      useCameraStore.getState().setLocked(true);
+    });
+
+    rerender(
+      withTransitionProvider(
+        createElement(GalacticCameraController, {
+          target: [12, 0, 0],
+        }),
+      ),
+    );
+
+    act(() => {
+      advanceTransitionFrames([24500, 26000], nowSpy);
+    });
+
+    expect(orthoCam.up.toArray()).toEqual([0, 1, 0]);
+  });
 });

@@ -18,6 +18,7 @@ export interface PreSearchOrigin {
   readonly search: string;
   readonly target: readonly [number, number, number];
   readonly distance: number;
+  readonly up?: readonly [number, number, number];
 }
 
 export interface SavedNeighbourhoodCameraPose {
@@ -254,6 +255,7 @@ export const useCameraStore = create<CameraStore>()((set, get) => ({
         search: origin.search,
         target: cloneTuple(origin.target),
         distance: origin.distance,
+        ...(origin.up !== undefined ? { up: cloneTuple(origin.up) } : {}),
       },
     }),
   clearPreSearchOrigin: () =>
