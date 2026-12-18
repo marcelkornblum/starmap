@@ -9,7 +9,14 @@ export type AstronomicalDataLayer =
   | 'galactic-structures'
   | 'solar-system-bodies';
 
-export type SourceDataFormat = 'csv' | 'json' | 'tsv' | 'declarative-seed';
+export type SourceDataFormat =
+  | 'csv'
+  | 'json'
+  | 'tsv'
+  | 'fits'
+  | 'votable'
+  | 'tar.gz'
+  | 'declarative-seed';
 
 /**
  * Declares a specific scientific contribution or domain of attributes
@@ -34,7 +41,7 @@ export interface DataSourceDefinition {
   name: string;
   /** Target architectural layer this source supplies */
   layer: AstronomicalDataLayer;
-  /** Publishing scientific authority or maintaining organization */
+  /** Publishing scientific authority or maintaining organisation */
   authority: string;
   /** Detailed summary of what this dataset provides */
   description: string;
@@ -42,7 +49,7 @@ export interface DataSourceDefinition {
   citation?: string;
   /** Data license or terms of use */
   license?: string;
-  /** Serialization format of the raw source file */
+  /** Serialisation format of the raw source file */
   format: SourceDataFormat;
   /** Primary remote download URL */
   remoteUrl?: string;
@@ -56,6 +63,14 @@ export interface DataSourceDefinition {
   enabled: boolean;
   /** Estimated size of dataset in memory or on disk */
   sizeEstimate?: string;
+  /** Expected MD5 hex digest for download and cache verification */
+  expectedMd5?: string;
+  /** Expected SHA-256 hex digest for download and cache verification */
+  expectedSha256?: string;
+  /** Minimum valid byte length for download and cache verification */
+  minBytes?: number;
+  /** Per-source HTTP download timeout override in milliseconds */
+  timeoutMs?: number;
   /** Frequency at which upstream authority updates this dataset */
   updateFrequency?: string;
   /** Declarative list of scientific contributions provided by this source */

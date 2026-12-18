@@ -1,4 +1,8 @@
-import type { DataSourceRegistry, AstronomicalDataLayer } from '../src/types/dataSources';
+import type {
+  AstronomicalDataLayer,
+  DataSourceDefinition,
+  DataSourceRegistry,
+} from '../src/types/dataSources';
 
 /**
  * Declarative Single Source of Truth for all authoritative astronomical datasets
@@ -9,7 +13,7 @@ export const DATA_SOURCES_REGISTRY: DataSourceRegistry = {
   updatedAt: '2026-09-30T19:55:00Z',
   sources: [
     // =========================================================================
-    // LAYER 1: STARS & STELLAR NEIGHBORHOOD (<= 100 PC)
+    // LAYER 1: STARS & STELLAR NEIGHBOURHOOD (<= 100 PC)
     // =========================================================================
     {
       id: 'stellar-hyg-database',
@@ -352,7 +356,8 @@ export const DATA_SOURCES_REGISTRY: DataSourceRegistry = {
       citation: 'Cantat-Gaudin, T. et al. (2020). A&A 640, A1.',
       license: 'CDS Open Data',
       format: 'tsv',
-      remoteUrl: 'https://cdsarc.cds.unistra.fr/ftp/J/A+A/640/A1/table1.dat',
+      remoteUrl: 'https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=J/A%2BA/640/A1/table1&-out.all=1&-out.max=unlimited',
+      fallbackUrl: 'https://cdsarc.cds.unistra.fr/ftp/J/A+A/640/A1/table1.dat',
       localCachePath: 'data/raw/cantat_gaudin_clusters.dat',
       status: 'integrated',
       enabled: true,
@@ -377,7 +382,8 @@ export const DATA_SOURCES_REGISTRY: DataSourceRegistry = {
       citation: 'Harris, W.E. (1996, 2010 edition). AJ 112, 1487.',
       license: 'Public Scientific Domain',
       format: 'tsv',
-      remoteUrl: 'https://cdsarc.cds.unistra.fr/ftp/VII/195/catalog.gz',
+      remoteUrl: 'https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=VII/195/catalog&-out.all=1&-out.max=unlimited',
+      fallbackUrl: 'https://cdsarc.cds.unistra.fr/ftp/VII/195/catalog.gz',
       localCachePath: 'data/raw/harris_globulars.dat.gz',
       status: 'integrated',
       enabled: true,
@@ -402,7 +408,8 @@ export const DATA_SOURCES_REGISTRY: DataSourceRegistry = {
       citation: 'Green, D.A. (2019). J. Astrophys. Astron. 40, 36.',
       license: 'Public Scientific Domain',
       format: 'tsv',
-      remoteUrl: 'https://cdsarc.cds.unistra.fr/ftp/VII/284/snrs.dat',
+      remoteUrl: 'https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=VII/284/snrs&-out.all=1&-out.max=unlimited',
+      fallbackUrl: 'https://cdsarc.cds.unistra.fr/ftp/VII/284/snrs.dat',
       localCachePath: 'data/raw/greens_snr.dat',
       status: 'integrated',
       enabled: true,
@@ -427,7 +434,8 @@ export const DATA_SOURCES_REGISTRY: DataSourceRegistry = {
       citation: 'Taylor, J.H., Manchester, R.N., Lyne, A.G. (1993, 1995). ApJS 88, 529.',
       license: 'CSIRO Open Science Access',
       format: 'tsv',
-      remoteUrl: 'https://cdsarc.cds.unistra.fr/ftp/VII/189/table1.dat',
+      remoteUrl: 'https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=VII/189/table1&-out.all=1&-out.max=unlimited',
+      fallbackUrl: 'https://cdsarc.cds.unistra.fr/ftp/VII/189/table1.dat',
       localCachePath: 'data/raw/atnf_pulsars.dat',
       status: 'integrated',
       enabled: true,
@@ -452,7 +460,8 @@ export const DATA_SOURCES_REGISTRY: DataSourceRegistry = {
       citation: 'Acker, A. et al. (1992). Strasbourg-ESO Catalogue of Galactic Planetary Nebulae.',
       license: 'CDS Research Access',
       format: 'tsv',
-      remoteUrl: 'https://cdsarc.cds.unistra.fr/ftp/V/84/main.dat.gz',
+      remoteUrl: 'https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=V/84/main&-out.all=1&-out.max=unlimited',
+      fallbackUrl: 'https://cdsarc.cds.unistra.fr/ftp/V/84/main.dat.gz',
       localCachePath: 'data/raw/planetary_nebulae.dat.gz',
       status: 'integrated',
       enabled: true,
@@ -488,6 +497,417 @@ export const DATA_SOURCES_REGISTRY: DataSourceRegistry = {
           domain: 'popular-deep-sky',
           fields: ['name', 'type', 'ra', 'dec', 'v_mag', 'common_names'],
           description: 'Navigational deep-sky landmarks (e.g. "Orion Nebula", "Crab Nebula", "Pleiades").',
+        },
+      ],
+      targetArtifacts: ['public/data/overlays/galactic-structures.json'],
+    },
+    {
+      id: 'ism-edenhofer-2024-1kpc',
+      name: 'Edenhofer et al. (2024) 3D Galactic Dust Map (1.25 kpc HEALPix)',
+      layer: 'galactic-structures',
+      authority: 'Max Planck Institute for Astrophysics / Zenodo (Record 10658339)',
+      description:
+        'High-resolution 3D parsec-scale dust extinction density field out to 1.25 kpc in Galactic spherical HEALPix coordinates.',
+      citation: 'Edenhofer, G. et al. (2024). A&A 685, A82.',
+      license: 'CC BY 4.0',
+      format: 'fits',
+      remoteUrl: 'https://zenodo.org/api/records/10658339/files/mean_and_std_healpix.fits/content',
+      localCachePath: 'data/raw/edenhofer_2024_1kpc_healpix.fits',
+      status: 'integrated',
+      enabled: true,
+      sizeEstimate: '3.25 GB',
+      expectedMd5: '10c823a5fcf81b47b6e15530bcdf54dc',
+      minBytes: 3_252_715_200,
+      timeoutMs: 1_800_000,
+      updateFrequency: 'Static major release',
+      contributions: [
+        {
+          domain: 'ism-3d-dust',
+          fields: ['healpix_index', 'distance_pc', 'extinction_mean', 'extinction_std'],
+          description: 'Volumetric 3D dust extinction density across the local 1.25 kpc neighborhood.',
+        },
+      ],
+      targetArtifacts: ['public/data/overlays/galactic-structures.json'],
+    },
+    {
+      id: 'ism-edenhofer-2024-2kpc',
+      name: 'Edenhofer et al. (2024) 3D Galactic Dust Map (2 kpc Validation HEALPix)',
+      layer: 'galactic-structures',
+      authority: 'Max Planck Institute for Astrophysics / Zenodo (Record 10658339)',
+      description:
+        'Extended 3D dust extinction density cube reaching 2 kpc in Galactic HEALPix spherical shells.',
+      citation: 'Edenhofer, G. et al. (2024). A&A 685, A82.',
+      license: 'CC BY 4.0',
+      format: 'fits',
+      remoteUrl:
+        'https://zenodo.org/api/records/10658339/files/validation_with_less_data_but_2kpc_mean_and_std_healpix.fits/content',
+      localCachePath: 'data/raw/edenhofer_2024_2kpc_healpix.fits',
+      status: 'integrated',
+      enabled: true,
+      sizeEstimate: '4.12 GB',
+      expectedMd5: '0826b2f4cdfccad69bdc5e2d85bb4c54',
+      minBytes: 4_120_937_280,
+      timeoutMs: 1_800_000,
+      updateFrequency: 'Static major release',
+      contributions: [
+        {
+          domain: 'ism-3d-dust-extended',
+          fields: ['healpix_index', 'distance_pc', 'extinction_mean', 'extinction_std'],
+          description: 'Extended 2 kpc volumetric 3D dust extinction shells.',
+        },
+      ],
+      targetArtifacts: ['public/data/overlays/galactic-structures.json'],
+    },
+    {
+      id: 'ism-vergely-2022-3d-dust',
+      name: 'Vergely, Lallement & Cox (2022) 3D Dust Extinction Cube (HPX7)',
+      layer: 'galactic-structures',
+      authority: 'GEPI Observatoire de Paris / ACRI-ST / Zenodo (Record 22129167)',
+      description:
+        'Galactic 3D dust extinction map derived from Gaia EDR3 and 2MASS photometry on a NSIDE=128 HEALPix grid.',
+      citation: 'Vergely, J.-L., Lallement, R., Cox, N.L.J. (2022). A&A 664, A174.',
+      license: 'CC BY 4.0',
+      format: 'votable',
+      remoteUrl: 'https://zenodo.org/api/records/22129167/files/lallement_hpx7.vot/content',
+      localCachePath: 'data/raw/lallement_2022_hpx7.vot',
+      status: 'integrated',
+      enabled: true,
+      sizeEstimate: '28+ MB',
+      expectedMd5: 'd03a4fbf22d778f3fb4e5437c032bc37',
+      minBytes: 28_000_000,
+      updateFrequency: 'Static major release',
+      contributions: [
+        {
+          domain: 'ism-3d-dust-wide',
+          fields: ['hpx7', 'distance_pc', 'a0_extinction'],
+          description: 'Wide-field Galactic dust extinction shells bridging local ISM to spiral arms.',
+        },
+      ],
+      targetArtifacts: ['public/data/overlays/galactic-structures.json'],
+    },
+    {
+      id: 'ism-oneill-2024-local-bubble',
+      name: "O'Neill et al. (2024) Local Bubble 3D Shell & Magnetic Field Model",
+      layer: 'galactic-structures',
+      authority: 'Center for Astrophysics | Harvard & Smithsonian / Harvard Dataverse',
+      description:
+        '3D geometric shell and magnetic dust polarization model of the Local Bubble cavity surrounding the Solar System.',
+      citation: "O'Neill, T.J. et al. (2024). ApJ 973, 136.",
+      license: 'CC0 1.0',
+      format: 'fits',
+      remoteUrl: 'https://dataverse.harvard.edu/api/access/datafile/8943783',
+      localCachePath: 'data/raw/oneill_2024_local_bubble_shell.fits',
+      status: 'integrated',
+      enabled: true,
+      sizeEstimate: '138 MB',
+      expectedMd5: '713c24265b5dc0f679b81399501e7ce4',
+      minBytes: 138_421_440,
+      timeoutMs: 1_800_000,
+      updateFrequency: 'Static major release',
+      contributions: [
+        {
+          domain: 'local-bubble-shell',
+          fields: ['glon', 'glat', 'shell_distance_pc', 'thickness_pc'],
+          description: 'Full-sky Local Bubble inner and outer cavity wall distances.',
+        },
+      ],
+      targetArtifacts: ['public/data/overlays/galactic-structures.json'],
+    },
+    {
+      id: 'ism-cahlon-2023-table1',
+      name: 'Cahlon et al. (2023) Local Chimneys & Molecular Cloud Catalog (Table 1)',
+      layer: 'galactic-structures',
+      authority: 'Harvard Dataverse / CfA',
+      description:
+        'Catalog of 3D dust cloud structures, distances, and physical properties across the local Galactic plane.',
+      citation: 'Cahlon, S. et al. (2024). ApJ 961, 88.',
+      license: 'CC0 1.0',
+      format: 'fits',
+      remoteUrl: 'https://dataverse.harvard.edu/api/access/datafile/7339962',
+      localCachePath: 'data/raw/cahlon_2023_table1.fits',
+      status: 'integrated',
+      enabled: true,
+      sizeEstimate: '17 KB',
+      expectedMd5: 'b8223b4a3cec8fcda600c2cdaf19fc50',
+      minBytes: 17_280,
+      updateFrequency: 'Static major release',
+      contributions: [
+        {
+          domain: 'molecular-cloud-catalog',
+          fields: ['cloud_id', 'distance_pc', 'mass_msun', 'radius_pc'],
+          description: 'Physical dimensions and masses for local 3D molecular clouds.',
+        },
+      ],
+      targetArtifacts: ['public/data/overlays/galactic-structures.json'],
+    },
+    {
+      id: 'ism-cahlon-2023-positions',
+      name: 'Cahlon et al. (2023) 3D Galactic Cloud Positions',
+      layer: 'galactic-structures',
+      authority: 'Harvard Dataverse / CfA',
+      description:
+        'Voxel-level 3D Galactic Cartesian positions for local molecular cloud complexes.',
+      citation: 'Cahlon, S. et al. (2024). ApJ 961, 88.',
+      license: 'CC0 1.0',
+      format: 'fits',
+      remoteUrl: 'https://dataverse.harvard.edu/api/access/datafile/7280031',
+      localCachePath: 'data/raw/cahlon_2023_galactic_positions.fits',
+      status: 'integrated',
+      enabled: true,
+      sizeEstimate: '3.14 MB',
+      expectedMd5: '3f5dc216edfba66983b84fb9e925335a',
+      minBytes: 3_139_200,
+      updateFrequency: 'Static major release',
+      contributions: [
+        {
+          domain: 'molecular-cloud-3d-geometry',
+          fields: ['cloud_id', 'x_pc', 'y_pc', 'z_pc'],
+          description: '3D Galactic Cartesian envelopes of local molecular clouds.',
+        },
+      ],
+      targetArtifacts: ['public/data/overlays/galactic-structures.json'],
+    },
+    {
+      id: 'ism-konietzka-2024-radcliffe-model',
+      name: 'Konietzka et al. (2024) Radcliffe Wave 3D Oscillation Model',
+      layer: 'galactic-structures',
+      authority: 'Harvard Dataverse / CfA',
+      description:
+        'Best-fit damped sinusoidal 3D spatial and vertical velocity model of the 2.7 kpc Radcliffe Wave.',
+      citation: 'Konietzka, R. et al. (2024). Nature 628, 62.',
+      license: 'CC0 1.0',
+      format: 'tsv',
+      remoteUrl: 'https://dataverse.harvard.edu/api/access/datafile/8954305',
+      localCachePath: 'data/raw/konietzka_2024_radcliffe_model.tab',
+      status: 'integrated',
+      enabled: true,
+      sizeEstimate: '40+ KB',
+      expectedMd5: 'a94482e6b07d90632546b3d7690dc9f5',
+      minBytes: 40_000,
+      updateFrequency: 'Static major release',
+      contributions: [
+        {
+          domain: 'radcliffe-wave-model',
+          fields: ['x_pc', 'y_pc', 'z_pc', 'vz_kms'],
+          description: '3D oscillatory spine trajectory of the Radcliffe Wave.',
+        },
+      ],
+      targetArtifacts: ['public/data/overlays/galactic-structures.json'],
+    },
+    {
+      id: 'ism-konietzka-2024-radcliffe-co',
+      name: 'Konietzka et al. (2024) Radcliffe Wave CO Cloud Kinematics',
+      layer: 'galactic-structures',
+      authority: 'Harvard Dataverse / CfA',
+      description:
+        '3D positions and CO radial velocities for star-forming clouds tracing the Radcliffe Wave.',
+      citation: 'Konietzka, R. et al. (2024). Nature 628, 62.',
+      license: 'CC0 1.0',
+      format: 'tsv',
+      remoteUrl: 'https://dataverse.harvard.edu/api/access/datafile/7211929',
+      localCachePath: 'data/raw/konietzka_2024_radcliffe_co.tab',
+      status: 'integrated',
+      enabled: true,
+      sizeEstimate: '4.5+ KB',
+      expectedMd5: '84254142b647e9bbef3af814184a1212',
+      minBytes: 4_500,
+      updateFrequency: 'Static major release',
+      contributions: [
+        {
+          domain: 'radcliffe-wave-clouds',
+          fields: ['cloud_name', 'x_pc', 'y_pc', 'z_pc', 'v_lsr'],
+          description: 'Empirical CO cloud anchors along the Radcliffe Wave.',
+        },
+      ],
+      targetArtifacts: ['public/data/overlays/galactic-structures.json'],
+    },
+    {
+      id: 'ism-zucker-2020-handbook',
+      name: 'Zucker et al. (2020) Local Molecular Cloud Distances Handbook',
+      layer: 'galactic-structures',
+      authority: 'Harvard Dataverse / CDS VizieR (J/A+A/633/A51)',
+      description:
+        'Uniform Gaia DR2 extinction-based distances to dozens of nearby molecular clouds within 2.5 kpc.',
+      citation: 'Zucker, C. et al. (2020). A&A 633, A51.',
+      license: 'CC0 1.0',
+      format: 'tsv',
+      remoteUrl: 'https://dataverse.harvard.edu/api/access/datafile/4361456',
+      fallbackUrl:
+        'https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=J/A%2BA/633/A51/handbook&-out.all=1&-out.max=unlimited',
+      localCachePath: 'data/raw/zucker_2020_handbook_distances.dat',
+      status: 'integrated',
+      enabled: true,
+      sizeEstimate: '50+ KB',
+      expectedMd5: 'ef08c5035db746e8b2589773651b8eff',
+      minBytes: 50_000,
+      updateFrequency: 'Static major release',
+      contributions: [
+        {
+          domain: 'molecular-cloud-distances',
+          fields: ['cloud', 'glon', 'glat', 'dist_pc', 'dist_err'],
+          description: 'High-precision Gaia distances for named local star-forming regions.',
+        },
+      ],
+      targetArtifacts: ['public/data/overlays/galactic-structures.json'],
+    },
+    {
+      id: 'ism-redfield-2008-clic',
+      name: 'Redfield & Linsky (2008) Complex of Local Interstellar Clouds (CLIC)',
+      layer: 'galactic-structures',
+      authority: 'arXiv / Wesleyan University (0709.4480)',
+      description:
+        '15 warm partially ionized interstellar cloud vectors within 15 pc including the Local Interstellar Cloud and G Cloud.',
+      citation: 'Redfield, S. & Linsky, J.L. (2008). ApJ 673, 283.',
+      license: 'arXiv Non-Exclusive Distribution',
+      format: 'tar.gz',
+      remoteUrl: 'https://export.arxiv.org/src/0709.4480',
+      localCachePath: 'data/raw/redfield_linsky_2008_arxiv.tar.gz',
+      status: 'integrated',
+      enabled: true,
+      sizeEstimate: '600+ KB',
+      minBytes: 600_000,
+      updateFrequency: 'Static major release',
+      contributions: [
+        {
+          domain: 'local-ism-clouds',
+          fields: ['cloud_name', 'velocity_vector', 'glon', 'glat', 'temperature_k'],
+          description: 'Kinematics and boundary envelopes of the 15 clouds in the Local Fluff.',
+        },
+      ],
+      targetArtifacts: ['public/data/overlays/galactic-structures.json'],
+    },
+    {
+      id: 'galaxy-gaia-dr3-star-grid',
+      name: 'ESA Gaia DR3 3D Galactic Star Density Grid (HEALPix NSIDE=32)',
+      layer: 'galactic-structures',
+      authority: 'European Space Agency (ESA) / Gaia Archive TAP',
+      description:
+        'Aggregated 3D Galactic stellar density grid sampled from Gaia DR3 stars with >= 5-sigma parallaxes within 5 kpc.',
+      citation: 'Gaia Collaboration, Vallenari, A. et al. (2023). A&A 674, A1.',
+      license: 'ESA Gaia Open Access',
+      format: 'csv',
+      remoteUrl:
+        'https://gea.esac.esa.int/tap-server/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=csv&QUERY=SELECT+hpx5,dist_bin,AVG(l)+AS+glon,AVG(b)+AS+glat,COUNT(*)+AS+star_count+FROM+(SELECT+gaia_healpix_index(5,source_id)+AS+hpx5,l,b,CAST(FLOOR(1.0/parallax*10.0)+AS+INTEGER)+AS+dist_bin+FROM+gaiadr3.gaia_source+WHERE+parallax>=0.2+AND+parallax_over_error>=5+AND+random_index<5000000)+AS+sub+GROUP+BY+hpx5,dist_bin',
+      localCachePath: 'data/raw/gaia_dr3_3d_star_grid.csv',
+      status: 'integrated',
+      enabled: true,
+      sizeEstimate: '100+ KB',
+      minBytes: 100_000,
+      timeoutMs: 300_000,
+      updateFrequency: 'Gaia data releases',
+      contributions: [
+        {
+          domain: 'galactic-stellar-density',
+          fields: ['hpx5', 'dist_bin', 'glon', 'glat', 'star_count'],
+          description: '3D Milky Way disk and local arm stellar density cells.',
+        },
+      ],
+      targetArtifacts: ['public/data/overlays/galactic-structures.json'],
+    },
+    {
+      id: 'galaxy-reid-2019-masers',
+      name: 'Reid et al. (2019) VLBI Trigonometric Maser Parallaxes',
+      layer: 'galactic-structures',
+      authority: 'CfA VizieR (J/ApJ/885/131) / BeSSeL Survey',
+      description:
+        'High-precision VLBI trigonometric parallaxes and proper motions for ~200 high-mass star-forming regions tracing Galactic spiral arms.',
+      citation: 'Reid, M.J. et al. (2019). ApJ 885, 131.',
+      license: 'CDS Open Data',
+      format: 'tsv',
+      remoteUrl:
+        'https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=J/ApJ/885/131/table1&-out.all=1&-out.max=unlimited',
+      localCachePath: 'data/raw/reid_2019_masers.tsv',
+      status: 'integrated',
+      enabled: true,
+      sizeEstimate: '27 KB',
+      minBytes: 15_000,
+      updateFrequency: 'Static major release',
+      contributions: [
+        {
+          domain: 'spiral-arm-masers',
+          fields: ['name', 'raj2000', 'dej2000', 'plx', 'arm'],
+          description: 'Direct VLBI trigonometric anchors for Milky Way spiral arms.',
+        },
+      ],
+      targetArtifacts: ['public/data/overlays/galactic-structures.json'],
+    },
+    {
+      id: 'galaxy-miville-2017-co',
+      name: 'Miville-Deschênes et al. (2017) Galactic Molecular Clouds (CO)',
+      layer: 'galactic-structures',
+      authority: 'CfA VizieR (J/ApJ/834/57) / Institut d’Astrophysique Spatiale',
+      description:
+        'Milky Way catalog of 8,107 giant molecular clouds extracted from Dame et al. 12CO survey data.',
+      citation: 'Miville-Deschênes, M.-A. et al. (2017). ApJ 834, 57.',
+      license: 'CDS Open Data',
+      format: 'tsv',
+      remoteUrl:
+        'https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=J/ApJ/834/57/table1&-out.all=1&-out.max=unlimited',
+      localCachePath: 'data/raw/miville_deschenes_2017_co.tsv',
+      status: 'integrated',
+      enabled: true,
+      sizeEstimate: '1.8 MB',
+      minBytes: 500_000,
+      updateFrequency: 'Static major release',
+      contributions: [
+        {
+          domain: 'galactic-molecular-clouds',
+          fields: ['cloud_id', 'glon', 'glat', 'rgal_kpc', 'dist_kpc', 'mass_msun'],
+          description: 'Galaxy-wide molecular cloud complexes tracing spiral structure.',
+        },
+      ],
+      targetArtifacts: ['public/data/overlays/galactic-structures.json'],
+    },
+    {
+      id: 'galaxy-anderson-2014-hii',
+      name: 'Anderson et al. (2014) WISE Catalog of Galactic H II Regions',
+      layer: 'galactic-structures',
+      authority: 'CfA VizieR (J/ApJS/212/1) / West Virginia University',
+      description:
+        'All-sky WISE mid-infrared census of ~8,400 Galactic H II regions with kinematic distances and angular radii.',
+      citation: 'Anderson, L.D. et al. (2014). ApJS 212, 1.',
+      license: 'CDS Open Data',
+      format: 'tsv',
+      remoteUrl:
+        'https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=J/ApJS/212/1/wisecat&-out.all=1&-out.max=unlimited',
+      localCachePath: 'data/raw/anderson_2014_wise_hii.tsv',
+      status: 'integrated',
+      enabled: true,
+      sizeEstimate: '1.0 MB',
+      minBytes: 500_000,
+      updateFrequency: 'Periodic catalog updates',
+      contributions: [
+        {
+          domain: 'galactic-hii-regions',
+          fields: ['wise_name', 'glon', 'glat', 'radius_arcsec', 'dist_kpc'],
+          description: 'Massive star-forming H II regions across the Milky Way disk.',
+        },
+      ],
+      targetArtifacts: ['public/data/overlays/galactic-structures.json'],
+    },
+    {
+      id: 'galaxy-chen-2020-clouds',
+      name: 'Chen et al. (2020) Gaia DR2 Large Molecular Cloud Distance Catalog',
+      layer: 'galactic-structures',
+      authority: 'CfA VizieR (J/MNRAS/493/351) / Yunnan University',
+      description:
+        'Catalog of 567 molecular clouds within 4 kpc with homogeneous Gaia DR2 extinction distances and cloud masses.',
+      citation: 'Chen, B.-Q. et al. (2020). MNRAS 493, 351.',
+      license: 'CDS Open Data',
+      format: 'tsv',
+      remoteUrl:
+        'https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=J/MNRAS/493/351/table1&-out.all=1&-out.max=unlimited',
+      localCachePath: 'data/raw/chen_2020_molecular_clouds.tsv',
+      status: 'integrated',
+      enabled: true,
+      sizeEstimate: '59 KB',
+      minBytes: 40_000,
+      updateFrequency: 'Static major release',
+      contributions: [
+        {
+          domain: 'gaia-molecular-clouds',
+          fields: ['id', 'glon', 'glat', 'd0_pc', 'radius_pc', 'mass_msun'],
+          description: '3D Gaia extinction-anchored molecular clouds within 4 kpc.',
         },
       ],
       targetArtifacts: ['public/data/overlays/galactic-structures.json'],
@@ -628,27 +1048,29 @@ export const DATA_SOURCES_REGISTRY: DataSourceRegistry = {
 /**
  * Retrieves a declarative data source by unique identifier.
  */
-export function getDataSource(id: string) {
+export function getDataSource(id: string): DataSourceDefinition | undefined {
   return DATA_SOURCES_REGISTRY.sources.find((s) => s.id === id);
 }
 
 /**
  * Filters data sources by architectural layer.
  */
-export function getDataSourcesByLayer(layer: AstronomicalDataLayer) {
+export function getDataSourcesByLayer(layer: AstronomicalDataLayer): DataSourceDefinition[] {
   return DATA_SOURCES_REGISTRY.sources.filter((s) => s.layer === layer);
 }
 
 /**
  * Returns all active sources enabled for the pipeline build.
  */
-export function getEnabledDataSources() {
+export function getEnabledDataSources(): DataSourceDefinition[] {
   return DATA_SOURCES_REGISTRY.sources.filter((s) => s.enabled);
 }
 
 /**
  * Filters data sources by operational integration status.
  */
-export function getDataSourcesByStatus(status: 'integrated' | 'staged' | 'planned') {
+export function getDataSourcesByStatus(
+  status: 'integrated' | 'staged' | 'planned',
+): DataSourceDefinition[] {
   return DATA_SOURCES_REGISTRY.sources.filter((s) => s.status === status);
 }

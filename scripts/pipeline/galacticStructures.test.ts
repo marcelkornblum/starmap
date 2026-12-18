@@ -201,4 +201,87 @@ describe('Galactic Structures & Distance Verification (AUD-044, AUD-051, DEC-R02
       400,
     );
   });
+
+  it('parses VizieR ASU-TSV format for Cantat-Gaudin, Harris, and ATNF alongside OpenNGC', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'starmap-galactic-tsv-test-'));
+    tempDirs.push(tmpDir);
+
+    const cgRaDeg = 83.818667;
+    const cgDecDeg = -5.389667;
+    const cgDist = 412;
+    const cgTsvPath = path.join(tmpDir, 'cantat_gaudin_clusters.dat');
+    fs.writeFileSync(
+      cgTsvPath,
+      [
+        '#',
+        '#   VizieR Astronomical Server vizier.cfa.harvard.edu',
+        '#Table\tJ_A+A_640_A1_table1:',
+        'Cluster\tRA_ICRS\tDE_ICRS\tGLON\tGLAT\tr50\tN\tpmRA*\te_pmRA*\tpmDE\te_pmDE\tplx\te_plx\tFlag\tAgeNN\tAVNN\tDMNN\tDistPc',
+        ' \tdeg\tdeg\tdeg\tdeg\tdeg\t \tmas/yr\tmas/yr\tmas/yr\tmas/yr\tmas\tmas\t \t[yr]\tmag\tmag\tpc',
+        '---\t---\t---\t---\t---\t---\t---\t---\t---\t---\t---\t---\t---\t---\t---\t---\t---\t---',
+        `Mock_CG_TSV\t${cgRaDeg.toFixed(6)}\t${cgDecDeg.toFixed(6)}\t209.0\t-19.3\t0.5\t95\t0\t0\t0\t0\t2.427\t0.1\tNN\t7.5\t0\t0\t${cgDist.toFixed(1)}`,
+      ].join('\n'),
+      'utf-8',
+    );
+
+    const harrisTsvPath = path.join(tmpDir, 'harris_globulars.dat.gz');
+    fs.writeFileSync(
+      harrisTsvPath,
+      [
+        '#   VizieR Astronomical Server vizier.cfa.harvard.edu',
+        '#Table\tVII_195_catalog:',
+        'ID\tName\tRAJ2000\tDEJ2000\tRsun\t_RA.icrs\t_DE.icrs',
+        ' \t \t"h:m:s"\t"d:m:s"\tkpc\tdeg\tdeg',
+        '---------\t-----------\t-----------\t---------\t-----\t--------\t--------',
+        'NGC 9996\tMockGlobTSV\t16 23 35.4\t-26 31 32\t1.90\t245.8975\t-26.5256',
+      ].join('\n'),
+      'utf-8',
+    );
+
+    const atnfTsvPath = path.join(tmpDir, 'atnf_pulsars.dat');
+    fs.writeFileSync(
+      atnfTsvPath,
+      [
+        '#   VizieR Astronomical Server vizier.cfa.harvard.edu',
+        '#Table\tVII_189_table1:',
+        'PSR\tPSRB\tRAdeg\tDEdeg\tDist',
+        ' \t \tdeg\tdeg\tkpc',
+        '-----------\t---------\t---------\t---------\t-----',
+        'J0534+2210\t0531+29\t83.6332215000\t22.0144613114\t2.00',
+      ].join('\n'),
+      'utf-8',
+    );
+
+    const loaded = loadAllGalacticStructures({
+      cantatGaudinPath: cgTsvPath,
+      harrisGlobularsPath: harrisTsvPath,
+      atnfPulsarsPath: atnfTsvPath,
+    });
+
+    const cgRecord = loaded.find((item) => item.id === 'cluster-mock-cg-tsv');
+    expect(cgRecord).toBeDefined();
+    expect(cgRecord?.memberCount).toBe(95);
+    const [cgX, cgY, cgZ] = equatorialToGalacticCartesian(cgRaDeg / 15, cgDecDeg, cgDist);
+    expect(cgRecord?.x).toBeCloseTo(cgX, 6);
+    expect(cgRecord?.y).toBeCloseTo(cgY, 6);
+    expect(cgRecord?.z).toBeCloseTo(cgZ, 6);
+
+    const harrisRecord = loaded.find((item) => item.id === 'globular-ngc-9996');
+    expect(harrisRecord).toBeDefined();
+    const [hX, hY, hZ] = equatorialToGalacticCartesian(
+      16 + 23 / 60 + 35.4 / 3600,
+      -(26 + 31 / 60 + 32 / 3600),
+      1900,
+    );
+    expect(harrisRecord?.x).toBeCloseTo(hX, 6);
+    expect(harrisRecord?.y).toBeCloseTo(hY, 6);
+    expect(harrisRecord?.z).toBeCloseTo(hZ, 6);
+
+    const atnfRecord = loaded.find((item) => item.id === 'pulsar-j0534-2210');
+    expect(atnfRecord).toBeDefined();
+    const [aX, aY, aZ] = equatorialToGalacticCartesian(83.6332215 / 15, 22.0144613114, 2000);
+    expect(atnfRecord?.x).toBeCloseTo(aX, 6);
+    expect(atnfRecord?.y).toBeCloseTo(aY, 6);
+    expect(atnfRecord?.z).toBeCloseTo(aZ, 6);
+  });
 });
