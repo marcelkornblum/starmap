@@ -91,7 +91,7 @@ export const collectSystemOrbitalEntries = (
       reticleType: planet.composition,
       tier: 'primary',
       sortDistanceAu,
-      lineStyle: planet.isTheoreticalOrbit ? 'dotted' : 'dashed',
+      lineStyle: planet.isProjectedOrbit ? 'dotted' : 'dashed',
       ...(planet.eccentricity !== undefined ? { eccentricity: planet.eccentricity } : {}),
       ...(planet.inclinationDeg !== undefined ? { inclinationDeg: planet.inclinationDeg } : {}),
       inHabitableZone: Boolean(

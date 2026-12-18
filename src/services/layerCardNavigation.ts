@@ -1,5 +1,5 @@
 import { DEFAULT_ORIGIN_TARGETS } from '../config/referenceTargets';
-import type { ObservationalConfidence } from '../types/astro';
+import type { DataConfidence } from '../types/astro';
 import type {
   DatasetLayerEntry,
   DatasetLayerKind,
@@ -64,7 +64,7 @@ export interface ActiveLayerItemCardModel {
   readonly itemSlug: string;
   readonly itemTitle: string;
   readonly text: string;
-  readonly confidence?: ObservationalConfidence;
+  readonly confidence?: DataConfidence;
   readonly prevHref: string;
   readonly prevLabel: string;
   readonly prevSubtitle?: string;

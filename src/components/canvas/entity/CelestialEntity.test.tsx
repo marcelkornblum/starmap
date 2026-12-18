@@ -11,6 +11,9 @@ import {
   setCrossScaleSceneScale,
   resetCrossScaleSceneScale,
 } from '../instrument/crossScaleVisualState';
+import { SpatialFrameProvider } from '../instrument/SpatialFrameProvider';
+import { MACRO_GALAXY_FRAME } from '../../../config/referenceFrames';
+import { useActiveStarsStore } from '../../../stores/useActiveStarsStore';
 
 const { mockInvalidate, wrappedInvalidateCache } = vi.hoisted(() => ({
   mockInvalidate: vi.fn(),
@@ -189,6 +192,72 @@ describe('CelestialEntity - Active Label Density Suppression Rule', () => {
 
     await renderer.unmount();
     unmountOutlet();
+  });
+
+  it('keeps EntityLabel rendered when active and alwaysShowActiveLabel is true even if aperture count > 10', async () => {
+    const store = createSpatialEntityStore();
+    const { unmount: unmountOutlet } = render(<SafeHtmlPortalOutlet />);
+    const ids = Array.from({ length: 40 }, (_, i) => `star-${i}`);
+    ids.push('target-landmark');
+    store.getState().setApertureIds(new Set(ids));
+
+    const renderer = await ReactThreeTest.create(
+      <SpatialEntityProvider store={store}>
+        <CelestialEntity
+          id="target-landmark"
+          name="Target Landmark"
+          position={[0, 0, 0]}
+          alwaysShowActiveLabel={true}
+        />
+      </SpatialEntityProvider>,
+    );
+
+    const labelNodes = renderer.scene.findAll((node) =>
+      typeof node.props.name === 'string' && node.props.name.startsWith('entity-label-target-landmark'),
+    );
+    expect(labelNodes).toHaveLength(1);
+    expect(screen.queryByTestId('entity-label-target-landmark')).not.toBeNull();
+
+    await renderer.unmount();
+    unmountOutlet();
+  });
+
+  it('does not run useActiveStarsStore star-count aperture fallback in MACRO_GALAXY_FRAME', async () => {
+    const store = createSpatialEntityStore();
+    useActiveStarsStore.getState().setSummaries([
+      {
+        id: 'stale-star',
+        name: 'Stale Star',
+        x: 0,
+        y: 0,
+        z: 0,
+        dist: 0,
+        mag: 5,
+        absmag: 4,
+        spect: 'G2V',
+        starCount: 1,
+        planetCount: 0,
+        hasHabitableCandidate: false,
+        sectorId: 'sector_+000_+000_+000',
+      },
+    ]);
+
+    const renderer = await ReactThreeTest.create(
+      <SpatialFrameProvider frame={MACRO_GALAXY_FRAME}>
+        <SpatialEntityProvider store={store}>
+          <CelestialEntity
+            id="galaxy-landmark"
+            name="Galaxy Landmark"
+            position={[0, 0, 0]}
+          />
+        </SpatialEntityProvider>
+      </SpatialFrameProvider>,
+    );
+
+    expect(store.getState().apertureIds.has('galaxy-landmark')).toBe(false);
+
+    await renderer.unmount();
+    useActiveStarsStore.getState().clear();
   });
 });
 

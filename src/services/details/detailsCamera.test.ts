@@ -57,6 +57,22 @@ describe('detailsCamera', () => {
       );
     });
 
+    it('builds center href for galaxy scope while preserving non-layer params', () => {
+      expect(buildCenterEntityHref('galaxy', undefined, 'sagittarius-a-star')).toBe(
+        '/galaxy?center=sagittarius-a-star&focus=sagittarius-a-star',
+      );
+      expect(
+        buildCenterEntityHref(
+          'galaxy',
+          'sagittarius-a-star',
+          'sagittarius-a-star',
+          '?layer=canon-1&select=layer:canon-1,tag:landmark&q=sgr',
+        ),
+      ).toBe(
+        '/galaxy?center=sagittarius-a-star&focus=sagittarius-a-star&select=tag:landmark&q=sgr',
+      );
+    });
+
     it('builds center href for system scope', () => {
       expect(buildCenterEntityHref('system', 'sol', 'earth')).toBe(
         '/system/sol?center=earth&focus=earth',

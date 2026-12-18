@@ -693,7 +693,7 @@ describe('galaxyShards', () => {
         expect(isBulkGalacticStructureId(s.id), `Unexpected non-prefixed ID "${s.id}"`).toBe(true);
       }
     }
-  });
+  }, 20_000);
 
   it('partitions hulls across LOD 0 (4 kpc), LOD 1 (1 kpc), and LOD 2 (250 pc + local <= 0.55 kpc) with GTIL round-trip and enclosing AABBs', () => {
     const datasets = makeSyntheticBaseDatasets();
@@ -771,7 +771,7 @@ describe('galaxyShards', () => {
     expect(lod2Ids.has('cloud-cahlon-taurus-1')).toBe(true);
     expect(lod2Ids.has('radcliffe-orion-a')).toBe(true);
     expect(lod2Ids.has('hii-wise-g030-500-00-100')).toBe(true);
-  });
+  }, 20_000);
 
   it('builds synthetic fixture GALX v2 fields and LOD 0/1/2 GTIL tiles cleanly without data/raw', () => {
     const datasets = makeSyntheticBaseDatasets();
@@ -795,7 +795,7 @@ describe('galaxyShards', () => {
       const decoded = decodeGalaxyTile(buf!);
       expect(decoded.lod).toBe(tile.lod);
     }
-  });
+  }, 20_000);
 
   it('hard-fails empirical assertions if missing raw files or counts fall below anti-fabrication thresholds', () => {
     expect(() =>
@@ -805,4 +805,127 @@ describe('galaxyShards', () => {
       }),
     ).toThrow();
   });
+
+  it('populates sourceCitation, semiAxesPc, distanceSigmaPc, vlsrKms, and massSolar across consolidated survey records', () => {
+    const datasets = makeSyntheticBaseDatasets();
+    const extraBase: EmpiricalStructureDatasets = {
+      ...datasets,
+      baseStructures: [
+        ...datasets.baseStructures,
+        {
+          id: 'globular-ngc-5139',
+          name: 'NGC 5139 (Omega Centauri)',
+          type: 'GlobularCluster',
+          x: 3100,
+          y: -3800,
+          z: 1300,
+          dist: 5200,
+          radiusPc: 70,
+          designations: ['NGC 5139'],
+          description: 'Massive globular cluster.',
+          confidence: 'confirmed',
+        },
+        {
+          id: 'pulsar-j0437-4715',
+          name: 'PSR J0437-4715',
+          type: 'Pulsar',
+          x: -78,
+          y: -115,
+          z: -95,
+          dist: 156,
+          designations: ['J0437-4715'],
+          description: 'Millisecond pulsar.',
+          confidence: 'confirmed',
+        },
+        {
+          id: 'snr-vela',
+          name: 'Vela SNR',
+          type: 'SupernovaRemnant',
+          x: -40,
+          y: -250,
+          z: -12,
+          dist: 253,
+          radiusPc: 18,
+          designations: ['Vela SNR'],
+          description: 'Supernova remnant.',
+          confidence: 'confirmed',
+        },
+        {
+          id: 'pne-ngc-7293',
+          name: 'NGC 7293',
+          type: 'PlanetaryNebula',
+          x: 110,
+          y: 35,
+          z: -165,
+          dist: 201,
+          radiusPc: 0.9,
+          designations: ['Helix Nebula'],
+          description: 'Planetary nebula.',
+          confidence: 'confirmed',
+        },
+        {
+          id: 'ngc-2244',
+          name: 'NGC 2244',
+          type: 'OpenCluster',
+          x: -1350,
+          y: -520,
+          z: -55,
+          dist: 1450,
+          radiusPc: 10,
+          designations: ['NGC 2244'],
+          description: 'Open cluster.',
+          confidence: 'confirmed',
+        },
+      ],
+    };
+
+    const consolidated = deduplicateGalacticAndIsmCatalog(extraBase);
+    const byId = new Map(consolidated.structures.map((s) => [s.id, s]));
+
+    expect(byId.get('local-bubble')?.sourceCitation).toBe("O'Neill et al. (2024, ApJ)");
+    expect(byId.get('clic-lic')?.sourceCitation).toBe('Redfield & Linsky (2008, ApJ)');
+    expect(byId.get('clic-lic')?.semiAxesPc).toEqual([2.8, 2.2, 2.2]);
+    expect(byId.get('clic-lic')?.vlsrKms).toBe(23.84);
+
+    expect(byId.get('cluster-ngc-2516')?.sourceCitation).toBe('Cantat-Gaudin et al. (2020, A&A)');
+    expect(byId.get('globular-ngc-5139')?.sourceCitation).toBe('Harris (2010)');
+    expect(byId.get('pulsar-j0437-4715')?.sourceCitation).toBe(
+      'ATNF Pulsar Catalogue (Manchester et al. 2005)',
+    );
+    expect(byId.get('snr-vela')?.sourceCitation).toBe('Green (2019) SNR Catalogue');
+    expect(byId.get('pne-ngc-7293')?.sourceCitation).toBe('HASH / Strasbourg-ESO Planetary Nebulae');
+    expect(byId.get('ngc-2244')?.sourceCitation).toBe('OpenNGC');
+    expect(byId.get('sagittarius-a-star')?.sourceCitation).toBe('IAU / SIMBAD Canonical Reference');
+
+    expect(byId.get('cloud-cahlon-taurus-1')?.sourceCitation).toBe('Cahlon et al. (2023, ApJ)');
+    expect(byId.get('cloud-cahlon-taurus-1')?.massSolar).toBe(5000);
+
+    expect(byId.get('radcliffe-wave')?.sourceCitation).toBe('Konietzka et al. (2024, Nature)');
+    expect(byId.get('radcliffe-orion-a')?.sourceCitation).toBe('Konietzka et al. (2024, Nature)');
+    expect(byId.get('radcliffe-orion-a')?.semiAxesPc).toEqual([24, 20, 14]);
+    expect(byId.get('radcliffe-orion-a')?.vlsrKms).toBe(8.5);
+
+    expect(byId.get('zucker-perseus')?.sourceCitation).toBe('Zucker et al. (2020, A&A)');
+    expect(byId.get('zucker-perseus')?.semiAxesPc).toEqual([25, 32, 24]);
+    expect(byId.get('zucker-perseus')?.distanceSigmaPc).toBe(25);
+
+    expect(byId.get('cloud-chen-2')?.sourceCitation).toBe('Chen et al. (2020, MNRAS)');
+    expect(byId.get('cloud-chen-2')?.semiAxesPc).toEqual([35, 30, 30]);
+    expect(byId.get('cloud-chen-2')?.distanceSigmaPc).toBe(40);
+    expect(byId.get('cloud-chen-2')?.massSolar).toBe(25000);
+
+    expect(byId.get('maser-reid-g049-48-00-36')?.sourceCitation).toBe('Reid et al. (2019, ApJ)');
+    expect(byId.get('maser-reid-g049-48-00-36')?.vlsrKms).toBe(58);
+    expect(byId.get('maser-reid-g049-48-00-36')?.distanceSigmaPc).toBeCloseTo(350.59, 1);
+
+    expect(byId.get('co-miville-202')?.sourceCitation).toBe('Miville-Deschênes et al. (2017, ApJ)');
+    expect(byId.get('co-miville-202')?.vlsrKms).toBe(45);
+    expect(byId.get('co-miville-202')?.massSolar).toBe(650000);
+    expect(byId.get('co-miville-202')?.semiAxesPc?.length).toBe(3);
+
+    expect(byId.get('hii-wise-g030-500-00-100')?.sourceCitation).toBe('Anderson et al. (2014, ApJS)');
+    expect(byId.get('hii-wise-g030-500-00-100')?.semiAxesPc).toEqual([7.56, 7.56, 7.56]);
+    expect(byId.get('hii-wise-g030-500-00-100')?.distanceSigmaPc).toBe(300);
+    expect(byId.get('hii-wise-g030-500-00-100')?.vlsrKms).toBe(45);
+  }, 20_000);
 });

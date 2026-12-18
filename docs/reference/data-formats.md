@@ -117,5 +117,5 @@ Rather than maintaining duplicate, drifting key tables in documentation, canonic
 Bitmasks and enumeration codes are defined in [`src/utils/compactDataConstants.ts`](../../src/utils/compactDataConstants.ts):
 - **3D Vectors:** `[x, y, z]` in parsecs, `[vx, vy, vz]` in km/s.
 - **Keplerian Orbit Tuple (`OrbitTuple`):** `[a, e, i, Ω, ω, M0, P]` ($a$ in AU, $e$ eccentricity, $i$ inclination in degrees, $\Omega$ longitude of ascending node in degrees, $\omega$ argument of periapsis in degrees, $M_0$ mean anomaly in degrees, $P$ period in Earth days).
-- **Bitmasks:** `PLANET_CENSUS_BITS`, `SYSTEM_TAG_BITS`, `THEORETICAL_*_FLAGS`.
+- **Bitmasks:** `PLANET_CENSUS_BITS`, `SYSTEM_TAG_BITS`, `PROJECTED_SYSTEM_FLAGS`, `PROJECTED_BODY_FLAGS`.
 - **Classification Codes:** `STRUCTURE_TYPE_TO_CODE`, `SOLAR_CLASS_TO_CODE`, `DISCOVERY_METHOD_TO_CODE`, `PLANET_COMP_TO_CODE`, `CONFIDENCE_TO_CODE`, `LAYER_KIND_TO_CODE`, `TARGET_TYPE_TO_CODE`.

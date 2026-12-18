@@ -96,6 +96,7 @@ describe('searchSelection', () => {
       name: 'Unknown System',
       position: [0, 0, 0],
       classification: 'stellar-system',
+      data: { isPlaceholder: true },
     });
   });
 
@@ -245,5 +246,57 @@ describe('searchSelection', () => {
     expect(new Set(resolveSelectedEntitiesForScope(results, 'planet'))).toEqual(
       new Set(['station-orbital', 'outpost-deep']),
     );
+  });
+
+  it('routes macro structures to targetView "galaxy" and local structures to "neighbourhood", keeping Discover layer structures on /discover', () => {
+    const macroEntry: CompactSearchEntry = {
+      i: 'sagittarius-a-star',
+      k: 5,
+      n: 'Sagittarius A*',
+      p: [0, 0, -8178],
+      u: 'black-hole',
+      V: 'g',
+    };
+    const macroItem = toSearchResultItem(macroEntry, 950);
+    expect(macroItem.targetView).toBe('galaxy');
+    expect(macroItem.href).toBe('/galaxy?focus=sagittarius-a');
+
+    const distantNoFlagEntry: CompactSearchEntry = {
+      i: 'carina-nebula',
+      k: 5,
+      n: 'Carina Nebula',
+      p: [0, 0, -2300],
+    };
+    const distantItem = toSearchResultItem(distantNoFlagEntry, 900);
+    expect(distantItem.targetView).toBe('galaxy');
+    expect(distantItem.href).toBe('/galaxy?focus=carina-nebula');
+
+    const localEntry: CompactSearchEntry = {
+      i: 'local-bubble',
+      k: 5,
+      n: 'Local Bubble',
+      p: [15, 20, 5],
+    };
+    const localItem = toSearchResultItem(localEntry, 850);
+    expect(localItem.targetView).toBe('neighbourhood');
+    expect(localItem.href).toBe('/neighbourhood?focus=local-bubble');
+
+    const discoverMacroEntry: CompactSearchEntry = {
+      i: 'sagittarius-a-star',
+      k: 5,
+      n: 'Sagittarius A*',
+      p: [0, 0, -8178],
+      w: 'overlay-extreme-worlds',
+      V: 'g',
+    };
+    const discoverMacroItem = toSearchResultItem(discoverMacroEntry, 920);
+    expect(discoverMacroItem.targetView).toBe('neighbourhood');
+    expect(discoverMacroItem.href).toContain('/discover?focus=sagittarius-a');
+
+    const results = executeCatalogSearch([macroEntry], {
+      query: 'Sagittarius',
+      filter: 'all',
+    });
+    expect(resolveSelectedEntitiesForScope(results, 'galaxy')).toEqual(['sagittarius-a-star']);
   });
 });

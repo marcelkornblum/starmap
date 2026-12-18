@@ -36,14 +36,14 @@ export function buildFocusedPlanetDetails(
     matchedPlanetDetail?.periodDays ?? fallbackPeriodDays;
 
   let semiMajorAxisAu: number | undefined;
-  let isTheoreticalOrbit = false;
+  let isProjectedOrbit = false;
 
-  if (matchedPlanetDetail?.isTheoreticalOrbit) {
+  if (matchedPlanetDetail?.isProjectedOrbit) {
     semiMajorAxisAu = matchedPlanetDetail.semiMajorAxisAu;
-    isTheoreticalOrbit = true;
+    isProjectedOrbit = true;
   } else if (hasCataloguedA) {
     semiMajorAxisAu = rawA;
-    isTheoreticalOrbit = false;
+    isProjectedOrbit = false;
   } else if (
     typeof periodDays === 'number' &&
     Number.isFinite(periodDays) &&
@@ -59,7 +59,7 @@ export function buildFocusedPlanetDetails(
     semiMajorAxisAu =
       Math.round(Math.cbrt(periodYears * periodYears * starMass) * 10000) /
       10000;
-    isTheoreticalOrbit = true;
+    isProjectedOrbit = true;
   }
 
   const eccentricity =
@@ -87,7 +87,7 @@ export function buildFocusedPlanetDetails(
       composition: planetComposition,
       isHabitableCandidate: planetIsHabitable,
       ...(semiMajorAxisAu !== undefined ? { semiMajorAxisAu } : {}),
-      ...(isTheoreticalOrbit ? { isTheoreticalOrbit: true } : {}),
+      ...(isProjectedOrbit ? { isProjectedOrbit: true } : {}),
       ...(periodDays !== undefined ? { periodDays } : {}),
       ...(eccentricity !== undefined ? { eccentricity } : {}),
       ...(inclinationDeg !== undefined ? { inclinationDeg } : {}),

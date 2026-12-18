@@ -4,6 +4,7 @@ import { DetailsPanel } from './DetailsPanel';
 import { useUIStore } from '../../../stores/useUIStore';
 import type {
   FocusedPlanetEntityDetails,
+  FocusedStructureEntityDetails,
   FocusedSystemEntityDetails,
 } from '../../../services/details/detailsEntityTypes';
 import type { OrbitalSchematicSummary } from '../../../services/details/detailsHierarchyTypes';
@@ -499,5 +500,73 @@ describe('<DetailsPanel />', () => {
     expect(peekHeader?.querySelector('[data-testid="details-planet-type-link"]')).toBeNull();
     expect(habitableLink).not.toBeNull();
     expect(habitableLink?.textContent).toMatch(/habitable zone/i);
+  });
+
+  it('renders structure dossier across Peek, Partial, and Full without redundant system badge or System ID / Sector leakage', () => {
+    const structureDetails: FocusedStructureEntityDetails = {
+      id: 'sagittarius-a-star',
+      systemId: 'sagittarius-a-star',
+      name: 'Sagittarius A* (Galactic Centre)',
+      systemName: 'Sagittarius A*',
+      focusedKind: 'structure',
+      reticleType: 'black-hole',
+      starCount: 0,
+      planetCount: 0,
+      planetCompositionBreakdown: [],
+      planetCompositionSummary: '',
+      hasHabitableCandidate: false,
+      hazardCount: 0,
+      hazards: [],
+      hazardSummaryLabel: '0 hazards',
+      systemSummary: 'Supermassive black hole at the dynamical centre of the Milky Way.',
+      systemSummarySegments: [
+        { kind: 'text', text: 'Supermassive black hole at the dynamical centre of the Milky Way.' },
+      ],
+      coordinatesPc: [8178, 0, 0],
+      sectorId: 'sector_macro',
+      tags: [],
+      systemDetailsHref: '/neighbourhood?center=hyades&focus=hyades',
+      primaryZoomActionLabel: 'Zoom to Neighbourhood',
+      centerHref: '/galaxy?center=sagittarius-a-star&focus=sagittarius-a-star',
+      directionsHref: '/galaxy?focus=sagittarius-a-star&route=sol,sagittarius-a-star',
+      stars: [],
+      planets: [],
+      canonAnnotations: [],
+      structureTelemetry: {
+        structureType: 'DeepSkyLandmark',
+        structureTypeLabel: 'Galactic Landmark',
+        symbolType: 'black-hole',
+        confidence: 'confirmed',
+        sourceCitation: 'GRAVITY Collaboration 2019',
+        designations: ['Sgr A*', 'Galactic Centre'],
+        distance: { value: 8.18, unit: 'kpc' },
+        radius: { value: 0.01, unit: 'pc' },
+        mass: { value: 4150000, unit: 'M☉' },
+      },
+    };
+
+    render(
+      <DetailsPanel
+        details={structureDetails}
+        isOpen={true}
+        activeDetent="full"
+      />,
+    );
+
+    expect(screen.getByTestId('details-reticle-type')).toHaveAttribute('data-celestial-badge', 'black-hole');
+    expect(screen.queryByTestId('details-peek-system-name')).toBeNull();
+    expect(screen.getByTestId('details-system-summary')).toHaveTextContent(
+      'Supermassive black hole at the dynamical centre of the Milky Way.',
+    );
+    expect(screen.getByTestId('details-button-system-details')).toHaveTextContent(
+      'Zoom to Neighbourhood',
+    );
+    expect(screen.getByTestId('details-structure-telemetry-type')).toHaveTextContent(
+      'Galactic Landmark',
+    );
+    expect(screen.getByTestId('details-structure-telemetry-mass')).toHaveTextContent('4150000');
+    expect(screen.queryByTestId('details-astrometry-system-id')).toBeNull();
+    expect(screen.queryByTestId('details-astrometry-sector')).toBeNull();
+    expect(screen.getByText('Coordinates (Galactic kpc)')).toBeInTheDocument();
   });
 });

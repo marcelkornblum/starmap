@@ -1,6 +1,8 @@
 import React, { useMemo } from 'react';
+import { BodiesPanel, hasActiveBodiesSummary } from '../components/domain/BodiesPanel';
 import { Breadcrumbs } from '../components/domain/Breadcrumbs';
 import { CanvasLayer } from '../components/domain/CanvasLayer';
+import { DetailsPanel } from '../components/domain/DetailsPanel';
 import { Minimap } from '../components/domain/Minimap';
 import { Search } from '../components/domain/Search';
 import { SearchResultItem } from '../components/domain/SearchResultItem';
@@ -39,11 +41,15 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
     resolvedCenterCoordinates,
     cameraState,
     canvasEntities,
+    focusedDetails,
+    focusedPreview,
+    galaxyBodies,
     minimapOrientation,
+    handleHoverEntity,
     handleInspectEntity,
     handleSelectEntity,
     handleFocusChange,
-  } = useGalaxyViewModel({ locationPathname, locationSearch });
+  } = useGalaxyViewModel({ initialCorpus, locationPathname, locationSearch });
 
   const nonCameraSearch = useMemo(() => stripCameraSearchParams(search), [search]);
 
@@ -96,9 +102,22 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
     ],
   );
 
+  const detailsPanelNode = useMemo(
+    () =>
+      focusedDetails ? (
+        <DetailsPanel details={focusedDetails} preview={focusedPreview} />
+      ) : undefined,
+    [focusedDetails, focusedPreview],
+  );
+
   const minimapNode = useMemo(
     () => <Minimap orientation={minimapOrientation} />,
     [minimapOrientation],
+  );
+
+  const bodiesNode = useMemo(
+    () => <BodiesPanel elements={galaxyBodies} onHoverEntity={handleHoverEntity} />,
+    [galaxyBodies, handleHoverEntity],
   );
 
   return (
@@ -109,7 +128,10 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       breadcrumbs={GALAXY_BREADCRUMBS_NODE}
       minimapOrientation={minimapOrientation}
       search={searchNode}
+      detailsPanel={detailsPanelNode}
       minimap={minimapNode}
+      hasActiveBodies={hasActiveBodiesSummary(galaxyBodies)}
+      bodies={bodiesNode}
     />
   );
 };

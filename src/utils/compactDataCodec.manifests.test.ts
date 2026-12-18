@@ -257,19 +257,20 @@ describe('compactDataCodec - Manifests, Structures, Solar Bodies & Sectors', () 
     expect(decodedBody.id).toBe('pha-00433');
     expect(decodedBody.orbit?.semiMajorAxis).toBe(1.458);
 
-    const theoreticalStruct: GalacticStructureRecord = {
+    const projectedStruct: GalacticStructureRecord = {
       ...struct,
       id: 'snr-g006-4-00-1',
       name: 'SNR G006.4-00.1',
       type: 'SupernovaRemnant',
-      confidence: 'theoretical',
-      theoreticalFlags: 1,
+      confidence: 'projected',
+      projectedFlags: 1,
     };
-    const compactTheoStruct = encodeGalacticStructure(theoreticalStruct, { omitId: true });
-    expect(compactTheoStruct.C).toBe(3);
-    expect(compactTheoStruct.f).toBe(1);
-    const decodedTheoStruct = decodeGalacticStructure(compactTheoStruct, 'snr-g006-4-00-1');
-    expect(decodedTheoStruct.confidence).toBe('theoretical');
+    const compactProjectedStruct = encodeGalacticStructure(projectedStruct, { omitId: true });
+    expect(compactProjectedStruct.C).toBe(3);
+    expect(compactProjectedStruct.f).toBe(1);
+    const decodedProjectedStruct = decodeGalacticStructure(compactProjectedStruct, 'snr-g006-4-00-1');
+    expect(decodedProjectedStruct.confidence).toBe('projected');
+    expect(decodedProjectedStruct.projectedFlags).toBe(1);
   });
 
   it('round-trips axialTiltDeg and planeInclinationDeg across solar bodies, exoplanets, summaries, and manifests', () => {
@@ -396,5 +397,94 @@ describe('compactDataCodec - Manifests, Structures, Solar Bodies & Sectors', () 
     ]);
     const decodedManifest = decodeSystemManifest(encodedManifest);
     expect(decodedManifest.planets[0]?.rings).toEqual(saturnRings);
+  });
+
+  it('round-trips enriched GalacticStructureRecord telemetry and omits empty/non-finite optional fields', () => {
+    const enrichedStruct: GalacticStructureRecord = {
+      id: 'zucker-perseus',
+      name: 'Perseus Complex',
+      type: 'InterstellarMedium',
+      x: -259.123,
+      y: 99.456,
+      z: -101.789,
+      dist: 295.4,
+      radiusPc: 32,
+      semiAxesPc: [25.437, 32.114, 24.009],
+      distanceSigmaPc: 14.876,
+      vlsrKms: -6.543,
+      massSolar: 18420.36,
+      designations: ['Perseus'],
+      description: 'Star-forming complex.',
+      sourceCitation: '  Zucker et al. (2020, A&A)  ',
+    };
+
+    const encoded = encodeGalacticStructure(enrichedStruct);
+    expect(encoded.sa).toEqual([25.44, 32.11, 24.01]);
+    expect(encoded.ds).toBe(14.88);
+    expect(encoded.vl).toBe(-6.54);
+    expect(encoded.ms).toBe(18420.4);
+    expect(encoded.sc).toBe('Zucker et al. (2020, A&A)');
+
+    const decoded = decodeGalacticStructure(encoded);
+    expect(decoded.semiAxesPc).toEqual([25.44, 32.11, 24.01]);
+    expect(decoded.distanceSigmaPc).toBe(14.88);
+    expect(decoded.vlsrKms).toBe(-6.54);
+    expect(decoded.massSolar).toBe(18420.4);
+    expect(decoded.sourceCitation).toBe('Zucker et al. (2020, A&A)');
+
+    const sparseStruct: GalacticStructureRecord = {
+      id: 'cluster-sparse',
+      name: 'Sparse Cluster',
+      type: 'OpenCluster',
+      x: 10,
+      y: 20,
+      z: 30,
+      dist: 37.42,
+      semiAxesPc: [Number.NaN, 5, 5],
+      distanceSigmaPc: Number.POSITIVE_INFINITY,
+      vlsrKms: Number.NaN,
+      massSolar: Number.NaN,
+      designations: [],
+      description: 'Sparse cluster.',
+      sourceCitation: '   ',
+    };
+
+    const encodedSparse = encodeGalacticStructure(sparseStruct);
+    expect(encodedSparse.sa).toBeUndefined();
+    expect(encodedSparse.ds).toBeUndefined();
+    expect(encodedSparse.vl).toBeUndefined();
+    expect(encodedSparse.ms).toBeUndefined();
+    expect(encodedSparse.sc).toBeUndefined();
+
+    const decodedSparse = decodeGalacticStructure(encodedSparse);
+    expect(decodedSparse.semiAxesPc).toBeUndefined();
+    expect(decodedSparse.distanceSigmaPc).toBeUndefined();
+    expect(decodedSparse.vlsrKms).toBeUndefined();
+    expect(decodedSparse.massSolar).toBeUndefined();
+    expect(decodedSparse.sourceCitation).toBeUndefined();
+  });
+
+  it('decodes targetView from CompactSearchEntry V flag and k=5 fallback', () => {
+    const macroEntry: CompactSearchEntry = {
+      i: 'sagittarius-a-star',
+      k: 5,
+      n: 'Sagittarius A*',
+      V: 'g',
+    };
+    expect(decodeCompactSearchEntry(macroEntry).targetView).toBe('galaxy');
+
+    const localEntry: CompactSearchEntry = {
+      i: 'hyades',
+      k: 5,
+      n: 'Hyades',
+    };
+    expect(decodeCompactSearchEntry(localEntry).targetView).toBe('neighbourhood');
+
+    const starEntry: CompactSearchEntry = {
+      i: 'sol',
+      k: 0,
+      n: 'Sol',
+    };
+    expect(decodeCompactSearchEntry(starEntry).targetView).toBeUndefined();
   });
 });

@@ -14,7 +14,7 @@ import {
 } from '../entity';
 import type { JourneyChordLeg } from '../cartography';
 import { useActiveStarsStore } from '../../../stores/useActiveStarsStore';
-import { getApertureActiveCutoffForViewportWidth } from '../../../services/deviceTierService';
+import { getApertureActiveCutoff } from '../../../services/deviceTierService';
 import { SpatialViewportContent } from './SpatialViewportContent';
 
 export interface SpatialViewportProps {
@@ -114,18 +114,20 @@ const SpatialViewportComponent: React.FC<SpatialViewportProps> = (props) => {
     const rSq = apertureRadius * apertureRadius;
     const initialAperture = new Set<string>();
 
-    const { summaries, isHydrated } = useActiveStarsStore.getState();
-    if (props.entities && isHydrated && summaries.length <= getApertureActiveCutoffForViewportWidth()) {
-      for (const e of props.entities) {
-        const p = e.position;
-        const x = p instanceof THREE.Vector3 ? p.x : p[0];
-        const y = p instanceof THREE.Vector3 ? p.y : p[1];
-        const z = p instanceof THREE.Vector3 ? p.z : p[2];
-        const dx = x - focusPoint.x;
-        const dy = y - focusPoint.y;
-        const dz = z - focusPoint.z;
-        if (dx * dx + dy * dy + dz * dz <= rSq) {
-          initialAperture.add(e.id);
+    if (resolvedFrame.id !== 'galaxy') {
+      const { summaries, isHydrated } = useActiveStarsStore.getState();
+      if (props.entities && isHydrated && summaries.length <= getApertureActiveCutoff()) {
+        for (const e of props.entities) {
+          const p = e.position;
+          const x = p instanceof THREE.Vector3 ? p.x : p[0];
+          const y = p instanceof THREE.Vector3 ? p.y : p[1];
+          const z = p instanceof THREE.Vector3 ? p.z : p[2];
+          const dx = x - focusPoint.x;
+          const dy = y - focusPoint.y;
+          const dz = z - focusPoint.z;
+          if (dx * dx + dy * dy + dz * dz <= rSq) {
+            initialAperture.add(e.id);
+          }
         }
       }
     }

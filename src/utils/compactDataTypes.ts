@@ -147,10 +147,15 @@ export interface CompactGalacticStructure {
   k: number;
   p: [number, number, number];
   r?: number;
+  sa?: [number, number, number];
+  ds?: number;
+  vl?: number;
+  ms?: number;
   a?: number;
   c?: number;
   g?: string[];
   d?: string;
+  sc?: string;
   C?: 2 | 3 | 4;
   f?: number;
   rt?: CelestialSymbolType;
@@ -231,6 +236,8 @@ export interface CompactSearchEntry {
   a?: string;
   w?: string;
   c?: string;
+  /** Precalculated macro scale discriminator (`'g'` = `targetView: 'galaxy'`; omitted for `'neighbourhood'`). */
+  V?: 'g';
 }
 
 export interface SearchIndexEnvelope {
@@ -261,4 +268,5 @@ export interface DecodedSearchEntry {
   subCategory?: string;
   reticleType?: CelestialSymbolType;
   semiMajorAxisAu?: number;
+  targetView?: 'galaxy' | 'neighbourhood';
 }

@@ -400,4 +400,111 @@ describe('searchIndexBuilder', () => {
     expect(indices.galacticCatalogByBucket.get('w')?.d.some((e) => e.i === 'hii-wise-g049-5-0-4')).toBe(true);
     expect(indices.galacticCatalogByBucket.get('h')?.d.some((e) => e.i === 'hii-wise-g049-5-0-4')).toBe(true);
   });
+
+  it('precalculates V: "g" for macro galactic structures (>500 pc dist, >500 pc radius, or DeepSkyLandmark) and omits V for local neighbourhood structures', () => {
+    const structures: GalacticStructureRecord[] = [
+      {
+        id: 'hyades',
+        name: 'Hyades',
+        type: 'OpenCluster',
+        x: -44.2,
+        y: 0.2,
+        z: -17.3,
+        dist: 47.5,
+        radiusPc: 10,
+        designations: ['Melotte 25'],
+        description: 'Local open cluster.',
+      },
+      {
+        id: 'pleiades',
+        name: 'Pleiades',
+        type: 'OpenCluster',
+        x: -120.1,
+        y: 29.4,
+        z: -55.2,
+        dist: 135.5,
+        radiusPc: 12,
+        designations: ['M45'],
+        description: 'Local open cluster.',
+      },
+      {
+        id: 'local-arm-horizon',
+        name: 'Local Boundary Cluster',
+        type: 'OpenCluster',
+        x: 500,
+        y: 0,
+        z: 0,
+        dist: 500,
+        radiusPc: 500,
+        designations: [],
+        description: 'Boundary structure at 500 pc.',
+      },
+      {
+        id: 'distant-cluster',
+        name: 'Distant Cluster',
+        type: 'OpenCluster',
+        x: 501,
+        y: 0,
+        z: 0,
+        dist: 501,
+        radiusPc: 5,
+        designations: [],
+        description: 'Beyond 500 pc distance.',
+      },
+      {
+        id: 'radcliffe-wave',
+        name: 'Radcliffe Wave',
+        type: 'InterstellarMedium',
+        x: -200,
+        y: 100,
+        z: 0,
+        dist: 223,
+        radiusPc: 1350,
+        designations: [],
+        description: 'Large filament exceeding 500 pc radius.',
+      },
+      {
+        id: 'local-landmark',
+        name: 'Local Deep Sky Landmark',
+        type: 'DeepSkyLandmark',
+        x: 100,
+        y: 50,
+        z: 0,
+        dist: 111.8,
+        radiusPc: 5,
+        designations: [],
+        description: 'DeepSkyLandmark within 500 pc.',
+      },
+      {
+        id: 'sagittarius-a-star',
+        name: 'Sagittarius A*',
+        type: 'DeepSkyLandmark',
+        x: 8178,
+        y: 0,
+        z: 0,
+        dist: 8178,
+        radiusPc: 0.01,
+        reticleType: 'black-hole',
+        designations: ['Sgr A*'],
+        description: 'Galactic centre black hole.',
+      },
+    ];
+
+    const indices = buildSearchIndices({
+      systems: [],
+      manifests: [],
+      structures,
+      solarBodies: [],
+    });
+
+    const byId = new Map(indices.structures.d.map((e) => [e.i, e]));
+    expect(byId.get('hyades')?.V).toBeUndefined();
+    expect(byId.get('pleiades')?.V).toBeUndefined();
+    expect(byId.get('local-arm-horizon')?.V).toBeUndefined();
+    expect(byId.get('distant-cluster')?.V).toBe('g');
+    expect(byId.get('radcliffe-wave')?.V).toBe('g');
+    expect(byId.get('local-landmark')?.V).toBe('g');
+    expect(byId.get('sagittarius-a-star')?.V).toBe('g');
+    expect(byId.get('sagittarius-a-star')?.u).toBe('black-hole');
+  });
 });

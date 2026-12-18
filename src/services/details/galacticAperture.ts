@@ -18,7 +18,7 @@ import {
 import { formatSlugFallbackTitle } from '../../utils/starNaming';
 import { toUrlSlug } from '../../utils/datasetLayerSlugs';
 import { toCoordinatesTuple } from './detailsHazards';
-import { getApertureActiveCutoffForViewportWidth } from '../deviceTierService';
+import { getApertureActiveCutoff } from '../deviceTierService';
 import { getOrBuildCorpusStarSystems } from './corpusStarSystems';
 import type {
   GalacticInstrumentApertureResult,
@@ -146,7 +146,7 @@ export function resolveGalacticInstrumentAperture(
   const { systemsById, stars, grid, cellSizePc } = getOrBuildCorpusStarSystems(corpus);
 
   const effectiveMaxActive =
-    input.maxActiveEntities ?? getApertureActiveCutoffForViewportWidth(input.viewportWidthPx);
+    input.maxActiveEntities ?? getApertureActiveCutoff(input.viewportWidthPx);
 
   const inApertureCandidates: Array<{
     sysSlug: string;

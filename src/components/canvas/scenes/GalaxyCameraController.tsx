@@ -88,7 +88,7 @@ export const GalaxyCameraController: React.FC<GalaxyCameraControllerProps> = ({
 
   useEffect(() => {
     return bindGalaxyControlsListeners({
-      camera, controls, persistGalaxyPose, maxPanRadiusKpc, isClampingRef, invalidate, saveCurrentGalaxyPose,
+      camera, controls, persistGalaxyPose, maxPanRadiusKpc, isClampingRef, hasRestoredRef, invalidate, saveCurrentGalaxyPose,
     });
   }, [camera, controls, persistGalaxyPose, maxPanRadiusKpc, invalidate, saveCurrentGalaxyPose]);
 

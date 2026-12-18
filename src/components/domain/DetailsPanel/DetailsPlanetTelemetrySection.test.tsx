@@ -8,14 +8,14 @@ describe('DetailsPlanetTelemetrySection (AUD-024 / DEC-R019)', () => {
     composition: 'terrestrial',
     isHabitableCandidate: false,
     semiMajorAxisAu: 1.0,
-    isTheoreticalOrbit: false,
+    isProjectedOrbit: false,
     periodDays: 365.25,
     isTidallyLocked: false,
     hazardCount: 0,
     hazards: [],
   };
 
-  it('renders standard semi-major axis without ConfidencePip when isTheoreticalOrbit is false or absent', () => {
+  it('renders standard semi-major axis without ConfidencePip when isProjectedOrbit is false or absent', () => {
     render(
       <DetailsPlanetTelemetrySection
         planetTelemetry={baseTelemetry}
@@ -28,35 +28,32 @@ describe('DetailsPlanetTelemetrySection (AUD-024 / DEC-R019)', () => {
     expect(screen.queryByTestId('confidence-pip-wrapper')).toBeNull();
   });
 
-  it('renders ConfidencePip with theoretical status when isTheoreticalOrbit is true', () => {
-    const theoreticalTelemetry: FocusedPlanetTelemetry = {
+  it('renders ConfidencePip with projected status when isProjectedOrbit is true', () => {
+    const projectedTelemetry: FocusedPlanetTelemetry = {
       ...baseTelemetry,
       semiMajorAxisAu: 0.052,
-      isTheoreticalOrbit: true,
+      isProjectedOrbit: true,
     };
 
     render(
       <DetailsPlanetTelemetrySection
-        planetTelemetry={theoreticalTelemetry}
-        entityId="theoretical-planet"
+        planetTelemetry={projectedTelemetry}
+        entityId="projected-planet"
       />,
     );
 
     const axisElement = screen.getByTestId('details-planet-telemetry-axis');
     expect(axisElement.textContent).toContain('0.052');
 
-    // ConfidencePip should be present within the axis datum
     const pip = within(axisElement).getByTestId('confidence-pip-wrapper');
     expect(pip).toBeDefined();
-    // Verify theoretical marking via data-level or data-confidence attribute
-    const isTheoretical =
-      pip.getAttribute('data-level') === 'theoretical' ||
-      pip.getAttribute('data-confidence') === 'theoretical';
-    expect(isTheoretical).toBe(true);
+    const isProjected =
+      pip.getAttribute('data-level') === 'projected' ||
+      pip.getAttribute('data-confidence') === 'projected';
+    expect(isProjected).toBe(true);
 
-    // Verify accessible trigger button label
     const trigger = within(axisElement).getByRole('button', {
-      name: /theoretical confidence/i,
+      name: /projected confidence/i,
     });
     expect(trigger).toBeDefined();
   });

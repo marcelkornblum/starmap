@@ -9,6 +9,7 @@ import type { SearchResultItem as SearchResultItemModel } from '../../../service
 import { useCameraStore } from '../../../stores/useCameraStore';
 import { createSpatialEntityStore } from '../../canvas/entity/SpatialEntityStore';
 import { SpatialEntityStoreContext } from '../../canvas/entity/SpatialEntityContext';
+import { CanvasRouterBridgeContext } from '../../../hooks/useSpaLocation';
 import * as prefetchModule from '../../../services/details/prefetchEntitySelection';
 
 function makeResult(overrides: Partial<SearchResultItemModel>): SearchResultItemModel {
@@ -312,5 +313,121 @@ describe('<SearchResultItem />', () => {
     renderWithSearchContext(<SearchResultItem result={centeredPlanet} />);
     fireEvent.click(screen.getByRole('link', { name: /earth/i }));
     expect(focusFromSearchSpy).toHaveBeenCalledWith('earth', { triggerRecenter: false });
+  });
+
+  it('registers kpc coordinates and focuses in-place when clicking a galaxy result while already on /galaxy', () => {
+    const focusFromSearchSpy = vi.fn();
+    vi.spyOn(useCameraStore, 'getState').mockReturnValue({
+      focusFromSearch: focusFromSearchSpy,
+    } as unknown as ReturnType<typeof useCameraStore.getState>);
+    const spatialStore = createSpatialEntityStore();
+    const dismissSearch = vi.fn();
+    const onSelect = vi.fn();
+
+    window.history.pushState({}, '', '/galaxy');
+    const galaxyStructure = makeResult({
+      id: 'sagittarius-a-star',
+      name: 'Sagittarius A*',
+      category: 'structures',
+      entityKind: 'galactic-structure',
+      reticleType: 'black-hole',
+      targetView: 'galaxy',
+      href: '/galaxy?focus=sagittarius-a',
+      position: [1200, -3400, -8178],
+    });
+
+    renderWithSearchContext(
+      <SearchResultItem result={galaxyStructure} onSelect={onSelect} />,
+      { query: 'sagittarius', dismissSearch },
+      spatialStore,
+    );
+
+    fireEvent.click(screen.getByRole('link', { name: /sagittarius a\*/i }));
+    expect(spatialStore.getState().entities['sagittarius-a-star']?.position).toEqual([
+      1.2,
+      -3.4,
+      -8.178,
+    ]);
+    expect(focusFromSearchSpy).toHaveBeenCalledWith('sagittarius-a');
+    expect(spatialStore.getState().focusedId).toBe('sagittarius-a-star');
+    expect(dismissSearch).toHaveBeenCalledWith(galaxyStructure);
+    expect(onSelect).toHaveBeenCalledWith(galaxyStructure);
+  });
+
+  it('navigates via SPA without mutating outgoing neighbourhood store when clicking a galaxy result from /neighbourhood', () => {
+    const focusFromSearchSpy = vi.fn();
+    vi.spyOn(useCameraStore, 'getState').mockReturnValue({
+      focusFromSearch: focusFromSearchSpy,
+    } as unknown as ReturnType<typeof useCameraStore.getState>);
+    const spatialStore = createSpatialEntityStore();
+    const dismissSearch = vi.fn();
+    const onSelect = vi.fn();
+
+    window.history.pushState({}, '', '/neighbourhood');
+    const galaxyStructure = makeResult({
+      id: 'carina-nebula',
+      name: 'Carina Nebula',
+      category: 'structures',
+      entityKind: 'galactic-structure',
+      reticleType: 'stellar-cluster',
+      targetView: 'galaxy',
+      href: '/galaxy?focus=carina-nebula',
+      position: [0, 0, -2300],
+    });
+
+    renderWithSearchContext(
+      <SearchResultItem result={galaxyStructure} onSelect={onSelect} />,
+      { query: 'carina', dismissSearch },
+      spatialStore,
+    );
+
+    fireEvent.click(screen.getByRole('link', { name: /carina nebula/i }));
+    expect(spatialStore.getState().entities['carina-nebula']).toBeUndefined();
+    expect(focusFromSearchSpy).not.toHaveBeenCalled();
+    expect(spatialStore.getState().focusedId).toBeNull();
+    expect(dismissSearch).toHaveBeenCalledWith(galaxyStructure);
+    expect(onSelect).toHaveBeenCalledWith(galaxyStructure);
+  });
+
+  it('navigates via router without writing pc coordinates into outgoing /galaxy SpatialEntityStore when clicking a neighbourhood star result', () => {
+    const focusFromSearchSpy = vi.spyOn(useCameraStore.getState(), 'focusFromSearch');
+    const pushSpy = vi.fn();
+    const spatialStore = createSpatialEntityStore();
+    const dismissSearch = vi.fn();
+    const onSelect = vi.fn();
+
+    window.history.pushState({}, '', '/galaxy');
+    const neighbourhoodStar = makeResult({
+      id: 'tau-ceti',
+      name: 'Tau Ceti',
+      category: 'stars',
+      entityKind: 'star-system',
+      reticleType: 'stellar-system',
+      targetView: 'neighbourhood',
+      href: '/neighbourhood?focus=tau-ceti',
+      position: [-1.9, -2.0, -2.4],
+      spectralType: 'G8V',
+    });
+
+    renderWithSearchContext(
+      <CanvasRouterBridgeContext.Provider
+        value={{
+          state: { location: { pathname: '/galaxy' } },
+          history: { push: pushSpy },
+        }}
+      >
+        <SearchResultItem result={neighbourhoodStar} onSelect={onSelect} />
+      </CanvasRouterBridgeContext.Provider>,
+      { query: 'tau ceti', dismissSearch },
+      spatialStore,
+    );
+
+    fireEvent.click(screen.getByRole('link', { name: /tau ceti/i }));
+    expect(spatialStore.getState().entities['tau-ceti']).toBeUndefined();
+    expect(spatialStore.getState().focusedId).toBeNull();
+    expect(focusFromSearchSpy).not.toHaveBeenCalled();
+    expect(pushSpy).toHaveBeenCalledWith('/neighbourhood?focus=tau-ceti');
+    expect(dismissSearch).toHaveBeenCalledWith(neighbourhoodStar);
+    expect(onSelect).toHaveBeenCalledWith(neighbourhoodStar);
   });
 });

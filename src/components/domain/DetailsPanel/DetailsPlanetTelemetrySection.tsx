@@ -68,12 +68,12 @@ export const DetailsPlanetTelemetrySection = ({
               label="Semi-Major Axis (a)"
               valueTestId="details-planet-telemetry-axis"
               value={
-                planetTelemetry.isTheoreticalOrbit ? (
+                planetTelemetry.isProjectedOrbit ? (
                   <Cluster as="span" gap="tight" align="center">
                     <Quantity value={planetTelemetry.semiMajorAxisAu} />
                     <ConfidencePip
-                      confidence="theoretical"
-                      data-level="theoretical"
+                      confidence="projected"
+                      data-level="projected"
                     />
                   </Cluster>
                 ) : (

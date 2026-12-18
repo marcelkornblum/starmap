@@ -111,7 +111,7 @@ export const REID_2019_SPIRAL_ARMS: readonly ReidSpiralArmDefinition[] = [
     psiGreaterDeg: 11.4,
     isSpur: true,
     spurWindowDeg: [-55.0, -30.0, 45.0, 75.0],
-    relativeStrength: 0.65,
+    relativeStrength: 0.70,
   },
 ];
 
@@ -264,9 +264,9 @@ export function evaluateRobin2022DiscDensity(
   };
 }
 
-/** Computes Reid et al. (2019) arm Gaussian half-width w(R) = 0.18 + 0.035 * (R - 4.0) kpc. */
+/** Computes Reid et al. (2019) arm Gaussian half-width smoothed for macro contour continuity. */
 export function computeSpiralArmWidthKpc(rGalKpc: number): number {
-  return Math.max(0.12, 0.18 + 0.035 * (rGalKpc - 4.0));
+  return Math.max(0.32, 0.36 + 0.032 * Math.max(0, rGalKpc - 4.0));
 }
 
 /** Evaluates Reid et al. (2019) Table 2 log-periodic radius R(beta) in kpc for an arm locus. */
@@ -324,7 +324,6 @@ function evaluateSpiralArmCrossSection(
   readonly minArmOffsetKpc: number;
 } {
   let maxArmSignal = 0;
-  let sumArmSignal = 0;
   let nearestArmId: ReidSpiralArmDefinition['id'] | null = null;
   let minArmOffsetKpc = Number.POSITIVE_INFINITY;
 
@@ -337,6 +336,7 @@ function evaluateSpiralArmCrossSection(
 
     for (let turn = minTurn; turn <= maxTurn; turn++) {
       const betaUnwrapped = betaDeg + turn * 360;
+      if (betaUnwrapped < -400 || betaUnwrapped > 220) continue;
       const rArm = evaluateSpiralArmRadiusKpc(arm, betaUnwrapped);
       if (rArm < 2.2 || rArm > 22.0) continue;
 
@@ -350,7 +350,6 @@ function evaluateSpiralArmCrossSection(
       const width = computeSpiralArmWidthKpc(rArm);
       const gaussian = Math.exp(-0.5 * Math.pow(perpOffset / width, 2));
       const weighted = gaussian * arm.relativeStrength * spurWeight;
-      sumArmSignal += weighted;
       if (weighted > maxArmSignal) {
         maxArmSignal = weighted;
       }
@@ -358,7 +357,7 @@ function evaluateSpiralArmCrossSection(
   }
 
   return {
-    combinedProfile: Math.min(1.25, 0.7 * maxArmSignal + 0.3 * sumArmSignal),
+    combinedProfile: Math.min(1.15, maxArmSignal),
     nearestArmId,
     minArmOffsetKpc,
   };
@@ -376,9 +375,10 @@ export function evaluateReid2019SpiralArmEnhancement(
   const { rGalKpc, betaDeg, betaRad } = evaluateGalactocentricPolar(xKpc, yKpc);
 
   const innerEnvelope = smoothstep(2.8, 4.2, rGalKpc);
+  const outerArmTaper = 0.52 + 0.48 * (1 - smoothstep(10.0, 16.5, rGalKpc));
   const outerTruncation =
     1 - smoothstep(BESANCON_DISC_PARAMS.truncationStartKpc, BESANCON_DISC_PARAMS.truncationEndKpc, rGalKpc);
-  const radialEnvelope = innerEnvelope * outerTruncation;
+  const radialEnvelope = innerEnvelope * outerArmTaper * outerTruncation;
 
   if (radialEnvelope <= 0) {
     return {
@@ -391,7 +391,7 @@ export function evaluateReid2019SpiralArmEnhancement(
 
   const zWarp = evaluateGalacticWarpKpc(rGalKpc, betaRad);
   const zOffset = zKpc - zWarp;
-  const stellarZScale = 0.14 + 0.02 * Math.max(0, rGalKpc - BESANCON_DISC_PARAMS.flareStartKpc);
+  const stellarZScale = 0.18 + 0.055 * Math.max(0, rGalKpc - BESANCON_DISC_PARAMS.flareStartKpc);
   const gasZScale = 0.095 + 0.015 * Math.max(0, rGalKpc - BESANCON_DISC_PARAMS.flareStartKpc);
   const stellarVertical = sechSquared(zOffset / stellarZScale);
   const gasVertical = sechSquared(zOffset / gasZScale);
@@ -469,7 +469,8 @@ export function evaluateFarDiscColumnXY(xKpc: number, yKpc: number): FarDiscColu
   const zWarp = evaluateGalacticWarpKpc(rGalKpc, betaRad);
   const thickRadial = Math.exp(-(rGalKpc - GALACTIC_CENTRE_X_KPC) / thickScaleLengthKpc);
 
-  const radialEnvelope = smoothstep(2.8, 4.2, rGalKpc) * truncation;
+  const outerArmTaper = 0.52 + 0.48 * (1 - smoothstep(10.0, 16.5, rGalKpc));
+  const radialEnvelope = smoothstep(2.8, 4.2, rGalKpc) * outerArmTaper * truncation;
   const combinedSpiralProfile =
     radialEnvelope > 0 ? evaluateSpiralArmCrossSection(rGalKpc, betaDeg).combinedProfile : 0;
 
@@ -484,7 +485,7 @@ export function evaluateFarDiscColumnXY(xKpc: number, yKpc: number): FarDiscColu
     thickRadial,
     radialEnvelope,
     combinedSpiralProfile,
-    stellarZScale: 0.14 + 0.02 * flareExcess,
+    stellarZScale: 0.18 + 0.055 * flareExcess,
     gasZScale: 0.095 + 0.015 * flareExcess,
   };
 }
@@ -516,7 +517,7 @@ export function evaluateFarDiscAtZ(column: FarDiscColumnXY, zKpc: number): FarDi
   if (column.radialEnvelope > 0 && column.combinedSpiralProfile > 0) {
     const factor = column.radialEnvelope * column.combinedSpiralProfile;
     const stellarEnhancement = factor * sechSquared(zOffset / column.stellarZScale);
-    spiralStars = thin * 0.45 * stellarEnhancement;
+    spiralStars = stellarEnhancement;
     gas = factor * sechSquared(zOffset / column.gasZScale);
   }
 

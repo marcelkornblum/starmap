@@ -1,6 +1,6 @@
 import type {
   CircumstellarDiskKind,
-  ObservationalConfidence,
+  DataConfidence,
   PlanetComposition,
   PlanetHazardBit,
   SystemHazardBit,
@@ -50,38 +50,31 @@ export const DEFAULT_STRUCTURE_DESCRIPTIONS: Record<number, string> = {
   10: 'Deep sky landmark cataloged in OpenNGC.',
 };
 
-export const CONFIDENCE_TO_CODE: Record<ObservationalConfidence, 1 | 2 | 3 | 4> = {
+export const CONFIDENCE_TO_CODE: Record<DataConfidence, 1 | 2 | 3 | 4> = {
   confirmed: 1,
   candidate: 2,
-  theoretical: 3,
+  projected: 3,
   unverified: 4,
 };
 
-export const CODE_TO_CONFIDENCE: Record<number, ObservationalConfidence> = {
+export const CODE_TO_CONFIDENCE: Record<number, DataConfidence> = {
   1: 'confirmed',
   2: 'candidate',
-  3: 'theoretical',
+  3: 'projected',
   4: 'unverified',
 };
 
-export const THEORETICAL_STAR_FLAGS = {
+export const PROJECTED_SYSTEM_FLAGS = {
   SPECT: 1,
   RADIAL_VELOCITY: 2,
 } as const;
 
-export const THEORETICAL_PLANET_FLAGS = {
+export const PROJECTED_BODY_FLAGS = {
   EQUILIBRIUM_TEMP: 1,
   MASS: 2,
   RADIUS: 4,
   ESI: 8,
-} as const;
-
-export const THEORETICAL_STRUCTURE_FLAGS = {
-  DIST: 1,
-} as const;
-
-export const THEORETICAL_SOLAR_FLAGS = {
-  RADIUS: 1,
+  DIST: 16,
 } as const;
 
 export const PLANET_CENSUS_BITS: Record<PlanetComposition, number> = {

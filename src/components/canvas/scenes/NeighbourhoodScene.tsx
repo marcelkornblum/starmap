@@ -5,7 +5,7 @@ import { STANDARD_CAMERA_DISTANCES } from '../cartography/cartographyCamera';
 import { SectorPointCloud, type SpatialEntityDefinition } from '../entity';
 import { useActiveStarsStore } from '../../../stores/useActiveStarsStore';
 import {
-  getApertureActiveCutoffForViewportWidth,
+  getApertureActiveCutoff,
   getDeviceTierBudget,
   subscribeDeviceTier,
 } from '../../../services/deviceTierService';
@@ -37,7 +37,7 @@ interface NeighbourhoodHydrationSnapshot {
 }
 
 const getDeviceTierSnapshot = (): string =>
-  `${getDeviceTierBudget().tier}:${getApertureActiveCutoffForViewportWidth()}`;
+  `${getDeviceTierBudget().tier}:${getApertureActiveCutoff()}`;
 
 /**
  * NeighbourhoodScene: Canonical production scene for Milky Way top-level galactic cartography.
@@ -71,7 +71,7 @@ export const NeighbourhoodScene: React.FC<NeighbourhoodSceneProps> = React.memo(
   }, [tierSnapshot]);
   const activeCutoff = useMemo(() => {
     void tierSnapshot;
-    return getApertureActiveCutoffForViewportWidth();
+    return getApertureActiveCutoff();
   }, [tierSnapshot]);
 
   const lastCeilingRadiusRef = useRef<number | null>(null);

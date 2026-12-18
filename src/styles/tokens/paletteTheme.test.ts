@@ -371,8 +371,11 @@ describe('Theme & Palette Management (paletteTheme)', () => {
         '--status-critical',
         '--confidence-confirmed',
         '--confidence-candidate',
-        '--confidence-theoretical',
+        '--color-status-projected',
       ];
+
+      expect(readProp(darkBlock, '--color-status-projected')).not.toBeNull();
+      expect(readProp(lightBlock, '--color-status-projected')).not.toBeNull();
 
       for (const block of [darkBlock, lightBlock, amoledBlock]) {
         for (const token of threeColorTokens) {

@@ -99,10 +99,14 @@ export function bindGalaxyControlsListeners(params: {
   persistGalaxyPose: boolean;
   maxPanRadiusKpc: number;
   isClampingRef: { current: boolean };
+  hasRestoredRef?: { readonly current: boolean };
   invalidate?: () => void;
   saveCurrentGalaxyPose: (force?: boolean) => void;
 }): (() => void) | undefined {
-  const { camera, controls, persistGalaxyPose, maxPanRadiusKpc, isClampingRef, invalidate, saveCurrentGalaxyPose } = params;
+  const {
+    camera, controls, persistGalaxyPose, maxPanRadiusKpc, isClampingRef,
+    hasRestoredRef, invalidate, saveCurrentGalaxyPose,
+  } = params;
   if (!controls?.addEventListener || !controls?.removeEventListener) return undefined;
 
   const applyClampIfNeeded = () => {
@@ -115,18 +119,23 @@ export function bindGalaxyControlsListeners(params: {
   const handleChange = () => {
     if (isClampingRef.current || useUIStore.getState().isCameraTransitioning) return;
     applyClampIfNeeded();
-    if (persistGalaxyPose) saveCurrentGalaxyPose(false);
+    if (persistGalaxyPose && (hasRestoredRef?.current ?? true)) saveCurrentGalaxyPose(false);
   };
   const handleEnd = () => {
     if (isClampingRef.current || useUIStore.getState().isCameraTransitioning) return;
     applyClampIfNeeded();
-    if (persistGalaxyPose) saveCurrentGalaxyPose(true);
+    if (persistGalaxyPose && (hasRestoredRef?.current ?? true)) saveCurrentGalaxyPose(true);
   };
 
   controls.addEventListener('change', handleChange);
   controls.addEventListener('end', handleEnd);
   return () => {
-    if (persistGalaxyPose && !useUIStore.getState().isCameraTransitioning && !hasPendingCrossScaleArrival()) {
+    if (
+      persistGalaxyPose &&
+      (hasRestoredRef?.current ?? true) &&
+      !useUIStore.getState().isCameraTransitioning &&
+      !hasPendingCrossScaleArrival()
+    ) {
       saveCurrentGalaxyPose(true);
     }
     controls.removeEventListener?.('change', handleChange);

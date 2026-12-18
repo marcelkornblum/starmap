@@ -797,5 +797,134 @@
       "PSR J0534+2200"
     ],
     "description": "Young central neutron star (period: 33 ms) formed in the 1054 CE supernova at the heart of the Crab Nebula."
+  },
+  {
+    "id": "galactic-bar",
+    "name": "Galactic Bar (Near Tip / W43)",
+    "type": "DeepSkyLandmark",
+    "x": 4450,
+    "y": 2550,
+    "z": 0,
+    "dist": 5129,
+    "radiusPc": 850,
+    "designations": [
+      "Galactic Bar",
+      "Milky Way Bar",
+      "W43 Bar Junction"
+    ],
+    "description": "Near Quadrant I tip of the Milky Way's 27° triaxial boxy/peanut stellar bar (Wegg, Gerhard & Portail 2015), anchored dynamically at the W43 mini-starburst bar-arm junction via VLBI trigonometric parallax (Zhang et al. 2014)."
+  },
+  {
+    "id": "perseus-arm",
+    "name": "Perseus Spiral Arm",
+    "type": "DeepSkyLandmark",
+    "x": -1430,
+    "y": 1380,
+    "z": 35,
+    "dist": 1988,
+    "radiusPc": 680,
+    "designations": [
+      "Perseus Arm",
+      "Perseus Spiral Arm",
+      "W3/W4/W5 Arm Segment"
+    ],
+    "description": "Major outer spiral arm of the Milky Way sweeping across Quadrant II (~2 kpc from Sol), anchored by VLBI water and methanol maser parallaxes in the W3/W4/W5 star-forming complex (Xu et al. 2006; Reid et al. 2019 Table 2)."
+  },
+  {
+    "id": "local-orion-arm",
+    "name": "Local (Orion-Cygnus) Arm",
+    "type": "DeepSkyLandmark",
+    "x": 19,
+    "y": 1292,
+    "z": 15,
+    "dist": 1292,
+    "radiusPc": 440,
+    "designations": [
+      "Local Arm",
+      "Orion Arm",
+      "Orion-Cygnus Spur",
+      "Orion Spur"
+    ],
+    "description": "Substantial spiral arm segment hosting the Solar System and Cygnus-X star-forming complexes between Sagittarius and Perseus, constrained by VLBI maser trigonometric parallaxes (Xu et al. 2013; Reid et al. 2019 Table 2)."
+  },
+  {
+    "id": "sagittarius-carina-arm",
+    "name": "Sagittarius-Carina Spiral Arm",
+    "type": "DeepSkyLandmark",
+    "x": 1420,
+    "y": -1850,
+    "z": -20,
+    "dist": 2332,
+    "radiusPc": 560,
+    "designations": [
+      "Sagittarius-Carina Arm",
+      "Sagittarius Arm",
+      "Carina Arm"
+    ],
+    "description": "Inner spiral arm curving inward from Carina across Quadrant IV and Quadrant I inside the Solar Circle, traced by VLBI maser parallaxes and massive star-forming regions (Wu et al. 2014; Reid et al. 2019 Table 2)."
+  },
+  {
+    "id": "scutum-centaurus-arm",
+    "name": "Scutum-Centaurus Spiral Arm",
+    "type": "DeepSkyLandmark",
+    "x": 3658,
+    "y": 1918,
+    "z": 0,
+    "dist": 4131,
+    "radiusPc": 620,
+    "designations": [
+      "Scutum-Centaurus Arm",
+      "Scutum-Crux Arm",
+      "Scutum Arm"
+    ],
+    "description": "Dominant primary spiral arm emerging from the near Quadrant I end of the Galactic Bar and winding across the inner Milky Way, fitted via VLBI maser parallaxes (Sato et al. 2014; Reid et al. 2019 Table 2)."
+  },
+  {
+    "id": "norma-outer-arm",
+    "name": "Norma-Outer Spiral Arm",
+    "type": "DeepSkyLandmark",
+    "x": 3936,
+    "y": 1378,
+    "z": 0,
+    "dist": 4170,
+    "radiusPc": 640,
+    "designations": [
+      "Norma-Outer Arm",
+      "Norma Arm",
+      "Outer Arm"
+    ],
+    "description": "Innermost 3-kpc/Norma spiral arm winding around the Galactic Bar and wrapping outward past the Perseus Arm as the Outer Arm, mapped by VLBI maser astrometry (Sanna et al. 2014; Reid et al. 2019 Table 2)."
+  },
+  {
+    "id": "central-molecular-zone",
+    "name": "Central Molecular Zone (CMZ)",
+    "type": "InterstellarMedium",
+    "x": 8178,
+    "y": 0,
+    "z": -15,
+    "dist": 8178,
+    "radiusPc": 250,
+    "designations": [
+      "Central Molecular Zone",
+      "CMZ",
+      "Galactic Centre Gas Ring"
+    ],
+    "description": "Dense ring of molecular gas and extreme star-forming complexes (~250 pc radius) orbiting Sagittarius A* at the dynamical heart of the Galactic Bar (Henshaw et al. 2023)."
+  },
+  {
+    "id": "orion-eridanus-superbubble",
+    "name": "Orion-Eridanus Superbubble",
+    "type": "InterstellarMedium",
+    "x": -300,
+    "y": -170,
+    "z": -140,
+    "dist": 373,
+    "radiusPc": 180,
+    "designations": [
+      "Orion-Eridanus Superbubble",
+      "Orion-Eridanus Cavity",
+      "Barnard's Loop Superbubble"
+    ],
+    "description": "Large supernova-excavated interstellar cavity extending from the Orion OB1 association into Eridanus, bordered by Barnard's Loop and neutral hydrogen shells (Ochsendorf et al. 2015; Joubaud et al. 2019)."
   }
 ]

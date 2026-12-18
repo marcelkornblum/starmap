@@ -30,7 +30,7 @@ describe('Galactic Structures & Distance Verification (AUD-044, AUD-051, DEC-R02
   });
 
   it('ensures every entry in FULL_GALACTIC_STRUCTURES has Math.hypot(x, y, z) within 2% of dist', () => {
-    expect(FULL_GALACTIC_STRUCTURES.length).toBe(45);
+    expect(FULL_GALACTIC_STRUCTURES.length).toBe(53);
     for (const entry of FULL_GALACTIC_STRUCTURES) {
       const norm = Math.hypot(entry.x, entry.y, entry.z);
       const relDiff = Math.abs(norm - entry.dist) / entry.dist;

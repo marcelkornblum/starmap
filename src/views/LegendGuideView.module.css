@@ -102,6 +102,43 @@
     color: var(--content-default);
     text-transform: capitalize;
   }
+
+  .cartographySwatch {
+    --carto-swatch-bg: var(--surface-inset-bg);
+    --carto-swatch-image: none;
+    --carto-swatch-size: auto;
+    --carto-swatch-position: 0 0;
+    --carto-swatch-border: var(--border-subtle);
+    --carto-swatch-height: var(--space-fib-7);
+
+    display: block;
+    inline-size: 100%;
+    block-size: var(--carto-swatch-height);
+    border-radius: var(--radius-sm);
+    border: var(--border-width-1) solid var(--carto-swatch-border);
+    background-color: var(--carto-swatch-bg);
+    background-image: var(--carto-swatch-image);
+    background-size: var(--carto-swatch-size);
+    background-position: var(--carto-swatch-position);
+    box-sizing: border-box;
+  }
+
+  .cadenceTrack {
+    --cadence-color: var(--confidence-confirmed);
+    --cadence-dash: var(--chrome-dash-size);
+    --cadence-gap: var(--chrome-dash-gap);
+
+    display: block;
+    inline-size: 100%;
+    block-size: var(--stroke-width-2);
+    background: repeating-linear-gradient(
+      to right,
+      var(--cadence-color) 0,
+      var(--cadence-color) var(--cadence-dash),
+      transparent var(--cadence-dash),
+      transparent calc(var(--cadence-dash) + var(--cadence-gap))
+    );
+  }
 }
 
 @layer exceptions {
@@ -173,7 +210,75 @@
     --legend-swatch-color: var(--confidence-candidate);
   }
 
-  .colorSwatch[data-swatch-kind="theoretical"] {
-    --legend-swatch-color: var(--confidence-theoretical);
+  .colorSwatch[data-swatch-kind="projected"] {
+    --legend-swatch-color: var(--color-status-projected);
+  }
+
+  .cartographySwatch[data-carto-pattern="stellar-disc-stipple"] {
+    --carto-swatch-bg: color-mix(in oklch, var(--status-info) 6%, var(--surface-inset-bg));
+    --carto-swatch-image:
+      radial-gradient(circle, color-mix(in oklch, var(--content-accent) 45%, transparent) var(--stroke-width-1), transparent var(--stroke-width-1)),
+      radial-gradient(circle, color-mix(in oklch, var(--content-accent) 45%, transparent) var(--stroke-width-1), transparent var(--stroke-width-1));
+    --carto-swatch-size: var(--space-fib-3) var(--space-fib-2);
+    --carto-swatch-position: 0 0, var(--space-fib-1) var(--space-fib-1);
+  }
+
+  .cartographySwatch[data-carto-pattern="molecular-cloud-hachure"] {
+    --carto-swatch-bg: color-mix(in oklch, var(--status-caution) 6%, var(--surface-inset-bg));
+    --carto-swatch-image:
+      repeating-linear-gradient(
+        to bottom,
+        color-mix(in oklch, var(--status-caution) 36%, transparent) 0,
+        color-mix(in oklch, var(--status-caution) 36%, transparent) var(--stroke-width-1),
+        transparent var(--stroke-width-1),
+        transparent var(--space-fib-2)
+      ),
+      repeating-linear-gradient(
+        to right,
+        transparent 0,
+        transparent var(--space-fib-2),
+        var(--surface-inset-bg) var(--space-fib-2),
+        var(--surface-inset-bg) var(--space-fib-3)
+      );
+  }
+
+  .cartographySwatch[data-carto-pattern="cavity-diagonal-hatch"] {
+    --carto-swatch-bg: color-mix(in oklch, var(--surface-inset-bg) 92%, transparent);
+    --carto-swatch-image: repeating-linear-gradient(
+      -45deg,
+      color-mix(in oklch, var(--content-muted) 28%, transparent) 0,
+      color-mix(in oklch, var(--content-muted) 28%, transparent) var(--stroke-width-1),
+      transparent var(--stroke-width-1),
+      transparent var(--space-fib-3)
+    );
+  }
+
+  .cartographySwatch[data-carto-pattern="outer-contour-isolines"] {
+    --carto-swatch-bg: color-mix(in oklch, var(--color-status-projected) 6%, var(--surface-inset-bg));
+    --carto-swatch-image: repeating-radial-gradient(
+      ellipse at 50% 100%,
+      transparent 0,
+      transparent var(--space-fib-2),
+      color-mix(in oklch, var(--color-status-projected) 40%, transparent) var(--space-fib-2),
+      color-mix(in oklch, var(--color-status-projected) 40%, transparent) calc(var(--space-fib-2) + var(--stroke-width-1))
+    );
+  }
+
+  .cadenceTrack[data-confidence="confirmed"] {
+    --cadence-color: var(--confidence-confirmed);
+    --cadence-dash: var(--space-fib-5);
+    --cadence-gap: 0px;
+  }
+
+  .cadenceTrack[data-confidence="candidate"] {
+    --cadence-color: var(--confidence-candidate);
+    --cadence-dash: var(--space-fib-3);
+    --cadence-gap: var(--space-fib-2);
+  }
+
+  .cadenceTrack[data-confidence="projected"] {
+    --cadence-color: var(--color-status-projected);
+    --cadence-dash: var(--stroke-width-2);
+    --cadence-gap: var(--space-fib-2);
   }
 }

@@ -9,7 +9,7 @@ import type { GalaxyTileEntityMetadata } from '../../../utils/galaxyTileCodec';
 import { useSpatialFrame } from '../instrument/spatialFrameContext';
 import { GalaxyTileHullsController } from './galaxyTileHullsController';
 
-const TILES_PER_GPU_BUCKET_UPLOAD = 16;
+const TILES_PER_GPU_BUCKET_UPLOAD = 64;
 
 export interface GalaxyTileHullsLayerProps {
   readonly opacity?: number;

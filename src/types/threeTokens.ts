@@ -154,7 +154,7 @@ export interface TelemetryStatusTokens {
   statusCritical: string;
   confidenceConfirmed: string;
   confidenceCandidate: string;
-  confidenceTheoretical: string;
+  confidenceProjected: string;
 }
 
 export interface ThreeTokenSnapshot

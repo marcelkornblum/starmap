@@ -1,4 +1,5 @@
 import type { SpatialEntityDefinition } from '../../types/spatial';
+import { isBulkGalacticStructureId } from '../../types/galaxyShards';
 import { SEARCH_CATEGORIES } from '../../types/search';
 import type { CompactSearchEntry } from '../../utils/compactDataTypes';
 import { computeDistance3D } from '../../utils/spatialMath';
@@ -12,6 +13,7 @@ import {
   resolveEntityKind,
   resolveResultDisplayTitle,
   resolveReticleType,
+  resolveStructureSearchTargetView,
 } from './searchCorpusHelpers';
 import type {
   GroupedSearchResults,
@@ -65,6 +67,11 @@ export const toSearchResultItem = (
   const hasHabitableCandidate = entry.m ? entry.m[3] === 1 : undefined;
   const isSolarSystem = entry.h === 1 ? true : undefined;
 
+  const structureTargetView =
+    entityKind === 'galactic-structure'
+      ? resolveStructureSearchTargetView(entry)
+      : undefined;
+
   const { targetView, href } = buildResultTargetLink({
     id: entry.i,
     name: displayName,
@@ -75,6 +82,7 @@ export const toSearchResultItem = (
     isSolarSystem,
     layerId: entry.w,
     tagSlug,
+    ...(structureTargetView ? { structureTargetView } : {}),
   });
 
   return {
@@ -183,7 +191,7 @@ export const resolveSelectedEntitiesForScope = (
   results: GroupedSearchResults,
   scope: SpatialScale,
 ): readonly string[] => {
-  if (scope === 'neighbourhood') {
+  if (scope === 'neighbourhood' || scope === 'galaxy') {
     return resolveSelectedSystemsFromSearchResults(results).map((s) => s.id);
   }
 
@@ -239,6 +247,7 @@ export const resolveFocusedEntityFromCorpus = (
     id: targetSlug,
     name: formatSlugFallbackTitle(targetSlug),
     position: [0, 0, 0],
-    classification: 'stellar-system',
+    classification: isBulkGalacticStructureId(targetSlug) ? 'stellar-cluster' : 'stellar-system',
+    data: { isPlaceholder: true },
   };
 };

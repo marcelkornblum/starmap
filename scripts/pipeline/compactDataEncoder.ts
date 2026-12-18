@@ -121,7 +121,7 @@ export function encodeSummaryNode(
     const code = CONFIDENCE_TO_CODE[node.confidence];
     if (code !== 1) compact.C = code;
   }
-  if (node.theoreticalFlags && node.theoreticalFlags > 0) compact.f = node.theoreticalFlags;
+  if (node.projectedFlags && node.projectedFlags > 0) compact.f = node.projectedFlags;
   if (node.hazardMask && node.hazardMask > 0) compact.H = node.hazardMask;
   if (node.planeInclinationDeg !== undefined) compact.pi = node.planeInclinationDeg;
 

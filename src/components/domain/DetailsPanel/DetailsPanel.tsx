@@ -76,11 +76,14 @@ export const DetailsPanel = memo(function DetailsPanel({
 
   const isSystemFocus = focusedKind === 'system';
 
+  const headerReticleType =
+    focusedKind === 'structure' ? details.structureTelemetry.symbolType : reticleType;
+
   const peekContent = (
     <DetailsIdentityHeader
       name={name}
       systemName={systemName}
-      reticleType={reticleType}
+      reticleType={headerReticleType}
       focusedKind={focusedKind}
       spectralType={spectralType}
       starCount={starCount}
@@ -96,6 +99,7 @@ export const DetailsPanel = memo(function DetailsPanel({
       directionsHref={details.directionsHref}
       centerHref={details.centerHref}
       systemDetailsHref={details.systemDetailsHref}
+      primaryZoomActionLabel={details.primaryZoomActionLabel}
       coordinatesPc={details.coordinatesPc}
     />
   );

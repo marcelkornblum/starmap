@@ -117,7 +117,7 @@ export interface KinematicVector {
 }
 
 /** Canonical observational confidence tier matching `<ConfidencePip>`. */
-export type ObservationalConfidence = 'confirmed' | 'candidate' | 'theoretical' | 'unverified';
+export type DataConfidence = 'confirmed' | 'candidate' | 'projected' | 'unverified';
 
 /** Top-level collapsed stellar system node designed for macro neighborhood maps. */
 export interface SystemSummaryNode {
@@ -140,8 +140,8 @@ export interface SystemSummaryNode {
   hasHabitableCandidate: boolean;
   sectorId: string;
   tags?: SystemTag[];
-  confidence?: ObservationalConfidence;
-  theoreticalFlags?: number;
+  confidence?: DataConfidence;
+  projectedFlags?: number;
   hazardMask?: number;
   classification?: StellarClassification;
   reticleType?: CelestialSymbolType;
@@ -212,8 +212,8 @@ export interface ExoplanetRecord {
   orbit?: KeplerianOrbit;
   satellites?: SatelliteRecord[];
   reticleType?: CelestialSymbolType;
-  confidence?: ObservationalConfidence;
-  theoreticalFlags?: number;
+  confidence?: DataConfidence;
+  projectedFlags?: number;
 }
 
 /** Individual stellar component in a single or multi-star system. */
@@ -266,6 +266,6 @@ export interface CircumstellarDiskRecord {
   semiMajorAxisAu: number;
   tempK?: number;
   composition: string;
-  confidence?: ObservationalConfidence;
+  confidence?: DataConfidence;
   reticleType?: CelestialSymbolType;
 }
