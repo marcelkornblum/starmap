@@ -25,6 +25,7 @@ import {
 import { useSpaLinkClick } from '../hooks/spaNavigation';
 import { resolveAppHref } from '../utils/url';
 import guideStyles from './GuideViews.module.css';
+import { LegendCartographySection } from './LegendCartographySection';
 import styles from './LegendGuideView.module.css';
 
 export const LegendGuideView: React.FC = () => {
@@ -61,7 +62,7 @@ export const LegendGuideView: React.FC = () => {
                     <span
                       className={symbologyStyles.trackLine}
                       data-line-style={
-                        entry.id === 'theoretical-orbit'
+                        entry.id === 'projected-orbit'
                           ? 'dotted'
                           : entry.id === 'datum-plane'
                             ? 'solid'
@@ -240,6 +241,8 @@ export const LegendGuideView: React.FC = () => {
             </Grid>
           </Stack>
         </CollapsibleSection>
+
+        <LegendCartographySection />
       </Stack>
       </div>
     </SpatialShell>

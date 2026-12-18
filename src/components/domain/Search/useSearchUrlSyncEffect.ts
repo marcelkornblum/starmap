@@ -131,13 +131,7 @@ export const useSearchUrlSyncEffect = ({
       locationSearch !== undefined
     ) {
       const initialFocusSlug = resolveCurrentFocusSlug(activeSearch);
-      syncUrlFocusToStore(
-        store,
-        initialFocusSlug,
-        focusCorpus,
-        undefined,
-        activeSearch,
-      );
+      syncUrlFocusToStore(store, initialFocusSlug, focusCorpus, undefined, activeSearch, activeScope);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -244,20 +238,9 @@ export const useSearchUrlSyncEffect = ({
       cancelled = true;
     };
   }, [
-    activePathname,
-    activeScope,
-    activeSearch,
-    initialCorpus,
-    initialFilter,
-    initialQuery,
-    layerIndex,
-    limitPerCategory,
-    loadedLayers,
-    resolveCurrentFocusSlug,
-    setStatus,
-    store,
-    syncUrl,
-    updateResultsAndSelection,
+    activePathname, activeScope, activeSearch, initialCorpus, initialFilter, initialQuery,
+    layerIndex, limitPerCategory, loadedLayers, resolveCurrentFocusSlug, setStatus,
+    store, syncUrl, updateResultsAndSelection,
   ]);
 
   // Synchronise URL focus changes to store
@@ -291,24 +274,10 @@ export const useSearchUrlSyncEffect = ({
 
     prevFocusSlugRef.current = focusSlug;
 
-    syncUrlFocusToStore(
-      store,
-      focusSlug,
-      availableCorpus,
-      fallbackFocusIdRef,
-      activeSearch,
-    );
+    syncUrlFocusToStore(store, focusSlug, availableCorpus, fallbackFocusIdRef, activeSearch, activeScope);
   }, [
-    activePathname,
-    activeScope,
-    activeSearch,
-    filter,
-    initialCorpus,
-    locationPathname,
-    locationSearch,
-    resolveCurrentFocusSlug,
-    store,
-    syncUrl,
+    activePathname, activeScope, activeSearch, filter, initialCorpus,
+    locationPathname, locationSearch, resolveCurrentFocusSlug, store, syncUrl,
   ]);
 
   // Clear non-persistent selection and focus states when unmounting

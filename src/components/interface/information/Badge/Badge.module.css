@@ -81,9 +81,9 @@
     --badge-bg: oklch(from var(--confidence-candidate) l c h / 0.12);
   }
   .badge[data-confidence="projected"] {
-    --badge-color: var(--confidence-theoretical);
-    --badge-border-color: oklch(from var(--confidence-theoretical) l c h / 0.18);
-    --badge-bg: oklch(from var(--confidence-theoretical) l c h / 0.12);
+    --badge-color: var(--color-status-projected);
+    --badge-border-color: oklch(from var(--color-status-projected) l c h / 0.18);
+    --badge-bg: oklch(from var(--color-status-projected) l c h / 0.12);
   }
   .badge[data-confidence="unverified"] {
     --badge-color: var(--content-muted);

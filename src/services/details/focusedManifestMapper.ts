@@ -67,7 +67,7 @@ export const mapManifestToStarsAndPlanets = (
     const periodDays = p.orbit?.periodDays;
 
     let semiMajorAxisAu: number | undefined;
-    let isTheoreticalOrbit = false;
+    let isProjectedOrbit = false;
 
     if (hasCataloguedA) {
       semiMajorAxisAu = cataloguedA;
@@ -86,7 +86,7 @@ export const mapManifestToStarsAndPlanets = (
       semiMajorAxisAu =
         Math.round(Math.cbrt(periodYears * periodYears * starMass) * 10000) /
         10000;
-      isTheoreticalOrbit = true;
+      isProjectedOrbit = true;
     }
 
     const surfaceGravityG = p.surfaceGravityG;
@@ -100,7 +100,7 @@ export const mapManifestToStarsAndPlanets = (
       ...(p.letter ? { letter: p.letter } : {}),
       composition,
       ...(semiMajorAxisAu !== undefined ? { semiMajorAxisAu } : {}),
-      ...(isTheoreticalOrbit ? { isTheoreticalOrbit: true } : {}),
+      ...(isProjectedOrbit ? { isProjectedOrbit: true } : {}),
       ...(p.orbit?.periodDays !== undefined
         ? { periodDays: p.orbit.periodDays }
         : {}),

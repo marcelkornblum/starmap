@@ -1,6 +1,9 @@
 /** Number of parsecs per kiloparsec. */
 export const PC_PER_KPC = 1000;
 
+/** Maximum radial distance and characteristic radius in parsecs for `/neighbourhood` membership. */
+export const NEIGHBOURHOOD_HORIZON_CEILING_PC = 500;
+
 /** Canonical Solar Quadrant focus target in kiloparsecs (`MACRO_GALAXY_FRAME`). */
 export const GALAXY_SOLAR_QUADRANT_TARGET_KPC = [0.4, 0.2, 0.0] as const;
 

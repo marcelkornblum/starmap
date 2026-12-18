@@ -7,7 +7,7 @@ import {
 } from './SpatialEntityStore';
 import { useSpatialFrameSafe } from '../instrument/spatialFrameContext';
 import { FRAME_PRIORITY } from '../engineConfig';
-import { getApertureActiveCutoffForViewportWidth } from '../../../services/deviceTierService';
+import { getApertureActiveCutoff } from '../../../services/deviceTierService';
 import { useActiveStarsStore } from '../../../stores/useActiveStarsStore';
 import { useSpatialEntityStoreApi } from './SpatialEntityContext';
 
@@ -44,7 +44,7 @@ export const ApertureEvaluator: React.FC = () => {
   const scratchApertureRef = useLazyRef(() => new Set<string>());
 
   useFrame((r3fState) => {
-    if (!frameCtx?.frameRef?.current) return;
+    if (!frameCtx?.frameRef?.current || frameCtx.frameRef.current.frame.id === 'galaxy') return;
     const { focusPoint, apertureRadius } = frameCtx.frameRef.current;
     const rSq = apertureRadius * apertureRadius;
     const state = store.getState();
@@ -53,7 +53,7 @@ export const ApertureEvaluator: React.FC = () => {
     const scratch = scratchApertureRef.current;
     scratch.clear();
 
-    const activeCutoff = getApertureActiveCutoffForViewportWidth(r3fState?.size?.width);
+    const activeCutoff = getApertureActiveCutoff(r3fState?.size?.width);
     const starsState = useActiveStarsStore.getState();
     const isHydrated = starsState.isHydrated;
     const streamedInApertureCount = starsState.summaries.length;

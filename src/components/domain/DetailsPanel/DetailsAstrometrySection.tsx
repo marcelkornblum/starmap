@@ -1,7 +1,18 @@
 import { Fragment } from 'react';
+import {
+  NEIGHBOURHOOD_HORIZON_CEILING_PC,
+  PC_PER_KPC,
+} from '../../../config/galaxyPoseConstants';
 import { buildMetricGuideHref } from '../../../content/guide';
+import type { FocusedEntityKind } from '../../../services/details/detailsEntityTypes';
 import { buildTagNeighbourhoodHref } from '../../../services/search/searchUrls';
 import { Badge, Block, CollapsibleSection, Datum, Stack, Unit } from '../../interface';
+
+const ROUND_3_SCALE = 1000;
+
+function round3(value: number): number {
+  return Math.round(value * ROUND_3_SCALE) / ROUND_3_SCALE;
+}
 
 export interface DetailsAstrometrySectionProps {
   readonly entityId: string;
@@ -9,6 +20,7 @@ export interface DetailsAstrometrySectionProps {
   readonly sectorId: string;
   readonly coordinatesPc: readonly [number, number, number] | readonly number[];
   readonly tags?: readonly string[];
+  readonly focusedKind?: FocusedEntityKind;
 }
 
 export const DetailsAstrometrySection = ({
@@ -17,7 +29,21 @@ export const DetailsAstrometrySection = ({
   sectorId,
   coordinatesPc,
   tags = [],
+  focusedKind,
 }: DetailsAstrometrySectionProps) => {
+  const isStructure = focusedKind === 'structure';
+  const distancePc = Math.hypot(
+    coordinatesPc[0] ?? 0,
+    coordinatesPc[1] ?? 0,
+    coordinatesPc[2] ?? 0,
+  );
+  const useKpc = isStructure && distancePc >= NEIGHBOURHOOD_HORIZON_CEILING_PC;
+  const coordLabel = useKpc ? 'Coordinates (Galactic kpc)' : 'Coordinates (Galactic pc)';
+  const coordUnit = useKpc ? 'kpc' : 'pc';
+  const formattedCoords = useKpc
+    ? coordinatesPc.map((c) => round3(c / PC_PER_KPC)).join(', ')
+    : `${coordinatesPc[0]}, ${coordinatesPc[1]}, ${coordinatesPc[2]}`;
+
   return (
     <CollapsibleSection
       title="Astrometry"
@@ -26,27 +52,31 @@ export const DetailsAstrometrySection = ({
     >
       <Block padding="tight">
         <Stack gap="fib-1" data-testid="details-astrometry-list">
+          {!isStructure ? (
+            <Datum
+              label="System ID"
+              valueTestId="details-astrometry-system-id"
+              value={systemId}
+            />
+          ) : null}
+          {!isStructure ? (
+            <Datum
+              label="Sector"
+              valueTestId="details-astrometry-sector"
+              value={sectorId}
+            />
+          ) : null}
           <Datum
-            label="System ID"
-            valueTestId="details-astrometry-system-id"
-            value={systemId}
-          />
-          <Datum
-            label="Sector"
-            valueTestId="details-astrometry-sector"
-            value={sectorId}
-          />
-          <Datum
-            label="Coordinates (Galactic pc)"
+            label={coordLabel}
             valueTestId="details-astrometry-coords"
-            value={`${coordinatesPc[0]}, ${coordinatesPc[1]}, ${coordinatesPc[2]}`}
+            value={formattedCoords}
             unit={
               <Unit>
                 <a
                   href={buildMetricGuideHref('galactic-coordinates', entityId)}
                   data-testid="details-metric-unit-link"
                 >
-                  pc
+                  {coordUnit}
                 </a>
               </Unit>
             }

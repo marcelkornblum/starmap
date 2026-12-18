@@ -181,7 +181,7 @@ describe('nomenclature - Clean Keys, Lookup Collection & Cross-Matching', () => 
         dist: 500,
         designations: [],
         description: 'Anonymous cluster',
-        theoreticalFlags: 1,
+        projectedFlags: 1,
       }),
     ).toBe(false);
 

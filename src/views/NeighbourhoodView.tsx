@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { BodiesPanel, hasActiveBodiesSummary } from '../components/domain/BodiesPanel';
 import { Breadcrumbs } from '../components/domain/Breadcrumbs';
 import { CanvasLayer } from '../components/domain/CanvasLayer';
@@ -73,6 +73,22 @@ export const NeighbourhoodView: React.FC<NeighbourhoodViewProps> = ({
   }, []);
 
   const isDiscover = isDiscoverPathname(pathname);
+  const focusedGalaxyBreadcrumbSlug = focusedDetails
+    ? focusedDetails.focusedKind === 'structure'
+      ? focusedDetails.id
+      : (focusedDetails.systemName || focusedDetails.systemId || focusedDetails.id)
+    : null;
+  const neighbourhoodBreadcrumbs = useMemo(
+    () =>
+      focusedGalaxyBreadcrumbSlug ? (
+        <Breadcrumbs
+          items={buildNeighbourhoodViewBreadcrumbs(focusedGalaxyBreadcrumbSlug)}
+        />
+      ) : (
+        NEIGHBOURHOOD_BREADCRUMBS_NODE
+      ),
+    [focusedGalaxyBreadcrumbSlug],
+  );
 
   return (
     <SpatialShell
@@ -107,7 +123,7 @@ export const NeighbourhoodView: React.FC<NeighbourhoodViewProps> = ({
             )}
           />
         ) : (
-          NEIGHBOURHOOD_BREADCRUMBS_NODE
+          neighbourhoodBreadcrumbs
         )
       }
       minimapOrientation={minimapOrientation}

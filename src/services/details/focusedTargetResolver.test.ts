@@ -53,4 +53,63 @@ describe('focusedTargetResolver', () => {
     expect(target.planets).toEqual([]);
     expect(target.stars.length).toBeGreaterThan(0);
   });
+
+  it('resolves structure targets from corpus k=5, bulk galactic IDs, or entityDetail records without misclassifying barycentre star systems', () => {
+    const landmarkTarget = resolveFocusedTarget({
+      focusedEntity: {
+        id: 'perseus-arm',
+        name: 'Perseus Spiral Arm',
+        position: [-1.43, 1.38, 0.035],
+        classification: 'barycentre',
+      },
+      corpus: [{ i: 'perseus-arm', k: 5, n: 'Perseus Spiral Arm' }],
+      viewScope: 'galaxy',
+    });
+    expect(landmarkTarget.focusedKind).toBe('structure');
+
+    const bulkStructureTarget = resolveFocusedTarget({
+      focusedEntity: {
+        id: 'radcliffe-wave',
+        name: 'Radcliffe Wave',
+        position: [0.1, -0.4, 0.02],
+        classification: 'barycentre',
+      },
+      viewScope: 'galaxy',
+    });
+    expect(bulkStructureTarget.focusedKind).toBe('structure');
+
+    const barycentreSystemTarget = resolveFocusedTarget({
+      focusedEntity: {
+        id: 'alpha-centauri-ab',
+        name: 'Alpha Centauri AB',
+        position: [0.96, -0.92, -0.01],
+        classification: 'barycentre',
+      },
+      viewScope: 'neighbourhood',
+    });
+    expect(barycentreSystemTarget.focusedKind).toBe('system');
+
+    const recordTarget = resolveFocusedTarget({
+      focusedEntity: null,
+      entityDetail: {
+        kind: 'structure',
+        record: {
+          id: 'orion-nebula',
+          name: 'Orion Nebula',
+          type: 'EmissionNebula',
+          x: -160,
+          y: -380,
+          z: -110,
+          dist: 427,
+          designations: ['M42'],
+          description: 'Diffuse nebula.',
+        },
+      },
+      urlFocusSlug: 'orion-nebula',
+      viewScope: 'galaxy',
+    });
+    expect(recordTarget.focusedKind).toBe('structure');
+    expect(recordTarget.systemName).toBe('Orion Nebula');
+    expect(recordTarget.resolvedName).toBe('Orion Nebula');
+  });
 });

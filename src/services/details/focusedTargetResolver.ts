@@ -1,4 +1,5 @@
 import type { CelestialClassification } from '../../types/spatial';
+import { isBulkGalacticStructureId } from '../../types/galaxyShards';
 import {
   findFocusedEntryInCorpus,
   resolveEntryCategory,
@@ -76,6 +77,7 @@ export function resolveFocusedTarget(
 
   const systemName =
     sysManifest?.name ??
+    structureRecord?.name ??
     summaryNode?.name ??
     (matchedCorpusEntry && !matchedCorpusEntry.s ? (matchedCorpusEntry.n ?? matchedCorpusEntry.i) : undefined) ??
     (matchedSystemEntry
@@ -155,10 +157,13 @@ export function resolveFocusedTarget(
 
   const focusedKind: FocusedEntityKind = matchedDiskDetail
     ? 'belt'
-    : !focusedEntity
-      ? 'system'
-      : structureRecord || matchedCorpusEntry?.k === 5 || focusedEntity.classification === 'stellar-cluster'
-        ? 'structure'
+    : structureRecord ||
+        matchedCorpusEntry?.k === 5 ||
+        (focusedEntity ? isBulkGalacticStructureId(focusedEntity.id) : false) ||
+        focusedEntity?.classification === 'stellar-cluster'
+      ? 'structure'
+      : !focusedEntity
+        ? 'system'
         : matchedPlanetDetail || matchedCorpusEntry?.k === 2 || solarBodyRecord?.classification === 'Planet'
           ? 'planet'
           : matchedCorpusEntry && (matchedCorpusEntry.k === 3 || matchedCorpusEntry.k === 4 || matchedCorpusEntry.k === 6)
@@ -172,7 +177,7 @@ export function resolveFocusedTarget(
     matchedDiskDetail?.name ??
     matchedPlanetDetail?.name ??
     (focusedKind === 'star' && matchedStarDetail && matchedStarDetail.name !== systemName ? matchedStarDetail.name : undefined) ??
-    (focusedEntity ? focusedEntity.name : systemName);
+    (focusedEntity ? focusedEntity.name : (focusedKind === 'structure' ? (structureRecord?.name ?? systemName) : systemName));
 
   const spectralType =
     (focusedKind === 'star' && matchedStarDetail ? matchedStarDetail.spectralType : undefined) ??
@@ -195,7 +200,17 @@ export function resolveFocusedTarget(
 
   const minorBodyCategoryLabel = focusedKind === 'minor-body' ? resolveMinorBodyCategoryLabel(matchedCorpusEntry) : undefined;
   const minorBodyParentName = focusedKind === 'minor-body' ? (solarBodyRecord?.parentBodyId ? formatSlugFallbackTitle(solarBodyRecord.parentBodyId) : matchedCorpusEntry?.o ? formatSlugFallbackTitle(matchedCorpusEntry.o) : systemName) : undefined;
-  const reticleType: CelestialClassification = focusedKind === 'belt' ? 'terrestrial' : focusedKind === 'planet' ? planetComposition : ((focusedEntity?.classification as CelestialClassification | undefined) ?? (matchedCorpusEntry ? resolveReticleType(matchedCorpusEntry) : 'stellar-system'));
+  const reticleType: CelestialClassification =
+    focusedKind === 'belt'
+      ? 'terrestrial'
+      : focusedKind === 'planet'
+        ? planetComposition
+        : (focusedEntity?.classification ??
+          (matchedCorpusEntry
+            ? resolveReticleType(matchedCorpusEntry)
+            : focusedKind === 'structure'
+              ? 'stellar-cluster'
+              : 'stellar-system'));
 
   return {
     matchedCorpusEntry,

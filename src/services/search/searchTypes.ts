@@ -29,7 +29,7 @@ export type SearchEntityKind =
   | 'fictional-entry'
   | 'layer';
 
-export type SearchTargetView = 'neighbourhood' | 'system' | 'planet';
+export type SearchTargetView = 'galaxy' | 'neighbourhood' | 'system' | 'planet';
 
 export interface SearchResultItem {
   readonly id: string;
@@ -96,6 +96,7 @@ export interface ResultLinkInput {
   readonly isSolarSystem?: boolean;
   readonly layerId?: string;
   readonly tagSlug?: string;
+  readonly structureTargetView?: 'galaxy' | 'neighbourhood';
 }
 
 export type UrlSelectToken =

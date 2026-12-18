@@ -17,7 +17,7 @@ import { EntityLabel } from './EntityLabel';
 import { useSpatialFrameSafe } from '../instrument/spatialFrameContext';
 import { getCrossScaleSceneScale } from '../instrument/crossScaleVisualState';
 import { useActiveStarsStore } from '../../../stores/useActiveStarsStore';
-import { getApertureActiveCutoffForViewportWidth } from '../../../services/deviceTierService';
+import { getApertureActiveCutoff } from '../../../services/deviceTierService';
 import { DEFAULT_RETICLE_SIZE } from '../engineConfig';
 import {
   projectedPixelDiameter,
@@ -108,6 +108,7 @@ const CelestialEntityComponent: React.FC<CelestialEntityProps> = ({
   bodyRadius,
   bodyMinPixelSize,
   bodyFadeRange,
+  alwaysShowActiveLabel,
   onClick,
   onDoubleClick,
   onPointerOver,
@@ -139,9 +140,9 @@ const CelestialEntityComponent: React.FC<CelestialEntityProps> = ({
   const frameCtx = useSpatialFrameSafe();
 
   useEffect(() => {
-    if (frameCtx?.frameRef?.current) {
+    if (frameCtx?.frameRef?.current && frameCtx.frame.id !== 'galaxy') {
       const { summaries, isHydrated } = useActiveStarsStore.getState();
-      if (!isHydrated || summaries.length > getApertureActiveCutoffForViewportWidth()) return;
+      if (!isHydrated || summaries.length > getApertureActiveCutoff()) return;
       const { focusPoint, apertureRadius } = frameCtx.frameRef.current;
       if (resolvedPos.distanceTo(focusPoint) <= apertureRadius && !storeApi.getState().apertureIds.has(id)) {
         storeApi.getState().setEntityInAperture(id, true);
@@ -163,10 +164,11 @@ const CelestialEntityComponent: React.FC<CelestialEntityProps> = ({
     const entityPayload = {
       id, name, position: resolvedPos, classification, spectralType, multiplicity,
       planets, velocity: resolvedVelocity, orbit, bodyRadius, bodyMinPixelSize, bodyFadeRange,
+      alwaysShowActiveLabel,
     };
     if (!store.entities[id]) store.registerEntity(entityPayload);
     else store.updateEntity(id, entityPayload);
-  }, [id, name, resolvedPos, classification, spectralType, multiplicity, planets, resolvedVelocity, orbit, bodyRadius, bodyMinPixelSize, bodyFadeRange, storeApi]);
+  }, [id, name, resolvedPos, classification, spectralType, multiplicity, planets, resolvedVelocity, orbit, bodyRadius, bodyMinPixelSize, bodyFadeRange, alwaysShowActiveLabel, storeApi]);
 
   const { footprintRef } = useCelestialEntityOcclusion({
     id, name, activeState, classification, multiplicity, planets, resolvedPos, occlusionManager,
@@ -230,7 +232,7 @@ const CelestialEntityComponent: React.FC<CelestialEntityProps> = ({
         )}
       </group>
 
-      {(activeState === 'selected' || activeState === 'focused' || (activeState === 'active' && !suppressActiveLabels)) && (
+      {(activeState === 'selected' || activeState === 'focused' || (activeState === 'active' && (Boolean(alwaysShowActiveLabel) || !suppressActiveLabels))) && (
         <EntityLabel
           id={id} name={name} position={ZERO_POS} worldPosition={resolvedPos}
           spectralType={spectralType} state={activeState} reticleSize={DEFAULT_RETICLE_SIZE} footprintRef={footprintRef}

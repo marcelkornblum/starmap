@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { ActiveLayerCardModel } from '../layerCardNavigation';
+import type { PlanetaryBodiesSummary } from './detailsHierarchyTypes';
 import {
   GALAXY_SOLAR_QUADRANT_HREF,
+  buildGalaxySolarQuadrantHref,
   buildGalaxyViewBreadcrumbs,
   buildNeighbourhoodViewBreadcrumbs,
   buildSystemViewBreadcrumbs,
@@ -12,27 +14,33 @@ import {
 describe('detailsBreadcrumbs', () => {
   it('constructs breadcrumbs for galaxy view', () => {
     expect(GALAXY_SOLAR_QUADRANT_HREF).toBe('/galaxy?pose=solar-quadrant');
+    expect(buildGalaxySolarQuadrantHref()).toBe('/galaxy?pose=solar-quadrant');
+    expect(buildGalaxySolarQuadrantHref('Tau Ceti')).toBe('/galaxy?pose=solar-quadrant&focus=tau-ceti');
     expect(buildGalaxyViewBreadcrumbs()).toEqual([{ label: 'Galaxy' }]);
   });
 
-  it('constructs breadcrumbs for neighbourhood view in Map workspace', () => {
+  it('constructs breadcrumbs for neighbourhood view in Map workspace with optional preserved focus', () => {
     expect(buildNeighbourhoodViewBreadcrumbs()).toEqual([
       { label: 'Galaxy', href: GALAXY_SOLAR_QUADRANT_HREF },
       { label: 'Neighbourhood' },
     ]);
+    expect(buildNeighbourhoodViewBreadcrumbs('tau-ceti')).toEqual([
+      { label: 'Galaxy', href: '/galaxy?pose=solar-quadrant&focus=tau-ceti' },
+      { label: 'Neighbourhood' },
+    ]);
   });
 
-  it('constructs breadcrumbs for system view', () => {
+  it('constructs breadcrumbs for system view preserving system focus on Galaxy crumb', () => {
     const breadcrumbs = buildSystemViewBreadcrumbs(null, 'tau-ceti');
     expect(breadcrumbs).toHaveLength(3);
     expect(breadcrumbs[0]?.label).toBe('Galaxy');
-    expect(breadcrumbs[0]?.href).toBe(GALAXY_SOLAR_QUADRANT_HREF);
+    expect(breadcrumbs[0]?.href).toBe('/galaxy?pose=solar-quadrant&focus=tau-ceti');
     expect(breadcrumbs[1]?.label).toBe('Neighbourhood');
     expect(breadcrumbs[1]?.href).toBe('/neighbourhood');
     expect(breadcrumbs[2]?.label).toBe('Tau Ceti');
   });
 
-  it('constructs breadcrumbs for planet view', () => {
+  it('constructs breadcrumbs for planet view preserving parent system focus on Galaxy crumb', () => {
     const breadcrumbs = buildPlanetViewBreadcrumbs(null, null, 'earth');
     expect(breadcrumbs).toHaveLength(4);
     expect(breadcrumbs[0]?.label).toBe('Galaxy');
@@ -41,6 +49,21 @@ describe('detailsBreadcrumbs', () => {
     expect(breadcrumbs[1]?.href).toBe('/neighbourhood');
     expect(breadcrumbs[2]?.label).toBe('System');
     expect(breadcrumbs[3]?.label).toBe('Earth');
+
+    const solPlanetSummary: PlanetaryBodiesSummary = {
+      scope: 'planet',
+      planetId: 'earth',
+      planetName: 'Earth',
+      planetHref: '/planet/earth',
+      systemId: 'sol',
+      systemName: 'Sol',
+      systemHref: '/system/sol',
+      moons: [],
+      minorBodiesAndSpacecraft: [],
+      canonAnnotations: [],
+    };
+    const withParentSystem = buildPlanetViewBreadcrumbs(null, solPlanetSummary, 'earth');
+    expect(withParentSystem[0]?.href).toBe('/galaxy?pose=solar-quadrant&focus=sol');
   });
 
   describe('buildDiscoverBreadcrumbs', () => {

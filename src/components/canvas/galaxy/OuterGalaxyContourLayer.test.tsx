@@ -94,6 +94,7 @@ describe('OuterGalaxyContourLayer', () => {
       uOpacity: 'float',
       uGridPrimaryColor: 'vec3',
       uGridSecondaryColor: 'vec3',
+      uBearingCoreColor: 'vec3',
       uCategoryOrbit: 'vec3',
     };
 
@@ -107,11 +108,17 @@ describe('OuterGalaxyContourLayer', () => {
     expect(OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER).toContain('1.10 *');
     expect(OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER).toContain('0.16');
     expect(OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER).toContain('0.34');
+    expect(OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER).toContain('0.55');
     expect(OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER).toContain('0.56');
+    expect(OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER).toContain('0.76');
     expect(OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER).toContain('0.82');
+    expect(OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER).toContain('0.92');
     expect(OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER).toContain('0.42');
-    expect(OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER).toContain('0.045');
-    expect(OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER).toContain('0.26');
+    expect(OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER).toContain('0.055');
+    expect(OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER).toContain('0.38');
+    expect(OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER).toContain('0.72');
+    expect(OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER).toContain('0.58');
+    expect(OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER).toContain('uBearingCoreColor');
     expect(OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER).toContain('smoothstep(0.35, 1.15, dist)');
     expect(OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER).toContain('smoothstep(15.2, 17.6, rGc)');
 
@@ -221,6 +228,7 @@ describe('OuterGalaxyContourLayer', () => {
         ...currentTokens,
         gridPrimaryColor: '#22cc88',
         gridSecondaryColor: '#336677',
+        bearingCoreColor: '#eab308',
         categoryOrbit: '#8866dd',
       });
     });
@@ -230,6 +238,11 @@ describe('OuterGalaxyContourLayer', () => {
     expect(mat.version).toBe(initialVersion);
     expect((mat.uniforms.uGridPrimaryColor.value as THREE.Color).getHexString()).toBe('22cc88');
     expect((mat.uniforms.uGridSecondaryColor.value as THREE.Color).getHexString()).toBe('336677');
+    const bearingCoreUniform = mat.uniforms.uBearingCoreColor?.value;
+    expect(bearingCoreUniform).toBeInstanceOf(THREE.Color);
+    if (bearingCoreUniform instanceof THREE.Color) {
+      expect(bearingCoreUniform.getHexString()).toBe('eab308');
+    }
     expect((mat.uniforms.uCategoryOrbit.value as THREE.Color).getHexString()).toBe('8866dd');
 
     await renderer.unmount();

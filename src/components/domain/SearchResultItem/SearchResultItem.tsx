@@ -12,11 +12,13 @@ import {
 import { useSearchContext } from '../Search/SearchContext';
 import { useOptionalSpatialEntityStoreApi } from '../../canvas/entity/SpatialEntityContext';
 import { useCameraStore } from '../../../stores/useCameraStore';
+import { PC_PER_KPC } from '../../../config/galaxyPoseConstants';
 import type { SpatialEntityDefinition } from '../../../types/spatial';
 import { resolveAppHref } from '../../../utils/url';
 import { toUrlSlug } from '../../../utils/datasetLayerSlugs';
 import { useSpaLinkClick } from '../../../hooks/spaNavigation';
 import { resolveSpaLocation, useOptionalRouter } from '../../../hooks/useSpaLocation';
+import { parseSpatialRouteTarget } from '../../../utils/spatialRoute';
 import {
   cancelHoverPrefetch,
   scheduleHoverPrefetch,
@@ -115,6 +117,46 @@ function parseResultHref(href: string): {
   }
 }
 
+function dispatchFocusFromSearch(focusSlug: string, hasCenter: boolean): void {
+  if (!focusSlug) {
+    return;
+  }
+  if (hasCenter) {
+    useCameraStore.getState().focusFromSearch(focusSlug, { triggerRecenter: false });
+  } else {
+    useCameraStore.getState().focusFromSearch(focusSlug);
+  }
+}
+
+function registerInPlaceSearchTarget(
+  spatialStore: ReturnType<typeof useOptionalSpatialEntityStoreApi>,
+  result: SearchResultItemModel,
+  divisor: number,
+): void {
+  if (!spatialStore || !result.position) {
+    return;
+  }
+  const state = spatialStore.getState();
+  const existing = state.entities[result.id];
+  if (
+    !existing ||
+    (isZeroSpatialPosition(existing.position) &&
+      !isZeroSpatialPosition(result.position))
+  ) {
+    state.registerEntity({
+      id: result.id,
+      name: result.name,
+      position: [
+        result.position[0] / divisor,
+        result.position[1] / divisor,
+        result.position[2] / divisor,
+      ],
+      classification: result.reticleType,
+      ...(result.spectralType ? { spectralType: result.spectralType } : {}),
+    });
+  }
+}
+
 /**
  * Domain Component (`<SearchResultItem>`): accepts a `SearchResultItem` domain record,
  * unpacks its identity, navigation link (`href`), reticle classification (`reticleType`),
@@ -154,53 +196,29 @@ export const SearchResultItem = ({ result, onSelect }: SearchResultItemProps) =>
     const parsedHref = parseResultHref(href);
     const focusParam = parsedHref.focus;
     const focusSlug = focusParam ? toUrlSlug(focusParam) : '';
-    const currentPathname = resolveSpaLocation(
-      undefined,
-      undefined,
-      undefined,
-      router?.state,
-    ).pathname;
+    const currentPathname = resolveSpaLocation(undefined, undefined, undefined, router?.state).pathname;
     const targetPathname = resolveSpaLocation(parsedHref.pathname).pathname;
+    const currentScope = parseSpatialRouteTarget(currentPathname)?.scope;
+    const isIntraViewNeighbourhood =
+      targetView === 'neighbourhood' && currentScope === 'neighbourhood';
+    const isIntraViewGalaxy =
+      targetView === 'galaxy' && currentPathname === targetPathname;
     const isIntraViewSystemOrPlanet =
       (targetView === 'system' || targetView === 'planet') &&
       currentPathname === targetPathname;
+    const shouldRegisterAndFocusInPlace =
+      isIntraViewNeighbourhood || isIntraViewGalaxy;
 
-    if (targetView === 'neighbourhood') {
-      if (spatialStore && result.position) {
-        const state = spatialStore.getState();
-        const existing = state.entities[id];
-        if (
-          !existing ||
-          (isZeroSpatialPosition(existing.position) &&
-            !isZeroSpatialPosition(result.position))
-        ) {
-          state.registerEntity({
-            id,
-            name,
-            position: [
-              result.position[0],
-              result.position[1],
-              result.position[2],
-            ],
-            classification: reticleType,
-            ...(result.spectralType ? { spectralType: result.spectralType } : {}),
-          });
-        }
-      }
-      if (focusSlug) {
-        if (parsedHref.hasCenter) {
-          useCameraStore.getState().focusFromSearch(focusSlug, { triggerRecenter: false });
-        } else {
-          useCameraStore.getState().focusFromSearch(focusSlug);
-        }
-      }
+    if (shouldRegisterAndFocusInPlace) {
+      registerInPlaceSearchTarget(
+        spatialStore,
+        result,
+        isIntraViewGalaxy ? PC_PER_KPC : 1,
+      );
+      dispatchFocusFromSearch(focusSlug, parsedHref.hasCenter);
     } else if (isIntraViewSystemOrPlanet) {
       if (focusSlug) {
-        if (parsedHref.hasCenter) {
-          useCameraStore.getState().focusFromSearch(focusSlug, { triggerRecenter: false });
-        } else {
-          useCameraStore.getState().focusFromSearch(focusSlug);
-        }
+        dispatchFocusFromSearch(focusSlug, parsedHref.hasCenter);
       } else if (!parsedHref.hasCenter) {
         useCameraStore.getState().triggerRecenter();
       }
@@ -212,7 +230,7 @@ export const SearchResultItem = ({ result, onSelect }: SearchResultItemProps) =>
       searchCtx.setQuery('');
       searchCtx.setIsFocused?.(false);
     }
-    if ((targetView === 'neighbourhood' || isIntraViewSystemOrPlanet) && focusSlug && spatialStore) {
+    if ((shouldRegisterAndFocusInPlace || isIntraViewSystemOrPlanet) && focusSlug && spatialStore) {
       const state = spatialStore.getState();
       const focusTargetId =
         state.resolveEntityId(id) ??

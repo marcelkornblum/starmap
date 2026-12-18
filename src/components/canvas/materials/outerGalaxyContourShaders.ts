@@ -39,6 +39,7 @@ export const OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER = /* glsl */ `
   uniform float uOpacity;
   uniform vec3 uGridPrimaryColor;
   uniform vec3 uGridSecondaryColor;
+  uniform vec3 uBearingCoreColor;
   uniform vec3 uCategoryOrbit;
 
   varying vec3 vWorldPos;
@@ -62,7 +63,11 @@ export const OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER = /* glsl */ `
     float iso1 = evaluateIsolineMask(starDensity, 0.34);
     float iso2 = evaluateIsolineMask(starDensity, 0.56);
     float iso3 = evaluateIsolineMask(starDensity, 0.82);
-    float starIso = max(max(iso0, iso1), max(iso2, iso3));
+    float starIso = clamp(
+      max(max(iso0 * 0.34, iso1 * 0.55), max(iso2 * 0.76, iso3 * 0.92)),
+      0.0,
+      1.0
+    );
     float cavityIso = evaluateIsolineMask(cavityDensity, 0.42);
 
     float gradStar = max(fwidth(starDensity), 1e-4);
@@ -70,7 +75,7 @@ export const OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER = /* glsl */ `
     float band1 = smoothstep(0.34 - gradStar, 0.34 + gradStar, starDensity);
     float band2 = smoothstep(0.56 - gradStar, 0.56 + gradStar, starDensity);
     float band3 = smoothstep(0.82 - gradStar, 0.82 + gradStar, starDensity);
-    float steppedFill = (band0 + band1 + band2 + band3) * 0.045;
+    float steppedFill = (band0 + band1 + band2 + band3) * 0.055;
 
     if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
       discard;
@@ -87,15 +92,17 @@ export const OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER = /* glsl */ `
 
     vec2 screenPx = gl_FragCoord.xy / max(1.0, uPixelRatio);
     float dashMask = evaluateContourDashMask(screenPx, confidence);
-    float starLineAlpha = starIso * dashMask * 0.24;
+    float starLineAlpha = starIso * dashMask * 0.38;
     float cavityLineAlpha = cavityIso * dashMask * 0.20;
-    float combinedContour = min(0.26, steppedFill + max(starLineAlpha, cavityLineAlpha));
-    float finalAlpha = min(0.26, combinedContour * outsideLens * discEdgeFade * uInstrumentFade * uOpacity);
+    float combinedContour = min(0.42, steppedFill + max(starLineAlpha, cavityLineAlpha));
+    float finalAlpha = min(0.42, combinedContour * outsideLens * discEdgeFade * uInstrumentFade * uOpacity);
     if (finalAlpha <= 0.002) {
       discard;
     }
 
     vec3 starInk = mix(uGridSecondaryColor, uGridPrimaryColor, clamp(0.35 + 0.65 * starIso, 0.0, 1.0));
+    float barWarmth = smoothstep(0.72, 0.94, starDensity);
+    starInk = mix(starInk, uBearingCoreColor, barWarmth * 0.78);
     float cavityWeight = cavityLineAlpha / max(1e-4, starLineAlpha + cavityLineAlpha + steppedFill);
     vec3 outColor = mix(starInk, uCategoryOrbit, clamp(cavityWeight, 0.0, 1.0));
     gl_FragColor = vec4(outColor, finalAlpha);
@@ -162,6 +169,7 @@ export function createOuterGalaxyContourMaterial(
       uOpacity: { value: 1 },
       uGridPrimaryColor: { value: new THREE.Color(defaults.gridPrimaryColor) },
       uGridSecondaryColor: { value: new THREE.Color(defaults.gridSecondaryColor) },
+      uBearingCoreColor: { value: new THREE.Color(defaults.bearingCoreColor) },
       uCategoryOrbit: { value: new THREE.Color(defaults.categoryOrbit) },
     },
     vertexShader: OUTER_GALAXY_CONTOUR_VERTEX_SHADER,

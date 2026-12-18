@@ -239,4 +239,71 @@ describe('<DetailsActionControls />', () => {
     });
     expect(onRender).toHaveBeenCalledTimes(rendersAfterMount);
   });
+
+  it('renders custom primaryZoomActionLabel and compares galaxy coordinates in kpc against camera target', () => {
+    useCameraStore.getState().setCameraPose({
+      position: [8.178, -5, 4],
+      target: [8.178, 0, 0],
+    });
+
+    const centerHref = '/galaxy?center=sagittarius-a-star&focus=sagittarius-a-star';
+    render(
+      <DetailsActionControls
+        id="sagittarius-a-star"
+        coordinatesPc={[8178, 0, 0]}
+        centerHref={centerHref}
+        systemDetailsHref="/neighbourhood?center=tau-ceti&focus=tau-ceti"
+        primaryZoomActionLabel="Zoom to Neighbourhood"
+        directionsHref="/galaxy?focus=sagittarius-a-star&route=sol,sagittarius-a-star"
+      />,
+    );
+
+    expect(screen.getByTestId('details-button-system-details')).toHaveTextContent(
+      'Zoom to Neighbourhood',
+    );
+    expect(screen.getByTestId('details-button-center')).toHaveTextContent('Centred on map');
+    expect(screen.getByTestId('details-button-center')).toHaveAttribute('aria-disabled', 'true');
+
+    act(() => {
+      useCameraStore.getState().setCameraPose({
+        position: [0, 0, 10],
+        target: [0, 0, 0],
+      });
+    });
+
+    const centreBtn = screen.getByTestId('details-button-center');
+    expect(centreBtn).toHaveTextContent('Centre on map');
+    expect(centreBtn).not.toHaveAttribute('aria-disabled');
+    expect(centreBtn.getAttribute('href')).toBe(centerHref);
+  });
+
+  it('uses sub-parsec tolerance on /galaxy so Tau Ceti stays enabled when centred on Sol and disables when centred on Tau Ceti', () => {
+    useCameraStore.getState().setCameraPose({
+      position: [0.4, 0.2, 10],
+      target: [0, 0, 0],
+    });
+
+    render(
+      <DetailsActionControls
+        id="tau-ceti"
+        coordinatesPc={[-1.9, -2.0, -2.4]}
+        centerHref="/galaxy?center=tau-ceti&focus=tau-ceti"
+        directionsHref="/galaxy?focus=tau-ceti"
+      />,
+    );
+
+    const centreBtn = screen.getByTestId('details-button-center');
+    expect(centreBtn).toHaveTextContent('Centre on map');
+    expect(centreBtn).not.toHaveAttribute('aria-disabled');
+
+    act(() => {
+      useCameraStore.getState().setCameraPose({
+        position: [0.4, 0.2, 10],
+        target: [-0.0019, -0.002, -0.0024],
+      });
+    });
+
+    expect(screen.getByTestId('details-button-center')).toHaveTextContent('Centred on map');
+    expect(screen.getByTestId('details-button-center')).toHaveAttribute('aria-disabled', 'true');
+  });
 });

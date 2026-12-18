@@ -8,7 +8,10 @@ import type { SearchExecutionStatus } from './SearchContext';
 import { SEARCH_MIN_QUERY_LENGTH, searchCatalog } from './searchHelpers';
 import { syncSearchUrlParams } from './searchUrlSync';
 import { syncSelectedSystemsToStore } from './searchStoreSync';
-import { expandStarsShardIfEmpty, fetchAndComputeAsyncSearch } from './asyncSearchExecutor';
+import {
+  executeSyncCorpusSearch,
+  fetchAndComputeAsyncSearch,
+} from './asyncSearchExecutor';
 import type { UseSearchExecutionOptions, UseSearchExecutionReturn } from './searchExecutionTypes';
 import { prefetchEntitySelection } from '../../../services/details/prefetchEntitySelection';
 import { useOptionalRouter } from '../../../hooks/useSpaLocation';
@@ -56,19 +59,20 @@ export const useSearchExecution = ({
   );
 
   const requestSeqRef = useRef<number>(0);
+  const activeAbortControllerRef = useRef<AbortController | null>(null);
   const deferredSearchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const layerDataRef = useRef({ layerIndex, loadedLayers });
   useEffect(() => {
     layerDataRef.current = { layerIndex, loadedLayers };
   });
 
-  useEffect(() => {
-    return () => {
-      if (deferredSearchTimerRef.current !== null) {
-        clearTimeout(deferredSearchTimerRef.current);
-        deferredSearchTimerRef.current = null;
-      }
-    };
+  useEffect(() => () => {
+    activeAbortControllerRef.current?.abort();
+    activeAbortControllerRef.current = null;
+    if (deferredSearchTimerRef.current !== null) {
+      clearTimeout(deferredSearchTimerRef.current);
+      deferredSearchTimerRef.current = null;
+    }
   }, []);
 
   const updateResultsAndSelection = useCallback(
@@ -121,26 +125,34 @@ export const useSearchExecution = ({
         requestedQuery.trim().length >= SEARCH_MIN_QUERY_LENGTH ? requestedQuery : '';
       const activeFilter = overrideFilter ?? filter;
       const currentSeq = ++requestSeqRef.current;
+      activeAbortControllerRef.current?.abort();
 
       if (!activeQuery.trim()) {
+        activeAbortControllerRef.current = null;
         updateResultsAndSelection(searchCatalog([], { query: '', filter: activeFilter, limitPerCategory }));
         setStatus('idle');
         setErrorMessage(null);
         return;
       }
 
+      const controller = new AbortController();
+      activeAbortControllerRef.current = controller;
+      const isCurrent = () => requestSeqRef.current === currentSeq && !controller.signal.aborted;
       const syncCorpus = initialCorpus ?? getCachedCorpusForFilter(activeFilter);
       const cachedAllCorpus = getCachedCorpusForFilter('all');
 
       if (syncCorpus) {
-        const computed = searchCatalog(syncCorpus, { query: activeQuery, filter: activeFilter, limitPerCategory, systemEntries: cachedAllCorpus });
-        updateResultsAndSelection(computed);
+        const syncResult = executeSyncCorpusSearch({
+          syncCorpus, hasInitialCorpus: Boolean(initialCorpus),
+          activeQuery, activeFilter, limitPerCategory, cachedAllCorpus,
+          activeScope, isCurrent, signal: controller.signal,
+        });
+        updateResultsAndSelection(syncResult.results, undefined, syncResult.overrideCorpus);
         setStatus('ready');
         setErrorMessage(null);
-
-        if (!initialCorpus && activeFilter === 'all' && computed.totalMatches === 0 && activeQuery.trim().length >= 3) {
-          void expandStarsShardIfEmpty(syncCorpus, activeQuery, activeFilter, limitPerCategory, cachedAllCorpus, () => requestSeqRef.current === currentSeq).then((expanded) => {
-            if (expanded) updateResultsAndSelection(expanded);
+        if (syncResult.pendingExpansion) {
+          void syncResult.pendingExpansion.then((expanded) => {
+            if (expanded && isCurrent()) updateResultsAndSelection(expanded.results, undefined, expanded.corpus);
           });
         }
         return;
@@ -150,19 +162,21 @@ export const useSearchExecution = ({
       setErrorMessage(null);
 
       try {
-        const computed = await fetchAndComputeAsyncSearch(activeQuery, activeFilter, limitPerCategory, () => requestSeqRef.current === currentSeq);
-        if (computed) {
+        const computed = await fetchAndComputeAsyncSearch(
+          activeQuery, activeFilter, limitPerCategory, isCurrent, activeScope, controller.signal,
+        );
+        if (computed && isCurrent()) {
           updateResultsAndSelection(computed);
           setStatus('ready');
         }
       } catch (err: unknown) {
-        if (requestSeqRef.current !== currentSeq) return;
+        if (!isCurrent()) return;
         const message = err instanceof Error ? err.message : 'Unable to execute catalog search.';
         setErrorMessage(message);
         setStatus('error');
       }
     },
-    [filter, initialCorpus, limitPerCategory, query, updateResultsAndSelection],
+    [activeScope, filter, initialCorpus, limitPerCategory, query, updateResultsAndSelection],
   );
 
   const setQuery = useCallback(
@@ -233,6 +247,8 @@ export const useSearchExecution = ({
       }
       if (item) {
         ++requestSeqRef.current;
+        activeAbortControllerRef.current?.abort();
+        activeAbortControllerRef.current = null;
         setQueryState('');
         setIsFocused(false);
         setStatus('idle');

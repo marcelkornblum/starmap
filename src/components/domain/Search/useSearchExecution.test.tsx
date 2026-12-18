@@ -1,7 +1,8 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import * as spaLocationModule from '../../../hooks/useSpaLocation';
 import * as prefetchModule from '../../../services/details/prefetchEntitySelection';
+import * as searchRepo from '../../../data/searchRepository';
 import { useSearchExecution } from './useSearchExecution';
 import { createSpatialEntityStore } from '../../canvas/entity/SpatialEntityStore';
 import type { CompactSearchEntry } from '../../../utils/compactDataTypes';
@@ -264,5 +265,98 @@ describe('useSearchExecution', () => {
       cat: 'stars',
       layer: '',
     });
+  });
+
+  it('merges on-demand galactic-catalog prefix shard entries into cached sync corpus results', async () => {
+    vi.spyOn(searchRepo, 'getCachedCorpusForFilter').mockImplementation((filter) =>
+      filter === 'structures' || filter === 'all' ? TEST_CORPUS : undefined,
+    );
+    vi.spyOn(searchRepo, 'getCachedGalacticCatalogPrefixShard').mockReturnValue(undefined);
+    const prefixSpy = vi
+      .spyOn(searchRepo, 'fetchGalacticCatalogPrefixShard')
+      .mockResolvedValue([
+        {
+          i: 'westerlund-1',
+          k: 5,
+          n: 'Westerlund 1',
+          p: [3200, -2400, -50],
+          V: 'g',
+        },
+      ]);
+
+    const store = createSpatialEntityStore();
+    const searchRootRef = { current: document.createElement('div') };
+
+    const { result } = renderHook(() =>
+      useSearchExecution({
+        initialQuery: '',
+        initialFilter: 'structures',
+        syncUrl: false,
+        isSync: true,
+        effectiveDebounceMs: 0,
+        activePathname: '/galaxy',
+        activeSearch: '',
+        store,
+        layerIndex: [],
+        loadedLayers: [],
+        searchRootRef,
+        setIsFocused: vi.fn(),
+      }),
+    );
+
+    act(() => {
+      result.current.setQuery('Westerlund');
+    });
+
+    await waitFor(() => {
+      expect(
+        result.current.results.groups.structures.items.some((i) => i.id === 'westerlund-1'),
+      ).toBe(true);
+    });
+    expect(prefixSpy).toHaveBeenCalledWith('w', fetch, expect.any(AbortSignal));
+  });
+
+  it('aborts in-flight search AbortSignal on unmount', () => {
+    vi.spyOn(searchRepo, 'getCachedCorpusForFilter').mockReturnValue(undefined);
+    let capturedSignal: AbortSignal | undefined;
+    vi.spyOn(searchRepo, 'loadSearchCorpusForFilter').mockImplementation(
+      (_filter, _fetcher, signal) => {
+        capturedSignal = signal;
+        return new Promise(() => {});
+      },
+    );
+    vi.spyOn(searchRepo, 'fetchGalacticCatalogPrefixShard').mockImplementation(
+      () => new Promise(() => {}),
+    );
+
+    const store = createSpatialEntityStore();
+    const searchRootRef = { current: document.createElement('div') };
+
+    const { result, unmount } = renderHook(() =>
+      useSearchExecution({
+        initialQuery: '',
+        initialFilter: 'all',
+        syncUrl: false,
+        isSync: true,
+        effectiveDebounceMs: 0,
+        activePathname: '/galaxy',
+        activeSearch: '',
+        store,
+        layerIndex: [],
+        loadedLayers: [],
+        searchRootRef,
+        setIsFocused: vi.fn(),
+      }),
+    );
+
+    act(() => {
+      result.current.setQuery('Westerlund');
+    });
+
+    expect(capturedSignal).toBeInstanceOf(AbortSignal);
+    expect(capturedSignal?.aborted).toBe(false);
+
+    unmount();
+    expect(capturedSignal?.aborted).toBe(true);
   });
 });

@@ -20,7 +20,7 @@ import { useCameraTransition } from '../instrument/useCameraTransition';
 import { useSpatialFrameSafe } from '../instrument/spatialFrameContext';
 import { useActiveStarsStore } from '../../../stores/useActiveStarsStore';
 import { useCanvasStageStore } from '../../../stores/useCanvasStageStore';
-import { getApertureActiveCutoffForViewportWidth } from '../../../services/deviceTierService';
+import { getApertureActiveCutoff } from '../../../services/deviceTierService';
 import { useViewportStoreSync } from './useViewportStoreSync';
 import { useViewportPointerHandlers } from './useViewportPointerHandlers';
 import { consumeEntityPointerActive } from '../entity/bodyMarkerHelpers';
@@ -92,9 +92,9 @@ export const SpatialViewportContent: React.FC<SpatialViewportContentProps> = Rea
       store.registerEntities(entities);
     }
 
-    if (frameCtx?.frameRef?.current) {
+    if (frameCtx?.frameRef?.current && frameCtx.frame.id !== 'galaxy') {
       const { summaries, isHydrated } = useActiveStarsStore.getState();
-      const activeCutoff = getApertureActiveCutoffForViewportWidth();
+      const activeCutoff = getApertureActiveCutoff();
       if (isHydrated && summaries.length <= activeCutoff) {
         const { focusPoint, apertureRadius } = frameCtx.frameRef.current;
         const rSq = apertureRadius * apertureRadius;

@@ -60,7 +60,6 @@ import {
   evaluateFarDiscAtZ,
   evaluateFarDiscColumnXY,
   smoothstep,
-  type FarDiscColumnXY,
 } from './galaxyModels';
 
 /** Macro Milky Way disc grid dimensions (256 x 256 x 24 RGBA8 = 6,291,456 payload bytes). */
@@ -90,7 +89,6 @@ export const LOCAL_FIELD_BOUNDS_KPC: GalaxyFieldBoundsKpc = {
 };
 
 const RAD_TO_DEG = 180 / Math.PI;
-const STAR_TONEMAP_LOG_DENOM = Math.log1p(1.8 * 19.0);
 const EDENHOFER_EXTINCTION_GAIN = 200.0;
 const EDENHOFER_PLANE_DUST_MAG_PER_PC = 0.00045;
 const EDENHOFER_PLANE_SCALE_HEIGHT_PC = 120.0;
@@ -186,11 +184,6 @@ function clampUint8(unitValue: number): number {
   if (!Number.isFinite(unitValue) || unitValue <= 0) return 0;
   if (unitValue >= 1) return 255;
   return Math.round(unitValue * 255);
-}
-
-function encodeStarDensity(relativeDensity: number): number {
-  if (!Number.isFinite(relativeDensity) || relativeDensity <= 0) return 0;
-  return Math.min(1, Math.log1p(1.8 * relativeDensity) / STAR_TONEMAP_LOG_DENOM);
 }
 
 function populateEdenhoferForGrid(
@@ -477,7 +470,6 @@ function synthesizeGridVoxels(grid: GridBuffers, data: EmpiricalDatasetsBundle):
   const { dims, boundsKpc, dxKpc, dyKpc, dzKpc } = grid;
   const voxels = new Uint8Array(grid.totalVoxels * 4);
   const localGaiaRef = data.gaiaGrid.referenceLocalDensity;
-  const maxAbsZ = Math.max(Math.abs(boundsKpc.zMin), Math.abs(boundsKpc.zMax));
   const zCoords = new Float64Array(dims.nz);
   for (let iz = 0; iz < dims.nz; iz++) {
     zCoords[iz] = voxelCoord(boundsKpc.zMin, dzKpc, iz);
@@ -492,8 +484,7 @@ function synthesizeGridVoxels(grid: GridBuffers, data: EmpiricalDatasetsBundle):
       const xPc = xKpc * 1000;
       const rXYKpc = Math.hypot(xKpc, yKpc);
       const rXYPc = rXYKpc * 1000;
-      const farModelColumn: FarDiscColumnXY | null =
-        Math.hypot(rXYKpc, maxAbsZ) > 3.5 ? evaluateFarDiscColumnXY(xKpc, yKpc) : null;
+      const farModelColumn = evaluateFarDiscColumnXY(xKpc, yKpc);
 
       for (let iz = 0; iz < dims.nz; iz++) {
         const zKpc = zCoords[iz] ?? 0;
@@ -504,43 +495,32 @@ function synthesizeGridVoxels(grid: GridBuffers, data: EmpiricalDatasetsBundle):
         const rSolPc = rSolKpc * 1000;
         const farModelWeight = smoothstep(3.5, 5.5, rSolKpc);
 
-        const modelEval =
-          farModelWeight > 0 && farModelColumn ? evaluateFarDiscAtZ(farModelColumn, zKpc) : null;
-        const modelStar = modelEval ? encodeStarDensity(modelEval.stars) : 0;
-        const modelGas = modelEval ? Math.min(1, modelEval.gas * 0.72) : 0;
+        const modelEval = evaluateFarDiscAtZ(farModelColumn, zKpc);
+        const modelGas = Math.min(1, modelEval.gas * 0.72);
 
-        // --- R Channel (Stars) ---
-        let empStar = 0;
+        const modelDiscNorm = 0.21 * (modelEval.disc / (modelEval.disc + 0.80));
+        let discNorm = modelDiscNorm;
         let empStarConf: number = GALAXY_CONFIDENCE_EMPTY;
         if (rSolKpc <= 4.55) {
           const gaiaDensity = sampleGaiaStarGridDensity(data.gaiaGrid, xKpc, yKpc, zKpc);
           if (gaiaDensity > 0) {
-            empStar = encodeStarDensity((gaiaDensity / localGaiaRef) * 1.09);
+            const gaiaRatio = gaiaDensity / localGaiaRef;
+            const gaiaDiscMod = Math.min(1.65, Math.max(0.05, Math.pow(gaiaRatio, 0.45)));
+            const gaiaBlend = 1 - smoothstep(2.5, 4.55, rSolKpc);
+            discNorm = modelDiscNorm * (1 - gaiaBlend) + modelDiscNorm * gaiaDiscMod * gaiaBlend;
             empStarConf =
               rSolKpc <= 3.5 ? GALAXY_CONFIDENCE_CONFIRMED : GALAXY_CONFIDENCE_CANDIDATE;
           }
         }
 
-        const blendedBaseStar =
-          empStarConf > 0
-            ? empStar * (1 - farModelWeight) + modelStar * farModelWeight
-            : farModelWeight * modelStar;
+        const spiralNorm = 0.78 * Math.pow(Math.min(1, modelEval.spiralStars), 1.2);
+        const barNorm = 0.86 * (1 - Math.exp(-0.22 * modelEval.bar));
+        const baseStar = Math.min(1, discNorm + spiralNorm + barNorm);
 
         const splatStar = grid.splatStars[idx] ?? 0;
         const splatStarConf = grid.splatStarsConf[idx] ?? 0;
-        const totalStar = Math.min(1, blendedBaseStar + splatStar * (1 - blendedBaseStar * 0.5));
-        const rByte = clampUint8(totalStar);
+        const uncarvedStar = Math.min(1, baseStar + splatStar * (1 - baseStar * 0.5));
 
-        let starConf: number = GALAXY_CONFIDENCE_EMPTY;
-        if (rByte > 0) {
-          const baseStarConf =
-            farModelWeight >= 0.5 || empStarConf === 0
-              ? GALAXY_CONFIDENCE_PROJECTED
-              : empStarConf;
-          starConf = Math.max(baseStarConf, splatStarConf);
-        }
-
-        // --- G Channel (Clouds & Molecular Gas) ---
         let edenCloud = 0;
         let edenConf: number = GALAXY_CONFIDENCE_EMPTY;
         let rawEdenMagPerPc: number | null = null;
@@ -610,12 +590,10 @@ function synthesizeGridVoxels(grid: GridBuffers, data: EmpiricalDatasetsBundle):
           }
         }
 
-        // --- B Channel (Strictly Empirical Cavities inside rSol <= 3.5 kpc) ---
         let cavity = 0;
         let cavityConf: number = GALAXY_CONFIDENCE_EMPTY;
 
         if (rSolKpc <= MAX_EMPIRICAL_CAVITY_RADIUS_KPC) {
-          // 1. O'Neill 2024 Local Bubble interior
           if (rSolPc <= 450) {
             const lbCheck = isInsideONeillLocalBubble(data.oneill, xPc, yPc, zPc);
             if (lbCheck.inside) {
@@ -629,7 +607,6 @@ function synthesizeGridVoxels(grid: GridBuffers, data: EmpiricalDatasetsBundle):
             }
           }
 
-          // 2. Inverted Edenhofer 2024 extinction cavities near the Galactic plane
           if (rawEdenMagPerPc !== null && rSolKpc <= 2.05 && Math.abs(zPc) < 350) {
             const expectedDust =
               EDENHOFER_PLANE_DUST_MAG_PER_PC *
@@ -647,7 +624,6 @@ function synthesizeGridVoxels(grid: GridBuffers, data: EmpiricalDatasetsBundle):
             }
           }
 
-          // 3. Lallement / Vergely 2022 deep dust-free sightlines (|b| < 18 deg, dist > 800 pc or null)
           if (vergelyChecked && absBDeg < 18) {
             const isDeepSightline = vergelyHorizonDistPc === null || vergelyHorizonDistPc > 800;
             const beforeDustWall = vergelyHorizonDistPc === null || rSolPc < vergelyHorizonDistPc;
@@ -663,6 +639,29 @@ function synthesizeGridVoxels(grid: GridBuffers, data: EmpiricalDatasetsBundle):
               }
             }
           }
+        }
+
+        const totalStar = uncarvedStar * (1 - 0.72 * cavity);
+        const rByte = clampUint8(totalStar);
+
+        let starConf: number = GALAXY_CONFIDENCE_EMPTY;
+        if (rByte > 0) {
+          let baseStarConf: number = GALAXY_CONFIDENCE_PROJECTED;
+          if (rSolKpc <= 3.5) {
+            const hasLocalEmpirical =
+              empStarConf === GALAXY_CONFIDENCE_CONFIRMED ||
+              edenConf === GALAXY_CONFIDENCE_CONFIRMED ||
+              cavityConf === GALAXY_CONFIDENCE_CONFIRMED ||
+              splatStarConf === GALAXY_CONFIDENCE_CONFIRMED ||
+              splatCloudConf === GALAXY_CONFIDENCE_CONFIRMED ||
+              (vergelyChecked && vergelyHorizonDistPc !== null);
+            baseStarConf = hasLocalEmpirical
+              ? GALAXY_CONFIDENCE_CONFIRMED
+              : GALAXY_CONFIDENCE_CANDIDATE;
+          } else if (rSolKpc <= 5.5) {
+            baseStarConf = Math.max(GALAXY_CONFIDENCE_CANDIDATE, empStarConf);
+          }
+          starConf = Math.max(baseStarConf, splatStarConf);
         }
 
         const bByte = clampUint8(cavity);

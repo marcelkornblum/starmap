@@ -85,7 +85,7 @@ export function parseOecCatalog(oecCsv: string, hasNasaCatalog: boolean, registe
     const mEarth = !isNaN(mass) ? Math.round(mass * EARTH_MASSES_PER_JUPITER * 100) / 100 : undefined;
     const rEarth = !isNaN(radius) ? Math.round(radius * EARTH_RADII_PER_JUPITER * 100) / 100 : undefined;
     const esi = computeEsi(rEarth, temperature);
-    const theoreticalFlags = derivedTemp ? 1 | (esi !== undefined ? 8 : 0) : 0;
+    const projectedFlags = derivedTemp ? 1 | (esi !== undefined ? 8 : 0) : 0;
     const expName = expandGouldOrConstellationSuffix(rawName);
     const listVal = strAt(parts, col('list', 24)).toLowerCase();
     const isConfirmedOec = !listVal || (!listVal.includes('candidate') && !listVal.includes('retracted') && !listVal.includes('unconfirmed') && !listVal.includes('controversial'));
@@ -98,7 +98,7 @@ export function parseOecCatalog(oecCsv: string, hasNasaCatalog: boolean, registe
       equilibriumTempK: finiteOrUndefined(temperature), esi,
       orbit: makeOrbit(semimajoraxis, eccentricity, numAt(parts, col('inclination', 10)), numAt(parts, col('ascendingnode', 9)), numAt(parts, col('periastron', 7)), period),
       confidence: hasNasaCatalog || !isConfirmedOec ? 'candidate' : 'confirmed',
-      ...(theoreticalFlags > 0 ? { theoreticalFlags } : {}),
+      ...(projectedFlags > 0 ? { projectedFlags } : {}),
     }, parsed.hostName, 'oec', {
       hostName: parsed.hostName,
       raDeg: finiteOrUndefined(parseSexagesimalRaDeg(strAt(parts, col('system_rightascension', 16)))),

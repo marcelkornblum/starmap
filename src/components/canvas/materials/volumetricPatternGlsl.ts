@@ -48,7 +48,7 @@ export const VOLUMETRIC_PATTERN_GLSL = /* glsl */ `
 
     float finalAlpha = clamp(outAlpha * 0.16 + dotMask * mix(0.26, 0.88, intensity), 0.0, 0.92);
     inkCol = mix(inkCol, gridSecondaryColor, 0.55 * outsideMix);
-    finalAlpha *= mix(1.0, 0.07, outsideMix);
+    finalAlpha *= mix(1.0, 0.13, outsideMix);
     return vec4(inkCol, finalAlpha);
   }
 `;
@@ -125,7 +125,7 @@ export const CONTOUR_ISOLINE_GLSL = /* glsl */ `
     float pathPx = (screenPx.x + screenPx.y) * 0.70710678;
     float dashCycle = 12.0;
     float dashDist = abs(fract(pathPx / dashCycle) - 0.5) * dashCycle;
-    float dashDuty = mix(0.32, 0.70, clamp((confidence - 0.25) / 0.50, 0.0, 1.0));
+    float dashDuty = mix(0.58, 0.82, clamp((confidence - 0.25) / 0.50, 0.0, 1.0));
     float dashHalf = 0.5 * dashDuty * dashCycle;
     float broken = 1.0 - smoothstep(max(0.0, dashHalf - 0.6), dashHalf + 0.6, dashDist);
     return confidence >= 0.85 ? 1.0 : broken;

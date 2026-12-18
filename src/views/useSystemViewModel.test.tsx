@@ -113,7 +113,7 @@ describe('useSystemViewModel', () => {
     expect(hookResult.result.current.resolvedBreadcrumbs.length).toBeGreaterThan(0);
     expect(hookResult.result.current.resolvedBreadcrumbs[0]).toEqual({
       label: 'Galaxy',
-      href: '/galaxy?pose=solar-quadrant',
+      href: '/galaxy?pose=solar-quadrant&focus=sol',
     });
     expect(hookResult.result.current.resolvedBreadcrumbs[1]?.label).toBe('Neighbourhood');
   });

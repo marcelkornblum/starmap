@@ -3,6 +3,8 @@ import type {
   SystemSummaryNode,
 } from '../../src/types/astro';
 import type { GalacticStructureRecord } from '../../src/types/astroStructures';
+import type { CelestialClassification } from '../../src/types/spatial';
+import { NEIGHBOURHOOD_HORIZON_CEILING_PC } from '../../src/config/galaxyPoseConstants';
 import { isBulkGalacticStructureId } from '../../src/types/galaxyShards';
 import type {
   CompactSearchEntry,
@@ -22,6 +24,7 @@ import {
   isCoreSearchStarSystem,
   isSearchableStarSystem,
   resolveStellarClassificationFromSpectrum,
+  resolveStructureReticleType,
 } from '../../src/utils/astroPrecalculation';
 import { encodeTagsMask } from './compactDataEncoder';
 
@@ -201,6 +204,38 @@ export function isProminentSearchStructure(struct: GalacticStructureRecord): boo
   return false;
 }
 
+function resolveStructureSearchClassification(
+  struct: GalacticStructureRecord,
+): CelestialClassification {
+  const symbolType = struct.reticleType ?? resolveStructureReticleType(struct.type);
+  switch (symbolType) {
+    case 'black-hole':
+      return 'black-hole';
+    case 'pulsar':
+    case 'supernova-remnant':
+    case 'hazard':
+      return 'hazard';
+    case 'neutron-star':
+      return 'neutron-star';
+    case 'white-dwarf':
+      return 'white-dwarf';
+    case 'brown-dwarf':
+      return 'brown-dwarf';
+    case 'barycentre':
+      return 'barycentre';
+    case 'construct':
+      return 'construct';
+    case 'stellar-system':
+      return 'stellar-system';
+    case 'star':
+      return 'star';
+    case 'nebula':
+    case 'stellar-cluster':
+    default:
+      return 'stellar-cluster';
+  }
+}
+
 export function indexStructures(
   structures: GalacticStructureRecord[],
   coreEntries: CompactSearchEntry[],
@@ -223,8 +258,15 @@ export function indexStructures(
         Math.round(struct.z * 100) / 100,
       ],
       ...(cleanKeys ? { a: cleanKeys } : {}),
-      u: struct.type === 'Pulsar' || struct.type === 'SupernovaRemnant' ? 'hazard' : 'stellar-cluster',
+      u: resolveStructureSearchClassification(struct),
     };
+    if (
+      struct.dist > NEIGHBOURHOOD_HORIZON_CEILING_PC ||
+      (struct.radiusPc ?? 0) > NEIGHBOURHOOD_HORIZON_CEILING_PC ||
+      struct.type === 'DeepSkyLandmark'
+    ) {
+      entry.V = 'g';
+    }
 
     galacticCatalogEntries?.push(entry);
     if (isProminentSearchStructure(struct)) {

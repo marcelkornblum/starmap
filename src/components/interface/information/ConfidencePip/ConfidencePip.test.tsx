@@ -32,18 +32,14 @@ describe('<ConfidencePip />', () => {
       });
     });
 
-    it('normalizes theoretical, projected, and low to theoretical', () => {
-      expect(normalizeConfidence('theoretical')).toEqual({
-        canonical: 'theoretical',
-        defaultLabel: 'Theoretical',
-      });
+    it('normalizes projected and low to projected', () => {
       expect(normalizeConfidence('projected')).toEqual({
-        canonical: 'theoretical',
-        defaultLabel: 'Theoretical',
+        canonical: 'projected',
+        defaultLabel: 'Projected',
       });
       expect(normalizeConfidence('low')).toEqual({
-        canonical: 'theoretical',
-        defaultLabel: 'Theoretical',
+        canonical: 'projected',
+        defaultLabel: 'Projected',
       });
     });
 
@@ -111,7 +107,7 @@ describe('<ConfidencePip />', () => {
 
     const { rerender } = render(
       <ConfidencePip
-        confidence="theoretical"
+        confidence="projected"
         isOpen={false}
         onOpenChange={handleOpenChange}
         onClick={handleClick}
@@ -128,7 +124,7 @@ describe('<ConfidencePip />', () => {
 
     rerender(
       <ConfidencePip
-        confidence="theoretical"
+        confidence="projected"
         isOpen={true}
         onOpenChange={handleOpenChange}
         onClick={handleClick}
@@ -141,7 +137,7 @@ describe('<ConfidencePip />', () => {
   it('supports custom tooltip position and renders data-position and data-align', () => {
     render(
       <ConfidencePip
-        confidence="theoretical"
+        confidence="projected"
         defaultOpen={true}
         tooltipPosition="right"
       />

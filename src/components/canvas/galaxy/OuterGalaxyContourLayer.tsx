@@ -44,6 +44,7 @@ interface ContourBoundsXy {
 interface ContourTokenColors {
   readonly gridPrimaryColor: string;
   readonly gridSecondaryColor: string;
+  readonly bearingCoreColor: string;
   readonly categoryOrbit: string;
 }
 
@@ -63,6 +64,7 @@ function applyContourColors(mat: THREE.ShaderMaterial, colors: ContourTokenColor
   const uniforms = mat.uniforms;
   (uniforms.uGridPrimaryColor.value as THREE.Color).set(colors.gridPrimaryColor);
   (uniforms.uGridSecondaryColor.value as THREE.Color).set(colors.gridSecondaryColor);
+  (uniforms.uBearingCoreColor.value as THREE.Color).set(colors.bearingCoreColor);
   (uniforms.uCategoryOrbit.value as THREE.Color).set(colors.categoryOrbit);
 }
 
@@ -78,6 +80,7 @@ export const OuterGalaxyContourLayer: React.FC<OuterGalaxyContourLayerProps> = R
 
     const gridPrimaryColor = useThreeTokenStore((s) => s.tokens.gridPrimaryColor);
     const gridSecondaryColor = useThreeTokenStore((s) => s.tokens.gridSecondaryColor);
+    const bearingCoreColor = useThreeTokenStore((s) => s.tokens.bearingCoreColor);
     const categoryOrbit = useThreeTokenStore((s) => s.tokens.categoryOrbit);
 
     const [resources, setResources] = useState<ContourGpuResources | null>(null);
@@ -90,6 +93,7 @@ export const OuterGalaxyContourLayer: React.FC<OuterGalaxyContourLayerProps> = R
     const tokensRef = useRef<ContourTokenColors>({
       gridPrimaryColor,
       gridSecondaryColor,
+      bearingCoreColor,
       categoryOrbit,
     });
 
@@ -99,6 +103,7 @@ export const OuterGalaxyContourLayer: React.FC<OuterGalaxyContourLayerProps> = R
       tokensRef.current = {
         gridPrimaryColor,
         gridSecondaryColor,
+        bearingCoreColor,
         categoryOrbit,
       };
     });
@@ -175,9 +180,9 @@ export const OuterGalaxyContourLayer: React.FC<OuterGalaxyContourLayerProps> = R
     useEffect(() => {
       const mat = materialRef.current;
       if (!mat) return;
-      applyContourColors(mat, { gridPrimaryColor, gridSecondaryColor, categoryOrbit });
+      applyContourColors(mat, { gridPrimaryColor, gridSecondaryColor, bearingCoreColor, categoryOrbit });
       invalidateRef.current();
-    }, [resources, gridPrimaryColor, gridSecondaryColor, categoryOrbit]);
+    }, [resources, gridPrimaryColor, gridSecondaryColor, bearingCoreColor, categoryOrbit]);
 
     useEffect(() => {
       const mat = materialRef.current;

@@ -7,16 +7,15 @@ import {
 import { buildTagNeighbourhoodHref } from '../../../services/search/searchUrls';
 import { resolveAppHref } from '../../../utils/url';
 import {
-  Badge,
   Block,
   CelestialBadge,
-  Cluster,
   CollapsibleSection,
   Datum,
   Stack,
   Unit,
 } from '../../interface';
 import { PlanetCensus } from '../PlanetCensus';
+import { DetailsStructureTelemetryRows } from './DetailsOtherTelemetrySections';
 import { HazardSummary } from './detailsPanelHelpers';
 
 export interface DetailsQuickTelemetrySectionProps {
@@ -171,17 +170,12 @@ export const DetailsQuickTelemetrySection = memo(function DetailsQuickTelemetryS
       <Datum label="Hazards" value={hazardSummaryNode} />
     </Stack>
   ) : structureTelemetry ? (
-    <Stack gap="fib-1" data-testid="details-focused-entity-peek">
-      <Datum
-        label="Structure Type"
-        value={
-          <Cluster gap="tight" align="center">
-            <CelestialBadge type={structureTelemetry.symbolType} />
-            <Badge status="info">{structureTelemetry.structureType}</Badge>
-          </Cluster>
-        }
-      />
-    </Stack>
+    <DetailsStructureTelemetryRows
+      structureTelemetry={structureTelemetry}
+      entityId={id}
+      compact
+      testId="details-focused-entity-peek"
+    />
   ) : diskTelemetry ? (
     <Stack gap="fib-1" data-testid="details-focused-entity-peek">
       <Datum

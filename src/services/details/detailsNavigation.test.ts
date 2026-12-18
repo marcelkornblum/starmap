@@ -137,6 +137,40 @@ describe('detailsNavigation', () => {
         targetView: 'neighbourhood',
         href: '/neighbourhood?focus=great-hercules-cluster',
       });
+
+      const localStructRes = buildEntityOrbitTargetHref({
+        id: 'local-bubble',
+        name: 'Local Bubble',
+        entityKind: 'structure',
+        structureTargetView: 'neighbourhood',
+      });
+      expect(localStructRes).toEqual({
+        targetView: 'neighbourhood',
+        href: '/neighbourhood?focus=local-bubble',
+      });
+
+      const macroStructRes = buildEntityOrbitTargetHref({
+        id: 'sagittarius-a-star',
+        name: 'Sagittarius A*',
+        entityKind: 'galactic-structure',
+        structureTargetView: 'galaxy',
+      });
+      expect(macroStructRes).toEqual({
+        targetView: 'galaxy',
+        href: '/galaxy?focus=sagittarius-a',
+      });
+
+      const discoverMacroStructRes = buildEntityOrbitTargetHref({
+        id: 'sagittarius-a-star',
+        name: 'Sagittarius A*',
+        entityKind: 'galactic-structure',
+        structureTargetView: 'galaxy',
+        layerId: 'overlay-extreme-worlds',
+      });
+      expect(discoverMacroStructRes).toEqual({
+        targetView: 'neighbourhood',
+        href: '/discover?focus=sagittarius-a&select=layer:extreme-worlds&layer=extreme-worlds:sagittarius-a-star',
+      });
     });
 
     it('routes stars, planets, dwarf-planets, belts, and minor bodies to system view with ?focus=<itemSlug>', () => {

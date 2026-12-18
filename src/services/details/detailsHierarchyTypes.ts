@@ -1,5 +1,9 @@
-import type { CelestialClassification } from '../../types/spatial';
-import type { CelestialSymbolType, CircumstellarDiskRecord } from '../../types/astro';
+import type { CelestialClassification, InteractionTier } from '../../types/spatial';
+import type {
+  CelestialSymbolType,
+  CircumstellarDiskRecord,
+  DataConfidence,
+} from '../../types/astro';
 import type { CompactSearchEntry } from '../../utils/compactDataTypes';
 import type { DecodedDetailRecord } from '../../data/detailsRepository';
 import type { DecodedEntityAnnotation } from '../../utils/datasetLayerTypes';
@@ -90,7 +94,39 @@ export interface NeighbourhoodBodiesSummary {
   readonly systems: readonly NeighbourhoodBodySystemItem[];
 }
 
+export interface StructuredMetricQuantity {
+  readonly value: number;
+  readonly unit: 'kpc' | 'pc';
+}
+
+export interface GalaxyBodyRegionItem {
+  readonly id: string;
+  readonly name: string;
+  readonly href: string;
+  readonly tier: InteractionTier;
+  readonly reticleType: CelestialSymbolType;
+  readonly categoryLabel: string;
+  readonly confidence: DataConfidence;
+  readonly distanceFromFocus: StructuredMetricQuantity;
+  readonly characteristicRadius?: StructuredMetricQuantity;
+  readonly isFocusedOrigin?: boolean;
+}
+
+export interface GalaxyBodiesSummary {
+  readonly scope: 'galaxy';
+  readonly centerId: string;
+  readonly centerName: string;
+  readonly centerCoordinatesKpc: readonly [number, number, number];
+  readonly apertureRadiusKpc: number;
+  readonly focusedEntityId?: string;
+  readonly focusedEntityName?: string;
+  readonly selectedEntityIds?: readonly string[];
+  readonly hoveredEntityId?: string | null;
+  readonly regions: readonly GalaxyBodyRegionItem[];
+}
+
 export type BodiesPanelSummary =
+  | GalaxyBodiesSummary
   | NeighbourhoodBodiesSummary
   | SystemBodiesSummary
   | PlanetaryBodiesSummary;

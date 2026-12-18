@@ -104,7 +104,7 @@ export function decodeExoplanet(compact: CompactExoplanet): ExoplanetRecord {
     confidence: compact.C ? (CODE_TO_CONFIDENCE[compact.C] ?? 'confirmed') : 'confirmed',
   };
   if (compact.f && compact.f > 0) {
-    result.theoreticalFlags = compact.f;
+    result.projectedFlags = compact.f;
   }
   if (compact.rt) {
     result.reticleType = compact.rt;
@@ -142,15 +142,20 @@ export function decodeGalacticStructure(
     z,
     dist,
     radiusPc: compact.r,
+    ...(compact.sa ? { semiAxesPc: compact.sa } : {}),
+    ...(compact.ds !== undefined ? { distanceSigmaPc: compact.ds } : {}),
+    ...(compact.vl !== undefined ? { vlsrKms: compact.vl } : {}),
+    ...(compact.ms !== undefined ? { massSolar: compact.ms } : {}),
     ageMyr: compact.a,
     memberCount: compact.c,
     designations: compact.g ?? [compact.n],
     description,
+    ...(compact.sc !== undefined ? { sourceCitation: compact.sc } : {}),
     confidence: compact.C ? (CODE_TO_CONFIDENCE[compact.C] ?? 'confirmed') : 'confirmed',
     reticleType: compact.rt,
   };
   if (compact.f && compact.f > 0) {
-    result.theoreticalFlags = compact.f;
+    result.projectedFlags = compact.f;
   }
   return result;
 }
@@ -177,7 +182,7 @@ export function decodeSolarSystemBody(
     confidence: compact.C ? (CODE_TO_CONFIDENCE[compact.C] ?? 'confirmed') : 'confirmed',
   };
   if (compact.f && compact.f > 0) {
-    result.theoreticalFlags = compact.f;
+    result.projectedFlags = compact.f;
   }
   if (compact.rt) result.reticleType = compact.rt;
   if (compact.z === 1) result.isHabitableCandidate = true;
@@ -219,5 +224,6 @@ export function decodeCompactSearchEntry(entry: CompactSearchEntry): DecodedSear
     subCategory: entry.c,
     reticleType: entry.u,
     semiMajorAxisAu: entry.A,
+    targetView: entry.V === 'g' ? 'galaxy' : entry.k === 5 ? 'neighbourhood' : undefined,
   };
 }

@@ -211,6 +211,39 @@ describe('searchStoreSync', () => {
       expect(planetState.selectedIds).toEqual(new Set(['titan', 'titania']));
       expect(planetState.entities['titan']?.position).toEqual([3.2, 0.1, -1.4]);
     });
+
+    it('registers macro entities in kpc when activeScope is galaxy', () => {
+      const galaxyCorpus: readonly CompactSearchEntry[] = [
+        ...TEST_CORPUS,
+        {
+          i: 'sagittarius-a-star',
+          n: 'Sagittarius A*',
+          k: 5,
+          u: 'black-hole',
+          p: [0, 0, -8178],
+          V: 'g',
+        },
+      ];
+      const results = executeCatalogSearch(galaxyCorpus, {
+        query: 'Sagittarius',
+        filter: 'all',
+      });
+      const galaxyStore = createSpatialEntityStore();
+
+      syncSelectedSystemsToStore(
+        galaxyStore,
+        results,
+        '',
+        galaxyCorpus,
+        LAYER_INDEX,
+        LOADED_LAYERS,
+        'galaxy',
+      );
+
+      const state = galaxyStore.getState();
+      expect(state.selectedIds.has('sagittarius-a-star')).toBe(true);
+      expect(state.entities['sagittarius-a-star']?.position).toEqual([0, 0, -8.178]);
+    });
   });
 
   describe('syncUrlFocusToStore', () => {
@@ -264,6 +297,34 @@ describe('searchStoreSync', () => {
       const state = store.getState();
       expect(state.focusedId).toBe('gliese-581');
       expect(state.entities['gliese-581'].position).toEqual([20, 1, 0]);
+    });
+
+    it('scales corpus focus entity coordinates to kpc when activeScope is galaxy', () => {
+      const galaxyCorpus: readonly CompactSearchEntry[] = [
+        ...TEST_CORPUS,
+        {
+          i: 'sagittarius-a-star',
+          n: 'Sagittarius A*',
+          k: 5,
+          u: 'black-hole',
+          p: [0, 0, -8178],
+          V: 'g',
+        },
+      ];
+      const store = createSpatialEntityStore();
+
+      syncUrlFocusToStore(
+        store,
+        'sagittarius-a-star',
+        galaxyCorpus,
+        undefined,
+        '',
+        'galaxy',
+      );
+
+      const state = store.getState();
+      expect(state.focusedId).toBe('sagittarius-a-star');
+      expect(state.entities['sagittarius-a-star']?.position).toEqual([0, 0, -8.178]);
     });
   });
 });

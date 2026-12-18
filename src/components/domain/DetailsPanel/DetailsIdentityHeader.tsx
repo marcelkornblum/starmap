@@ -1,5 +1,5 @@
 import { memo, type ReactNode } from 'react';
-import type { CelestialClassification } from '../../../types/spatial';
+import type { CelestialSymbolType } from '../../../types/astro';
 import type { SystemSummarySegment } from '../../../services/details/detailsEntityTypes';
 import { buildStarTypeGuideHref } from '../../../content/guide';
 import { buildTagNeighbourhoodHref } from '../../../services/search/searchUrls';
@@ -20,7 +20,7 @@ import styles from './DetailsIdentityHeader.module.css';
 export interface DetailsIdentityHeaderProps {
   readonly name: string;
   readonly systemName: string;
-  readonly reticleType: CelestialClassification;
+  readonly reticleType: CelestialSymbolType;
   readonly focusedKind: string;
   readonly spectralType?: string;
   readonly starCount?: number;
@@ -57,7 +57,7 @@ export const DetailsIdentityHeader = memo(function DetailsIdentityHeader({
               symbolTestId="details-reticle-type"
             />
           </span>
-          {name !== systemName ? (
+          {name !== systemName && focusedKind !== 'structure' ? (
             <Badge status="neutral" data-testid="details-peek-system-name">
               {systemName}
             </Badge>

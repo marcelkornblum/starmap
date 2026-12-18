@@ -125,7 +125,7 @@ describe('RelativeVolumetricLayer', () => {
     );
     expect(RELATIVE_VOLUMETRIC_FRAGMENT_SHADER).toContain('mix(0.62, 1.0, pow(zoomT, 0.45))');
     expect(RELATIVE_VOLUMETRIC_FRAGMENT_SHADER).toContain('dotR = mix(0.45, 2.35, smoothstep(0.05, 0.92, intensity))');
-    expect(RELATIVE_VOLUMETRIC_FRAGMENT_SHADER).toContain('0.07');
+    expect(RELATIVE_VOLUMETRIC_FRAGMENT_SHADER).toContain('0.13');
     expect(RELATIVE_VOLUMETRIC_FRAGMENT_SHADER).toContain('0.55');
 
     dummyMacro.dispose();
