@@ -5,6 +5,19 @@ import type { MinimapOrientationSummary } from '../../../services/details/detail
 import { Minimap } from './Minimap';
 import styles from './Minimap.module.css';
 
+const mockGalaxyOrientation: MinimapOrientationSummary = {
+  scope: 'galaxy',
+  anchorId: 'milky-way',
+  anchorName: 'Milky Way',
+  systemId: 'milky-way',
+  systemName: 'Milky Way',
+  coordinatesPc: [4.2, 0, 0],
+  cameraDistance: 28,
+  focusedMarker: null,
+  selectedMarkers: [],
+  markers: [],
+};
+
 const mockNeighbourhoodOrientation: MinimapOrientationSummary = {
   scope: 'neighbourhood',
   anchorId: 'sol',
@@ -242,6 +255,13 @@ describe('<Minimap />', () => {
     expect(screen.getByTestId('minimap-focal-distance').textContent).toContain('km');
     const planetSector = slot.querySelector(`.${styles.galacticSector}`)?.getAttribute('points');
     expect(planetSector).not.toBe(systemSector);
+
+    rerender(<Minimap orientation={mockGalaxyOrientation} />);
+    expect(screen.getByTestId('minimap-panel').getAttribute('data-scope')).toBe('galaxy');
+    expect(screen.getByTestId('minimap-focal-distance').textContent).toContain('kpc');
+
+    rerender(<Minimap orientation={{ ...mockGalaxyOrientation, coordinatesPc: [0, 0, 0.3] }} />);
+    expect(slot.querySelector(`.${styles.zStalk}`)).not.toBeNull();
   });
 
   it('updates live SVG projection and focal distance via rAF when useCameraStore updates', () => {

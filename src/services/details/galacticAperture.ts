@@ -2,6 +2,7 @@ import { GALACTIC_FRAME } from '../../config/referenceFrames';
 import { DEFAULT_ORIGIN_TARGETS } from '../../config/referenceTargets';
 import { getCachedReferenceBaselines } from '../../data/referenceBaselinesRepository';
 import {
+  DEFAULT_MIN_APERTURE_CLAMP_DISTANCE,
   computeApertureRadius,
   isInsideAperture,
 } from '../../utils/spatialMath';
@@ -111,8 +112,8 @@ export function resolveGalacticInstrumentAperture(
   ) {
     rawAperturePc = liveApertureRadiusPc;
   } else {
-    const refDist =
-      GALACTIC_FRAME.radius * GALACTIC_FRAME.referenceDistanceMultiplier;
+    const frame = input.frame ?? GALACTIC_FRAME;
+    const refDist = frame.radius * frame.referenceDistanceMultiplier;
     const baseDist =
       cameraState?.dist !== undefined &&
       Number.isFinite(cameraState.dist) &&
@@ -126,12 +127,14 @@ export function resolveGalacticInstrumentAperture(
         ? cameraState.zoom
         : 1;
     const effectiveDist = baseDist / zoom;
+    const minClampDist =
+      frame.minApertureClampDistance ?? DEFAULT_MIN_APERTURE_CLAMP_DISTANCE;
     rawAperturePc = computeApertureRadius(
       effectiveDist,
-      GALACTIC_FRAME.radius,
+      frame.radius,
       refDist,
-      GALACTIC_FRAME.screenConstant,
-      3.5,
+      frame.screenConstant,
+      minClampDist,
     );
   }
 

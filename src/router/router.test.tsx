@@ -18,6 +18,7 @@ import {
   stringifyStarmapSearch,
   indexRoute,
   mainSearchRoute,
+  mainGalaxyRoute,
   mainNeighbourhoodRoute,
   mainSystemRoute,
   mainPlanetRoute,
@@ -59,6 +60,7 @@ describe('TanStack Router Architecture', () => {
 
     expect(flatRoutes['/']).toBeDefined();
     expect(flatRoutes['/search']).toBeDefined();
+    expect(flatRoutes['/galaxy']).toBeDefined();
     expect(flatRoutes['/neighbourhood']).toBeDefined();
     expect((flatRoutes as Record<string, unknown>)['/neighbourhood/$systemId']).toBeUndefined();
     expect(flatRoutes['/system/$systemId']).toBeDefined();
@@ -86,7 +88,7 @@ describe('TanStack Router Architecture', () => {
   it('contains expected route tree structure', () => {
     expect(routeTree).toBeDefined();
     expect(routeTree.children).toBeDefined();
-    expect(routeTree.children?.length).toBe(17);
+    expect(routeTree.children?.length).toBe(18);
   });
 
   it('validates search parameters correctly on rootRoute across all branches and keeps : and , unencoded in stringifyStarmapSearch', () => {
@@ -172,6 +174,7 @@ describe('TanStack Router Architecture', () => {
   it('maps route definitions to lazy-loaded view components correctly', () => {
     const REACT_LAZY_TYPE = Symbol.for('react.lazy');
     const spatialRouteComponents = [
+      mainGalaxyRoute.options.component,
       mainNeighbourhoodRoute.options.component,
       mainSystemRoute.options.component,
       mainPlanetRoute.options.component,
@@ -357,5 +360,12 @@ describe('TanStack Router Architecture', () => {
     expect(testRouter.state.location.pathname).toBe('/discover');
     expect(testRouter.state.location.searchStr).toBe('');
     expect(history.length).toBe(1);
+  });
+
+  it('registers spatial view preloader returning GalaxyView for galaxy scope rather than falling through to PlanetView', async () => {
+    const { preloadSpatialView } = await import('../services/navigation/scalePreloader');
+    const mod = (await preloadSpatialView('galaxy')) as Record<string, unknown>;
+    expect(mod.GalaxyView).toBeDefined();
+    expect(mod.PlanetView).toBeUndefined();
   });
 });

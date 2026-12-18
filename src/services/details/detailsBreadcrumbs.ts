@@ -5,6 +5,23 @@ import type { FocusedEntityDetails } from './detailsEntityTypes';
 import type { PlanetaryBodiesSummary } from './detailsHierarchyTypes';
 import type { BreadcrumbRouteLink } from './detailsNavigationTypes';
 
+export const GALAXY_SOLAR_QUADRANT_HREF = '/galaxy?pose=solar-quadrant';
+
+/**
+ * Builds the root breadcrumb for `/galaxy`.
+ */
+export const buildGalaxyViewBreadcrumbs = (): readonly BreadcrumbRouteLink[] => [
+  { label: 'Galaxy' },
+];
+
+/**
+ * Builds the Map-workspace breadcrumbs for `/neighbourhood`.
+ */
+export const buildNeighbourhoodViewBreadcrumbs = (): readonly BreadcrumbRouteLink[] => [
+  { label: 'Galaxy', href: GALAXY_SOLAR_QUADRANT_HREF },
+  { label: 'Neighbourhood' },
+];
+
 /**
  * Builds the workspace breadcrumbs for `/discover*` routes based on the active layer card.
  */
@@ -40,6 +57,7 @@ export const buildSystemViewBreadcrumbs = (
     (urlSystemSlug ? formatSlugFallbackTitle(urlSystemSlug) : 'System');
 
   return [
+    { label: 'Galaxy', href: GALAXY_SOLAR_QUADRANT_HREF },
     { label: 'Neighbourhood', href: '/neighbourhood' },
     { label: sysName, reticleType: details?.reticleType ?? 'stellar-system' },
   ];
@@ -62,6 +80,7 @@ export const buildPlanetViewBreadcrumbs = (
     (urlPlanetSlug ? formatSlugFallbackTitle(urlPlanetSlug) : 'Planet');
 
   return [
+    { label: 'Galaxy', href: GALAXY_SOLAR_QUADRANT_HREF },
     { label: 'Neighbourhood', href: '/neighbourhood' },
     { label: sysName, href: sysHref, reticleType: 'stellar-system' },
     {

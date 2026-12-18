@@ -24,6 +24,8 @@ import {
   setCrossScaleSceneScale,
 } from '../../canvas/instrument/crossScaleVisualState';
 import {
+  clearSavedNeighbourhoodCameraIfSolDive,
+  hasSolCenterSearchParam,
   isMatchingSceneTarget,
   renderCommittedSpatialScene,
   resetAllCrossScaleVisualState,
@@ -31,9 +33,35 @@ import {
   resolveEntityPosition,
   resolveStageSwapProps,
   resolveTargetPlaneMetadata,
+  snapshotPreDiveCameraForScope,
+  snapshotPreDiveGalaxyCamera,
   snapshotPreDiveNeighbourhoodCamera,
   type SpatialStageSceneProps,
 } from './crossScaleStageHelpers';
+
+vi.mock('../../canvas/scenes/GalaxySceneEntry', () => ({
+  default: (props: {
+    poseMode?: string;
+    initialSelectedId?: string | null;
+    centerId?: string;
+    cameraDistance?: number;
+    onInspectEntity?: (id: string) => void;
+    onSelectEntity?: (id: string | null) => void;
+    onFocusChange?: (id: string | null) => void;
+  }) =>
+    createElement('div', {
+      'data-testid': 'helper-galaxy',
+      'data-pose-mode': props.poseMode,
+      'data-initial-selected-id': props.initialSelectedId ?? '',
+      'data-center-id': props.centerId,
+      'data-camera-dist': props.cameraDistance !== undefined ? String(props.cameraDistance) : undefined,
+      'data-has-callbacks': String(
+        Boolean(props.onInspectEntity && props.onSelectEntity && props.onFocusChange),
+      ),
+    }),
+  GalaxySceneContent: (props: { poseMode?: string }) =>
+    createElement('div', { 'data-testid': 'helper-galaxy', 'data-pose-mode': props.poseMode }),
+}));
 
 vi.mock('../../canvas/scenes/GalacticSceneEntry', () => ({
   default: (props: { centerId?: string }) =>
@@ -140,7 +168,9 @@ describe('crossScaleStageHelpers', () => {
     ]);
   });
 
-  it('matches scene targets by scope and targetId for non-galactic scopes', () => {
+  it('matches scene targets by scope and targetId for non-galactic/non-macro scopes', () => {
+    expect(isMatchingSceneTarget('galaxy', 'a', 'galaxy', 'b')).toBe(true);
+    expect(isMatchingSceneTarget('galaxy', undefined, 'neighbourhood', undefined)).toBe(false);
     expect(isMatchingSceneTarget('neighbourhood', 'a', 'neighbourhood', 'b')).toBe(true);
     expect(isMatchingSceneTarget('system', 'sys-1', 'system', 'sys-1')).toBe(true);
     expect(isMatchingSceneTarget('system', 'sys-1', 'system', 'sys-2')).toBe(false);
@@ -230,6 +260,29 @@ describe('crossScaleStageHelpers', () => {
         'div',
         null,
         renderCommittedSpatialScene({
+          scope: 'galaxy',
+          poseMode: 'solar-quadrant',
+          centerId: 'sagittarius-a-star',
+          cameraDistance: 10.5,
+          onInspect: vi.fn(),
+          onSelect: vi.fn(),
+          onFocusChange: vi.fn(),
+          isSpatialSceneMounted: true,
+        }),
+      ),
+    );
+    const galaxyEl = await screen.findByTestId('helper-galaxy');
+    expect(galaxyEl).toHaveAttribute('data-pose-mode', 'solar-quadrant');
+    expect(galaxyEl).toHaveAttribute('data-initial-selected-id', 'sagittarius-a-star');
+    expect(galaxyEl).toHaveAttribute('data-center-id', 'sagittarius-a-star');
+    expect(galaxyEl).toHaveAttribute('data-camera-dist', '10.5');
+    expect(galaxyEl).toHaveAttribute('data-has-callbacks', 'true');
+
+    rerender(
+      createElement(
+        'div',
+        null,
+        renderCommittedSpatialScene({
           scope: 'neighbourhood',
           centerId: 'center-a',
           isSpatialSceneMounted: true,
@@ -269,5 +322,131 @@ describe('crossScaleStageHelpers', () => {
       'data-planet-id',
       'planet-1',
     );
+  });
+
+  it('snapshots savedGalaxyCamera in isolation from savedNeighbourhoodCamera and resolves Sol [0,0,0] departure target for galaxy -> neighbourhood', () => {
+    const sentinelNeighbourhood = {
+      position: [1, -2, 3] as [number, number, number],
+      target: [0.5, 0.5, 0] as [number, number, number],
+      up: [0, 0, 1] as [number, number, number],
+      zoom: 1,
+      focalDistance: 3.7,
+      centerKey: '0.5,0.5,0',
+    };
+    useCameraStore.getState().setSavedNeighbourhoodCamera(sentinelNeighbourhood);
+
+    const galaxyCam = new THREE.PerspectiveCamera(45, 1, 0.1, 400);
+    galaxyCam.position.set(-3.8, -24, 12);
+    galaxyCam.up.set(0, 0, 1);
+    const galaxyControls = { target: new THREE.Vector3(4.2, 0, 0) };
+
+    snapshotPreDiveGalaxyCamera(galaxyCam, galaxyControls, [4.2, 0, 0]);
+    expect(useCameraStore.getState().savedGalaxyCamera).toMatchObject({
+      position: [-3.8, -24, 12],
+      target: [4.2, 0, 0],
+      up: [0, 0, 1],
+    });
+    expect(useCameraStore.getState().savedNeighbourhoodCamera).toEqual(sentinelNeighbourhood);
+
+    snapshotPreDiveCameraForScope(
+      'galaxy',
+      'neighbourhood',
+      galaxyCam,
+      { target: new THREE.Vector3(0.4, 0.2, 0) },
+      undefined,
+    );
+    expect(useCameraStore.getState().savedGalaxyCamera?.target).toEqual([0.4, 0.2, 0]);
+    expect(useCameraStore.getState().savedNeighbourhoodCamera).toEqual(sentinelNeighbourhood);
+
+    expect(
+      resolveDepartureTarget(
+        'in',
+        null,
+        undefined,
+        [8.178, 0, 0],
+        galaxyControls,
+        'galaxy',
+        'neighbourhood',
+      ),
+    ).toEqual([0, 0, 0]);
+
+    const committed: SpatialStageSceneProps = {
+      scope: 'neighbourhood',
+      poseMode: undefined,
+      isSpatialSceneMounted: true,
+    };
+    expect(
+      resolveStageSwapProps(undefined, committed, committed, false, 'galaxy', undefined, 'solar-quadrant'),
+    ).toMatchObject({
+      scope: 'galaxy',
+      poseMode: 'solar-quadrant',
+      targetId: undefined,
+      isSpatialSceneMounted: true,
+    });
+  });
+
+  it('clears savedNeighbourhoodCamera cleanly on galaxy -> neighbourhood Sol dives while preserving it for non-Sol or non-galaxy transitions', () => {
+    const stalePose = {
+      position: [8, -14, 9] as [number, number, number],
+      target: [3, 2, 0] as [number, number, number],
+      up: [0, 0, 1] as [number, number, number],
+      zoom: 1,
+      focalDistance: 18,
+      centerKey: '3,2,0',
+    };
+
+    expect(hasSolCenterSearchParam('?center=sol&dist=28')).toBe(true);
+    expect(hasSolCenterSearchParam('/neighbourhood?center=Sol')).toBe(true);
+    expect(hasSolCenterSearchParam('?center=sirius')).toBe(false);
+    expect(hasSolCenterSearchParam(undefined)).toBe(false);
+
+    // Non-Sol galaxy -> neighbourhood preserves savedNeighbourhoodCamera even if stale /galaxy?center=sol search exists
+    useCameraStore.getState().setSavedNeighbourhoodCamera(stalePose);
+    expect(
+      clearSavedNeighbourhoodCameraIfSolDive({
+        fromScope: 'galaxy',
+        toScope: 'neighbourhood',
+        centerId: 'sirius',
+        spaPathname: '/galaxy',
+        spaSearch: '?center=sol',
+      }),
+    ).toBe(false);
+    expect(useCameraStore.getState().savedNeighbourhoodCamera).toEqual(stalePose);
+
+    // system -> neighbourhood Sol return preserves savedNeighbourhoodCamera
+    expect(
+      clearSavedNeighbourhoodCameraIfSolDive({
+        fromScope: 'system',
+        toScope: 'neighbourhood',
+        centerId: 'sol',
+        spaPathname: '/neighbourhood',
+        spaSearch: '?center=sol',
+      }),
+    ).toBe(false);
+    expect(useCameraStore.getState().savedNeighbourhoodCamera).toEqual(stalePose);
+
+    // galaxy -> neighbourhood with centerId="sol" clears savedNeighbourhoodCamera
+    expect(
+      clearSavedNeighbourhoodCameraIfSolDive({
+        fromScope: 'galaxy',
+        toScope: 'neighbourhood',
+        centerId: 'sol',
+      }),
+    ).toBe(true);
+    expect(useCameraStore.getState().savedNeighbourhoodCamera).toBeNull();
+
+    // galaxy -> neighbourhood via Minimap pendingLocation /neighbourhood?center=sol clears savedNeighbourhoodCamera
+    useCameraStore.getState().setSavedNeighbourhoodCamera(stalePose);
+    expect(
+      clearSavedNeighbourhoodCameraIfSolDive({
+        fromScope: 'galaxy',
+        toScope: 'neighbourhood',
+        routerState: {
+          location: { pathname: '/galaxy', searchStr: '' },
+          pendingLocation: { pathname: '/neighbourhood', searchStr: '?center=sol' },
+        },
+      }),
+    ).toBe(true);
+    expect(useCameraStore.getState().savedNeighbourhoodCamera).toBeNull();
   });
 });

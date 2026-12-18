@@ -27,6 +27,13 @@ vi.mock('@react-three/drei', async (importOriginal) => {
   };
 });
 
+vi.mock('../../canvas/scenes/GalaxySceneEntry', () => ({
+  default: (props: { poseMode?: string }) =>
+    createElement('div', { 'data-testid': 'mock-galaxy-scene', 'data-pose-mode': props.poseMode }),
+  GalaxySceneContent: (props: { poseMode?: string }) =>
+    createElement('div', { 'data-testid': 'mock-galaxy-scene', 'data-pose-mode': props.poseMode }),
+}));
+
 vi.mock('../../canvas/scenes/GalacticSceneEntry', () => ({
   default: () => createElement('div', { 'data-testid': 'mock-galactic-scene' }),
   GalacticSceneContent: () => createElement('div', { 'data-testid': 'mock-galactic-scene' }),
@@ -525,5 +532,34 @@ describe('RootCanvasHost Domain Component', () => {
 
     expect(host.getAttribute('data-view-offset')).toBe('192.00,28.00');
     expect(host.getAttribute('data-safe-center')).toBe('448.00,332.00');
+  });
+
+  it('eagerly mounts CanvasLayer with scope="galaxy", poseMode="solar-quadrant", and preloads galaxy scene on cold /galaxy?pose=solar-quadrant load', async () => {
+    HTMLCanvasElement.prototype.getContext = vi.fn().mockImplementation((contextId: string) => {
+      if (contextId === 'webgl2' || contextId === 'webgl') {
+        return {} as WebGLRenderingContext;
+      }
+      return null;
+    });
+    _resetWebGLSupportedForTesting();
+    const preloadSpy = vi
+      .spyOn(scalePreloader, 'preloadSceneEntry')
+      .mockResolvedValue(undefined);
+
+    const galaxyRouter: AppRouterAdapter = {
+      state: { location: { pathname: '/galaxy', searchStr: '?pose=solar-quadrant' } },
+    };
+    render(
+      <CanvasRouterBridgeContext.Provider value={galaxyRouter}>
+        <RootCanvasHost />
+      </CanvasRouterBridgeContext.Provider>,
+    );
+
+    const layer = screen.getByTestId('canvas-layer');
+    expect(layer.getAttribute('data-scope')).toBe('galaxy');
+    expect(layer.getAttribute('data-pose-mode')).toBe('solar-quadrant');
+    expect(preloadSpy).toHaveBeenCalledWith('galaxy');
+    const galaxyScene = await screen.findByTestId('mock-galaxy-scene');
+    expect(galaxyScene.getAttribute('data-pose-mode')).toBe('solar-quadrant');
   });
 });

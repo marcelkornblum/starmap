@@ -44,6 +44,9 @@ vi.mock('@tanstack/react-router', () => ({
       <a href="/search?q=sol" data-testid="search-link">
         Search Sol
       </a>
+      <a href="/galaxy?pose=solar-quadrant" data-testid="galaxy-link">
+        Galaxy
+      </a>
     </div>
   ),
 }));
@@ -303,5 +306,45 @@ describe('<RootLayout />', () => {
     fireEvent.mouseOver(screen.getByTestId('search-link'));
     expect(preloadRouteMock).toHaveBeenCalledWith({ to: '/search' });
     expect(guidePreloadSpy).not.toHaveBeenCalled();
+  });
+
+  it('keeps RootCanvasHost mounted, renders router-outlet (not NeighbourhoodView) on /galaxy, and preloads galaxy target on intent', () => {
+    let resolvedCallback: (() => void) | undefined;
+    let routerState = {
+      matches: [{ routeId: '/galaxy' }],
+    };
+
+    vi.mocked(useRouter).mockReturnValue({
+      get state() {
+        return routerState;
+      },
+      subscribe: (_event: string, callback: () => void) => {
+        resolvedCallback = callback;
+        return () => {
+          resolvedCallback = undefined;
+        };
+      },
+    } as never);
+
+    neighbourhoodViewMountSpy.mockClear();
+    window.history.pushState({}, '', '/galaxy?pose=solar-quadrant');
+    render(<RootLayout />);
+
+    expect(screen.getByTestId('root-canvas-host')).toBeInTheDocument();
+    expect(screen.getByTestId('router-outlet')).toBeInTheDocument();
+    expect(screen.queryByTestId('mock-neighbourhood-view')).toBeNull();
+    expect(neighbourhoodViewMountSpy).not.toHaveBeenCalled();
+
+    const preloadSpy = vi
+      .spyOn(scalePreloader, 'preloadTargetScaleEntry')
+      .mockResolvedValue(undefined);
+    fireEvent.mouseOver(screen.getByTestId('galaxy-link'));
+    expect(preloadSpy).toHaveBeenCalledWith('galaxy', undefined);
+
+    act(() => {
+      window.history.pushState({}, '', '/galaxy/');
+      resolvedCallback?.();
+    });
+    expect(screen.queryByTestId('mock-neighbourhood-view')).toBeNull();
   });
 });

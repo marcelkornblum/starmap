@@ -1,8 +1,9 @@
-import { GALACTIC_FRAME, PLANETARY_FRAME, SYSTEM_FRAME } from '../config/referenceFrames';
+import { FRAME_BY_SCALE } from './referenceFrameOrientation';
 import { DEG_TO_RADIANS, RADIANS_TO_DEG } from './astroCoordinates';
 
 export interface OrientationCameraInput {
-  readonly scope: 'neighbourhood' | 'system' | 'planet';
+  readonly scope: 'galaxy' | 'neighbourhood' | 'system' | 'planet';
+  /** Azimuth in degrees using the `fromNegX` convention (forward bearing from `+X` towards `+Y`). */
   readonly cameraAzimuthDeg?: number;
   readonly cameraElevationDeg?: number;
   readonly cameraDistance?: number;
@@ -14,6 +15,7 @@ export interface CameraBasis {
   readonly right: Vec3Tuple;
   readonly up: Vec3Tuple;
   readonly forward: Vec3Tuple;
+  /** Forward azimuth bearing (`fromNegX` camera offset / `atan2(fy, fx)` counterclockwise from `+X`). */
   readonly azimuthDeg: number;
   readonly elevationDeg: number;
 }
@@ -40,6 +42,13 @@ export const CANONICAL_ISOMETRIC_POSE = {
 const EPSILON = 1e-6;
 const DEPTH_FRONT_EPSILON = 1e-5;
 const DEFAULT_RING_SEGMENTS = 64;
+const DEFAULT_FALLBACK_DISTANCE = 20;
+const GALAXY_DEFAULT_POS: Vec3Tuple = FRAME_BY_SCALE.galaxy.camera.defaultPosition ?? [-3.8, -24, 12];
+const GALAXY_DEFAULT_DIST_KPC = Math.hypot(
+  GALAXY_DEFAULT_POS[0] - FRAME_BY_SCALE.galaxy.camera.defaultTarget[0],
+  GALAXY_DEFAULT_POS[1] - FRAME_BY_SCALE.galaxy.camera.defaultTarget[1],
+  GALAXY_DEFAULT_POS[2] - FRAME_BY_SCALE.galaxy.camera.defaultTarget[2],
+);
 
 function normalize3(x: number, y: number, z: number): [number, number, number] {
   const len = Math.hypot(x, y, z);
@@ -52,12 +61,7 @@ function fmt(n: number): string {
 }
 
 function rotatePointAroundNode(
-  x0: number,
-  y0: number,
-  cosInc: number,
-  sinInc: number,
-  ux: number,
-  uy: number,
+  x0: number, y0: number, cosInc: number, sinInc: number, ux: number, uy: number,
 ): [number, number, number] {
   const uDotV = ux * x0 + uy * y0;
   const crossZ = ux * y0 - uy * x0;
@@ -65,12 +69,8 @@ function rotatePointAroundNode(
   return [x0 * cosInc + ux * uDotV * k, y0 * cosInc + uy * uDotV * k, crossZ * sinInc];
 }
 
-/** Builds an orthonormal camera basis (`right`, `up`, `forward`, `azimuthDeg`, `elevationDeg`). */
-export function buildCameraBasis(
-  position: Vec3Tuple,
-  target: Vec3Tuple,
-  up: Vec3Tuple,
-): CameraBasis {
+/** Builds an orthonormal camera basis (`right`, `up`, `forward`, `azimuthDeg` fromNegX, `elevationDeg`). */
+export function buildCameraBasis(position: Vec3Tuple, target: Vec3Tuple, up: Vec3Tuple): CameraBasis {
   let [fx, fy, fz] = normalize3(target[0] - position[0], target[1] - position[1], target[2] - position[2]);
   if (fx === 0 && fy === 0 && fz === 0) [fx, fy, fz] = normalize3(14, 22, -15);
 
@@ -105,11 +105,7 @@ export function buildCameraBasis(
 
 /** Orthographically projects a 3D world point onto 2D SVG coordinates and signed `forward` depth. */
 export function projectPoint3D(
-  point: Vec3Tuple,
-  basis: CameraBasis,
-  cx: number,
-  cy: number,
-  scale: number,
+  point: Vec3Tuple, basis: CameraBasis, cx: number, cy: number, scale: number,
 ): ProjectedPoint {
   const [px, py, pz] = point;
   return {
@@ -138,12 +134,7 @@ export function projectOrbitalPoint3D(options: {
   const incRad = options.inclinationDeg * DEG_TO_RADIANS;
   const nodeRad = options.ascendingNodeDeg * DEG_TO_RADIANS;
   const [wx, wy, wz] = rotatePointAroundNode(
-    xLocal,
-    yLocal,
-    Math.cos(incRad),
-    Math.sin(incRad),
-    Math.cos(nodeRad),
-    Math.sin(nodeRad),
+    xLocal, yLocal, Math.cos(incRad), Math.sin(incRad), Math.cos(nodeRad), Math.sin(nodeRad),
   );
   return projectPoint3D([wx, wy, wz], options.basis, options.cx, options.cy, options.scale);
 }
@@ -234,7 +225,7 @@ export function buildProjectedRing(options: {
   };
 }
 
-export const FRAME_BY_SCOPE = { neighbourhood: GALACTIC_FRAME, system: SYSTEM_FRAME, planet: PLANETARY_FRAME } as const;
+export const FRAME_BY_SCOPE = FRAME_BY_SCALE;
 
 export function formatDistanceValue(distance: number): string {
   if (!Number.isFinite(distance) || distance <= 0) return '—';
@@ -251,22 +242,31 @@ export function isInitialUntouchedPose(pos: Vec3Tuple, target: Vec3Tuple, up: Ve
   );
 }
 
+/** Resolves spherical fallback pose (`cameraAzimuthDeg` uses `fromNegX`, distinct from `fromNegY`). */
 export function resolveSphericalFallbackPose(
   orientation: OrientationCameraInput,
 ): { position: Vec3Tuple; target: Vec3Tuple; up: Vec3Tuple; distance: number } {
+  const isGalaxy = orientation.scope === 'galaxy';
+  const defaultDist = isGalaxy ? GALAXY_DEFAULT_DIST_KPC : DEFAULT_FALLBACK_DISTANCE;
   const dist =
     typeof orientation.cameraDistance === 'number' && Number.isFinite(orientation.cameraDistance) && orientation.cameraDistance > 0
       ? orientation.cameraDistance
-      : 20;
+      : defaultDist;
+  const target: Vec3Tuple = isGalaxy ? FRAME_BY_SCOPE.galaxy.camera.defaultTarget : CANONICAL_ISOMETRIC_POSE.target;
   if (orientation.cameraAzimuthDeg === undefined && orientation.cameraElevationDeg === undefined) {
-    return { position: [0, -30, 18], target: CANONICAL_ISOMETRIC_POSE.target, up: CANONICAL_ISOMETRIC_POSE.up, distance: dist };
+    if (isGalaxy) {
+      const defPos = FRAME_BY_SCOPE.galaxy.camera.defaultPosition ?? GALAXY_DEFAULT_POS;
+      const [ux, uy, uz] = normalize3(defPos[0] - target[0], defPos[1] - target[1], defPos[2] - target[2]);
+      return { position: [target[0] + ux * dist, target[1] + uy * dist, target[2] + uz * dist], target, up: CANONICAL_ISOMETRIC_POSE.up, distance: dist };
+    }
+    return { position: [0, -30, 18], target, up: CANONICAL_ISOMETRIC_POSE.up, distance: dist };
   }
-  const azRad = (orientation.cameraAzimuthDeg ?? 45) * DEG_TO_RADIANS;
+  const azFromNegXRad = (orientation.cameraAzimuthDeg ?? 45) * DEG_TO_RADIANS;
   const elRad = (orientation.cameraElevationDeg ?? 30) * DEG_TO_RADIANS;
   const cosEl = Math.cos(elRad);
   return {
-    position: [-dist * cosEl * Math.cos(azRad), -dist * cosEl * Math.sin(azRad), dist * Math.sin(elRad)],
-    target: [0, 0, 0],
+    position: [target[0] - dist * cosEl * Math.cos(azFromNegXRad), target[1] - dist * cosEl * Math.sin(azFromNegXRad), target[2] + dist * Math.sin(elRad)],
+    target,
     up: [0, 0, 1],
     distance: dist,
   };

@@ -3,13 +3,15 @@ import type {
   JourneyChordLeg,
   SpatialEntityDefinition,
 } from '../types/spatial';
+import type { SpatialScale } from '../utils/referenceFrameOrientation';
 import { resetStageCallbacks } from './canvasStageCallbacks';
 
 export interface CanvasStageData<
   TEntity = SpatialEntityDefinition,
   TLeg = JourneyChordLeg,
 > {
-  readonly scope: 'neighbourhood' | 'system' | 'planet';
+  readonly scope: SpatialScale;
+  readonly poseMode?: 'landing' | 'solar-quadrant';
   readonly targetId?: string;
   readonly centerId?: string;
   readonly centerCoordinates?: readonly [number, number, number];
@@ -61,6 +63,7 @@ export const INITIAL_CANVAS_STAGE_STATE: CanvasStageState = {
 function sanitizeStageProps(props: CanvasStageData | (CanvasStageData & Record<string, unknown>)): CanvasStageData {
   const {
     scope,
+    poseMode,
     targetId,
     centerId,
     centerCoordinates,
@@ -77,6 +80,7 @@ function sanitizeStageProps(props: CanvasStageData | (CanvasStageData & Record<s
 
   return {
     scope,
+    ...(poseMode !== undefined ? { poseMode } : {}),
     ...(targetId !== undefined ? { targetId } : {}),
     ...(centerId !== undefined ? { centerId } : {}),
     ...(centerCoordinates !== undefined ? { centerCoordinates } : {}),
@@ -130,6 +134,7 @@ export const areStagePropsEqual = (
   if (!a) return false;
   if (
     a.scope !== b.scope ||
+    a.poseMode !== b.poseMode ||
     a.targetId !== b.targetId ||
     a.centerId !== b.centerId ||
     a.cameraAzimuthDeg !== b.cameraAzimuthDeg ||

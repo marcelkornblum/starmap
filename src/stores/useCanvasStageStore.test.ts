@@ -194,4 +194,27 @@ describe('useCanvasStageStore', () => {
     });
     expect(useCanvasStageStore.getState().stageProps).toBe(afterClassificationUpdate);
   });
+
+  it('stores and compares optional poseMode on stageProps cleanly', () => {
+    useCanvasStageStore.getState().setStageProps({
+      scope: 'galaxy',
+      poseMode: 'landing',
+    });
+    const first = useCanvasStageStore.getState().stageProps;
+    expect(first?.poseMode).toBe('landing');
+
+    useCanvasStageStore.getState().setStageProps({
+      scope: 'galaxy',
+      poseMode: 'landing',
+    });
+    expect(useCanvasStageStore.getState().stageProps).toBe(first);
+
+    useCanvasStageStore.getState().setStageProps({
+      scope: 'galaxy',
+      poseMode: 'solar-quadrant',
+    });
+    const updated = useCanvasStageStore.getState().stageProps;
+    expect(updated).not.toBe(first);
+    expect(updated?.poseMode).toBe('solar-quadrant');
+  });
 });

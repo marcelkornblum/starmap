@@ -30,9 +30,11 @@ const CORE_ARC_RADIUS = 3.8;
 const INNER_ARC_RADIUS = 2.82;
 const OUTER_ARC_RADIUS = 4.78;
 const SECTOR_HALF_SPAN_DEG = 16.5;
+const GALACTIC_DISC_HALF_HEIGHT_PC = 250;
+const GALAXY_DISC_HALF_HEIGHT_KPC = 1.5;
 
 function getCumulativeScopeTiltDeg(orientation: MinimapOrientationSummary): number {
-  if (orientation.scope === 'neighbourhood') return 0;
+  if (orientation.scope === 'galaxy' || orientation.scope === 'neighbourhood') return 0;
   const systemTiltDeg =
     typeof orientation.planeInclinationDeg === 'number' &&
     Number.isFinite(orientation.planeInclinationDeg)
@@ -108,7 +110,9 @@ export function buildMinimapProjection(
 
   const coordsPc = orientation.coordinatesPc ?? [0, 0, 0];
   const zCoord = Number.isFinite(coordsPc[2]) ? coordsPc[2] : 0;
-  const planeZ = Math.max(-0.4, Math.min(0.4, -zCoord / 250));
+  const discZScale =
+    orientation.scope === 'galaxy' ? GALAXY_DISC_HALF_HEIGHT_KPC : GALACTIC_DISC_HALF_HEIGHT_PC;
+  const planeZ = Math.max(-0.4, Math.min(0.4, -zCoord / discZScale));
 
   const projectPolarFromCore = (r: number, thetaRad: number, z = planeZ) =>
     projectLocalGalactic(CORE_ARC_RADIUS + r * Math.cos(thetaRad), r * Math.sin(thetaRad), z);

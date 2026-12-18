@@ -4,6 +4,7 @@ import {
   useCameraStore,
   INITIAL_CAMERA_STATE,
   type PreSearchOrigin,
+  type SavedGalaxyCameraPose,
 } from './useCameraStore';
 import {
   getPendingSpatialNavigationTarget,
@@ -24,6 +25,7 @@ describe('Camera Store: useCameraStore.ts', () => {
     expect(state.zoom).toBe(1.0);
     expect(state.recenterTick).toBe(0);
     expect(state.savedNeighbourhoodCamera).toBeNull();
+    expect(state.savedGalaxyCamera).toBeNull();
     expect(state.lastNeighbourhoodSearch).toBe('');
     expect(state.pendingCenterSlug).toBeNull();
     expect(state.pendingSearchFrame).toBeNull();
@@ -132,6 +134,40 @@ describe('Camera Store: useCameraStore.ts', () => {
 
     useCameraStore.getState().clearCanvasFocus();
     expect(useCameraStore.getState().canvasFocusedSlugs.size).toBe(0);
+  });
+
+  it('tracks savedGalaxyCamera independently from savedNeighbourhoodCamera and clears on reset()', () => {
+    const neighbourhoodPose = {
+      position: [1, 2, 3] as [number, number, number],
+      target: [0, 0, 0] as [number, number, number],
+      up: [0, 0, 1] as [number, number, number],
+      zoom: 1,
+      focalDistance: 3.74,
+      centerKey: '0,0,0',
+    };
+    const galaxyPose: SavedGalaxyCameraPose = {
+      position: [-3.8, -24, 12],
+      target: [4.2, 0, 0],
+      up: [0, 0, 1],
+      zoom: 1.1,
+      focalDistance: 28,
+    };
+
+    useCameraStore.getState().setSavedNeighbourhoodCamera(neighbourhoodPose);
+    useCameraStore.getState().setSavedGalaxyCamera(galaxyPose);
+
+    expect(useCameraStore.getState().savedGalaxyCamera).toEqual(galaxyPose);
+    expect(useCameraStore.getState().savedNeighbourhoodCamera).toEqual(neighbourhoodPose);
+
+    useCameraStore.getState().setSavedNeighbourhoodCamera(null);
+    expect(useCameraStore.getState().savedGalaxyCamera).toEqual(galaxyPose);
+
+    useCameraStore.getState().setSavedGalaxyCamera(null);
+    expect(useCameraStore.getState().savedGalaxyCamera).toBeNull();
+
+    useCameraStore.getState().setSavedGalaxyCamera(galaxyPose);
+    useCameraStore.getState().reset();
+    expect(useCameraStore.getState().savedGalaxyCamera).toBeNull();
   });
 
   it('guarantees setter idempotency without triggering store subscribers on unchanged values', () => {

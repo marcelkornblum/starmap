@@ -90,4 +90,10 @@ describe('AUD-022: validateSearch query param sanitization', () => {
     const validated = validate({});
     expect(validated).toEqual({});
   });
+
+  it('preserves valid galaxy pose overrides (landing | solar-quadrant) and drops invalid pose values', () => {
+    expect(validate({ pose: 'solar-quadrant' })).toEqual({ pose: 'solar-quadrant' });
+    expect(validate({ pose: 'landing' })).toEqual({ pose: 'landing' });
+    expect(validate({ pose: 'invalid-pose' })).toEqual({});
+  });
 });

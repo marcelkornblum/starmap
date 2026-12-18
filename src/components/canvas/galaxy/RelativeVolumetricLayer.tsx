@@ -1,0 +1,261 @@
+import React, { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { useFrame, useThree } from '@react-three/fiber';
+import { useIsomorphicLayoutEffect } from '../../../hooks/useIsomorphicLayoutEffect';
+import { useLazyRef } from '../../../hooks/useLazyRef';
+import { useThreeTokenStore } from '../../../stores/useThreeTokenStore';
+import {
+  fetchLocalGalaxyField,
+  fetchMacroGalaxyField,
+  getCachedLocalGalaxyField,
+  getCachedMacroGalaxyField,
+} from '../../../data/galaxyRepository';
+import type { GalaxyFieldBoundsKpc, GalaxyFieldPayload } from '../../../utils/galaxyFieldCodec';
+import { NOOP_RAYCAST } from '../engineConfig';
+import { useSpatialFrameSafe } from '../instrument/spatialFrameContext';
+import {
+  DEFAULT_MACRO_BOUNDS_KPC,
+  VOLUMETRIC_DEFAULT_APERTURE_RADIUS_KPC,
+  VOLUMETRIC_DEFAULT_CAM_DIST_KPC,
+  VOLUMETRIC_LOCKED_Z_EXAG,
+  computeFocalBaselineDensity,
+  createEmptyData3DTexture,
+  createGalaxyData3DTexture,
+  createRelativeVolumetricMaterial,
+} from '../materials/relativeVolumetricShaders';
+
+export interface RelativeVolumetricLayerProps {
+  readonly opacity?: number;
+}
+
+interface VolumetricGpuResources {
+  readonly placeholderMacro: THREE.Data3DTexture;
+  readonly placeholderLocal: THREE.Data3DTexture;
+  readonly geometry: THREE.BoxGeometry;
+  readonly material: THREE.ShaderMaterial;
+}
+
+interface VolumetricTokenColors {
+  readonly gridPrimaryColor: string;
+  readonly gridSecondaryColor: string;
+  readonly bearingCoreColor: string;
+  readonly stateFocus: string;
+  readonly categoryPlanet: string;
+  readonly categoryOrbit: string;
+}
+
+const MIN_POSITIVE_METRIC = 1e-4;
+const RENDER_ORDER_BACKDROP = -10;
+
+function applyVolumetricBounds(mesh: THREE.Mesh, boundsKpc: GalaxyFieldBoundsKpc): void {
+  const { xMin, xMax, yMin, yMax, zMin, zMax } = boundsKpc;
+  mesh.position.set((xMin + xMax) * 0.5, (yMin + yMax) * 0.5, (zMin + zMax) * 0.5);
+  mesh.scale.set(
+    Math.max(MIN_POSITIVE_METRIC, xMax - xMin),
+    Math.max(MIN_POSITIVE_METRIC, yMax - yMin),
+    Math.max(MIN_POSITIVE_METRIC, zMax - zMin) * VOLUMETRIC_LOCKED_Z_EXAG,
+  );
+}
+
+function applyVolumetricColors(mat: THREE.ShaderMaterial, colors: VolumetricTokenColors): void {
+  const uniforms = mat.uniforms;
+  (uniforms.uGridPrimaryColor.value as THREE.Color).set(colors.gridPrimaryColor);
+  (uniforms.uGridSecondaryColor.value as THREE.Color).set(colors.gridSecondaryColor);
+  (uniforms.uBearingCoreColor.value as THREE.Color).set(colors.bearingCoreColor);
+  (uniforms.uStateFocus.value as THREE.Color).set(colors.stateFocus);
+  (uniforms.uCategoryPlanet.value as THREE.Color).set(colors.categoryPlanet);
+  (uniforms.uCategoryOrbit.value as THREE.Color).set(colors.categoryOrbit);
+}
+
+function applyVolumetricOpacity(mat: THREE.ShaderMaterial, opacity: number): void {
+  const safeOpacity = Number.isFinite(opacity) ? Math.min(1, Math.max(0, opacity)) : 1;
+  mat.uniforms.uOpacity.value = safeOpacity;
+}
+
+export const RelativeVolumetricLayer: React.FC<RelativeVolumetricLayerProps> = React.memo(
+  ({ opacity = 1 }) => {
+    const frameCtx = useSpatialFrameSafe();
+    const invalidate = useThree((s) => s.invalidate);
+
+    const gridPrimaryColor = useThreeTokenStore((s) => s.tokens.gridPrimaryColor);
+    const gridSecondaryColor = useThreeTokenStore((s) => s.tokens.gridSecondaryColor);
+    const bearingCoreColor = useThreeTokenStore((s) => s.tokens.bearingCoreColor);
+    const stateFocus = useThreeTokenStore((s) => s.tokens.stateFocus);
+    const categoryPlanet = useThreeTokenStore((s) => s.tokens.categoryPlanet);
+    const categoryOrbit = useThreeTokenStore((s) => s.tokens.categoryOrbit);
+
+    const [resources, setResources] = useState<VolumetricGpuResources | null>(null);
+    const meshRef = useRef<THREE.Mesh>(null);
+    const materialRef = useRef<THREE.ShaderMaterial | null>(null);
+    const macroFieldRef = useRef<GalaxyFieldPayload | undefined>(undefined);
+    const localFieldRef = useRef<GalaxyFieldPayload | undefined>(undefined);
+    const macroBoundsRef = useRef<GalaxyFieldBoundsKpc>(DEFAULT_MACRO_BOUNDS_KPC);
+    const macroTexRef = useRef<THREE.Data3DTexture | null>(null);
+    const localTexRef = useRef<THREE.Data3DTexture | null>(null);
+    const invalidateRef = useRef(invalidate);
+    const opacityRef = useRef(opacity);
+    const tokensRef = useRef<VolumetricTokenColors>({
+      gridPrimaryColor,
+      gridSecondaryColor,
+      bearingCoreColor,
+      stateFocus,
+      categoryPlanet,
+      categoryOrbit,
+    });
+    const scratchRgbaRef = useLazyRef(() => new Float32Array(4));
+
+    useIsomorphicLayoutEffect(() => {
+      invalidateRef.current = invalidate;
+      opacityRef.current = opacity;
+      tokensRef.current = {
+        gridPrimaryColor, gridSecondaryColor, bearingCoreColor,
+        stateFocus, categoryPlanet, categoryOrbit,
+      };
+    });
+
+    useIsomorphicLayoutEffect(() => {
+      let active = true;
+      const controller = new AbortController();
+      const placeholderMacro = createEmptyData3DTexture();
+      const placeholderLocal = createEmptyData3DTexture();
+      const geometry = new THREE.BoxGeometry(1, 1, 1);
+      const material = createRelativeVolumetricMaterial(placeholderMacro, placeholderLocal);
+
+      applyVolumetricColors(material, tokensRef.current);
+      applyVolumetricOpacity(material, opacityRef.current);
+      materialRef.current = material;
+      macroBoundsRef.current = DEFAULT_MACRO_BOUNDS_KPC;
+      setResources({ placeholderMacro, placeholderLocal, geometry, material });
+
+      const applyMacroField = (field: GalaxyFieldPayload) => {
+        if (!active) return;
+        macroFieldRef.current = field;
+        macroBoundsRef.current = field.boundsKpc;
+        const nextTex = createGalaxyData3DTexture(field);
+        const prevTex = macroTexRef.current;
+        macroTexRef.current = nextTex;
+        material.uniforms.uMacroField.value = nextTex;
+        material.uniforms.uHasMacroField.value = 1;
+        const { xMin, xMax, yMin, yMax, zMin, zMax } = field.boundsKpc;
+        (material.uniforms.uMacroMin.value as THREE.Vector3).set(xMin, yMin, zMin);
+        (material.uniforms.uMacroMax.value as THREE.Vector3).set(xMax, yMax, zMax);
+        if (meshRef.current) applyVolumetricBounds(meshRef.current, field.boundsKpc);
+        prevTex?.dispose();
+        invalidateRef.current();
+      };
+
+      const applyLocalField = (field: GalaxyFieldPayload) => {
+        if (!active) return;
+        localFieldRef.current = field;
+        const nextTex = createGalaxyData3DTexture(field);
+        const prevTex = localTexRef.current;
+        localTexRef.current = nextTex;
+        material.uniforms.uLocalField.value = nextTex;
+        material.uniforms.uHasLocalField.value = 1;
+        const { xMin, xMax, yMin, yMax, zMin, zMax } = field.boundsKpc;
+        (material.uniforms.uLocalMin.value as THREE.Vector3).set(xMin, yMin, zMin);
+        (material.uniforms.uLocalMax.value as THREE.Vector3).set(xMax, yMax, zMax);
+        prevTex?.dispose();
+        invalidateRef.current();
+      };
+
+      const cachedMacro = getCachedMacroGalaxyField();
+      if (cachedMacro) applyMacroField(cachedMacro);
+      else void fetchMacroGalaxyField(undefined, controller.signal).then(applyMacroField, () => {});
+
+      const cachedLocal = getCachedLocalGalaxyField();
+      if (cachedLocal) applyLocalField(cachedLocal);
+      else void fetchLocalGalaxyField(undefined, controller.signal).then(applyLocalField, () => {});
+
+      return () => {
+        active = false;
+        controller.abort();
+        materialRef.current = null;
+        macroFieldRef.current = undefined;
+        localFieldRef.current = undefined;
+        macroBoundsRef.current = DEFAULT_MACRO_BOUNDS_KPC;
+        macroTexRef.current?.dispose();
+        macroTexRef.current = null;
+        localTexRef.current?.dispose();
+        localTexRef.current = null;
+        placeholderMacro.dispose();
+        placeholderLocal.dispose();
+        geometry.dispose();
+        material.dispose();
+      };
+    }, []);
+
+    useIsomorphicLayoutEffect(() => {
+      if (meshRef.current) applyVolumetricBounds(meshRef.current, macroBoundsRef.current);
+    }, [resources]);
+
+    useEffect(() => {
+      const mat = materialRef.current;
+      if (!mat) return;
+      applyVolumetricColors(mat, {
+        gridPrimaryColor, gridSecondaryColor, bearingCoreColor,
+        stateFocus, categoryPlanet, categoryOrbit,
+      });
+      invalidateRef.current();
+    }, [resources, gridPrimaryColor, gridSecondaryColor, bearingCoreColor, stateFocus, categoryPlanet, categoryOrbit]);
+
+    useEffect(() => {
+      const mat = materialRef.current;
+      if (!mat) return;
+      applyVolumetricOpacity(mat, opacity);
+      invalidateRef.current();
+    }, [resources, opacity]);
+
+    useFrame(({ gl }) => {
+      const mat = materialRef.current;
+      if (!mat) return;
+      const uniforms = mat.uniforms;
+      const pixelRatio = typeof gl.getPixelRatio === 'function' ? gl.getPixelRatio() : 1;
+      uniforms.uPixelRatio.value = Math.max(1, Number.isFinite(pixelRatio) ? pixelRatio : 1);
+
+      const frameState = frameCtx?.frameRef.current;
+      const focusVec = uniforms.uFocusTarget.value as THREE.Vector3;
+      if (frameState) {
+        focusVec.copy(frameState.focusPoint);
+        uniforms.uApertureRadius.value = Math.max(
+          MIN_POSITIVE_METRIC,
+          Number.isFinite(frameState.apertureRadius)
+            ? frameState.apertureRadius
+            : VOLUMETRIC_DEFAULT_APERTURE_RADIUS_KPC,
+        );
+        uniforms.uCamDist.value = Math.max(
+          MIN_POSITIVE_METRIC,
+          Number.isFinite(frameState.cameraDistance)
+            ? frameState.cameraDistance
+            : VOLUMETRIC_DEFAULT_CAM_DIST_KPC,
+        );
+        uniforms.uInstrumentFade.value = Number.isFinite(frameState.instrumentFade)
+          ? Math.min(1, Math.max(0, frameState.instrumentFade))
+          : 1;
+      }
+
+      uniforms.uBaselineDensity.value = computeFocalBaselineDensity(
+        macroFieldRef.current,
+        localFieldRef.current,
+        focusVec.x,
+        focusVec.y,
+        focusVec.z,
+        scratchRgbaRef.current,
+      );
+    });
+
+    if (!resources) return null;
+
+    return (
+      <mesh
+        ref={meshRef}
+        name="galaxy-relative-volumetric-layer"
+        geometry={resources.geometry}
+        material={resources.material}
+        renderOrder={RENDER_ORDER_BACKDROP}
+        frustumCulled={false}
+        raycast={NOOP_RAYCAST}
+      />
+    );
+  },
+);

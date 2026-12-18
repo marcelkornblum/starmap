@@ -1,6 +1,77 @@
 import type { ReferenceFrame } from '../types/spatial';
 import { EARTH_OBLIQUITY_DEG } from '../utils/astroCoordinates';
 
+export const MACRO_GALAXY_FRAME: ReferenceFrame = {
+  id: 'galaxy',
+  name: 'Milky Way Frame',
+  unit: 'kpc',
+  radius: 3.0,
+  screenConstant: true,
+  referenceDistanceMultiplier: 3.49,
+  minApertureClampDistance: 0.55,
+  camera: {
+    baseFov: 45,
+    minDistance: 0.55,
+    maxDistance: 95,
+    far: 400,
+    defaultPosition: [-3.8, -24, 12],
+    defaultTarget: [4.2, 0.0, 0.0],
+    thresholdStart: 0.94,
+    thresholdEnd: 0.985,
+  },
+  lighting: {
+    ambientIntensity: 0.4,
+    directionalIntensity: 0.4,
+    directionalPosition: [10, 20, 15],
+  },
+  datumPlane: {
+    enabled: true,
+    fill: true,
+    rings: true,
+    planarGrid: true,
+    planarGridGap: 0.75,
+    footprints: true,
+  },
+  coordinateFins: {
+    enabled: true,
+    planes: ['xy', 'xz', 'yz'],
+    ticks: true,
+    rangeArcs: true,
+    polarDialExpansion: true,
+  },
+  bearings: [
+    {
+      id: 'core',
+      name: 'CORE',
+      angle: 0,
+      showEdgeCue: true,
+      cueLabel: 'CORE 000°',
+      extent: 30,
+      target: [8.178, 0, 0],
+      style: 'solid',
+    },
+    {
+      id: 'orbital',
+      name: 'ORB',
+      angle: 90,
+      showEdgeCue: true,
+      cueLabel: 'ORB 090°',
+      extent: 30,
+      curvedDash: true,
+      style: 'dashed',
+    },
+  ],
+  rangeRings: {
+    progression: '1-2-5',
+    minDecade: 0.1,
+    maxDecade: 100,
+  },
+  centerDistance: 8.178,
+  extent: 30,
+  planeInclinationDeg: 0,
+  planeAscendingNodeDeg: 0,
+};
+
 export const GALACTIC_FRAME: ReferenceFrame = {
   id: 'galactic',
   name: 'Galactic Frame',
@@ -8,6 +79,7 @@ export const GALACTIC_FRAME: ReferenceFrame = {
   radius: 10,
   screenConstant: true,
   referenceDistanceMultiplier: 3.49,
+  minApertureClampDistance: 3.5,
   camera: {
     baseFov: 45,
     minDistance: 5,
@@ -78,6 +150,7 @@ export const SYSTEM_FRAME: ReferenceFrame = {
   radius: 6,
   screenConstant: true,
   referenceDistanceMultiplier: 3.49,
+  minApertureClampDistance: 3.5,
   camera: {
     baseFov: 35,
     minDistance: 2,
@@ -139,6 +212,7 @@ export const PLANETARY_FRAME: ReferenceFrame = {
   radius: 65,
   screenConstant: true,
   referenceDistanceMultiplier: 3.49,
+  minApertureClampDistance: 3.5,
   camera: {
     baseFov: 30,
     minDistance: 1.5,

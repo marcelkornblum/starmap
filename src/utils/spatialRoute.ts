@@ -85,6 +85,10 @@ export function parseSpatialRouteTarget(pathname: string): SpatialRouteTarget | 
     return parseScopeAndSlug(secondSegment, thirdSegment);
   }
 
+  if (rootSegment === 'galaxy' && segments.length === 1) {
+    return { scope: 'galaxy' };
+  }
+
   if (rootSegment === 'neighbourhood') {
     return { scope: 'neighbourhood' };
   }
@@ -121,16 +125,35 @@ export function parseSpatialNavigationTarget(pathname: string): SpatialNavigatio
 
 /**
  * Returns `true` when `pathname` corresponds to a spatial 3D route
- * (`/`, `/neighbourhood`, `/neighbourhood/...`, `/system/...`, `/planet/...`, `/discover`,
- * `/discover/system/...`, `/discover/planet/...`), ignoring trailing slashes,
+ * (`/`, `/galaxy`, `/neighbourhood`, `/neighbourhood/...`, `/system/...`, `/planet/...`,
+ * `/discover`, `/discover/system/...`, `/discover/planet/...`), ignoring trailing slashes,
  * query strings, and hash fragments.
  */
 export function isSpatialRoutePathname(pathname: string): boolean {
   return parseSpatialRouteTarget(pathname) !== null;
 }
 
+/** Optional landing pose override for `/galaxy` routes. */
+export type GalaxyPoseMode = 'landing' | 'solar-quadrant';
+
 let pendingSpatialNavigationTarget: SpatialNavigationTarget | null = null;
+let pendingSpatialNavigationPoseMode: GalaxyPoseMode | undefined;
 const pendingRouteListeners = new Set<() => void>();
+
+/**
+ * Parses an optional `?pose=` query override (`'landing' | 'solar-quadrant'`) from a query string.
+ */
+export function parseGalaxyPoseModeFromSearch(search: string): GalaxyPoseMode | undefined {
+  if (!search) return undefined;
+  const queryStart = search.indexOf('?');
+  const rawQuery = queryStart >= 0 ? search.slice(queryStart + 1) : search;
+  if (!rawQuery) return undefined;
+  const rawPose = new URLSearchParams(rawQuery.split('#')[0] ?? '').get('pose');
+  if (rawPose === 'solar-quadrant' || rawPose === 'landing') {
+    return rawPose;
+  }
+  return undefined;
+}
 
 function stripBasePath(pathname: string): string {
   const base = (import.meta.env?.BASE_URL ?? '/').replace(/\/+$/, '');
@@ -147,14 +170,20 @@ function stripBasePath(pathname: string): string {
 export function setPendingSpatialNavigationHref(href: string | null): void {
   const normalized = href === null ? null : stripBasePath(href);
   const nextNav = normalized === null ? null : parseSpatialNavigationTarget(normalized);
+  const nextPoseMode =
+    nextNav?.scope === 'galaxy' && normalized !== null
+      ? parseGalaxyPoseModeFromSearch(normalized)
+      : undefined;
   if (
     pendingSpatialNavigationTarget?.scope === nextNav?.scope &&
     pendingSpatialNavigationTarget?.targetId === nextNav?.targetId &&
-    pendingSpatialNavigationTarget?.workspace === nextNav?.workspace
+    pendingSpatialNavigationTarget?.workspace === nextNav?.workspace &&
+    pendingSpatialNavigationPoseMode === nextPoseMode
   ) {
     return;
   }
   pendingSpatialNavigationTarget = nextNav;
+  pendingSpatialNavigationPoseMode = nextPoseMode;
   for (const listener of pendingRouteListeners) {
     listener();
   }
@@ -166,6 +195,13 @@ export function setPendingSpatialNavigationHref(href: string | null): void {
  */
 export function getPendingSpatialNavigationTarget(): SpatialNavigationTarget | null {
   return pendingSpatialNavigationTarget;
+}
+
+/**
+ * Returns the pending `/galaxy` pose override (`'solar-quadrant' | 'landing'`) if present.
+ */
+export function getPendingSpatialNavigationPoseMode(): GalaxyPoseMode | undefined {
+  return pendingSpatialNavigationPoseMode;
 }
 
 /**
