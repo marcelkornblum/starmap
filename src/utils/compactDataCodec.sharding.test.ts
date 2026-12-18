@@ -132,9 +132,11 @@ describe('compactDataCodec - Sharding & Search Indices', () => {
     expect((decodedDetail['gaia-2452378776434477184'] as SystemManifest).sectorId).toBe('sector_+000_+000_-025');
 
     const erosBucket = getShardKey('pha-00433');
+    const clusterBucket = getShardKey('cluster-hyades');
     expect(hybrid.solMinorByBucket.get(erosBucket)?.d['pha-00433']).toBeDefined();
     expect(hybrid.solPrimary.d['earth']).toBeDefined();
-    expect(hybrid.structures.d['cluster-hyades']).toBeDefined();
+    expect(hybrid.structuresByBucket.get(clusterBucket)?.d['cluster-hyades']).toBeDefined();
+    expect(hybrid.routing.d['cluster-hyades']).toBeUndefined();
 
     const layerEntries = [
       {

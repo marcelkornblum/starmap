@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-Implement the unconditional empirical acquisition pipeline, pure TypeScript binary/catalogue decoders, two-regime `GALX` v2 dual-LOD 3D volumetric fields, Taubin-smoothed 3D mesh and analytical ellipsoid `LOD 0/1/2` spatial tile shards, deduplicated galactic entity catalogue (`>= 15,000` entries), universal lazy `details/<0..z>.json` dossiers, tiered search shards (`startup.json <= 1.5 MiB` + lazy `galactic-catalog.<bucket>.<hash>.json`), deterministic CI fixtures, and client binary repositories per ratified decisions `GV-002`, `GV-004`, `GV-005`, `GV-008`, `GV-012`, and `GV-013` in [`decision-log.md`](../../initiatives/galaxy-view/decision-log.md).
+Implement the unconditional empirical acquisition pipeline, pure TypeScript binary/catalogue decoders, two-regime `GALX` v2 dual-LOD 3D volumetric fields, Taubin-smoothed 3D mesh and analytical ellipsoid `LOD 0/1/2` spatial tile shards, deduplicated galactic entity catalogue (`>= 15,000` entries), hybrid spatial-sector + 36-bucket structure dossiers (`details/sectors/*.json`, `details/sol-primary.<hash>.json`, `details/sol-minor/<0..z>.<hash>.json`, `details/structures/<0..z>.<hash>.json`, `details/routing.<hash>.json`), tiered search shards (`startup.json <= 1.5 MiB` + lazy `galactic-catalog.<bucket>.<hash>.json`), deterministic CI fixtures, and client binary repositories per ratified decisions `GV-002`, `GV-004`, `GV-005`, `GV-008`, `GV-012`, and `GV-013` in [`decision-log.md`](../../initiatives/galaxy-view/decision-log.md).
 
 All coordinates emit directly in **Heliocentric Galactic J2000 XYZ** (`kpc` in galaxy volumetric fields and `LOD 0/1/2` spatial indices, `pc` in `details/` and `search/` records, Sol at `[0, 0, 0]`, `+X` toward `Sgr A*` at `8.178 kpc`).
 
@@ -21,8 +21,8 @@ All coordinates emit directly in **Heliocentric Galactic J2000 XYZ** (`kpc` in g
   - Author `scripts/pipeline/galaxyModels.ts` (`Wegg 2015` triaxial bar, `Robin 2022` Besançon thin/thick discs + outer flare/warp, `Reid 2019` Table 2 spiral-arm loci) and `scripts/pipeline/galaxyField.ts` (two-regime `<= 5 kpc` empirical synthesis + `0–25 kpc` full-disc empirical splats + `3.5–5.5 kpc` smooth blend into `> 5 kpc` `A = 85` `'projected'` completion).
 - **Taubin-Smoothed 3D Meshes, Analytical Ellipsoids & `LOD 0/1/2` Spatial Shards**:
   - Author `scripts/pipeline/galaxyMeshBuilder.ts` (isosurface extraction, Taubin surface smoothing, and edge-collapse decimation for `O'Neill 2024`, `Cahlon 2023`, and `Vergely`/`Edenhofer` shells), `src/utils/galaxyTileCodec.ts`, and `scripts/pipeline/galaxyShards.ts` emitting `public/data/galaxy/shards/index.<hash>.json` and `public/data/galaxy/shards/tile_<lod>_<ix>_<iy>[_<iz>].<hash>.bin`.
-- **Deduplicated Catalogue, Universal Lazy Dossiers & Tiered Search Shards**:
-  - Cross-match and deduplicate all galactic surveys (`>= 15,000` unique entities), emit universal lazy `public/data/details/<0..z>.<hash>.json` 36-bucket dossiers, update [`src/data/detailsRepository.ts`](../../../src/data/detailsRepository.ts), and emit `public/data/search/startup.<hash>.json` (`<= 1.5 MiB`) plus prefix-bucketed `public/data/search/galactic-catalog.<bucket>.<hash>.json` (`0..z`).
+- **Deduplicated Catalogue, Hybrid Spatial-Sector + 36-Bucket Structure Dossiers & Tiered Search Shards**:
+  - Cross-match and deduplicate all galactic surveys (`>= 15,000` unique entities), preserve `PR #124` spatial-sector star dossiers (`details/sectors/`, `details/sol-primary.<hash>.json`, `details/sol-minor/<0..z>.<hash>.json`, compact `details/routing.<hash>.json`), emit 36-bucket `public/data/details/structures/<0..z>.<hash>.json` shards for galactic/ISM dossiers, update [`src/data/detailsRepository.ts`](../../../src/data/detailsRepository.ts), and emit `public/data/search/startup.<hash>.json` (`<= 1.5 MiB`) plus prefix-bucketed `public/data/search/galactic-catalog.<bucket>.<hash>.json` (`0..z`).
   - Wire [`scripts/pipeline/dataManifestWriter.ts`](../../../scripts/pipeline/dataManifestWriter.ts), [`scripts/guards/budgets.json`](../../../scripts/guards/budgets.json), [`scripts/audit-guards.ts`](../../../scripts/audit-guards.ts), [`scripts/build-fixture-data.ts`](../../../scripts/build-fixture-data.ts), and client binary repositories (`src/data/galaxyRepository.ts`, `src/data/galaxyTileRepository.ts`).
 
 ---
@@ -46,13 +46,13 @@ All coordinates emit directly in **Heliocentric Galactic J2000 XYZ** (`kpc` in g
 | :--- | :--- | :--- | :--- |
 | `ism-edenhofer-2024-1kpc` | `https://zenodo.org/api/records/10658339/files/mean_and_std_healpix.fits/content` | FITS (`3.25 GB`) | `md5:10c823a5fcf81b47b6e15530bcdf54dc` |
 | `ism-edenhofer-2024-2kpc` | `https://zenodo.org/api/records/10658339/files/validation_with_less_data_but_2kpc_mean_and_std_healpix.fits/content` | FITS (`4.12 GB`) | `md5:0826b2f4cdfccad69bdc5e2d85bb4c54` |
-| `ism-vergely-2022-3d-dust` | `https://vizier.cfa.harvard.edu/viz-bin/asu-binfits?-source=J/A%2BA/664/A174/cube_ext` & `https://zenodo.org/api/records/22129167/files/lallement_hpx7.vot/content` | FITS + VOTable (`28.3 MB`) | `md5:d03a4fbf22d778f3fb4e5437c032bc37` (`lallement_hpx7.vot`) |
+| `ism-vergely-2022-3d-dust` | `https://zenodo.org/api/records/22129167/files/lallement_hpx7.vot/content` | VOTable (`28.3 MB`) | `md5:d03a4fbf22d778f3fb4e5437c032bc37` (`lallement_hpx7.vot`) |
 | `ism-oneill-2024-local-bubble` | `https://dataverse.harvard.edu/api/access/datafile/8943783` | FITS (`138.4 MB`) | `md5:713c24265b5dc0f679b81399501e7ce4` |
 | `ism-cahlon-2023-3d-clouds` | `https://dataverse.harvard.edu/api/access/datafile/7339962` & `https://dataverse.harvard.edu/api/access/datafile/7280031` | FITS (`17 KB` + `3.14 MB`) | `md5:b8223b4a3cec8fcda600c2cdaf19fc50` & `md5:3f5dc216edfba66983b84fb9e925335a` |
 | `ism-konietzka-2024-radcliffe` | `https://dataverse.harvard.edu/api/access/datafile/8954305` & `https://dataverse.harvard.edu/api/access/datafile/7211929` | TSV (`47 KB` + `5 KB`) | `md5:a94482e6b07d90632546b3d7690dc9f5` & `md5:84254142b647e9bbef3af814184a1212` |
 | `ism-zucker-2020-handbook` | `https://dataverse.harvard.edu/api/access/datafile/4361456` + CfA VizieR `J/A%2BA/633/A51/handbook` (`-out.all=1`) | Fixed-width / TSV (`56 KB`) | `md5:ef08c5035db746e8b2589773651b8eff` (`4361456`) |
 | `ism-redfield-2008-clic` | `https://export.arxiv.org/src/0709.4480` | `tar.gz` (`660 KB`) | Non-empty Table 16 (`15` CLIC clouds) |
-| `galaxy-gaia-dr3-star-grid` | `https://gea.esac.esa.int/tap-server/tap/sync` | TAP ADQL | `parallax_over_error >= 5`, `parallax >= 0.2`, non-empty binned histogram |
+| `galaxy-gaia-dr3-star-grid` | `https://gea.esac.esa.int/tap-server/tap/sync` (fallback: `https://gaia.ari.uni-heidelberg.de/tap/sync`) | TAP ADQL | `parallax_over_error >= 5`, `parallax >= 0.2`, non-empty binned histogram |
 | `galaxy-reid-2019-masers` | `https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=J/ApJ/885/131/table1&-out.all=1&-out.max=unlimited` | TSV | Non-empty HMSFR rows (`>= 150`) |
 | `galaxy-miville-2017-co` | `https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=J/ApJ/834/57/table1&-out.all=1&-out.max=unlimited` | TSV | Non-empty rows (`~8,107` clouds) |
 | `galaxy-anderson-2014-hii` | `https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=J/ApJS/212/1/wisecat&-out.all=1&-out.max=unlimited` | TSV | Non-empty rows with `Dist` or `VLSR` |
@@ -99,7 +99,7 @@ Grid bounds and channel semantics:
 `scripts/pipeline/galaxyField.ts` and `scripts/pipeline/galaxyModels.ts` populate both `GALX` v2 grids with zero procedural `sin`/`cos` modulation and zero hardcoded cloud or void seed arrays:
 
 1. **Empirical Inner Regime (`rSol <= 5 kpc`)**:
-   - Sample `Edenhofer 2024` (`1.25 kpc` and `2.0 kpc`) and `Vergely 2022` (`6×6×0.8 kpc`) 3D extinction densities into `G` (`clouds`), extract low-extinction pockets + `O'Neill 2024` Local Bubble shell interior into `B` (`cavities`), and accumulate `Gaia DR3` TAP 3D star-density bins into `R` (`stars`), assigning `A = 255` (`confirmed`) inside high-precision bounds (`<= 1.25 kpc` / high SNR) and `A = 170` (`candidate`) in outer empirical shells (`1.25–5.0 kpc`).
+   - Sample `Edenhofer 2024` (`1.25 kpc` and `2.0 kpc`) and `Vergely 2022` (`lallement_hpx7.vot` 3D extinction inversion) into `G` (`clouds`), extract low-extinction pockets + `O'Neill 2024` Local Bubble shell interior into `B` (`cavities`), and accumulate `Gaia DR3` TAP 3D star-density bins into `R` (`stars`), assigning `A = 255` (`confirmed`) inside high-precision bounds (`<= 1.25 kpc` / high SNR) and `A = 170` (`candidate`) in outer empirical shells (`1.25–5.0 kpc`).
    - Splat full-disc `0–25 kpc` catalogues (`Reid 2019` masers at `A = 255`, `Miville-Deschênes 2017` CO clouds at `A = 170`, `Anderson 2014` WISE H II at `A = 170`, `Chen 2020` clouds at `A = 255`/`170`) across the entire grid with zero inner suppression inside `5 kpc`.
 2. **Model-Completed Far-Disc Regime (`rSol > 5 kpc`)**:
    - Compute a smooth `smoothstep(3.5, 5.5, rSol)` blend weight transitioning from empirical density into `Wegg et al. (2015)` `27°` triaxial boxy/peanut Galactic Bar, `Robin et al. (2022)` Besançon thin/thick exponential discs + outer flare/warp, and `Reid et al. (2019)` Table 2 log-periodic spiral-arm ridges.
@@ -109,7 +109,7 @@ Grid bounds and channel semantics:
 
 - **3D Surface Extraction (`scripts/pipeline/galaxyMeshBuilder.ts`)**:
   - Extract closed triangle surfaces from `O'Neill 2024` Local Bubble (`>= 1,000` triangles), `Cahlon 2023` filtered 3D cloud volumes (`>= 40` distinct meshes), and `Vergely 2022` / `Edenhofer 2024` high-density dust/cavity isosurfaces.
-  - Apply volume-preserving Taubin $\lambda|\mu$ smoothing and quadratic edge-collapse decimation per LOD tier, outputting outward-verified vertex positions, unit normals, and `uint16` triangle indices.
+  - Apply volume-preserving Taubin $\lambda|\mu$ smoothing and quadratic edge-collapse decimation per LOD tier, outputting outward-verified vertex positions, unit normals, and `uint16` triangle indices (`<= 65,535` vertices per `GTIL` mesh block).
 - **Analytical 3D-Oriented Ellipsoids**:
   - Encode catalogue-only clouds and complexes (`Miville-Deschênes 2017`, `Anderson 2014`, `Chen 2020`, `Zucker 2020`, `Redfield 2008`) as `[centerKpc[3], semiAxesKpc[3], quaternion[4], classCode, confidenceCode, entityHash]` descriptors ready for `THREE.InstancedMesh` batching.
 - **Multi-LOD Spatial Partitioning (`scripts/pipeline/galaxyShards.ts` & `src/utils/galaxyTileCodec.ts`)**:
@@ -132,18 +132,18 @@ Grid bounds and channel semantics:
 | `16..19` | `uint32` | `payloadCrc32` | IEEE 802.3 CRC32 over `bytes[24..]` |
 | `20..23` | `uint32` | `sourceDigestBitmask` | Source digest bitmask inherited from build |
 
-### 4.6 Deduplicated Catalogue, Universal `details/<0..z>.json` Dossiers, Tiered Search & Client Repositories
+### 4.6 Deduplicated Catalogue, Hybrid Spatial-Sector + 36-Bucket Structure Dossiers, Tiered Search & Client Repositories
 
 - **Cross-Survey Deduplication**: Reconcile overlapping entries across `Miville-Deschênes`, `Anderson`, `Chen`, `Cahlon`, `Reid`, `Konietzka`, `Zucker`, `Redfield`, `data/seed/galactic-structures.json`, and Layer 3 surveys (`Cantat-Gaudin`, `Harris`, `Green`, `ATNF`, `Strasbourg-ESO`, `OpenNGC`), emitting `>= 15,000` unique galactic entities.
-- **Universal Lazy `details/<0..z>.json` Dossiers (`GV-008`)**:
-  - Shard all `>= 15,000` galactic structures/regions alongside systems and solar bodies into universal 36-bucket `public/data/details/<0..z>.<hash>.json` shards keyed by `getShardKey(id)`, and update [`src/data/detailsRepository.ts`](../../../src/data/detailsRepository.ts) and [`scripts/pipeline/compactDataEncoder.ts`](../../../scripts/pipeline/compactDataEncoder.ts) so dossier fetches remain lazy and bounded.
+- **Hybrid Spatial-Sector + 36-Bucket Structure Dossiers (`GV-008`)**:
+  - Preserve `PR #124` spatial-sector co-location for star manifests (`public/data/details/sectors/*.json`, `public/data/details/sol-primary.<hash>.json`, and `public/data/details/sol-minor/<0..z>.<hash>.json`) paired with compact `public/data/details/routing.<hash>.json`, and shard all `>= 15,000` galactic structures/regions into lazy 36-bucket `public/data/details/structures/<0..z>.<hash>.json` shards keyed by `getShardKey(id)` in [`src/data/detailsRepository.ts`](../../../src/data/detailsRepository.ts) and [`scripts/pipeline/compactDataEncoder.ts`](../../../scripts/pipeline/compactDataEncoder.ts).
 - **Tiered Search Index (`GV-008`)**:
   - Keep `public/data/search/startup.<hash>.json` strictly `<= 1.5 MiB` (`1,572,864` B) containing curated landmarks, stars within `10 pc`, naked-eye stars, Solar System primaries, and layer targets.
   - Emit the full `>= 15,000`-entity galactic catalogue into lazy prefix-bucketed `public/data/search/galactic-catalog.<bucket>.<hash>.json` (`0..z`) shards.
 - **Manifest, Budgets, Guardrails & Fixtures**:
-  - Register `galaxy/*.bin`, `galaxy/shards/*`, `details/<0..z>.json`, and `search/galactic-catalog.<0..z>.json` in [`scripts/pipeline/dataManifestWriter.ts`](../../../scripts/pipeline/dataManifestWriter.ts).
+  - Register `galaxy/*.bin`, `galaxy/shards/*`, `details/sectors/*.json`, `details/sol-primary.json`, `details/sol-minor/<0..z>.json`, `details/structures/<0..z>.json`, `details/routing.json`, and `search/galactic-catalog.<0..z>.json` in [`scripts/pipeline/dataManifestWriter.ts`](../../../scripts/pipeline/dataManifestWriter.ts).
   - Update [`scripts/guards/budgets.json`](../../../scripts/guards/budgets.json) (`data.maxTotalBytes` calibrated for empirical shards whilst retaining `maxStartupSearchBytes: 1_572_864`) and [`scripts/audit-guards.ts`](../../../scripts/audit-guards.ts) `G-literals` seed loading.
-  - Isolate synthetic fixture shards (`GALX` v2 + `LOD 0/1/2` sample tiles + `galactic-catalog` sample buckets + `details/<0..z>.json`) strictly inside [`scripts/build-fixture-data.ts`](../../../scripts/build-fixture-data.ts) (`npm run data:fixture`).
+  - Isolate synthetic fixture shards (`GALX` v2 + `LOD 0/1/2` sample tiles + `galactic-catalog` sample buckets + hybrid `details/sectors/`, `details/sol-*`, `details/structures/<0..z>.json`, and `details/routing.json`) strictly inside [`scripts/build-fixture-data.ts`](../../../scripts/build-fixture-data.ts) (`npm run data:fixture`).
 - **Client Binary Repositories**:
   - `src/data/galaxyRepository.ts`: fetches, verifies `GALX` v2 headers (`magic`, `version`, bounds, `payloadCrc32`), caches `macro-disc-density` and `local-tomography-density` decoded payloads, and exposes `extractMidplaneSlice()`.
   - `src/data/galaxyTileRepository.ts`: fetches `galaxy/shards/index.json` and streams binary `tile_<lod>_...bin` buffers through a bounded LRU cache (`BoundedLruCache`) via `resolveManifestDataUrl`.
@@ -163,5 +163,5 @@ Grid bounds and channel semantics:
 1. `npm run data:fetch` downloads and verifies MD5/SHA-256 digests across all 13 empirical endpoints and Layer 3 surveys using streamed `.part` writes, `timeoutMs: 1_800_000` for `> 100 MiB` files, and `User-Agent: StarmapDataPipeline/2.0 (https://github.com/marcel/starmap)`.
 2. `npm run data:build` emits valid `GALX` v2 `macro-disc-density.<hash>.bin` (`256×256×24×4`) and `local-tomography-density.<hash>.bin` (`160×160×40×4`) with non-zero `sourceDigestBitmask` verifying every empirical source, valid IEEE 802.3 CRC32s, and zero procedural `sin`/`cos` modulation or hardcoded cloud/void seed arrays.
 3. Offline mesh and shard builders emit `O'Neill 2024` Local Bubble (`>= 1,000` triangles), `Cahlon 2023` 3D clouds (`>= 40` distinct meshes), analytical oriented ellipsoids, and `LOD 0/1/2` spatial tiles indexed by `public/data/galaxy/shards/index.<hash>.json`.
-4. Cross-survey deduplication produces `>= 15,000` unique galactic entities sharded into universal lazy `public/data/details/<0..z>.<hash>.json` dossiers and lazy `public/data/search/galactic-catalog.<bucket>.<hash>.json` shards whilst `public/data/search/startup.<hash>.json` remains `<= 1.5 MiB` (`1,572,864` B).
+4. Cross-survey deduplication produces `>= 15,000` unique galactic entities sharded into lazy 36-bucket `public/data/details/structures/<0..z>.<hash>.json` dossiers (alongside `details/sectors/*.json`, `details/sol-primary.<hash>.json`, `details/sol-minor/<0..z>.<hash>.json`, and `details/routing.<hash>.json`) and lazy `public/data/search/galactic-catalog.<bucket>.<hash>.json` shards whilst `public/data/search/startup.<hash>.json` remains `<= 1.5 MiB` (`1,572,864` B).
 5. `npm run data:fixture` builds deterministic synthetic fixture shards without touching `data/raw/`, and `src/data/galaxyRepository.ts`, `src/data/galaxyTileRepository.ts`, and `src/data/detailsRepository.ts` pass colocated unit tests, `npm run check`, `npm run build`, and `npm run test:coverage`.

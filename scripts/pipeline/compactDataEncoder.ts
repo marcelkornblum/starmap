@@ -9,6 +9,7 @@ import type {
   GalacticStructureRecord,
   SolarSystemBodyRecord,
 } from '../../src/types/astroStructures';
+import { isBulkGalacticStructureId } from '../../src/types/galaxyShards';
 import {
   COMPACT_SCHEMA_VERSION,
   CONFIDENCE_TO_CODE,
@@ -229,7 +230,7 @@ export interface HybridShardedDataOutput {
   detailSectorsBySector: Map<string, ShardedBucketEnvelope<CompactDetailRecord>>;
   solPrimary: ShardedBucketEnvelope<CompactDetailRecord>;
   solMinorByBucket: Map<string, ShardedBucketEnvelope<CompactDetailRecord>>;
-  structures: ShardedBucketEnvelope<CompactDetailRecord>;
+  structuresByBucket: Map<string, ShardedBucketEnvelope<CompactDetailRecord>>;
   routing: DetailsRoutingIndex;
 }
 
@@ -249,16 +250,11 @@ export function buildHybridSummariesAndDetails(input: {
   const summariesBySector = new Map<string, ShardedBucketEnvelope<CompactSummaryNode>>();
   const detailSectorsBySector = new Map<string, ShardedBucketEnvelope<CompactDetailRecord>>();
   const solMinorByBucket = new Map<string, ShardedBucketEnvelope<CompactDetailRecord>>();
+  const structuresByBucket = new Map<string, ShardedBucketEnvelope<CompactDetailRecord>>();
 
   const solPrimary: ShardedBucketEnvelope<CompactDetailRecord> = {
     v: COMPACT_SCHEMA_VERSION,
     i: 'sol-primary',
-    c: 0,
-    d: {},
-  };
-  const structures: ShardedBucketEnvelope<CompactDetailRecord> = {
-    v: COMPACT_SCHEMA_VERSION,
-    i: 'structures',
     c: 0,
     d: {},
   };
@@ -330,9 +326,17 @@ export function buildHybridSummariesAndDetails(input: {
   }
 
   for (const struct of input.structures) {
-    structures.d[struct.id] = { t: 'str', ...encodeGalacticStructure(struct, { omitId: true }) };
-    structures.c++;
-    routingDetailMap[struct.id] = -2;
+    const bucketKey = getShardKey(struct.id);
+    let env = structuresByBucket.get(bucketKey);
+    if (!env) {
+      env = { v: COMPACT_SCHEMA_VERSION, i: bucketKey, c: 0, d: {} };
+      structuresByBucket.set(bucketKey, env);
+    }
+    env.d[struct.id] = { t: 'str', ...encodeGalacticStructure(struct, { omitId: true }) };
+    env.c++;
+    if (!isBulkGalacticStructureId(struct.id)) {
+      routingDetailMap[struct.id] = -2;
+    }
   }
 
   for (const rawBody of input.minorSolarBodies) {
@@ -359,7 +363,7 @@ export function buildHybridSummariesAndDetails(input: {
     detailSectorsBySector,
     solPrimary,
     solMinorByBucket,
-    structures,
+    structuresByBucket,
     routing: {
       v: COMPACT_SCHEMA_VERSION,
       k: sectorKeys,

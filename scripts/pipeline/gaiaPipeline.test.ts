@@ -211,6 +211,7 @@ describe('Data Pipeline - buildGaiaDataPipeline (Streaming & Active Shards)', ()
           overlaysDir: path.join(dataDir, 'overlays'),
           maxPartitionDistancePc: 100,
           writeStarsJson: false,
+          fixtureMode: true,
           hygCsvPath: path.join(fixtureRawDir, 'hyg_fixture.csv'),
           iauCsvPath: '',
           oecCsvPath: path.join(fixtureRawDir, 'oec_fixture.csv'),
@@ -236,6 +237,15 @@ describe('Data Pipeline - buildGaiaDataPipeline (Streaming & Active Shards)', ()
       ).toBe(true);
       expect(
         fs.readdirSync(path.join(dataDir, 'search')).some((f) => f.startsWith('core.') && f.endsWith('.json')),
+      ).toBe(true);
+      expect(
+        fs.readdirSync(path.join(dataDir, 'search')).filter((f) => f.startsWith('galactic-catalog.') && f.endsWith('.json')),
+      ).toHaveLength(36);
+      expect(
+        fs.readdirSync(path.join(dataDir, 'details/structures')).some((f) => f.endsWith('.json')),
+      ).toBe(true);
+      expect(
+        fs.readdirSync(path.join(dataDir, 'galaxy/shards')).some((f) => f.startsWith('index.') && f.endsWith('.json')),
       ).toBe(true);
     } finally {
       warnSpy.mockRestore();

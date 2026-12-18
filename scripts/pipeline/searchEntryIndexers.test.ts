@@ -2,8 +2,10 @@ import { describe, it, expect } from 'vitest';
 import {
   comparePlanetsByOrbit,
   indexExoplanets,
+  indexStructures,
 } from './searchEntryIndexers';
 import type { SystemManifest } from '../../src/types/astro';
+import type { GalacticStructureRecord } from '../../src/types/astroStructures';
 import type { CompactSearchEntry } from '../../src/utils/compactDataTypes';
 
 describe('searchEntryIndexers', () => {
@@ -180,6 +182,88 @@ describe('searchEntryIndexers', () => {
       expect(nanPlanet?.A).toBeUndefined();
       expect(missingPlanet?.r).toBeUndefined();
       expect(missingPlanet?.A).toBeUndefined();
+    });
+  });
+
+  describe('indexStructures', () => {
+    it('routes prominent structures into core/structures while emitting all 15k+ catalog entries into galacticCatalogEntries', () => {
+      const structures: GalacticStructureRecord[] = [
+        {
+          id: 'local-bubble',
+          name: 'Local Bubble',
+          type: 'InterstellarMedium',
+          x: 20,
+          y: 10,
+          z: 20,
+          dist: 30,
+          designations: ['LHB'],
+          description: 'Local Bubble.',
+        },
+        {
+          id: 'clic-lic',
+          name: 'Local Interstellar Cloud (LIC)',
+          type: 'InterstellarMedium',
+          x: -4,
+          y: -0.5,
+          z: -1.2,
+          dist: 4.4,
+          designations: ['LIC'],
+          description: 'Local cloud.',
+        },
+        {
+          id: 'co-miville-1',
+          name: 'Miville-Deschênes #1 (G030.5+0.2)',
+          type: 'InterstellarMedium',
+          x: 4400,
+          y: 2600,
+          z: 18,
+          dist: 5110,
+          designations: ['MD17 #1'],
+          description: 'CO cloud.',
+        },
+        {
+          id: 'hii-wise-g049-5-0-4',
+          name: 'WISE G049.5-0.4',
+          type: 'EmissionNebula',
+          x: 3500,
+          y: 4100,
+          z: -30,
+          dist: 5400,
+          designations: ['G049.5-0.4'],
+          description: 'H II region.',
+        },
+        {
+          id: 'hii-wise-g010-2-0-3',
+          name: 'W31 (G010.2-0.3)',
+          type: 'EmissionNebula',
+          x: 3200,
+          y: 600,
+          z: -18,
+          dist: 3250,
+          designations: ['W31', 'G010.2-0.3'],
+          description: 'Named H II region.',
+        },
+      ];
+
+      const coreEntries: CompactSearchEntry[] = [];
+      const structuresEntries: CompactSearchEntry[] = [];
+      const galacticCatalogEntries: CompactSearchEntry[] = [];
+
+      indexStructures(structures, coreEntries, structuresEntries, galacticCatalogEntries);
+
+      expect(galacticCatalogEntries.map((e) => e.i)).toEqual([
+        'local-bubble',
+        'clic-lic',
+        'co-miville-1',
+        'hii-wise-g049-5-0-4',
+        'hii-wise-g010-2-0-3',
+      ]);
+      expect(structuresEntries.some((e) => e.i === 'local-bubble')).toBe(true);
+      expect(structuresEntries.some((e) => e.i === 'clic-lic')).toBe(true);
+      expect(structuresEntries.some((e) => e.i === 'hii-wise-g010-2-0-3')).toBe(true);
+      expect(structuresEntries.some((e) => e.i === 'co-miville-1')).toBe(false);
+      expect(structuresEntries.some((e) => e.i === 'hii-wise-g049-5-0-4')).toBe(false);
+      expect(coreEntries.some((e) => e.i === 'co-miville-1')).toBe(false);
     });
   });
 });
