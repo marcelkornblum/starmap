@@ -2,6 +2,7 @@ import type {
   SystemManifest,
   SystemSummaryNode,
 } from '../../src/types/astro';
+import type { EmpiricalGalaxySourcePaths } from './galaxyEmpiricalLoaders';
 
 export interface HygCrossMatch {
   id: number;
@@ -41,6 +42,8 @@ export interface BuildPipelineOptions {
   searchDir?: string;
   compactFormat?: boolean;
   writeStarsJson?: boolean;
+  fixtureMode?: boolean;
+  empiricalGalaxyPaths?: Partial<EmpiricalGalaxySourcePaths>;
   exoplanetsCsvPath?: string;
   hygCsvPath?: string;
   iauCsvPath?: string;

@@ -6,12 +6,16 @@ import type {
   GalacticStructureRecord,
   SolarSystemBodyRecord,
 } from '../../src/types/astroStructures';
-import { COMPACT_SCHEMA_VERSION } from '../../src/utils/compactDataConstants';
+import {
+  ALL_36_BUCKETS,
+  COMPACT_SCHEMA_VERSION,
+} from '../../src/utils/compactDataConstants';
 import type {
   CompactSearchEntry,
   SearchIndexEnvelope,
 } from '../../src/utils/compactDataTypes';
 import { toUrlSlug } from '../../src/utils/datasetLayerSlugs';
+import { normalizeCleanKey } from '../../src/utils/nomenclature';
 import {
   indexExoplanets,
   indexStarSystems,
@@ -43,6 +47,26 @@ function stripSearchAliases(entry: CompactSearchEntry): CompactSearchEntry {
   return rest;
 }
 
+export function getGalacticCatalogPrefixBucket(value: string): string {
+  const clean = normalizeCleanKey(value);
+  return clean[0] ?? '0';
+}
+
+function collectEntryPrefixBuckets(entry: CompactSearchEntry): Set<string> {
+  const buckets = new Set<string>();
+  buckets.add(getGalacticCatalogPrefixBucket(entry.n));
+  buckets.add(getGalacticCatalogPrefixBucket(entry.i));
+  if (entry.a) {
+    for (const token of entry.a.split(' ')) {
+      const lead = token[0];
+      if (lead && /^[0-9a-z]$/.test(lead)) {
+        buckets.add(lead);
+      }
+    }
+  }
+  return buckets;
+}
+
 export function buildSearchIndices(
   input: {
     systems: SystemSummaryNode[];
@@ -62,19 +86,21 @@ export function buildSearchIndices(
   structures: SearchIndexEnvelope;
   minorBodies: SearchIndexEnvelope;
   layers: SearchIndexEnvelope;
+  galacticCatalogByBucket: Map<string, SearchIndexEnvelope>;
 } {
   const nowIso = generatedAt;
   const coreEntries: CompactSearchEntry[] = [];
   const starsEntries: CompactSearchEntry[] = [];
   const planetsEntries: CompactSearchEntry[] = [];
   const structuresEntries: CompactSearchEntry[] = [];
+  const galacticCatalogEntries: CompactSearchEntry[] = [];
   const minorBodiesEntries: CompactSearchEntry[] = [];
   const layerEntries: CompactSearchEntry[] = input.layerEntries ? [...input.layerEntries] : [];
 
   indexStarSystems(input.systems, input.starAliasesById, coreEntries, starsEntries);
   indexExoplanets(input.manifests, input.starAliasesById, coreEntries, planetsEntries);
   indexSolarBodies(input.solarBodies, coreEntries, planetsEntries, minorBodiesEntries);
-  indexStructures(input.structures, coreEntries, structuresEntries);
+  indexStructures(input.structures, coreEntries, structuresEntries, galacticCatalogEntries);
 
   for (const layerEntry of layerEntries) {
     coreEntries.push(layerEntry);
@@ -123,12 +149,40 @@ export function buildSearchIndices(
     }
   }
   for (const entry of structuresEntries) {
-    if (isReferencedByLayer(entry)) {
+    if (
+      isReferencedByLayer(entry) ||
+      entry.i === 'local-bubble' ||
+      entry.i === 'radcliffe-wave'
+    ) {
       addStartupEntry(entry);
     }
   }
   for (const entry of layerEntries) {
     addStartupEntry(entry);
+  }
+
+  const bucketLists = new Map<string, CompactSearchEntry[]>();
+  for (const bucket of ALL_36_BUCKETS) {
+    bucketLists.set(bucket, []);
+  }
+  for (const entry of galacticCatalogEntries) {
+    for (const bucket of collectEntryPrefixBuckets(entry)) {
+      bucketLists.get(bucket)?.push(entry);
+    }
+  }
+
+  const galacticCatalogByBucket = new Map<string, SearchIndexEnvelope>();
+  for (const bucket of ALL_36_BUCKETS) {
+    const entries = bucketLists.get(bucket) ?? [];
+    galacticCatalogByBucket.set(
+      bucket,
+      buildSearchIndexEnvelope(
+        `search-galactic-catalog-${bucket}`,
+        `Galactic Structures Catalog (${bucket.toUpperCase()})`,
+        entries,
+        nowIso,
+      ),
+    );
   }
 
   return {
@@ -139,5 +193,6 @@ export function buildSearchIndices(
     structures: buildSearchIndexEnvelope('search-structures', 'Galactic Structures & Deep Sky Search Index', structuresEntries, nowIso),
     minorBodies: buildSearchIndexEnvelope('search-minor-bodies', 'Solar System Minor Bodies Search Index', minorBodiesEntries, nowIso),
     layers: buildSearchIndexEnvelope('search-layers', 'Curated Layers & Canons Search Index', layerEntries, nowIso),
+    galacticCatalogByBucket,
   };
 }

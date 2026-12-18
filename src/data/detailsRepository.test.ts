@@ -7,6 +7,8 @@ import {
   fetchSummaryNodeByHash,
   getCachedDetailRecord,
   getCachedSummaryNode,
+  isBulkGalacticStructureId,
+  isBulkMinorBodyId,
   seedDetailRecord,
   seedSummaryNode,
   subscribeDetailsRepository,
@@ -480,20 +482,18 @@ describe('detailsRepository (hybrid spatial + domain sharding)', () => {
             }),
           } as unknown as Response;
         }
-        if (u === '/data/details/structures.json') {
-          return {
-            ok: true,
-            status: 200,
-            statusText: 'OK',
-            json: async () => ({
+        if (u === `/data/details/structures/${getShardKey('pleiades')}.json`) {
+          return new Response(
+            JSON.stringify({
               v: 1,
-              i: 'structures',
+              i: getShardKey('pleiades'),
               c: 1,
               d: {
                 pleiades: { t: 'str', n: 'Pleiades', k: 1, p: [-40, 120, -50] },
               },
             }),
-          } as unknown as Response;
+            { status: 200 },
+          );
         }
         return new Response('Not Found', { status: 404 }) as unknown as Response;
       });
@@ -552,6 +552,89 @@ describe('detailsRepository (hybrid spatial + domain sharding)', () => {
         fetchMock as unknown as typeof fetch,
       );
       expect(absent).toBeUndefined();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('re-exports isBulkGalacticStructureId and routes prefixed galactic structures O(1) to details/structures/<0..z>.json without routing.json', async () => {
+      expect(isBulkMinorBodyId('pha-00433')).toBe(true);
+      expect(isBulkGalacticStructureId('co-miville-1')).toBe(true);
+      expect(isBulkGalacticStructureId('hii-wise-g000-003-00-127')).toBe(true);
+      expect(isBulkGalacticStructureId('maser-reid-g305-20-00-01')).toBe(true);
+      expect(isBulkGalacticStructureId('clic-lic')).toBe(true);
+      expect(isBulkGalacticStructureId('pleiades')).toBe(false);
+
+      const bulkIds = [
+        'co-miville-1',
+        'hii-wise-g000-003-00-127',
+        'maser-reid-g305-20-00-01',
+        'clic-lic',
+      ];
+
+      for (const id of bulkIds) {
+        clearDetailsRepositoryCache();
+        const bucket = getShardKey(id);
+        const fetchMock = vi.fn<typeof fetch>(async (url) => {
+          const urlStr = String(url);
+          if (urlStr.includes('routing.json')) {
+            throw new Error('Unexpected fetch to routing.json');
+          }
+          expect(urlStr).toBe(`/data/details/structures/${bucket}.json`);
+          return new Response(
+            JSON.stringify({
+              v: 1,
+              i: bucket,
+              c: 1,
+              d: {
+                [id]: { t: 'str', n: `Structure ${id}`, k: 1, p: [10, 20, 0] },
+              },
+            }),
+            { status: 200 },
+          );
+        });
+
+        const rec = await fetchDetailRecord(id, fetchMock);
+        expect(rec?.kind).toBe('structure');
+        expect(rec?.record.id).toBe(id);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+      }
+    });
+
+    it('routes routing table code -2 to sharded details/structures/<0..z>.json', async () => {
+      const id = 'orion-nebula-custom';
+      const bucket = getShardKey(id);
+
+      const fetchMock = vi.fn<typeof fetch>(async (url) => {
+        const urlStr = String(url);
+        if (urlStr === '/data/details/routing.json') {
+          return new Response(
+            JSON.stringify({
+              v: 1,
+              k: ['sector_+000_+000_+000'],
+              s: {},
+              d: { [id]: -2 },
+            }),
+            { status: 200 },
+          );
+        }
+        if (urlStr === `/data/details/structures/${bucket}.json`) {
+          return new Response(
+            JSON.stringify({
+              v: 1,
+              i: bucket,
+              c: 1,
+              d: {
+                [id]: { t: 'str', n: 'Orion Nebula', k: 1, p: [-190, -350, -135] },
+              },
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response('Not Found', { status: 404 });
+      });
+
+      const rec = await fetchDetailRecord(id, fetchMock);
+      expect(rec?.kind).toBe('structure');
+      expect(rec?.record.name).toBe('Orion Nebula');
       expect(fetchMock).toHaveBeenCalledTimes(2);
     });
 

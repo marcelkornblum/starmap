@@ -36,8 +36,8 @@ const HULL_KIND_TO_CODE: Record<GalaxyHullKind, GalaxyHullKindCode> = {
   'molecular-cloud': 0, 'hii-region': 1, 'cavity-bubble': 2, 'supernova-remnant': 3, 'stellar-cluster': 4, 'radcliffe-spine': 5, 'local-ism-cloud': 6,
 };
 
-/** Supported spatial tile level-of-detail tiers (0 = 4 kpc, 1 = 1 kpc, 2 = 250 pc). */
-export type GalaxyTileLod = 0 | 1 | 2;
+import type { GalaxyTileLod } from '../types/galaxyShards';
+export type { GalaxyTileLod } from '../types/galaxyShards';
 
 /** Shared entity metadata carried by both mesh blocks and ellipsoid records inside a GTIL tile. */
 export interface GalaxyTileEntityMetadata {

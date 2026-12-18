@@ -127,14 +127,14 @@ describe('Declarative Data Sources Registry', () => {
         id: 'ism-konietzka-2024-radcliffe-model',
         format: 'tsv',
         localCachePath: 'data/raw/konietzka_2024_radcliffe_model.tab',
-        expectedMd5: 'a94482e6b07d90632546b3d7690dc9f5',
+        expectedMd5: '316fa30839497d7213eba0335b384238',
         minBytes: 40_000,
       },
       {
         id: 'ism-konietzka-2024-radcliffe-co',
         format: 'tsv',
         localCachePath: 'data/raw/konietzka_2024_radcliffe_co.tab',
-        expectedMd5: '84254142b647e9bbef3af814184a1212',
+        expectedMd5: '96461db226537d00295fa36dfc41b70f',
         minBytes: 4_500,
       },
       {

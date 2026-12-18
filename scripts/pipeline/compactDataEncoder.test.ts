@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { getShardKey } from '../../src/utils/compactDataCodec';
 import {
   buildHybridSummariesAndDetails,
   encodePlanetCensusMask,
@@ -249,6 +250,18 @@ describe('compactDataEncoder & compactEntityEncoder', () => {
         designations: ['M45'],
         description: 'Open Cluster in Taurus',
       },
+      {
+        id: 'co-miville-1',
+        name: 'Miville-Deschênes #1 (G030.5+0.2)',
+        type: 'InterstellarMedium',
+        x: 4400,
+        y: 2600,
+        z: 18,
+        dist: 5110,
+        radiusPc: 42,
+        designations: ['MD17 #1'],
+        description: 'CO molecular cloud.',
+      },
     ];
 
     const primarySolarBodies: SolarSystemBodyRecord[] = [
@@ -311,8 +324,10 @@ describe('compactDataEncoder & compactEntityEncoder', () => {
     expect(result.solPrimary.d['sol-A']?.t).toBe('sol');
     expect(result.solPrimary.d['earth']?.t).toBe('sol');
 
-    expect(result.structures.c).toBe(1);
-    expect(result.structures.d['pleiades']?.t).toBe('str');
+    const pleiadesBucket = getShardKey('pleiades');
+    const mivilleBucket = getShardKey('co-miville-1');
+    expect(result.structuresByBucket.get(pleiadesBucket)?.d['pleiades']?.t).toBe('str');
+    expect(result.structuresByBucket.get(mivilleBucket)?.d['co-miville-1']?.t).toBe('str');
 
     expect(result.routing.k).toEqual(['sector_+000_+000_+000']);
     expect(result.routing.s).toEqual({ sol: 0 });
@@ -320,6 +335,8 @@ describe('compactDataEncoder & compactEntityEncoder', () => {
     expect(result.routing.d['sol-A']).toBe(-1);
     expect(result.routing.d['earth']).toBe(-1);
     expect(result.routing.d['pleiades']).toBe(-2);
+    // Bulk galactic structure prefixes route O(1) to details/structures/<bucket>.json without routing.d bloat
+    expect(result.routing.d['co-miville-1']).toBeUndefined();
     // pha- prefix is inferred O(1) so omitted from routing.d; non-prefixed minor body gets -3
     expect(result.routing.d['pha-00433']).toBeUndefined();
     expect(result.routing.d['custom-minor']).toBe(-3);

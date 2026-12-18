@@ -12,6 +12,7 @@ import type {
 import { LAYER_MANIFESTS } from '../../content/layers';
 import { encodeBinarySector } from '../../src/utils/binarySectorCodec';
 import { COMPACT_SCHEMA_VERSION } from '../../src/utils/compactDataConstants';
+import { ALL_EMPIRICAL_GALAXY_SOURCES_MASK } from '../../src/utils/galaxyFieldCodec';
 import { buildHybridSummariesAndDetails } from './compactDataEncoder';
 import { buildSearchIndices } from './searchIndexBuilder';
 import {
@@ -26,6 +27,16 @@ import {
 } from './datasetLayerSearchBuilder';
 import { DEFAULT_SECTOR_SIZE_PC, getSectorBounds } from '../../src/utils/sectorMath';
 import { loadAllGalacticStructures } from './galacticStructures';
+import {
+  DEFAULT_EMPIRICAL_GALAXY_SOURCE_PATHS,
+  type EmpiricalGalaxySourcePaths,
+} from './galaxyEmpiricalLoaders';
+import { buildEmpiricalGalaxyFields } from './galaxyField';
+import {
+  buildGalaxySpatialShards,
+  buildSyntheticFixtureGalaxyArtifacts,
+  consolidateGalacticAndIsmCatalog,
+} from './galaxyShards';
 import { resolveBuildTimestampIso } from './seedCatalogs';
 import { loadAllSolarSystemBodies } from './solarBodies';
 import { buildSolSystemManifest } from './solAndSummary';
@@ -49,6 +60,43 @@ export interface WritePipelineArtifactsParams {
   };
 }
 
+const MAX_STARTUP_SEARCH_BYTES = 1_572_864;
+
+function cleanDirMatchingExtensions(dirPath: string, extensions: readonly string[]): void {
+  if (!fs.existsSync(dirPath)) return;
+  for (const entry of fs.readdirSync(dirPath, { withFileTypes: true })) {
+    if (entry.isFile() && extensions.some((ext) => entry.name.endsWith(ext))) {
+      fs.unlinkSync(path.join(dirPath, entry.name));
+    }
+  }
+}
+
+function writeGalaxyOutputs(
+  resolvedDataDir: string,
+  payload: {
+    readonly macroBuffer: Uint8Array;
+    readonly localBuffer: Uint8Array;
+    readonly shardsIndexJson: string;
+    readonly tileBuffers: ReadonlyMap<string, Uint8Array>;
+  },
+): void {
+  const galaxyDir = path.join(resolvedDataDir, 'galaxy');
+  const shardsDir = path.join(galaxyDir, 'shards');
+  fs.mkdirSync(galaxyDir, { recursive: true });
+  fs.mkdirSync(shardsDir, { recursive: true });
+  cleanDirMatchingExtensions(galaxyDir, ['.bin', '.json']);
+  cleanDirMatchingExtensions(shardsDir, ['.bin', '.json']);
+
+  fs.writeFileSync(path.join(resolvedDataDir, 'galaxy/macro-disc-density.bin'), payload.macroBuffer);
+  fs.writeFileSync(path.join(resolvedDataDir, 'galaxy/local-tomography-density.bin'), payload.localBuffer);
+  fs.writeFileSync(path.join(resolvedDataDir, 'galaxy/shards/index.json'), payload.shardsIndexJson, 'utf-8');
+  for (const [logicalPath, buffer] of payload.tileBuffers.entries()) {
+    const outPath = path.join(resolvedDataDir, logicalPath);
+    fs.mkdirSync(path.dirname(outPath), { recursive: true });
+    fs.writeFileSync(outPath, buffer);
+  }
+}
+
 export function writePipelineArtifacts(params: WritePipelineArtifactsParams): {
   galacticCount: number;
   solarBodiesCount: number;
@@ -60,6 +108,14 @@ export function writePipelineArtifacts(params: WritePipelineArtifactsParams): {
 
   console.log('Writing partitions, shards, and multi-layer overlays...');
   const nowIso = resolveBuildTimestampIso();
+  const referencedLayerIds = new Set<string>();
+  for (const layer of LAYER_MANIFESTS) {
+    for (const entry of Object.values(layer.entries)) {
+      referencedLayerIds.add(entry.targetId);
+      if (entry.systemId) referencedLayerIds.add(entry.systemId);
+      if (entry.parentBodyId) referencedLayerIds.add(entry.parentBodyId);
+    }
+  }
 
   if (options?.dataDir) {
     cleanStaleDataArtifacts(path.resolve(options.dataDir));
@@ -82,10 +138,56 @@ export function writePipelineArtifacts(params: WritePipelineArtifactsParams): {
     }
   }
 
-  // 2. Ingest Layer 3 Galactic Structures & Deep Sky in memory
+  // 2. Ingest Layer 3 & Empirical Galactic/ISM Surveys, GALX v2 Fields, and GTIL Spatial Shards
   let galacticCount = 0;
   let allStructures: GalacticStructureRecord[] = [];
-  if (options?.overlaysDir || options?.detailsDir || options?.searchDir || options?.dataDir) {
+  if (options?.dataDir && options.fixtureMode !== true) {
+    const resolvedDataDir = path.resolve(options.dataDir);
+    const empiricalPaths: EmpiricalGalaxySourcePaths = {
+      ...DEFAULT_EMPIRICAL_GALAXY_SOURCE_PATHS,
+      ...options.empiricalGalaxyPaths,
+    };
+    const fieldsResult = buildEmpiricalGalaxyFields(empiricalPaths);
+    if (fieldsResult.sourceDigestBitmask !== ALL_EMPIRICAL_GALAXY_SOURCES_MASK) {
+      throw new Error(
+        `Incomplete empirical galaxy fields bitmask: 0x${fieldsResult.sourceDigestBitmask.toString(16)}`,
+      );
+    }
+    const consolidated = consolidateGalacticAndIsmCatalog({
+      structurePaths: options,
+      empiricalPaths,
+      layerReferencedIds: referencedLayerIds,
+      enforceEmpiricalAssertions: true,
+    });
+    const shards = buildGalaxySpatialShards({
+      hulls: consolidated.hulls,
+      totalEntities: consolidated.structures.length,
+      sourceDigestBitmask: fieldsResult.sourceDigestBitmask,
+      generatedAt: nowIso,
+    });
+    writeGalaxyOutputs(resolvedDataDir, {
+      macroBuffer: fieldsResult.macroBuffer,
+      localBuffer: fieldsResult.localBuffer,
+      shardsIndexJson: JSON.stringify(shards.manifest),
+      tileBuffers: shards.tileBuffers,
+    });
+    allStructures = consolidated.structures;
+    galacticCount = allStructures.length;
+  } else if (options?.dataDir && options.fixtureMode === true) {
+    const resolvedDataDir = path.resolve(options.dataDir);
+    allStructures = loadAllGalacticStructures(options);
+    galacticCount = allStructures.length;
+    const fixtureGalaxy = buildSyntheticFixtureGalaxyArtifacts({
+      structures: allStructures,
+      generatedAt: nowIso,
+    });
+    writeGalaxyOutputs(resolvedDataDir, {
+      macroBuffer: fixtureGalaxy.macroBuffer,
+      localBuffer: fixtureGalaxy.localBuffer,
+      shardsIndexJson: JSON.stringify(fixtureGalaxy.manifest),
+      tileBuffers: fixtureGalaxy.tileBuffers,
+    });
+  } else if (options?.overlaysDir || options?.detailsDir || options?.searchDir) {
     allStructures = loadAllGalacticStructures(options);
     galacticCount = allStructures.length;
   }
@@ -116,11 +218,7 @@ export function writePipelineArtifacts(params: WritePipelineArtifactsParams): {
     if (options.summariesDir) {
       const dir = path.resolve(options.summariesDir);
       if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-        if (entry.isFile() && entry.name.endsWith('.json')) {
-          fs.unlinkSync(path.join(dir, entry.name));
-        }
-      }
+      cleanDirMatchingExtensions(dir, ['.json']);
       for (const [sectorId, env] of hybrid.summariesBySector.entries()) {
         fs.writeFileSync(path.join(dir, `${sectorId}.json`), JSON.stringify(env), 'utf-8');
       }
@@ -130,21 +228,15 @@ export function writePipelineArtifacts(params: WritePipelineArtifactsParams): {
       const dir = path.resolve(options.detailsDir);
       const sectorsDir = path.join(dir, 'sectors');
       const minorDir = path.join(dir, 'sol-minor');
+      const structuresDir = path.join(dir, 'structures');
       fs.mkdirSync(sectorsDir, { recursive: true });
       fs.mkdirSync(minorDir, { recursive: true });
+      fs.mkdirSync(structuresDir, { recursive: true });
 
-      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-        if (entry.isFile() && entry.name.endsWith('.json')) {
-          fs.unlinkSync(path.join(dir, entry.name));
-        }
-      }
-      for (const subDir of [sectorsDir, minorDir]) {
-        for (const entry of fs.readdirSync(subDir, { withFileTypes: true })) {
-          if (entry.isFile() && entry.name.endsWith('.json')) {
-            fs.unlinkSync(path.join(subDir, entry.name));
-          }
-        }
-      }
+      cleanDirMatchingExtensions(dir, ['.json']);
+      cleanDirMatchingExtensions(sectorsDir, ['.json']);
+      cleanDirMatchingExtensions(minorDir, ['.json']);
+      cleanDirMatchingExtensions(structuresDir, ['.json']);
 
       for (const [sectorId, env] of hybrid.detailSectorsBySector.entries()) {
         fs.writeFileSync(path.join(sectorsDir, `${sectorId}.json`), JSON.stringify(env), 'utf-8');
@@ -153,7 +245,9 @@ export function writePipelineArtifacts(params: WritePipelineArtifactsParams): {
       for (const [bucket, env] of hybrid.solMinorByBucket.entries()) {
         fs.writeFileSync(path.join(minorDir, `${bucket}.json`), JSON.stringify(env), 'utf-8');
       }
-      fs.writeFileSync(path.join(dir, 'structures.json'), JSON.stringify(hybrid.structures), 'utf-8');
+      for (const [bucket, env] of hybrid.structuresByBucket.entries()) {
+        fs.writeFileSync(path.join(structuresDir, `${bucket}.json`), JSON.stringify(env), 'utf-8');
+      }
       fs.writeFileSync(path.join(dir, 'routing.json'), JSON.stringify(hybrid.routing), 'utf-8');
     }
   }
@@ -194,24 +288,17 @@ export function writePipelineArtifacts(params: WritePipelineArtifactsParams): {
     }
   }
 
-  // 7. Write Dual-Tier & Category-Sharded Search Indices
+  // 7. Write Dual-Tier, Category-Sharded & Prefix-Bucketed Search Indices
   if (options?.searchDir) {
     const dir = path.resolve(options.searchDir);
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    cleanDirMatchingExtensions(dir, ['.json']);
 
     const coordsById = new Map<string, [number, number, number]>();
     for (const sys of cataloguedSummaries) coordsById.set(sys.id, [sys.x, sys.y, sys.z]);
     for (const man of allSystemManifests) for (const pl of man.planets) coordsById.set(pl.id, [man.x, man.y, man.z]);
     for (const st of allStructures) coordsById.set(st.id, [st.x, st.y, st.z]);
     const layerEntries = buildSearchEntriesFromLayers(layersWithResolvedNames, coordsById, realNames);
-    const referencedLayerIds = new Set<string>();
-    for (const layer of layersWithResolvedNames) {
-      for (const entry of Object.values(layer.entries)) {
-        referencedLayerIds.add(entry.targetId);
-        if (entry.systemId) referencedLayerIds.add(entry.systemId);
-        if (entry.parentBodyId) referencedLayerIds.add(entry.parentBodyId);
-      }
-    }
 
     const indices = buildSearchIndices({
       systems: cataloguedSummaries, manifests: allSystemManifests,
@@ -219,14 +306,27 @@ export function writePipelineArtifacts(params: WritePipelineArtifactsParams): {
       starAliasesById, layerEntries, referencedLayerIds,
     }, nowIso);
 
+    const startupJson = JSON.stringify(indices.startup);
+    const startupBytes = Buffer.byteLength(startupJson, 'utf8');
+    if (startupBytes > MAX_STARTUP_SEARCH_BYTES) {
+      throw new Error(
+        `search/startup.json size ${startupBytes} bytes exceeds strict budget (${MAX_STARTUP_SEARCH_BYTES} bytes)`,
+      );
+    }
+
+    fs.writeFileSync(path.join(dir, 'startup.json'), startupJson, 'utf-8');
     const indexFiles: [string, unknown][] = [
-      ['startup.json', indices.startup],
       ['core.json', indices.core],
       ['stars.json', indices.stars], ['planets.json', indices.planets],
       ['structures.json', indices.structures], ['minor-bodies.json', indices.minorBodies],
       ['layers.json', indices.layers],
     ];
-    for (const [file, val] of indexFiles) fs.writeFileSync(path.join(dir, file), JSON.stringify(val), 'utf-8');
+    for (const [file, val] of indexFiles) {
+      fs.writeFileSync(path.join(dir, file), JSON.stringify(val), 'utf-8');
+    }
+    for (const [bucket, env] of indices.galacticCatalogByBucket.entries()) {
+      fs.writeFileSync(path.join(dir, `galactic-catalog.${bucket}.json`), JSON.stringify(env), 'utf-8');
+    }
   }
 
   // 8. Write reference-baselines.json and guide-examples.json, then content-hash active shards into manifest.json

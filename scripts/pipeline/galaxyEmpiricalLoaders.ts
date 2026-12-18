@@ -1427,60 +1427,160 @@ export function loadGaiaDr3StarGrid(csvPath: string): GaiaDr3StarGrid {
   const latIdx = headers.indexOf('glat');
   const countIdx = headers.indexOf('star_count');
 
-  if (hpxIdx < 0 || binIdx < 0 || lonIdx < 0 || latIdx < 0 || countIdx < 0) {
+  const rawSourceIdx = headers.indexOf('source_id');
+  const rawLIdx = headers.indexOf('l');
+  const rawBIdx = headers.indexOf('b');
+  const rawPlxIdx = headers.indexOf('parallax');
+  const rawPlxErrIdx = headers.indexOf('parallax_error');
+
+  const isPreBinned = hpxIdx >= 0 && binIdx >= 0 && lonIdx >= 0 && latIdx >= 0 && countIdx >= 0;
+  const isRawSample =
+    rawLIdx >= 0 && rawBIdx >= 0 && rawPlxIdx >= 0 && rawPlxErrIdx >= 0;
+
+  if (!isPreBinned && !isRawSample) {
     throw new Error(
-      `Gaia DR3 star grid CSV lacks required columns (hpx5, dist_bin, glon, glat, star_count): ${csvPath}`,
+      `Gaia DR3 star grid CSV lacks required columns (hpx5/dist_bin/glon/glat/star_count or l/b/parallax/parallax_error): ${csvPath}`,
     );
   }
 
   const cells: GaiaStarGridCell[] = [];
   let maxDistBin = 0;
 
-  for (let r = 1; r < rows.length; r++) {
-    const row = rows[r];
-    if (!row) continue;
-    const hpx5 = toFiniteNumber(row[hpxIdx]);
-    const distBin = toFiniteNumber(row[binIdx]);
-    const glonDeg = toFiniteNumber(row[lonIdx]);
-    const glatDeg = toFiniteNumber(row[latIdx]);
-    const starCount = toFiniteNumber(row[countIdx]);
+  if (isPreBinned) {
+    for (let r = 1; r < rows.length; r++) {
+      const row = rows[r];
+      if (!row) continue;
+      const hpx5 = toFiniteNumber(row[hpxIdx]);
+      const distBin = toFiniteNumber(row[binIdx]);
+      const glonDeg = toFiniteNumber(row[lonIdx]);
+      const glatDeg = toFiniteNumber(row[latIdx]);
+      const starCount = toFiniteNumber(row[countIdx]);
 
-    if (
-      hpx5 === null ||
-      distBin === null ||
-      glonDeg === null ||
-      glatDeg === null ||
-      starCount === null ||
-      distBin < 0 ||
-      starCount <= 0
-    ) {
-      continue;
+      if (
+        hpx5 === null ||
+        distBin === null ||
+        glonDeg === null ||
+        glatDeg === null ||
+        starCount === null ||
+        distBin < 0 ||
+        starCount <= 0
+      ) {
+        continue;
+      }
+
+      const rInnerKpc = distBin * 0.1;
+      const rOuterKpc = (distBin + 1) * 0.1;
+      const rMidKpc = (distBin + 0.5) * 0.1;
+      const deltaVKpc3 =
+        (GAIA_OMEGA_HPX5 / 3) * (rOuterKpc * rOuterKpc * rOuterKpc - rInnerKpc * rInnerKpc * rInnerKpc);
+      const densityStarsPerKpc3 = deltaVKpc3 > 0 ? starCount / deltaVKpc3 : 0;
+      const [xKpc, yKpc, zKpc] = galacticSphericalToCartesian(glonDeg, glatDeg, rMidKpc);
+
+      if (distBin > maxDistBin) maxDistBin = distBin;
+
+      cells.push({
+        hpx5,
+        distBin,
+        rInnerKpc,
+        rOuterKpc,
+        rMidKpc,
+        glonDeg,
+        glatDeg,
+        xKpc,
+        yKpc,
+        zKpc,
+        starCount,
+        densityStarsPerKpc3,
+      });
+    }
+  } else {
+    const rawBins = new Map<
+      string,
+      { hpx5: number; distBin: number; sinLon: number; cosLon: number; sumLat: number; count: number }
+    >();
+    const DEG_TO_RAD = Math.PI / 180;
+    const RAD_TO_DEG = 180 / Math.PI;
+
+    for (let r = 1; r < rows.length; r++) {
+      const row = rows[r];
+      if (!row) continue;
+      const glon = toFiniteNumber(row[rawLIdx]);
+      const glat = toFiniteNumber(row[rawBIdx]);
+      const plx = toFiniteNumber(row[rawPlxIdx]);
+      const plxErr = toFiniteNumber(row[rawPlxErrIdx]);
+
+      if (
+        glon === null ||
+        glat === null ||
+        plx === null ||
+        plxErr === null ||
+        plx < 0.2 ||
+        plxErr <= 0 ||
+        plx / plxErr < 5
+      ) {
+        continue;
+      }
+
+      const distKpc = 1.0 / plx;
+      if (distKpc > 5.0) continue;
+      const distBin = Math.floor(distKpc * 10.0);
+      let hpx5: number;
+      const rawSrc = rawSourceIdx >= 0 ? row[rawSourceIdx]?.trim() : undefined;
+      if (rawSrc && /^\d+$/.test(rawSrc)) {
+        hpx5 = Number(BigInt(rawSrc) >> 49n);
+      } else {
+        hpx5 = galacticLbToHealpixNest(32, glon, glat);
+      }
+
+      const key = `${hpx5}:${distBin}`;
+      const lonRad = glon * DEG_TO_RAD;
+      const existing = rawBins.get(key);
+      if (existing) {
+        existing.sinLon += Math.sin(lonRad);
+        existing.cosLon += Math.cos(lonRad);
+        existing.sumLat += glat;
+        existing.count += 1;
+      } else {
+        rawBins.set(key, {
+          hpx5,
+          distBin,
+          sinLon: Math.sin(lonRad),
+          cosLon: Math.cos(lonRad),
+          sumLat: glat,
+          count: 1,
+        });
+      }
     }
 
-    const rInnerKpc = distBin * 0.1;
-    const rOuterKpc = (distBin + 1) * 0.1;
-    const rMidKpc = (distBin + 0.5) * 0.1;
-    const deltaVKpc3 =
-      (GAIA_OMEGA_HPX5 / 3) * (rOuterKpc * rOuterKpc * rOuterKpc - rInnerKpc * rInnerKpc * rInnerKpc);
-    const densityStarsPerKpc3 = deltaVKpc3 > 0 ? starCount / deltaVKpc3 : 0;
-    const [xKpc, yKpc, zKpc] = galacticSphericalToCartesian(glonDeg, glatDeg, rMidKpc);
+    for (const acc of rawBins.values()) {
+      let glonDeg = Math.atan2(acc.sinLon, acc.cosLon) * RAD_TO_DEG;
+      if (glonDeg < 0) glonDeg += 360;
+      const glatDeg = acc.sumLat / acc.count;
+      const rInnerKpc = acc.distBin * 0.1;
+      const rOuterKpc = (acc.distBin + 1) * 0.1;
+      const rMidKpc = (acc.distBin + 0.5) * 0.1;
+      const deltaVKpc3 =
+        (GAIA_OMEGA_HPX5 / 3) * (rOuterKpc * rOuterKpc * rOuterKpc - rInnerKpc * rInnerKpc * rInnerKpc);
+      const densityStarsPerKpc3 = deltaVKpc3 > 0 ? acc.count / deltaVKpc3 : 0;
+      const [xKpc, yKpc, zKpc] = galacticSphericalToCartesian(glonDeg, glatDeg, rMidKpc);
 
-    if (distBin > maxDistBin) maxDistBin = distBin;
+      if (acc.distBin > maxDistBin) maxDistBin = acc.distBin;
 
-    cells.push({
-      hpx5,
-      distBin,
-      rInnerKpc,
-      rOuterKpc,
-      rMidKpc,
-      glonDeg,
-      glatDeg,
-      xKpc,
-      yKpc,
-      zKpc,
-      starCount,
-      densityStarsPerKpc3,
-    });
+      cells.push({
+        hpx5: acc.hpx5,
+        distBin: acc.distBin,
+        rInnerKpc,
+        rOuterKpc,
+        rMidKpc,
+        glonDeg,
+        glatDeg,
+        xKpc,
+        yKpc,
+        zKpc,
+        starCount: acc.count,
+        densityStarsPerKpc3,
+      });
+    }
   }
 
   if (cells.length === 0) {
@@ -1694,41 +1794,145 @@ export function loadAnderson2014WiseHii(tsvPath: string): AndersonHiiRecord[] {
     throw new Error(`Anderson 2014 WISE H II file is not a valid VizieR ASU-TSV table: ${tsvPath}`);
   }
 
-  const regions: AndersonHiiRecord[] = [];
+  interface ResolvedWiseDistance {
+    distanceKpc: number;
+    distanceErrKpc: number | null;
+    distanceMethod: string;
+    vlsrKms: number | null;
+    confidence: 'confirmed' | 'candidate';
+  }
+
+  const resolveDirectOrKinematic = (row: Record<string, string>): ResolvedWiseDistance | null => {
+    const lDeg = toFiniteNumber(row.GLON);
+    const bDeg = toFiniteNumber(row.GLAT);
+    if (lDeg === null || bDeg === null) return null;
+
+    const vlsrKms =
+      toFiniteNumber(row.Vi1) ??
+      toFiniteNumber(row.Vi2) ??
+      toFiniteNumber(row.Vi3) ??
+      toFiniteNumber(row.Vi4) ??
+      toFiniteNumber(row.Vm1) ??
+      toFiniteNumber(row.Vm2) ??
+      toFiniteNumber(row.Vm3);
+    const directDistKpc = toFiniteNumber(row.Dist);
+    const eDistKpc = toFiniteNumber(row.e_Dist);
+    const meth = toCleanString(row.Meth);
+
+    if (directDistKpc !== null && directDistKpc > 0) {
+      const isDirectMeth =
+        /^(?:m|p|s)$/i.test(meth) || /par|plx|maser|spect|phot|trig/i.test(meth);
+      const isTightErr =
+        eDistKpc !== null && eDistKpc >= 0 && eDistKpc / directDistKpc <= 0.25;
+      return {
+        distanceKpc: directDistKpc,
+        distanceErrKpc: eDistKpc,
+        distanceMethod: meth,
+        vlsrKms,
+        confidence: isDirectMeth || isTightErr ? 'confirmed' : 'candidate',
+      };
+    }
+
+    const dNear = toFiniteNumber(row.Dnear);
+    const dFar = toFiniteNumber(row.Dfar);
+    const dTp = toFiniteNumber(row.Dtp);
+    const kda = toCleanString(row.KDA).toUpperCase();
+
+    let catalogKinematicKpc: number | null = null;
+    if (kda === 'F' && dFar !== null && dFar > 0) {
+      catalogKinematicKpc = dFar;
+    } else if (kda === 'N' && dNear !== null && dNear > 0) {
+      catalogKinematicKpc = dNear;
+    } else if (kda === 'T' && dTp !== null && dTp > 0) {
+      catalogKinematicKpc = dTp;
+    } else if (dNear !== null && dNear > 0 && dFar !== null && dFar > 0) {
+      const zFarAbsKpc = Math.abs(dFar * Math.sin(bDeg * DEG_TO_RAD));
+      catalogKinematicKpc = zFarAbsKpc > 0.1625 ? dNear : dNear;
+    } else if (dNear !== null && dNear > 0) {
+      catalogKinematicKpc = dNear;
+    } else if (dTp !== null && dTp > 0) {
+      catalogKinematicKpc = dTp;
+    } else if (dFar !== null && dFar > 0) {
+      catalogKinematicKpc = dFar;
+    }
+
+    if (catalogKinematicKpc !== null && catalogKinematicKpc > 0) {
+      return {
+        distanceKpc: catalogKinematicKpc,
+        distanceErrKpc: eDistKpc,
+        distanceMethod: meth || 'WISE catalog kinematic',
+        vlsrKms,
+        confidence: 'candidate',
+      };
+    }
+
+    if (vlsrKms !== null) {
+      const solution = solveKinematicDistanceFromVlsr({ lDeg, bDeg, vlsrKms });
+      if (solution && solution.distanceKpc > 0) {
+        return {
+          distanceKpc: solution.distanceKpc,
+          distanceErrKpc: null,
+          distanceMethod: meth || 'Reid 2019 kinematic VLSR',
+          vlsrKms,
+          confidence: 'candidate',
+        };
+      }
+    }
+
+    return null;
+  };
+
+  const rowResolutions: Array<ResolvedWiseDistance | null> = [];
+  const groupDistanceMap = new Map<string, ResolvedWiseDistance>();
+
   for (const row of rows) {
+    const resolved = resolveDirectOrKinematic(row);
+    rowResolutions.push(resolved);
+    if (!resolved) continue;
+
+    const groupKey = toCleanString(row.Group);
+    const hiiKey = toCleanString(row.HIIName);
+    const wiseKey = toCleanString(row.WISE);
+    for (const key of [groupKey, hiiKey, wiseKey]) {
+      if (!key) continue;
+      const existing = groupDistanceMap.get(key);
+      if (!existing || (resolved.confidence === 'confirmed' && existing.confidence !== 'confirmed')) {
+        groupDistanceMap.set(key, resolved);
+      }
+    }
+  }
+
+  const regions: AndersonHiiRecord[] = [];
+  for (let idx = 0; idx < rows.length; idx++) {
+    const row = rows[idx];
+    if (!row) continue;
     const wiseName = toCleanString(row.WISE);
     const lDeg = toFiniteNumber(row.GLON);
     const bDeg = toFiniteNumber(row.GLAT);
     if (!wiseName || lDeg === null || bDeg === null) continue;
 
     const radArcsec = toFiniteNumber(row.Rad) ?? 0;
-    const vi1 = toFiniteNumber(row.Vi1);
-    const vm1 = toFiniteNumber(row.Vm1);
-    const vlsrKms = vi1 ?? vm1;
-    const directDistKpc = toFiniteNumber(row.Dist);
-    const eDistKpc = toFiniteNumber(row.e_Dist);
-    const meth = toCleanString(row.Meth);
+    let resolved = rowResolutions[idx] ?? null;
 
-    let distanceKpc: number | null = null;
-    let confidence: 'confirmed' | 'candidate' = 'candidate';
-
-    if (directDistKpc !== null && directDistKpc > 0) {
-      distanceKpc = directDistKpc;
-      const isDirectMeth =
-        /^(?:m|p|s)$/i.test(meth) || /par|plx|maser|spect|phot|trig/i.test(meth);
-      const isTightErr =
-        eDistKpc !== null && eDistKpc >= 0 && eDistKpc / directDistKpc <= 0.25;
-      confidence = isDirectMeth || isTightErr ? 'confirmed' : 'candidate';
-    } else if (vlsrKms !== null) {
-      const solution = solveKinematicDistanceFromVlsr({ lDeg, bDeg, vlsrKms });
-      if (solution) {
-        distanceKpc = solution.distanceKpc;
-        confidence = 'candidate';
+    if (!resolved) {
+      const groupKey = toCleanString(row.Group);
+      if (groupKey) {
+        const inherited = groupDistanceMap.get(groupKey);
+        if (inherited) {
+          resolved = {
+            distanceKpc: inherited.distanceKpc,
+            distanceErrKpc: inherited.distanceErrKpc,
+            distanceMethod: 'WISE HII group association',
+            vlsrKms: inherited.vlsrKms,
+            confidence: 'candidate',
+          };
+        }
       }
     }
 
-    if (distanceKpc === null || distanceKpc <= 0) continue;
+    if (!resolved || resolved.distanceKpc <= 0) continue;
 
+    const { distanceKpc, distanceErrKpc, distanceMethod, vlsrKms, confidence } = resolved;
     const radiusPc =
       radArcsec > 0
         ? Math.max(0.5, distanceKpc * 1000 * Math.tan((radArcsec / 3600) * DEG_TO_RAD))
@@ -1744,8 +1948,8 @@ export function loadAnderson2014WiseHii(tsvPath: string): AndersonHiiRecord[] {
       bDeg,
       radiusArcsec: radArcsec,
       distanceKpc,
-      distanceErrKpc: eDistKpc,
-      distanceMethod: meth,
+      distanceErrKpc,
+      distanceMethod,
       vlsrKms,
       radiusPc,
       xKpc,

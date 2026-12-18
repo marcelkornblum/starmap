@@ -639,4 +639,39 @@ G & 184.5 & -20.5 & 5.2 & 1200 \\\\
     expect(chen[0]!.confidence).toBe('confirmed');
     expect(chen[0]!.xKpc).toBeLessThan(0);
   });
+
+  it('bins raw Gaia TAP random-index samples and resolves WISE H II KDA/Dnear and Group associations', () => {
+    const dir = makeTempDir();
+
+    const rawGaiaPath = path.join(dir, 'gaia_raw.csv');
+    fs.writeFileSync(
+      rawGaiaPath,
+      [
+        'source_id,l,b,parallax,parallax_error',
+        '412562021448131328,127.5,-5.8,2.0,0.1',
+        '412562021448131329,127.6,-5.7,1.9,0.1',
+        '411500580411905792,124.6,-7.4,0.3,0.2',
+      ].join('\n'),
+    );
+    const binned = loadGaiaDr3StarGrid(rawGaiaPath);
+    expect(binned.cells).toHaveLength(1);
+    expect(binned.cells[0]!.starCount).toBe(2);
+
+    const wiseGroupPath = path.join(dir, 'wise_group.tsv');
+    fs.writeFileSync(
+      wiseGroupPath,
+      [
+        'WISE\tCl\tGLON\tGLAT\tRad\tHIIName\tGroup\tName\tVi1\tVm1\tDnear\tDfar\tDtp\tKDA\tDist\te_Dist\tMeth',
+        '----\t--\t----\t----\t---\t-------\t-----\t----\t---\t---\t-----\t----\t---\t---\t----\t------\t----',
+        'G010.16-00.35\tK\t10.16\t-0.35\t240\tW31\tW31-Group\tW31\t13.0\t\t\t\t\t\t4.95\t0.4\tP',
+        'G010.18-00.36\tG\t10.18\t-0.36\t65\t\tW31-Group\t\t\t\t\t\t\t\t\t\t',
+        'G002.10+00.05\tC\t2.10\t0.05\t48\t\t\t\t\t\t3.2\t13.1\t\tN\t\t\t',
+      ].join('\n'),
+    );
+    const wise = loadAnderson2014WiseHii(wiseGroupPath);
+    expect(wise).toHaveLength(3);
+    expect(wise[1]!.distanceKpc).toBeCloseTo(4.95, 3);
+    expect(wise[1]!.confidence).toBe('candidate');
+    expect(wise[2]!.distanceKpc).toBeCloseTo(3.2, 3);
+  });
 });

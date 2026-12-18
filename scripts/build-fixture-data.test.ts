@@ -149,7 +149,7 @@ describe('buildFixtureData - Compact Deterministic Pipeline Fixture', () => {
     const detailKeys = Object.keys(manifest.files).filter(
       (k) =>
         k === 'details/sol-primary.json' ||
-        k === 'details/structures.json' ||
+        (k.startsWith('details/structures/') && k.endsWith('.json')) ||
         (k.startsWith('details/sectors/') && k.endsWith('.json')) ||
         (k.startsWith('details/sol-minor/') && k.endsWith('.json')),
     );
@@ -189,10 +189,20 @@ describe('buildFixtureData - Compact Deterministic Pipeline Fixture', () => {
     expect(routing.k[routing.d['sol']!]).toBe('sector_+000_+000_+000');
     expect(routing.d['sol-A']).toBe(-1);
     for (const [id, code] of Object.entries(routing.d)) {
-      if (code === -3) {
+      if (code === -2) {
+        expect(manifest.files[`details/structures/${getShardKey(id)}.json`]).toBeDefined();
+      } else if (code === -3) {
         expect(manifest.files[`details/sol-minor/${getShardKey(id)}.json`]).toBeDefined();
       }
     }
+
+    expect(manifest.files['galaxy/macro-disc-density.bin']).toBeDefined();
+    expect(manifest.files['galaxy/local-tomography-density.bin']).toBeDefined();
+    expect(manifest.files['galaxy/shards/index.json']).toBeDefined();
+    const galacticCatalogKeys = Object.keys(manifest.files).filter(
+      (k) => k.startsWith('search/galactic-catalog.') && k.endsWith('.json'),
+    );
+    expect(galacticCatalogKeys).toHaveLength(36);
 
     const baselines = JSON.parse(
       fs.readFileSync(path.join(dataDir, manifest.files['reference-baselines.json']!), 'utf8'),
