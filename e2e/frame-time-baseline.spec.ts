@@ -102,8 +102,6 @@ async function measurePointerDragMetrics(
         maxLongTaskMs?: number;
       }>((resolve) => {
         const canvasEl = document.querySelector('[data-testid="root-canvas-host"] canvas');
-        const htmlCanvas = canvasEl instanceof HTMLCanvasElement ? canvasEl : null;
-        const glCtx = htmlCanvas?.getContext('webgl2') ?? htmlCanvas?.getContext('webgl') ?? null;
         const timestamps: number[] = [];
         const radius = 80;
         const totalSteps = 30;
@@ -170,9 +168,7 @@ async function measurePointerDragMetrics(
           };
         }
 
-        function onFrame() {
-          glCtx?.finish();
-          const frameTimestamp = performance.now();
+        function onFrame(now: number) {
           if (frameIndex === warmupFrames - 1 && canvasEl) {
             const rawGeometries = canvasEl.getAttribute('data-gl-geometries');
             if (rawGeometries !== null) {
@@ -184,9 +180,9 @@ async function measurePointerDragMetrics(
           }
           if (frameIndex >= warmupFrames) {
             if (measureStartTime === undefined) {
-              measureStartTime = frameTimestamp;
+              measureStartTime = now;
             }
-            timestamps.push(frameTimestamp);
+            timestamps.push(now);
             if (canvasEl) {
               const rawDrawCalls = canvasEl.getAttribute('data-gl-draw-calls');
               if (rawDrawCalls !== null) {
