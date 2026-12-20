@@ -1,7 +1,7 @@
 # Initiative: Galaxy View (`galaxy-view`)
 
 > [!NOTE]
-> **Status: Active — Specification Ratified (`GV-001` – `GV-013`).**  
+> **Status: Archived (Complete — `GV-001` – `GV-013`, closed 2026-12-20).**  
 > All architectural, visual, data-pipeline, coordinate-frame, routing, and UX decisions are recorded in [`decision-log.md`](./decision-log.md) and organised into a six-track delivery plan below.
 
 ## Overview
@@ -17,7 +17,7 @@ Galaxy View renders macro stellar density, dense molecular/gas clouds, and evacu
 - [Visual & Shader Brief](./visual-brief.md) — Screen-space cartographic symbology (`8×6px` stipple, `6×12px` horizontal cloud hachures, `45°` `7px` cavity hatching), confidence-modulated cadence, anti-Moiré invariants, dual smooth hull geometry, and 3D spherical instrument scoping.
 - [Data Feasibility & Empirical Pipeline Architecture](./data-feasibility.md) — Verified 13-source empirical survey inventory, two-regime data fusion (`<= 5 kpc` empirical 3D tomography + full-disc splats; `> 5 kpc` bar/disc/arm model completion), unconditional fetch/checksum policy, and client shard budgets.
 - [Decision Log](./decision-log.md) — Complete ratified decision register (`GV-001` – `GV-013`).
-- [Product Backlog](../../backlog.md) — Authoritative backlog (from which *Zoomed-Out Macro Density View* and *Volumetric ISM & Galactic Structures (`FS-016`)* graduated).
+- [Product Backlog](../../../backlog.md) — Authoritative backlog (from which *Zoomed-Out Macro Density View* and *Volumetric ISM & Galactic Structures (`FS-016`)* graduated).
 
 ---
 

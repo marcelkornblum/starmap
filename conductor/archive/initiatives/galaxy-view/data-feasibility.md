@@ -5,7 +5,7 @@ Kiloparsec-scale (`0.55–95 kpc`) 3D Milky Way cartography in `/galaxy` and par
 1. **Empirical Inner Regime (`<= 5 kpc` from Sol):** Gaia DR3 star-density bins, Bayesian 3D dust maps (`Edenhofer 2024`, `Vergely 2022`), triangulated superbubble shells (`O'Neill 2024` Local Bubble), inverted-extinction cavities, 3D molecular cloud envelopes (`Cahlon 2023`, `Zucker 2020`, `Konietzka 2024`, `Redfield & Linsky 2008`), and full-disc (`0–25 kpc`) radio/CO/MIR tracers (`Reid 2019` masers, `Miville-Deschênes 2017` CO clouds, `Anderson 2014` WISE H II regions, `Chen 2020` clouds) with zero inner suppression.
 2. **Model-Completed Far-Disc Regime (`> 5 kpc` smooth blend over `3.5–5.5 kpc`):** Explicit astrophysical priors combining the `Wegg et al. (2015)` triaxial boxy/peanut Galactic Bar (`27°` angle), `Robin et al. (2022)` Besançon thin/thick exponential discs and outer warp/flare, and `Reid et al. (2019)` Table 2 log-periodic spiral-arm loci tagged `A = 85` (`'projected'`).
 
-Starmap already ingests Layer 3 deep-sky catalogues in [`scripts/sources.config.ts`](../../../scripts/sources.config.ts) (`Cantat-Gaudin 2020`, `Harris 2010`, `Green 2019`, `ATNF VII/189`, `Strasbourg-ESO V/84`, `OpenNGC`) alongside [`data/seed/galactic-structures.json`](../../../data/seed/galactic-structures.json); those catalogues migrate to CfA VizieR primary endpoints with CDS fallback.
+Starmap already ingests Layer 3 deep-sky catalogues in [`scripts/sources.config.ts`](../../../../scripts/sources.config.ts) (`Cantat-Gaudin 2020`, `Harris 2010`, `Green 2019`, `ATNF VII/189`, `Strasbourg-ESO V/84`, `OpenNGC`) alongside [`data/seed/galactic-structures.json`](../../../../data/seed/galactic-structures.json); those catalogues migrate to CfA VizieR primary endpoints with CDS fallback.
 
 ---
 
@@ -23,7 +23,7 @@ Streaming billion-row Gaia tables to the browser exceeds client transfer and mem
 
 ## 2. Verified Upstream Astronomical Inventory
 
-All 13 galaxy/ISM datasets are registered in [`scripts/sources.config.ts`](../../../scripts/sources.config.ts) and verified live against upstream endpoints:
+All 13 galaxy/ISM datasets are registered in [`scripts/sources.config.ts`](../../../../scripts/sources.config.ts) and verified live against upstream endpoints:
 
 | ID | Dataset / Survey | Endpoint / Query | Format & Size | MD5 / Validation | Role |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -47,7 +47,7 @@ Existing Layer 3 surveys (`Cantat-Gaudin 2020` `J/A%2BA/640/A1/table1`, `Harris 
 
 ## 3. Unconditional Empirical Fetch & Offline Synthesis (`GV-012`, `GV-013`)
 
-Following Starmap's offline-precalculation rule in [`docs/architecture/data-pipeline.md`](../../../docs/architecture/data-pipeline.md), the browser loads only binary fields, spatial tiles, and JSON shards under `public/data/`:
+Following Starmap's offline-precalculation rule in [`docs/architecture/data-pipeline.md`](../../../../docs/architecture/data-pipeline.md), the browser loads only binary fields, spatial tiles, and JSON shards under `public/data/`:
 
 1. **Streamed Verified Fetch (`scripts/fetch-sources.ts`)**:
    - Every remote download streams to `<destPath>.part`, verifies MD5/SHA-256 digests and non-empty payloads, then renames atomically to `<destPath>`.
