@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import type * as THREE from 'three';
 import { extractWebGLGpuTelemetry } from '../../services/deviceTierProfiles';
@@ -45,6 +45,8 @@ export const AdaptiveQualityMonitor: React.FC = () => {
   const glRef = useRef<THREE.WebGLRenderer | null>(gl);
   const lastDrawCallsRef = useRef<number>(-1);
   const lastGeometriesRef = useRef<number>(-1);
+  const isMountedRef = useRef(false);
+  const telemetryQueuedRef = useRef(false);
   if (controllerRef.current === null) {
     controllerRef.current = new AdaptiveQualityController({
       initialDpr,
@@ -52,6 +54,20 @@ export const AdaptiveQualityMonitor: React.FC = () => {
       initialCutoffMultiplier: getRuntimeCutoffMultiplier(),
     });
   }
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      telemetryQueuedRef.current = false;
+    };
+  }, []);
+
+  const flushTelemetry = useCallback(() => {
+    telemetryQueuedRef.current = false;
+    if (!isMountedRef.current) return;
+    syncDevCanvasTelemetry(glRef.current, lastDrawCallsRef, lastGeometriesRef);
+  }, []);
 
   useEffect(() => {
     glRef.current = gl;
@@ -77,7 +93,11 @@ export const AdaptiveQualityMonitor: React.FC = () => {
     }
 
     if (import.meta.env.DEV) {
-      syncDevCanvasTelemetry(state?.gl ?? glRef.current, lastDrawCallsRef, lastGeometriesRef);
+      glRef.current = state?.gl ?? glRef.current;
+      if (!telemetryQueuedRef.current) {
+        telemetryQueuedRef.current = true;
+        queueMicrotask(flushTelemetry);
+      }
     }
   });
 

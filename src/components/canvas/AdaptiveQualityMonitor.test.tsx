@@ -132,7 +132,7 @@ describe('AdaptiveQualityMonitor', () => {
     expect(getRuntimeCutoffMultiplier()).toBe(0.75);
   });
 
-  it('writes dev draw-call telemetry to gl.domElement.dataset.glDrawCalls synchronously in useFrame only when calls change', () => {
+  it('writes post-frame dev draw-call telemetry to gl.domElement.dataset.glDrawCalls via microtask only when calls change', async () => {
     let storedDrawCalls: string | undefined;
     const setSpy = vi.fn((next: string) => {
       storedDrawCalls = next;
@@ -147,9 +147,13 @@ describe('AdaptiveQualityMonitor', () => {
     expect(capturedFrameCallback).not.toBeNull();
 
     act(() => {
-      mockDrawCalls = 14;
       capturedFrameCallback?.({}, 0.016);
+      mockDrawCalls = 14;
     });
+    expect(storedDrawCalls).toBeUndefined();
+    expect(setSpy).not.toHaveBeenCalled();
+
+    await Promise.resolve();
     expect(storedDrawCalls).toBe('14');
     expect(setSpy).toHaveBeenCalledTimes(1);
 
@@ -157,17 +161,20 @@ describe('AdaptiveQualityMonitor', () => {
       capturedFrameCallback?.({}, 0.016);
       capturedFrameCallback?.({}, 0.016);
     });
+    await Promise.resolve();
     expect(setSpy).toHaveBeenCalledTimes(1);
 
     act(() => {
-      mockDrawCalls = 22;
       capturedFrameCallback?.({}, 0.016);
+      capturedFrameCallback?.({}, 0.016);
+      mockDrawCalls = 22;
     });
+    await Promise.resolve();
     expect(storedDrawCalls).toBe('22');
     expect(setSpy).toHaveBeenCalledTimes(2);
   });
 
-  it('writes dev geometry telemetry to gl.domElement.dataset.glGeometries synchronously in useFrame only when count changes', () => {
+  it('writes post-frame dev geometry telemetry to gl.domElement.dataset.glGeometries via microtask only when count changes', async () => {
     let storedGeometries: string | undefined;
     const setSpy = vi.fn((next: string) => {
       storedGeometries = next;
@@ -182,9 +189,13 @@ describe('AdaptiveQualityMonitor', () => {
     expect(capturedFrameCallback).not.toBeNull();
 
     act(() => {
-      mockGeometries = 9;
       capturedFrameCallback?.({}, 0.016);
+      mockGeometries = 9;
     });
+    expect(storedGeometries).toBeUndefined();
+    expect(setSpy).not.toHaveBeenCalled();
+
+    await Promise.resolve();
     expect(storedGeometries).toBe('9');
     expect(setSpy).toHaveBeenCalledTimes(1);
 
@@ -192,13 +203,40 @@ describe('AdaptiveQualityMonitor', () => {
       capturedFrameCallback?.({}, 0.016);
       capturedFrameCallback?.({}, 0.016);
     });
+    await Promise.resolve();
     expect(setSpy).toHaveBeenCalledTimes(1);
 
     act(() => {
-      mockGeometries = 12;
       capturedFrameCallback?.({}, 0.016);
+      mockGeometries = 12;
     });
+    await Promise.resolve();
     expect(storedGeometries).toBe('12');
     expect(setSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('no-ops pending dev telemetry microtask if unmounted before microtask flushes', async () => {
+    let storedDrawCalls: string | undefined;
+    const setSpy = vi.fn((next: string) => {
+      storedDrawCalls = next;
+    });
+    Object.defineProperty(mockDataset, 'glDrawCalls', {
+      configurable: true,
+      get: () => storedDrawCalls,
+      set: setSpy,
+    });
+
+    const { unmount } = render(<AdaptiveQualityMonitor />);
+    expect(capturedFrameCallback).not.toBeNull();
+
+    act(() => {
+      mockDrawCalls = 18;
+      capturedFrameCallback?.({}, 0.016);
+    });
+    unmount();
+
+    await Promise.resolve();
+    expect(setSpy).not.toHaveBeenCalled();
+    expect(storedDrawCalls).toBeUndefined();
   });
 });

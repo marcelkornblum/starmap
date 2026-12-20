@@ -28,39 +28,64 @@ const SPATIAL_VIEWS = [
   { route: '/planet/earth', rootTestId: 'planet-view-root' },
 ] as const;
 
-async function waitForColdLoadCanvasSettle(
-  page: Page,
-  canvas: ReturnType<Page['locator']>,
-): Promise<void> {
-  await page.waitForTimeout(1100);
-  const startMs = Date.now();
-  const maxWaitMs = 6_000;
-  const pollIntervalMs = 250;
-  let prevGeometries: string | null = null;
-  let prevDrawCalls: string | null = null;
-  let stableChecks = 0;
+async function waitForColdLoadCanvasSettle(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () => {
+      const stateKey = '__starmapCanvasSettleState';
+      const canvas = document.querySelector('[data-testid="root-canvas-host"] canvas');
+      if (!(canvas instanceof HTMLCanvasElement)) return false;
 
-  while (Date.now() - startMs < maxWaitMs) {
-    await page.waitForTimeout(pollIntervalMs);
-    const [geometries, drawCalls] = await Promise.all([
-      canvas.getAttribute('data-gl-geometries'),
-      canvas.getAttribute('data-gl-draw-calls'),
-    ]);
-    if (geometries !== null && drawCalls !== null) {
-      const parsedDrawCalls = Number.parseInt(drawCalls, 10);
-      const isRouteReady = Number.isFinite(parsedDrawCalls) && parsedDrawCalls >= 20;
-      if (isRouteReady && geometries === prevGeometries && drawCalls === prevDrawCalls) {
-        stableChecks += 1;
-      } else {
-        stableChecks = 0;
+      const transitioning = document.querySelector('[data-camera-transitioning="true"]');
+      const geometries = Number(canvas.dataset.glGeometries);
+      const drawCalls = Number(canvas.dataset.glDrawCalls);
+      const hasTelemetry =
+        Number.isInteger(geometries) &&
+        geometries > 0 &&
+        Number.isInteger(drawCalls) &&
+        drawCalls > 0;
+
+      const now = performance.now();
+      const rawState: unknown = Reflect.get(window, stateKey);
+      let prevGeometries = -1;
+      let prevDrawCalls = -1;
+      let prevTime = now;
+      let prevStableTicks = 0;
+
+      if (typeof rawState === 'object' && rawState !== null) {
+        const g: unknown = Reflect.get(rawState, 'geometries');
+        const d: unknown = Reflect.get(rawState, 'drawCalls');
+        const t: unknown = Reflect.get(rawState, 'lastTime');
+        const s: unknown = Reflect.get(rawState, 'stableTicks');
+        if (typeof g === 'number') prevGeometries = g;
+        if (typeof d === 'number') prevDrawCalls = d;
+        if (typeof t === 'number') prevTime = t;
+        if (typeof s === 'number') prevStableTicks = s;
       }
-      prevGeometries = geometries;
-      prevDrawCalls = drawCalls;
-      if (stableChecks >= 4) {
-        break;
+
+      const isSteadyFrame =
+        hasTelemetry &&
+        !transitioning &&
+        geometries === prevGeometries &&
+        drawCalls === prevDrawCalls &&
+        now - prevTime < 120;
+      const nextStableTicks = isSteadyFrame ? prevStableTicks + 1 : 0;
+
+      if (nextStableTicks >= 8) {
+        Reflect.deleteProperty(window, stateKey);
+        return true;
       }
-    }
-  }
+
+      Reflect.set(window, stateKey, {
+        geometries: hasTelemetry ? geometries : -1,
+        drawCalls: hasTelemetry ? drawCalls : -1,
+        lastTime: now,
+        stableTicks: nextStableTicks,
+      });
+      return false;
+    },
+    undefined,
+    { polling: 'raf', timeout: 15_000 },
+  );
 }
 
 async function measurePointerDragMetrics(
@@ -83,7 +108,12 @@ async function measurePointerDragMetrics(
 
   for (let trial = 0; trial < MAX_DRAG_TRIALS; trial++) {
     if (trial > 0) {
-      await page.waitForTimeout(500);
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) => {
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+          }),
+      );
     }
     await page.goto(route, { waitUntil: 'networkidle' });
     await expect(page.getByTestId(rootTestId)).toBeVisible({ timeout: 15_000 });
@@ -94,8 +124,7 @@ async function measurePointerDragMetrics(
     await expect(canvas).toBeVisible({ timeout: 15_000 });
     await expect(canvas).toHaveAttribute('data-gl-draw-calls', /^[1-9]\d*$/, { timeout: 15_000 });
 
-    await waitForColdLoadCanvasSettle(page, canvas);
-    await page.waitForTimeout(400);
+    await waitForColdLoadCanvasSettle(page);
 
     const box = await canvas.boundingBox();
     if (!box) {
