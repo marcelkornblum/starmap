@@ -32,7 +32,8 @@ interface LastApertureEvalSnapshot {
 function commitApertureState(
   state: SpatialEntityState,
   idsChanged: boolean,
-  scratch: Set<string>,
+  scratchIds: readonly string[],
+  scratchCount: number,
   frameChanged: boolean,
   fx: number,
   fy: number,
@@ -40,7 +41,12 @@ function commitApertureState(
   radius: number,
 ): void {
   if (idsChanged) {
-    state.setApertureIds(new Set(scratch));
+    const nextIds = new Set<string>();
+    for (let i = 0; i < scratchCount; i++) {
+      const id = scratchIds[i];
+      if (id !== undefined) nextIds.add(id);
+    }
+    state.setApertureIds(nextIds);
   }
   if (frameChanged) {
     state.setApertureFrame([fx, fy, fz], radius);
@@ -57,7 +63,7 @@ function commitApertureState(
 export const ApertureEvaluator: React.FC = () => {
   const frameCtx = useSpatialFrameSafe();
   const store = useSpatialEntityStoreApi();
-  const scratchApertureRef = useLazyRef(() => new Set<string>());
+  const scratchIdsRef = useLazyRef<string[]>(() => []);
   const lastEvalRef = useLazyRef<LastApertureEvalSnapshot>(() => ({
     hasEvaluated: false,
     fx: 0,
@@ -106,8 +112,8 @@ export const ApertureEvaluator: React.FC = () => {
     const rSq = apertureRadius * apertureRadius;
     const currentAperture = state.apertureIds;
     let idsChanged = false;
-    const scratch = scratchApertureRef.current;
-    scratch.clear();
+    const scratchIds = scratchIdsRef.current;
+    let scratchCount = 0;
 
     if (isHydrated) {
       const entities = state.entities;
@@ -135,7 +141,8 @@ export const ApertureEvaluator: React.FC = () => {
         const dz = z - focusPoint.z;
         const dSq = dx * dx + dy * dy + dz * dz;
         if (dSq <= rSq) {
-          scratch.add(id);
+          scratchIds[scratchCount] = id;
+          scratchCount += 1;
           if (entity.data?.isIsmStructure === true) {
             ismInStoreCount += 1;
           } else {
@@ -148,15 +155,16 @@ export const ApertureEvaluator: React.FC = () => {
         Math.max(streamedInApertureCount, nonIsmInStoreCount) +
         Math.max(ismInApertureCount, ismInStoreCount);
       if (combinedInApertureCount > activeCutoff) {
-        scratch.clear();
+        scratchCount = 0;
       }
     }
 
-    if (scratch.size !== currentAperture.size) {
+    if (scratchCount !== currentAperture.size) {
       idsChanged = true;
     } else {
-      for (const id of scratch) {
-        if (!currentAperture.has(id)) {
+      for (let i = 0; i < scratchCount; i++) {
+        const id = scratchIds[i];
+        if (id === undefined || !currentAperture.has(id)) {
           idsChanged = true;
           break;
         }
@@ -177,7 +185,8 @@ export const ApertureEvaluator: React.FC = () => {
       commitApertureState(
         state,
         idsChanged,
-        scratch,
+        scratchIds,
+        scratchCount,
         frameChanged,
         focusPoint.x,
         focusPoint.y,
