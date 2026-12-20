@@ -96,15 +96,25 @@ vi.mock('@react-three/fiber', async (importOriginal) => {
     Canvas: ({
       children,
       className,
+      dpr,
       frameloop,
+      gl,
     }: {
       children?: React.ReactNode;
       className?: string;
+      dpr?: number;
       frameloop?: string;
+      gl?: { antialias?: boolean; alpha?: boolean };
     }) =>
       createElement(
         'div',
-        { 'data-testid': 'mock-canvas', 'data-frameloop': frameloop, className },
+        {
+          'data-testid': 'mock-canvas',
+          'data-dpr': dpr !== undefined ? String(dpr) : undefined,
+          'data-frameloop': frameloop,
+          'data-gl-antialias': gl?.antialias !== undefined ? String(gl.antialias) : undefined,
+          className,
+        },
         children,
       ),
     useFrame: vi.fn(),
@@ -548,6 +558,47 @@ describe('CanvasLayer Domain Component', () => {
       expect(slot.getAttribute('data-scope')).toBe('galaxy');
       expect(slot.getAttribute('data-pose-mode')).toBe('solar-quadrant');
       expect(useCanvasStageStore.getState().stageProps?.poseMode).toBe('solar-quadrant');
+    });
+
+    it('disables 4x MSAA antialiasing for constrained software renderers while keeping it enabled on hardware GPUs', async () => {
+      const UNMASKED_RENDERER_WEBGL = 0x9246;
+      const createMockGl = (renderer: string) => ({
+        MAX_TEXTURE_SIZE: 0x0d33,
+        MAX_VERTEX_ATTRIBS: 0x8869,
+        RENDERER: 0x1f01,
+        getExtension: vi.fn((name: string) =>
+          name === 'WEBGL_debug_renderer_info' ? { UNMASKED_RENDERER_WEBGL } : null,
+        ),
+        getParameter: vi.fn((param: number) => {
+          if (param === 0x0d33) return 8192;
+          if (param === 0x8869) return 16;
+          if (param === UNMASKED_RENDERER_WEBGL) return renderer;
+          return renderer;
+        }),
+      });
+
+      HTMLCanvasElement.prototype.getContext = vi.fn().mockImplementation((contextId: string) =>
+        contextId === 'webgl2' ? createMockGl('Google SwiftShader') : null,
+      );
+      _resetWebGLSupportedForTesting();
+      resetDeviceTierRuntimeState();
+
+      const { unmount } = render(<CanvasLayer scope="galaxy" />);
+      const swCanvas = await screen.findByTestId('mock-canvas');
+      expect(swCanvas.getAttribute('data-gl-antialias')).toBe('false');
+      expect(swCanvas.getAttribute('data-dpr')).toBe('1');
+      unmount();
+
+      HTMLCanvasElement.prototype.getContext = vi.fn().mockImplementation((contextId: string) =>
+        contextId === 'webgl2' ? createMockGl('NVIDIA GeForce RTX 4090') : null,
+      );
+      _resetWebGLSupportedForTesting();
+      resetDeviceTierRuntimeState();
+
+      render(<CanvasLayer scope="galaxy" />);
+      const hwCanvas = await screen.findByTestId('mock-canvas');
+      expect(hwCanvas.getAttribute('data-gl-antialias')).toBe('true');
+      expect(hwCanvas.getAttribute('data-dpr')).toBe('1');
     });
   });
 });

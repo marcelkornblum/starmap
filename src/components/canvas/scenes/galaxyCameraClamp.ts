@@ -24,6 +24,8 @@ const ZOOM_IMPULSE_DIVISOR_KPC = 4.0;
 export interface GalaxyControlsLike extends OrbitControlsLike {
   minDistance?: number;
   maxDistance?: number;
+  saveState?: () => void;
+  reset?: () => void;
 }
 
 /** Clamps a positive finite camera distance strictly within `/galaxy` bounds (`0.55–95 kpc`). */

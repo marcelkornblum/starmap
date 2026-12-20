@@ -14,7 +14,7 @@ This document is the **single authoritative specification** for Starmap's 3D coo
 
 ## 1. The Tri-Axial Coordinate Architecture & Orientation
 
-Space is structured around three orthogonal axes meeting at an active camera focal origin, prioritizing the galactic disk as the primary datum surface while maintaining unconfined, open 3D navigation.
+Space is structured in a unified **Heliocentric Galactic J2000 Cartesian** frame (`+X` $\rightarrow$ `Sgr A*` / Galactic Core $l = 0^\circ$, `+Y` $\rightarrow$ Galactic Orbital Vector $l = 90^\circ$, `+Z` $\rightarrow$ North Galactic Pole $b = +90^\circ$, Sol at `[0, 0, 0]`) shared seamlessly across `/galaxy` (`kpc`, `MACRO_GALAXY_FRAME`) and `/neighbourhood` (`pc`, `GALACTIC_FRAME`) with zero axis rotation—differing strictly by metric unit (`1 kpc = 1,000 pc`). Around the active camera focal origin, three orthogonal axes prioritise the galactic disc as the primary datum surface while maintaining unconfined, open 3D navigation.
 
 ### 1.1 The Galactic Equator (Dominant Datum Plane)
 * **Authoritative Reference Surface:** The horizontal **Galactic Equator ($XY, Z=0$)** is the permanent, dominant datum plane of the coordinate system.
@@ -100,6 +100,9 @@ To resolve spatial density without falsifying astronomical positions or creating
     * *Gas Giant:* Open circle crossed by a 45° slash with a central gap (keeping the centre open).
     * *Ice Giant:* Open circle with radial ring ticks outside the circle, keeping the central disk 100% open.
   * **Stellar Clusters / Echelons:** Floating Double Top Chevron (`︽`) with no bottom chevron, crowning the cluster centroid.
+  * **Interstellar Medium (`ism`):** Paired staggered wave chevrons (two pairs of horizontal wave chevrons framing the open centre above and below).
+  * **Nebulae (`nebula`):** Broken 4-arc cloud ring (four quadrant arcs separated by cardinal gaps around the open centre).
+  * **Supernova Remnants (`supernova-remnant`):** Broken 4-arc ring with 4 radial diagonal burst ticks radiating outward from each quadrant.
   * **Artificial Constructs & Vehicles:** $90^\circ$ Orthogonal open corner box (`┌ ┐ / └ ┘`).
 * **The Four-Facet Diamond Architecture (Stellar Systems - Focus / Filtered State):**
   * **Top-Left:** Stellar multiplicity census (Approach B: 0 pips for single star; 2 pips for binary; 3 pips for trinary along outer edge).

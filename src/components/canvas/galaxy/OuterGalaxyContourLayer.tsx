@@ -12,6 +12,7 @@ import {
   extractMidplaneSlice,
   type GalaxyFieldPayload,
 } from '../../../utils/galaxyFieldCodec';
+import { isRegisteredGpuConstrained, subscribeDeviceTier } from '../../../services/deviceTierService';
 import { NOOP_RAYCAST } from '../engineConfig';
 import { useSpatialFrameSafe } from '../instrument/spatialFrameContext';
 import {
@@ -73,6 +74,18 @@ function applyContourOpacity(mat: THREE.ShaderMaterial, opacity: number): void {
   mat.uniforms.uOpacity.value = safeOpacity;
 }
 
+function syncConstrainedDefine(mat: THREE.ShaderMaterial): boolean {
+  const constrained = isRegisteredGpuConstrained();
+  const hasDefine = Boolean(mat.defines?.CONSTRAINED_CONTOUR_GPU);
+  if (constrained === hasDefine) return false;
+  const nextDefines = { ...mat.defines };
+  if (constrained) nextDefines.CONSTRAINED_CONTOUR_GPU = 1;
+  else delete nextDefines.CONSTRAINED_CONTOUR_GPU;
+  mat.defines = nextDefines;
+  mat.needsUpdate = true;
+  return true;
+}
+
 export const OuterGalaxyContourLayer: React.FC<OuterGalaxyContourLayerProps> = React.memo(
   ({ opacity = 1 }) => {
     const frameCtx = useSpatialFrameSafe();
@@ -117,6 +130,7 @@ export const OuterGalaxyContourLayer: React.FC<OuterGalaxyContourLayerProps> = R
 
       applyContourColors(material, tokensRef.current);
       applyContourOpacity(material, opacityRef.current);
+      syncConstrainedDefine(material);
       materialRef.current = material;
       contourBoundsRef.current = DEFAULT_CONTOUR_BOUNDS_XY;
 
@@ -190,6 +204,16 @@ export const OuterGalaxyContourLayer: React.FC<OuterGalaxyContourLayerProps> = R
       applyContourOpacity(mat, opacity);
       invalidateRef.current();
     }, [resources, opacity]);
+
+    useEffect(() => {
+      const mat = materialRef.current;
+      if (!mat) return;
+      const syncDefine = () => {
+        if (syncConstrainedDefine(mat)) invalidateRef.current();
+      };
+      syncDefine();
+      return subscribeDeviceTier(syncDefine);
+    }, [resources]);
 
     useFrame(({ gl }) => {
       const mat = materialRef.current;

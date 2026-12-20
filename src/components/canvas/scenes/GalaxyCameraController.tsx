@@ -3,12 +3,14 @@ import { useCallback, useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
 import { useIsomorphicLayoutEffect } from '../../../hooks/useIsomorphicLayoutEffect';
+import { useOptionalRouter } from '../../../hooks/useSpaLocation';
 import { useCameraStore } from '../../../stores/useCameraStore';
 import { useSettingsStore } from '../../../stores/useSettingsStore';
 import { useOptionalSpatialEntityStoreApi } from '../entity/SpatialEntityContext';
 import { useCameraTransition } from '../instrument/useCameraTransition';
 import { isOrbitControlsLike } from './cameraControllerUtils';
 import {
+  formatCenterCoordString,
   isCameraTiltedOffGalacticUp,
   resolveGalacticRestorePose,
   syncCameraPoseSnapshotToStore,
@@ -27,6 +29,7 @@ import {
   dispatchGalaxySearchFrame,
   persistGalaxyPoseToStore,
   syncAndPersistGalaxyPose,
+  updateGalaxyControlsWithoutDamping,
 } from './galaxyCameraHelpers';
 import {
   type GalaxyPoseMode,
@@ -54,6 +57,7 @@ export const GalaxyCameraController: React.FC<GalaxyCameraControllerProps> = ({
   const invalidate = useThree((s) => s.invalidate);
   const rawControls = useThree((s) => s.controls);
   const controls: GalaxyControlsLike | undefined = isOrbitControlsLike(rawControls) ? rawControls : undefined;
+  const router = useOptionalRouter();
   const outerStore = useOptionalSpatialEntityStoreApi();
   const { transitionTo, transitionToPose } = useCameraTransition();
 
@@ -74,9 +78,11 @@ export const GalaxyCameraController: React.FC<GalaxyCameraControllerProps> = ({
   const prevRecenterTickRef = useRef<number>(-1);
   const prevControlsRef = useRef<GalaxyControlsLike | undefined>(undefined);
   const hasRestoredRef = useRef(false);
+  const pendingPanTargetRef = useRef<string | null>(null);
   const isArrivalInFlightRef = useRef(false);
   const isClampingRef = useRef(false);
   const fallbackTargetRef = useRef<[number, number, number]>([0, 0, 0]);
+  const targetPosRef = useRef<{ x: number; y: number; z: number }>({ x: 0, y: 0, z: 0 });
 
   const saveCurrentGalaxyPose = useCallback(
     (force = false) => {
@@ -87,10 +93,15 @@ export const GalaxyCameraController: React.FC<GalaxyCameraControllerProps> = ({
   );
 
   useEffect(() => {
-    return bindGalaxyControlsListeners({
-      camera, controls, persistGalaxyPose, maxPanRadiusKpc, isClampingRef, hasRestoredRef, invalidate, saveCurrentGalaxyPose,
+    const cleanup = bindGalaxyControlsListeners({
+      camera, controls, persistGalaxyPose, maxPanRadiusKpc, isClampingRef, hasRestoredRef,
+      router, targetPosRef, pendingPanTargetRef, invalidate, saveCurrentGalaxyPose,
     });
-  }, [camera, controls, persistGalaxyPose, maxPanRadiusKpc, invalidate, saveCurrentGalaxyPose]);
+    return () => {
+      pendingPanTargetRef.current = null;
+      cleanup?.();
+    };
+  }, [camera, controls, persistGalaxyPose, maxPanRadiusKpc, router, invalidate, saveCurrentGalaxyPose]);
 
   useEffect(() => {
     if (!pendingSearchFrame || isArrivalInFlightRef.current || !controls) return;
@@ -145,25 +156,67 @@ export const GalaxyCameraController: React.FC<GalaxyCameraControllerProps> = ({
       return;
     }
 
-    if (!isInitialMount && !hasExplicitCenter && isPoseModeSame && isDistSame && isTickSame) {
-      if (!hasRestoredRef.current && controls && isTargetSame) {
-        const applied = prevTargetRef.current;
-        controls.target.set(applied[0], applied[1], applied[2]);
-        controls.update?.();
-        clampGalaxyPanAndDistance(camera, controls, maxPanRadiusKpc);
-        hasRestoredRef.current = true;
-        syncAndPersistGalaxyPose(camera, controls, applied, persistGalaxyPose);
-        invalidate?.();
+    if (
+      !isInitialMount &&
+      pendingPanTargetRef.current !== null &&
+      !Number.isNaN(targetX) &&
+      isDistSame &&
+      isTickSame &&
+      isControlsSame
+    ) {
+      const incomingCoordStr = formatCenterCoordString(targetX, targetY, targetZ);
+      const isNearControlsTarget = controls?.target
+        ? Math.hypot(
+            controls.target.x - targetX,
+            controls.target.y - targetY,
+            controls.target.z - targetZ,
+          ) <= 0.15
+        : true;
+      if (pendingPanTargetRef.current === incomingCoordStr && isNearControlsTarget) {
+        pendingPanTargetRef.current = null;
+        const nextTuple: [number, number, number] = [targetX, targetY, targetZ];
+        fallbackTargetRef.current = nextTuple;
+        prevTargetRef.current = nextTuple;
+        prevPropTargetRef.current = nextTuple;
+        targetPosRef.current = { x: targetX, y: targetY, z: targetZ };
+        return;
       }
+    }
+    pendingPanTargetRef.current = null;
+
+    const explicitTarget: readonly [number, number, number] | undefined = Number.isNaN(targetX)
+      ? undefined
+      : [targetX, targetY, targetZ];
+    const clampedDistance = clampGalaxyCameraDistance(distance);
+    const snapControlsWithoutDamping = (liveControls: GalaxyControlsLike) => {
+      const applied = prevTargetRef.current;
+      const saved = persistGalaxyPose ? useCameraStore.getState().savedGalaxyCamera : null;
+      const landing = resolveGalaxyLandingPose({ saved, poseMode, target: explicitTarget, distance: clampedDistance });
+      isClampingRef.current = true;
+      try {
+        liveControls.target.set(applied[0], applied[1], applied[2]);
+        camera.position.set(landing.position[0], landing.position[1], landing.position[2]);
+        camera.up.set(landing.up[0], landing.up[1], landing.up[2]);
+        updateGalaxyControlsWithoutDamping(liveControls);
+        clampGalaxyPanAndDistance(camera, liveControls, maxPanRadiusKpc);
+      } finally {
+        isClampingRef.current = false;
+      }
+      hasRestoredRef.current = true;
+      syncAndPersistGalaxyPose(camera, liveControls, applied, persistGalaxyPose);
+      invalidate?.();
+    };
+
+    if (!isInitialMount && !hasExplicitCenter && isPoseModeSame && isDistSame && isTickSame) {
+      if ((!hasRestoredRef.current || !isControlsSame) && controls && isTargetSame) snapControlsWithoutDamping(controls);
       prevControlsRef.current = controls;
       return;
     }
 
-    const explicitTarget = Number.isNaN(targetX) ? undefined : ([targetX, targetY, targetZ] as const);
-    const clampedDistance = clampGalaxyCameraDistance(distance);
     const commitTrackingRefs = (resolvedTarget: readonly [number, number, number]) => {
       const tuple: [number, number, number] = [resolvedTarget[0], resolvedTarget[1], resolvedTarget[2]];
       fallbackTargetRef.current = tuple;
+      targetPosRef.current = { x: tuple[0], y: tuple[1], z: tuple[2] };
       prevPoseModeRef.current = poseMode;
       prevTargetRef.current = tuple;
       prevPropTargetRef.current = [targetX, targetY, targetZ];
@@ -174,7 +227,7 @@ export const GalaxyCameraController: React.FC<GalaxyCameraControllerProps> = ({
 
     if (isInitialMount) {
       const landingTarget = applyGalaxyInitialMountPose({
-        camera, controls, prevControlsRef, poseMode, explicitTarget, clampedDistance,
+        camera, controls, prevControlsRef, isClampingRef, poseMode, explicitTarget, clampedDistance,
         persistGalaxyPose, maxPanRadiusKpc, outerStore, transitionToPose, invalidate,
         onArrivalStart: () => { isArrivalInFlightRef.current = true; },
         onArrivalEnd: (applied) => { isArrivalInFlightRef.current = false; if (applied) hasRestoredRef.current = true; },
@@ -185,15 +238,9 @@ export const GalaxyCameraController: React.FC<GalaxyCameraControllerProps> = ({
       return;
     }
 
-    if (!hasRestoredRef.current && controls && isPoseModeSame && isTargetSame && isDistSame && isTickSame) {
-      const applied = prevTargetRef.current;
-      controls.target.set(applied[0], applied[1], applied[2]);
-      controls.update?.();
-      clampGalaxyPanAndDistance(camera, controls, maxPanRadiusKpc);
-      hasRestoredRef.current = true;
-      syncAndPersistGalaxyPose(camera, controls, applied, persistGalaxyPose);
+    if ((!hasRestoredRef.current || !isControlsSame) && controls && isPoseModeSame && isTargetSame && isDistSame && isTickSame) {
+      snapControlsWithoutDamping(controls);
       prevControlsRef.current = controls;
-      invalidate?.();
       return;
     }
 

@@ -51,40 +51,76 @@ export const OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER = /* glsl */ `
       discard;
     }
 
+    vec2 dGc = vWorldPos.xy - uGalacticCenterXY;
+    float rGcSq = dot(dGc, dGc);
+    float safeAperture = max(1e-4, uApertureRadius);
+    vec3 dFocus = vWorldPos - uFocusTarget;
+    float rFocusSq = dot(dFocus, dFocus);
+    float innerLens = 0.93 * safeAperture;
     vec2 boundsSpan = max(vec2(1e-4), uBoundsMax - uBoundsMin);
     vec2 uv = (vWorldPos.xy - uBoundsMin) / boundsSpan;
-    vec4 sliceVal = texture2D(uMidplaneTex, clamp(uv, 0.0, 1.0));
-    float starDensity = sliceVal.r;
-    float cavityDensity = sliceVal.b;
-    float confidence = sliceVal.a;
 
-    // Evaluate screen-space derivatives across all 2x2 pixel quads before per-fragment discards
-    float iso0 = evaluateIsolineMask(starDensity, 0.16);
-    float iso1 = evaluateIsolineMask(starDensity, 0.34);
-    float iso2 = evaluateIsolineMask(starDensity, 0.56);
-    float iso3 = evaluateIsolineMask(starDensity, 0.82);
-    float starIso = clamp(
-      max(max(iso0 * 0.34, iso1 * 0.55), max(iso2 * 0.76, iso3 * 0.92)),
-      0.0,
-      1.0
-    );
-    float cavityIso = evaluateIsolineMask(cavityDensity, 0.42);
-
-    float gradStar = max(fwidth(starDensity), 1e-4);
-    float band0 = smoothstep(0.16 - gradStar, 0.16 + gradStar, starDensity);
-    float band1 = smoothstep(0.34 - gradStar, 0.34 + gradStar, starDensity);
-    float band2 = smoothstep(0.56 - gradStar, 0.56 + gradStar, starDensity);
-    float band3 = smoothstep(0.82 - gradStar, 0.82 + gradStar, starDensity);
-    float steppedFill = (band0 + band1 + band2 + band3) * 0.055;
+    #ifdef CONSTRAINED_CONTOUR_GPU
+      if (rGcSq >= 17.8 * 17.8 || rFocusSq <= innerLens * innerLens) {
+        discard;
+      }
+      vec4 sliceVal = texture2D(uMidplaneTex, clamp(uv, 0.0, 1.0));
+      float starDensity = sliceVal.r;
+      float confidence = sliceVal.a;
+      if (starDensity < 0.11) {
+        discard;
+      }
+      float gradStar = 0.018;
+      float nearestLevel = starDensity < 0.25 ? 0.16 : (starDensity < 0.45 ? 0.34 : (starDensity < 0.69 ? 0.56 : 0.82));
+      float nearestWeight = starDensity < 0.25 ? 0.34 : (starDensity < 0.45 ? 0.55 : (starDensity < 0.69 ? 0.76 : 0.92));
+      if (abs(starDensity - nearestLevel) > gradStar * 1.15) {
+        discard;
+      }
+      float starIso = clamp(evaluateIsolineMaskWithGrad(starDensity, nearestLevel, 1.0 / gradStar) * nearestWeight, 0.0, 1.0);
+      float cavityIso = 0.0;
+      if (starIso <= 0.015) {
+        discard;
+      }
+      float steppedFill = 0.0;
+    #else
+      vec4 sliceVal = texture2D(uMidplaneTex, clamp(uv, 0.0, 1.0));
+      float starDensity = sliceVal.r;
+      float cavityDensity = sliceVal.b;
+      float confidence = sliceVal.a;
+      // Evaluate screen-space derivatives across all 2x2 pixel quads before per-fragment discards
+      float gradStar = max(fwidth(starDensity), 1e-4);
+      float gradCavity = max(fwidth(cavityDensity), 1e-4);
+      if (rGcSq >= 17.8 * 17.8 || rFocusSq <= innerLens * innerLens) {
+        discard;
+      }
+      if (starDensity < 0.16 - gradStar * 1.2 && abs(cavityDensity - 0.42) > gradCavity * 1.2) {
+        discard;
+      }
+      float invGradStar = 1.0 / gradStar;
+      float iso0 = evaluateIsolineMaskWithGrad(starDensity, 0.16, invGradStar);
+      float iso1 = evaluateIsolineMaskWithGrad(starDensity, 0.34, invGradStar);
+      float iso2 = evaluateIsolineMaskWithGrad(starDensity, 0.56, invGradStar);
+      float iso3 = evaluateIsolineMaskWithGrad(starDensity, 0.82, invGradStar);
+      float starIso = clamp(
+        max(max(iso0 * 0.34, iso1 * 0.55), max(iso2 * 0.76, iso3 * 0.92)),
+        0.0,
+        1.0
+      );
+      float cavityIso = evaluateIsolineMaskWithGrad(cavityDensity, 0.42, 1.0 / gradCavity);
+      float band0 = smoothstep(0.16 - gradStar, 0.16 + gradStar, starDensity);
+      float band1 = smoothstep(0.34 - gradStar, 0.34 + gradStar, starDensity);
+      float band2 = smoothstep(0.56 - gradStar, 0.56 + gradStar, starDensity);
+      float band3 = smoothstep(0.82 - gradStar, 0.82 + gradStar, starDensity);
+      float steppedFill = (band0 + band1 + band2 + band3) * 0.055;
+    #endif
 
     if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
       discard;
     }
 
-    float safeAperture = max(1e-4, uApertureRadius);
-    float r = length(vWorldPos - uFocusTarget);
+    float r = sqrt(rFocusSq);
     float outsideLens = smoothstep(0.94 * safeAperture, 1.10 * safeAperture, r);
-    float rGc = length(vWorldPos.xy - uGalacticCenterXY);
+    float rGc = sqrt(rGcSq);
     float discEdgeFade = 1.0 - smoothstep(15.2, 17.6, rGc);
     if (outsideLens <= 0.002 || discEdgeFade <= 0.002) {
       discard;

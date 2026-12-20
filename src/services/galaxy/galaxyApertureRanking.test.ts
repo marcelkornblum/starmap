@@ -97,4 +97,26 @@ describe('galaxyApertureRanking', () => {
       }
     }
   });
+
+  it('applies landmarkMinProminenceRadiusKpc to point landmarks without evicting them behind small bulk clouds', () => {
+    const items: GalaxySpatialIndexItem[] = [
+      makeIndexItem('sol', [0, 0, 0], 0, true),
+      makeIndexItem('perseus-arm', [1.8, 0, 0], 0, true),
+    ];
+    for (let i = 0; i < 15; i++) {
+      items.push(makeIndexItem(`cloud-${i}`, [0.05 + i * 0.01, 0, 0], 0.02, false));
+    }
+    const grid = new GalaxySpatialHashGrid(items, 50);
+
+    const result = rankGalaxyApertureCandidates({
+      grid,
+      focusKpc: [0.2, 0, 0],
+      apertureRadiusKpc: 10,
+      maxActiveEntities: 5,
+      landmarkMinProminenceRadiusKpc: 0.35,
+    });
+
+    expect(result.orderedIds).toContain('sol');
+    expect(result.orderedIds).toContain('perseus-arm');
+  });
 });

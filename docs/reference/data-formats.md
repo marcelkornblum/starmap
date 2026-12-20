@@ -1,28 +1,36 @@
 # Starmap Data Formats Reference
 
-This document specifies the binary and compact JSON serialization formats used for runtime assets in `public/data/`. All files are generated offline by the build pipeline (see [data-pipeline.md](../architecture/data-pipeline.md)).
+This document specifies the binary and compact JSON serialisation formats used for runtime assets in `public/data/`. All files are generated offline by the build pipeline (see [data-pipeline.md](../architecture/data-pipeline.md)); upstream sources are listed in [data-sources.md](./data-sources.md).
 
 ---
 
 ## 1. File Map & Envelopes
 
-Runtime assets are served as static files under `public/data/`:
+Runtime assets are content-hashed under `public/data/` (`<name>.<8-char-sha256>.<ext>`) and resolved at runtime via `public/data/manifest.json` (`src/data/dataManifestRepository.ts`):
 
-| Directory | Format | Contents |
+| Logical Path Pattern | Format | Contents |
 | :--- | :--- | :--- |
-| `partitions/sector_<x>_<y>_<z>.bin` | Binary | Spatial sector partitions of all stars within 100 pc for zero-copy WebGL rendering. |
-| `systems/sector_<x>_<y>_<z>.json` | JSON Array | Array of `CompactSystemManifest` records for systems within the sector containing planets, disks or mag ≤ 4. |
-| `summaries/<0..z>.json` | JSON Envelope | 36-bucket dictionary shards (`Record<string, CompactSummaryNode>`) for all catalogued star systems. |
-| `details/<0..z>.json` | JSON Envelope | 36-bucket dictionary shards (`Record<string, CompactDetailRecord>`) for detailed systems, structures and Solar System bodies. |
-| `catalogs/*.json` | JSON Array / Envelope | Curated formal catalogues: `solar-neighborhood-10pc.json` and `reference-bright-stars.json`. |
-| `overlays/*.json` | JSON Array / Envelope | Topic overlays: `exoplanetary-systems.json` and `galactic-structures.json`. |
-| `overlays/layers/*.json` | JSON Envelope | Dataset layers: registry `index.json`, individual manifests `<layerId>.json`, and by-entity reverse lookup shards `by-entity/<0..z>.json`. |
-| `sol/*.json` | JSON Envelope | Solar System datasets: `ephemeris-primary-bodies.json`, `orbital-elements-asteroids.json`, `orbital-elements-neo.json`, and `orbital-elements-comets.json`. |
-| `search/*.json` | JSON Envelope | Search indices: composite tiers `core.json`, `full.json`, and category shards `stars.json`, `planets.json`, `structures.json`, `minor-bodies.json`, `layers.json`. |
+| `manifest.json` | JSON | `DataManifestFile`: `{ v, generatedAt, files }` mapping logical paths to 8-character SHA-256 content-hashed filenames. |
+| `partitions/sector_<x>_<y>_<z>.bin` | Binary (`STAR`) | Spatial sector partitions of all stars within `100 pc` for zero-copy WebGL rendering. |
+| `galaxy/macro-disc-density.bin` | Binary (`GALX` v2) | Macro Milky Way volumetric field (`256×256×24×4` `RGBA8` covering `[-10, 26.5] × [-19, 19] × [-1.5, 1.5]` kpc). |
+| `galaxy/local-tomography-density.bin` | Binary (`GALX` v2) | Local solar-neighbourhood ISM tomography field (`160×160×40×4` `RGBA8` covering `±3 × ±3 × ±0.75` kpc). |
+| `galaxy/shards/index.json` | JSON | `GalaxyShardsIndexManifest` indexing all `LOD 0/1/2` tile bounding boxes, mesh/ellipsoid counts, and byte sizes. |
+| `galaxy/shards/tile_<lod>_<ix>_<iy>[_<iz>].bin` | Binary (`GTIL` v1) | Multi-LOD volumetric hull tiles (`LOD 0`, `LOD 1`, `LOD 2`) carrying Taubin-smoothed meshes and oriented ellipsoids. |
+| `summaries/sector_<x>_<y>_<z>.json` | JSON Envelope | Sector-grouped `ShardedBucketEnvelope<CompactSummaryNode>` shards for catalogued star systems. |
+| `details/routing.json` | JSON | `DetailsRoutingIndex` (`{ v, k, s, d }`) mapping summary and detail IDs to sector indices or sentinel shards. |
+| `details/sectors/sector_<x>_<y>_<z>.json` | JSON Envelope | Sector-co-located `CompactSystemManifest` records (`t: 'sys'`) for systems with planets, discs, or `mag <= 4`. |
+| `details/structures/<0..z>.json` | JSON Envelope | 36-bucket modulo-FNV-1a dictionary shards (`t: 'str'`) for all `15,000+` galactic and ISM structures. |
+| `details/sol-primary.json` | JSON Envelope | Primary Solar System bodies (`t: 'sol'`: Sun, planets, dwarf planets, major moons). |
+| `details/sol-minor/<0..z>.json` | JSON Envelope | 36-bucket modulo-FNV-1a dictionary shards (`t: 'sol'`) for asteroids, PHAs, TNOs, and comets. |
+| `overlays/layers/index.json`, `<layerId>.json`, `by-entity/<0..z>.json` | JSON Envelope | Dataset layers registry, per-layer manifests, and 36-bucket reverse entity annotation shards. |
+| `search/startup.json` | JSON Envelope | Eager startup search tier ($\le 1.5\text{ MiB}$ / `1,572,864` B strict budget) covering priority targets and layers. |
+| `search/{core,stars,planets,structures,minor-bodies,layers}.json` | JSON Envelope | Category-sharded search indices. |
+| `search/galactic-catalog.<0..z>.json` | JSON Envelope | 36 prefix-bucketed search shards indexing the full deduplicated galactic and ISM structure catalogue. |
+| `reference-baselines.json`, `guide-examples.json` | JSON | Precalculated metric baseline comparisons and interactive guide target examples. |
 
 ### JSON Envelopes
 
-JSON files wrap their payload in a standard envelope:
+Sharded JSON files wrap their payload in a standard envelope:
 
 ```json
 {
@@ -30,37 +38,58 @@ JSON files wrap their payload in a standard envelope:
   "i": "0",
   "c": 671,
   "t": "2026-01-01T00:00:00.000Z",
-  "d": { ... }
+  "d": { }
 }
 ```
 
 - `v`: Schema version (`COMPACT_SCHEMA_VERSION = 1`).
-- `i`: Identifier or shard key (e.g. bucket `'0'`, search index `'search-core'`).
+- `i`: Identifier or shard key (e.g. sector ID `'sector_+000_+000_+000'`, bucket `'0'`, or `'search-startup'`).
 - `c`: Total record count.
-- `t`: Deterministic ISO-8601 build timestamp (from `SOURCE_DATE_EPOCH` or `data/seed/build-epoch.json`).
-- `d`: Payload. On sharded dictionaries (`summaries/`, `details/`, `by-entity/`), `d` is an object keyed by entity ID, enabling $O(1)$ lookup `d[id]`. On search indices and catalogues, `d` is an array.
+- `t`: Deterministic ISO-8601 build timestamp (`SOURCE_DATE_EPOCH` or `data/seed/build-epoch.json`). Present on search envelopes and layer shards; omitted on `summaries/`, `details/sectors/`, `details/structures/`, `details/sol-primary`, and `details/sol-minor/` bucket envelopes.
+- `d`: Payload. On sharded dictionaries (`summaries/`, `details/*`, `overlays/layers/by-entity/`), `d` is an object keyed by entity ID for $O(1)$ lookup `d[id]`. On search indices, `d` is an array.
 
 ---
 
-## 2. Spatial Partitioning & Modulo-36 Sharding
+## 2. Spatial Partitioning, Multi-LOD Tiles & Modulo-36 Sharding
 
-Starmap uses two complementary partitioning schemes to eliminate large single-file payloads:
+Starmap combines spatial sectors, multi-LOD Galactic tiles, hybrid detail routing, and modulo-36/prefix bucketing to keep initial payloads bounded while supporting $O(1)$ entity resolution.
 
 ### 2.1 Spatial Sectors (`25 pc` cubes)
-Space is partitioned into uniform cubes of 25 parsecs side length (`DEFAULT_SECTOR_SIZE_PC` in `src/utils/sectorMath.ts`). Sector identifiers follow the pattern `sector_<+|-xxx>_<+|-yyy>_<+|-zzz>` (e.g. `sector_+000_+000_-025`), formatted via `formatSectorId(x, y, z)`.
+Space within `100 pc` is partitioned into uniform cubes of `25 pc` side length (`DEFAULT_SECTOR_SIZE_PC = 25` in [`src/utils/sectorMath.ts`](../../src/utils/sectorMath.ts)). Sector identifiers follow `sector_<+|-xxx>_<+|-yyy>_<+|-zzz>` (e.g. `sector_+000_+000_-025`), formatted via `formatSectorId(x, y, z)`. Both `partitions/*.bin`, `summaries/sector_*.json`, and `details/sectors/sector_*.json` share this spatial grid so star nodes and system manifests stay spatially co-located.
 
-### 2.2 Modulo-36 ID Sharding
-Non-spatial assets (`summaries/`, `details/`, `overlays/layers/by-entity/`) are partitioned into 36 uniform bucket files (`0.json`–`9.json`, `a.json`–`z.json`). The bucket key is computed from the 32-bit FNV-1a hash of the entity ID:
+### 2.2 Multi-LOD Galactic Spatial Tiles (`LOD 0`, `LOD 1`, `LOD 2`)
+Volumetric meshes and analytical ellipsoids in `galaxy/shards/` are partitioned across three hierarchical spatial tile tiers in Heliocentric Galactic J2000 kpc (`scripts/pipeline/galaxyShards.ts`):
+
+| LOD | Tile Filename Pattern | Cell Dimensions | Membership Criteria |
+| :---: | :--- | :--- | :--- |
+| **LOD 0** | `tile_0_<ix>_<iy>.bin` | `4 × 4 kpc` XY columns | Prominent structures (`characteristicRadiusPc >= 150`, `massSolar >= 5e5`, `memberCount >= 400`, canonical seeds with `radiusPc > 0`, `local-bubble`, `radcliffe-wave`). |
+| **LOD 1** | `tile_1_<ix>_<iy>.bin` | `1 × 1 kpc` XY columns | Mid-scale structures not promoted to `LOD 0` with `25 <= characteristicRadiusPc < 150`. |
+| **LOD 2** | `tile_2_<ix>_<iy>_<iz>.bin` | `250 × 250 × 250 pc` 3D cubes | Fine structures (`characteristicRadiusPc < 25`) plus all local ISM hulls within `<= 0.55 kpc` (`<= 550 pc`, supporting `/neighbourhood` `<= 500 pc` continuity). |
+
+### 2.3 Hybrid `details/routing.json` Dispatch & Modulo-36 Sharding
+Non-spatial dictionaries (`details/structures/`, `details/sol-minor/`, `overlays/layers/by-entity/`) use 36 buckets (`0..9`, `a..z`) derived from the 32-bit FNV-1a hash of the entity ID:
 
 $$\text{bucket} = (\text{fnv1a32}(\text{id}) \pmod{36})\text{.toString}(36)$$
 
-Implemented in `src/utils/compactDataCodec.ts` as `getShardKey(id)` and `src/utils/binarySectorCodec.ts` as `getShardKeyFromHash(idHash)`. This guarantees uniform file distribution and $O(1)$ client lookup without downloading multi-megabyte indexes.
+Implemented as `getShardKey(id)` (`src/utils/compactDataCodec.ts`) and `getShardKeyFromHash(idHash)` (`src/utils/binarySectorCodec.ts`).
+
+`details/routing.json` (`DetailsRoutingIndex`) enables deterministic dispatch across the hybrid directory layout (`scripts/pipeline/compactDataEncoder.ts`, `src/data/detailsRepository.ts`):
+- `k`: Sorted array of active `sector_*` identifiers.
+- `s`: Map of system ID $\rightarrow$ sector index into `k` (resolves `summaries/sector_<k[idx]>.json`).
+- `d`: Map of detail ID $\rightarrow$ sector index `>= 0` (`details/sectors/sector_<k[idx]>.json`) or sentinel code:
+  - `-1`: `details/sol-primary.json`
+  - `-2`: non-bulk structure in `details/structures/<getShardKey(id)>.json`
+  - `-3`: non-bulk minor body in `details/sol-minor/<getShardKey(id)>.json`
+- Bulk prefixed IDs (`BULK_GALACTIC_STRUCTURE_PREFIXES` in `src/types/galaxyShards.ts` and `pha-/distant-/comet-` minor bodies) omit entries from `routing.json` and resolve directly to `details/structures/<bucket>.json` or `details/sol-minor/<bucket>.json` via `getShardKey(id)`.
+
+### 2.4 Galactic Catalog Prefix Bucketing (`search/galactic-catalog.<bucket>.json`)
+The `15,000+` deduplicated galactic and ISM structures are indexed into 36 prefix shards `search/galactic-catalog.<0..z>.<hash>.json` (`scripts/pipeline/searchIndexBuilder.ts`). Each entry is placed into the bucket(s) of the leading `[0-9a-z]` character of its normalised name, ID, and space-delimited aliases (`getGalacticCatalogPrefixBucket`). At runtime, `resolveGalacticCatalogBucketForQuery` (`src/data/galacticCatalogSearchRepository.ts`) waits until a normalised alphanumeric search query reaches at least **2 characters** (`MIN_GALACTIC_BUCKET_QUERY_LENGTH = 2`) before lazily fetching the corresponding `[0-9a-z]` bucket shard.
 
 ---
 
-## 3. Binary Sector Partition Format (`.bin`)
+## 3. Binary Sector Partition Format (`STAR` v1 `.bin`)
 
-Spatial partitions in `public/data/partitions/` are encoded as 16-byte aligned binary files designed for zero-copy WebGL buffer creation. Codec implementation lives in `src/utils/binarySectorCodec.ts`.
+Spatial partitions in `public/data/partitions/` are encoded as 16-byte aligned binary files designed for zero-copy WebGL buffer creation. Codec implementation lives in [`src/utils/binarySectorCodec.ts`](../../src/utils/binarySectorCodec.ts).
 
 ### 3.1 Header (28 bytes)
 
@@ -85,37 +114,141 @@ Beginning immediately at byte offset 28 (`0x1C`), star records occupy 16 contigu
 | `+0x08` | `Float32` | `z` | Galactic Z coordinate in parsecs |
 | `+0x0C` | `Uint32` | `idHash` | Deterministic 32-bit FNV-1a hash of the entity ID string |
 
-There is no string table. Textual attributes and details are resolved on demand via `getShardKeyFromHash(idHash)` against `summaries/<0..z>.json` or `details/<0..z>.json`.
+There is no string table. Textual attributes and details are resolved on demand via `details/routing.json` or `summaries/sector_*.json` and `details/sectors/sector_*.json`.
 
 ### 3.3 Zero-Copy Buffer Construction
 
-`decodeBinarySector(buffer)` in `src/utils/binarySectorCodec.ts` creates typed array views directly over the `ArrayBuffer`:
+`decodeBinarySector(buffer)` in [`src/utils/binarySectorCodec.ts`](../../src/utils/binarySectorCodec.ts) creates typed array views directly over the `ArrayBuffer`:
 - `positions`: `Float32Array` of length $3N$ passing directly to Three.js `BufferAttribute`.
-- `ids`: `Uint32Array` of length $N$ providing instantaneous entity hit-testing and ID shard key resolution.
+- `ids`: `Uint32Array` of length $N$ providing instantaneous entity hit-testing and ID hash resolution.
 
 ---
 
-## 4. Compact JSON Schemas & Codec Pointers
+## 4. `GALX` v2 3D Volumetric Field Format (`.bin`)
 
-Runtime JSON schemas use single-character keys, packed numeric tuples, and bitmasks to minimize network payload and memory footprint. Universal default values are omitted.
+Dual-LOD volumetric density fields in `public/data/galaxy/` store `RGBA8` 3D voxel grids in Heliocentric Galactic J2000 kiloparsecs. Codec implementation lives in [`src/utils/galaxyFieldCodec.ts`](../../src/utils/galaxyFieldCodec.ts).
 
-Rather than maintaining duplicate, drifting key tables in documentation, canonical schemas and constants are defined strictly in TypeScript:
+### 4.1 Header (48 bytes, little-endian)
 
-### 4.1 Schema Interfaces
-- **System Summaries:** `CompactSummaryNode` in [`src/utils/compactDataTypes.ts`](../../src/utils/compactDataTypes.ts).
-- **System Details & Manifests:** `CompactSystemManifest`, `CompactStellarComponent`, `CompactExoplanet`, `CompactCircumstellarDisk` in [`src/utils/compactDataTypes.ts`](../../src/utils/compactDataTypes.ts).
+| Byte Offset | Type | Field | Description |
+| :---: | :---: | :--- | :--- |
+| `0x00 .. 0x03` | `Uint8[4]` | `magic` | ASCII `'GALX'` |
+| `0x04 .. 0x05` | `Uint16` | `version` | Format version (`GALAXY_FIELD_VERSION = 2`) |
+| `0x06` | `Uint8` | `channels` | Channel count (`GALAXY_FIELD_CHANNELS = 4`, `RGBA8`) |
+| `0x07` | `Uint8` | `flags` | Bitmask (`1 << 0`: `SYMMETRIC_MIDPLANE`, `1 << 1`: `EMPIRICAL_INNER`) |
+| `0x08 .. 0x09` | `Uint16` | `nx` | Voxel count along Galactic X |
+| `0x0A .. 0x0B` | `Uint16` | `ny` | Voxel count along Galactic Y |
+| `0x0C .. 0x0D` | `Uint16` | `nz` | Voxel count along Galactic Z |
+| `0x0E .. 0x0F` | `Uint16` | `reserved` | Reserved (`0`) |
+| `0x10 .. 0x13` | `Float32` | `xMin` | Minimum X bound in kpc |
+| `0x14 .. 0x17` | `Float32` | `xMax` | Maximum X bound in kpc |
+| `0x18 .. 0x1B` | `Float32` | `yMin` | Minimum Y bound in kpc |
+| `0x1C .. 0x1F` | `Float32` | `yMax` | Maximum Y bound in kpc |
+| `0x20 .. 0x23` | `Float32` | `zMin` | Minimum Z bound in kpc |
+| `0x24 .. 0x27` | `Float32` | `zMax` | Maximum Z bound in kpc |
+| `0x28 .. 0x2B` | `Uint32` | `payloadCrc32` | Unsigned IEEE 802.3 CRC32 (`0xEDB88320`) over voxel payload bytes |
+| `0x2C .. 0x2F` | `Uint32` | `sourceDigestBitmask` | 13-bit empirical provenance mask (`ALL_EMPIRICAL_GALAXY_SOURCES_MASK = 0x1fff`) |
+
+### 4.2 `RGBA8` Voxel Payload (`0x30 .. EOF`)
+
+Voxels occupy `nx * ny * nz * 4` contiguous bytes indexed by `(ix + nx * (iy + ny * iz)) * 4 + channel`:
+- **Channel 0 (`R` — `stars`):** Normalised stellar density (`0..255`).
+- **Channel 1 (`G` — `clouds`):** Normalised dense gas and molecular cloud dust density (`0..255`).
+- **Channel 2 (`B` — `cavities`):** Normalised evacuated superbubble cavity strength (`0..255`).
+- **Channel 3 (`A` — `confidence`):** Observational certainty code: `0` (`empty`), `85` (`projected`), `170` (`candidate`), `255` (`confirmed`).
+
+### 4.3 Canonical Grid Profiles
+
+| Logical Asset | Dimensions (`nx × ny × nz × 4`) | Bounds (`kpc`) | Payload + Header Size |
+| :--- | :--- | :--- | :--- |
+| `galaxy/macro-disc-density.bin` | `256 × 256 × 24 × 4` | `x: [-10.0, 26.5]`, `y: [-19.0, 19.0]`, `z: [-1.5, 1.5]` | `6,291,504` B |
+| `galaxy/local-tomography-density.bin` | `160 × 160 × 40 × 4` | `x: [-3.0, 3.0]`, `y: [-3.0, 3.0]`, `z: [-0.75, 0.75]` | `4,096,048` B |
+
+`decodeGalaxyField`, `sampleGalaxyFieldTrilinear`, and `extractMidplaneSlice` (`Z = 0` contour slice extraction) are implemented in [`src/utils/galaxyFieldCodec.ts`](../../src/utils/galaxyFieldCodec.ts).
+
+---
+
+## 5. `GTIL` v1 Multi-LOD Spatial Hull Tile Format (`.bin`)
+
+Spatial hull tiles in `public/data/galaxy/shards/` store 4-byte-aligned Taubin-smoothed triangle meshes and 3D-oriented analytical ellipsoids. Codec implementation lives in [`src/utils/galaxyTileCodec.ts`](../../src/utils/galaxyTileCodec.ts).
+
+### 5.1 Header (24 bytes, little-endian)
+
+| Byte Offset | Type | Field | Description |
+| :---: | :---: | :--- | :--- |
+| `0x00 .. 0x03` | `Uint8[4]` | `magic` | ASCII `'GTIL'` |
+| `0x04 .. 0x05` | `Uint16` | `version` | Format version (`GALAXY_TILE_VERSION = 1`) |
+| `0x06` | `Uint8` | `lod` | Tile LOD (`0`, `1`, or `2`) |
+| `0x07` | `Uint8` | `flags` | Tile flags (`0`) |
+| `0x08 .. 0x0B` | `Uint32` | `meshCount` | Number of sequential mesh blocks |
+| `0x0C .. 0x0F` | `Uint32` | `ellipsoidCount` | Number of sequential analytical ellipsoid records |
+| `0x10 .. 0x13` | `Uint32` | `payloadCrc32` | Unsigned IEEE 802.3 CRC32 over bytes `0x18 .. EOF` |
+| `0x14 .. 0x17` | `Uint32` | `sourceDigestBitmask` | Empirical source provenance bitmask |
+
+### 5.2 String Table & Entity Metadata Prefix
+
+1. **String Table (`0x18 ..`):** `Uint32` `stringCount`, followed by `stringCount` × `Uint32` UTF-8 byte lengths, followed by raw UTF-8 string bytes, zero-padded to a 4-byte boundary.
+2. **28-Byte Entity Metadata Prefix (`ENTITY_HEADER_BYTES = 28`):** Shared by every mesh block and ellipsoid record:
+   - `+0x00` (`Uint32`): `entityIdIndex`
+   - `+0x04` (`Uint32`): `nameIndex`
+   - `+0x08` (`Uint8`): `kindCode` (`GalaxyHullKindCode` `0..6`)
+   - `+0x09` (`Uint8`): `confidenceCode` (`85 | 170 | 255`)
+   - `+0x0A .. +0x0B` (`Uint16`): `reserved` (`0`)
+   - `+0x0C .. +0x0F` (`Float32`): `characteristicRadiusPc`
+   - `+0x10 .. +0x1B` (`Float32[3]`): `centerKpc` (`[x, y, z]` in kpc)
+
+### 5.3 Mesh Blocks & Ellipsoid Records
+
+- **Mesh Blocks (`meshCount` blocks, `MESH_HEADER_BYTES = 36`):**
+  - `0x00 .. 0x1B`: 28-byte entity metadata prefix
+  - `0x1C .. 0x1F` (`Uint32`): `vertexCount` ($\le 65,535$)
+  - `0x20 .. 0x23` (`Uint32`): `indexCount` (multiple of 3)
+  - `Float32[vertexCount * 3]`: `positionsKpc`
+  - `Float32[vertexCount * 3]`: `normals`
+  - `Uint16[indexCount]`: triangle `indices`, zero-padded to a 4-byte boundary (`align4(indexCount * 2)`).
+- **Analytical Ellipsoid Records (`ellipsoidCount` × `56` bytes, `ELLIPSOID_RECORD_BYTES = 56`):**
+  - `0x00 .. 0x1B`: 28-byte entity metadata prefix
+  - `0x1C .. 0x27` (`Float32[3]`): `semiAxesKpc` (clamped $\ge 10^{-4}\text{ kpc}$)
+  - `0x28 .. 0x37` (`Float32[4]`): unit `quaternion` (`[qx, qy, qz, qw]`)
+
+### 5.4 `GalaxyHullKindCode` Enumeration & `/neighbourhood` `LOD 2` Upload Contract
+
+| Code | Canonical `GalaxyHullKind` | Meaning |
+| :---: | :--- | :--- |
+| `0` | `'molecular-cloud'` | Molecular dust cloud complex |
+| `1` | `'hii-region'` | Ionised H II region or nebula |
+| `2` | `'cavity-bubble'` | Evacuated superbubble shell (e.g. Local Bubble) |
+| `3` | `'supernova-remnant'` | Supernova remnant shell |
+| `4` | `'stellar-cluster'` | Open cluster, globular cluster, or landmark hull |
+| `5` | `'radcliffe-spine'` | Radcliffe Wave filament spine |
+| `6` | `'local-ism-cloud'` | Local Interstellar Cloud (`CLIC`) envelope |
+
+Inside `/neighbourhood`, [`src/services/galaxy/neighbourhoodIsmPacker.ts`](../../src/services/galaxy/neighbourhoodIsmPacker.ts) (`buildNeighbourhoodIsmBatchSnapshot`) consumes resident `LOD 2` tiles directly and scales mesh `positionsKpc`, `centerKpc`, and ellipsoid `semiAxesKpc` from kiloparsecs into parsecs (`× PC_PER_KPC = 1000`) at GPU batch construction, capping total draw calls at `MAX_NEIGHBOURHOOD_ISM_DRAW_CALLS = 4` and indexing entities in an `80 pc` `GalaxySpatialHashGrid`.
+
+---
+
+## 6. Compact JSON Schemas & Codec Pointers
+
+Runtime JSON schemas use single-character keys, packed numeric tuples, and bitmasks to minimise network payload and memory footprint. Universal default values are omitted. Canonical schemas and constants are defined strictly in TypeScript:
+
+### 6.1 Schema Interfaces
+- **Content-Hashed Asset Manifest:** `DataManifest` in [`src/data/dataManifestRepository.ts`](../../src/data/dataManifestRepository.ts) and `DataManifestFile` in [`scripts/pipeline/dataManifestWriter.ts`](../../scripts/pipeline/dataManifestWriter.ts).
+- **Galaxy Spatial Tile Manifest:** `GalaxyShardsIndexManifest`, `GalaxyShardTileDescriptor` in [`src/types/galaxyShards.ts`](../../src/types/galaxyShards.ts).
+- **System Summaries & Details:** `CompactSummaryNode`, `CompactSystemManifest`, `CompactStellarComponent`, `CompactExoplanet`, `CompactCircumstellarDisk`, `DetailsRoutingIndex` in [`src/utils/compactDataTypes.ts`](../../src/utils/compactDataTypes.ts).
 - **Galactic Structures & Solar System Bodies:** `CompactGalacticStructure`, `CompactSolarSystemBody`, `CompactDetailRecord` in [`src/utils/compactDataTypes.ts`](../../src/utils/compactDataTypes.ts).
 - **Search Indices:** `CompactSearchEntry`, `SearchSummaryTuple`, `SearchIndexEnvelope` in [`src/utils/compactDataTypes.ts`](../../src/utils/compactDataTypes.ts).
 - **Dataset Layers & Annotations:** `DatasetLayerManifest` in [`src/types/datasetLayers.ts`](../../src/types/datasetLayers.ts); `CompactLayerManifest`, `CompactLayerEntry`, `CompactEntityAnnotation` in [`src/utils/datasetLayerTypes.ts`](../../src/utils/datasetLayerTypes.ts).
 
-### 4.2 Encoders and Decoders
-- **Compact Data Codec:** `src/utils/compactDataCodec.ts` and `src/utils/compactEntityDecoder.ts`.
-- **Dataset Layer Codec:** `src/utils/datasetLayerCodec.ts`.
-- **Pipeline Encoders:** `scripts/pipeline/compactDataEncoder.ts`, `scripts/pipeline/compactEntityEncoder.ts`, `scripts/pipeline/datasetLayerEncoder.ts`.
+### 6.2 Encoders and Decoders
+- **Compact Data Codec:** [`src/utils/compactDataCodec.ts`](../../src/utils/compactDataCodec.ts) and [`src/utils/compactEntityDecoder.ts`](../../src/utils/compactEntityDecoder.ts).
+- **Galaxy Volumetric & Tile Codecs:** [`src/utils/galaxyFieldCodec.ts`](../../src/utils/galaxyFieldCodec.ts) and [`src/utils/galaxyTileCodec.ts`](../../src/utils/galaxyTileCodec.ts).
+- **Dataset Layer Codec:** [`src/utils/datasetLayerCodec.ts`](../../src/utils/datasetLayerCodec.ts).
+- **Pipeline Encoders:** [`scripts/pipeline/compactDataEncoder.ts`](../../scripts/pipeline/compactDataEncoder.ts), [`scripts/pipeline/compactEntityEncoder.ts`](../../scripts/pipeline/compactEntityEncoder.ts), [`scripts/pipeline/datasetLayerEncoder.ts`](../../scripts/pipeline/datasetLayerEncoder.ts), [`scripts/pipeline/dataManifestWriter.ts`](../../scripts/pipeline/dataManifestWriter.ts).
 
-### 4.3 Numeric Tuples & Constant Mappings
-Bitmasks and enumeration codes are defined in [`src/utils/compactDataConstants.ts`](../../src/utils/compactDataConstants.ts):
-- **3D Vectors:** `[x, y, z]` in parsecs, `[vx, vy, vz]` in km/s.
+### 6.3 Numeric Tuples, Confidence Tiers & Constant Mappings
+Bitmasks and enumeration codes are defined in [`src/utils/compactDataConstants.ts`](../../src/utils/compactDataConstants.ts) and [`src/types/astro.ts`](../../src/types/astro.ts):
+- **3D Vectors:** `[x, y, z]` in parsecs (or kpc in `GALX`/`GTIL` galaxy assets), `[vx, vy, vz]` in km/s.
 - **Keplerian Orbit Tuple (`OrbitTuple`):** `[a, e, i, Ω, ω, M0, P]` ($a$ in AU, $e$ eccentricity, $i$ inclination in degrees, $\Omega$ longitude of ascending node in degrees, $\omega$ argument of periapsis in degrees, $M_0$ mean anomaly in degrees, $P$ period in Earth days).
-- **Bitmasks:** `PLANET_CENSUS_BITS`, `SYSTEM_TAG_BITS`, `PROJECTED_SYSTEM_FLAGS`, `PROJECTED_BODY_FLAGS`.
-- **Classification Codes:** `STRUCTURE_TYPE_TO_CODE`, `SOLAR_CLASS_TO_CODE`, `DISCOVERY_METHOD_TO_CODE`, `PLANET_COMP_TO_CODE`, `CONFIDENCE_TO_CODE`, `LAYER_KIND_TO_CODE`, `TARGET_TYPE_TO_CODE`.
+- **Observational Confidence (`DataConfidence`):** `'confirmed' | 'candidate' | 'projected' | 'unverified'`, where `'projected'` denotes model-derived, extrapolated, or far-disc analytical values (`GV-008`). Mapped via `CONFIDENCE_TO_CODE` (`confirmed: 1`, `candidate: 2`, `projected: 3`, `unverified: 4` in JSON schemas; `255 / 170 / 85 / 0` in `GALX`/`GTIL` binary payloads).
+- **Projected Attribute Flags:** `PROJECTED_SYSTEM_FLAGS` (`SPECT: 1`, `RADIAL_VELOCITY: 2`) and `PROJECTED_BODY_FLAGS` (`EQUILIBRIUM_TEMP: 1`, `MASS: 2`, `RADIUS: 4`, `ESI: 8`, `DIST: 16`).
+- **Other Bitmasks & Classification Codes:** `PLANET_CENSUS_BITS`, `SYSTEM_TAG_BITS`, `SYSTEM_HAZARD_BITS`, `PLANET_HAZARD_BITS`, `STRUCTURE_TYPE_TO_CODE`, `SOLAR_CLASS_TO_CODE`, `DISCOVERY_METHOD_TO_CODE`, `PLANET_COMP_TO_CODE`, `DISK_KIND_TO_CODE`, `LAYER_KIND_TO_CODE`, `TARGET_TYPE_TO_CODE`.

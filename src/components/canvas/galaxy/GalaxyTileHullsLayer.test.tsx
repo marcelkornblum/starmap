@@ -11,6 +11,10 @@ import {
   seedGalaxyTile,
 } from '../../../data/galaxyTileRepository';
 import {
+  registerWebGLGpuTelemetry,
+  resetDeviceTierRuntimeState,
+} from '../../../services/deviceTierService';
+import {
   MAX_GALAXY_HULL_DRAW_CALLS,
 } from '../../../services/galaxy/galaxyTileStreamer';
 import { useThreeTokenStore } from '../../../stores/useThreeTokenStore';
@@ -138,6 +142,7 @@ describe('GalaxyTileHullsLayer', () => {
     clearGalaxyTileRepositoryCache();
     clearDataManifestCache();
     useThreeTokenStore.getState().resetTokens();
+    resetDeviceTierRuntimeState();
   });
 
   afterEach(() => {
@@ -145,6 +150,7 @@ describe('GalaxyTileHullsLayer', () => {
     clearGalaxyTileRepositoryCache();
     clearDataManifestCache();
     useThreeTokenStore.getState().resetTokens();
+    resetDeviceTierRuntimeState();
   });
 
   it('streams tile hulls, attaches NOOP_RAYCAST, builds InstancedMesh with aConfidence, and caps draw calls <= 24', async () => {
@@ -208,6 +214,10 @@ describe('GalaxyTileHullsLayer', () => {
       expect(inst.frustumCulled).toBe(false);
       expect(inst.geometry.getAttribute('aConfidence')).toBeInstanceOf(THREE.InstancedBufferAttribute);
       expect((inst.material as CartographicHullMaterial).instanced).toBe(true);
+      expect((inst.material as CartographicHullMaterial).side).toBe(THREE.FrontSide);
+    }
+    for (const reg of regularMeshes) {
+      expect((reg.material as CartographicHullMaterial).side).toBe(THREE.DoubleSide);
     }
 
     const totalInstanced = instancedMeshes.reduce((sum, m) => sum + m.count, 0);
@@ -602,5 +612,52 @@ describe('GalaxyTileHullsLayer', () => {
     expect(lod0InstDisposeSpy).not.toHaveBeenCalled();
 
     await renderer.unmount();
+  });
+
+  it('uses (12, 8) sphere segments on hardware GPUs and (8, 6) segments on constrained GPUs', async () => {
+    const desc = makeDescriptor('tile-seg', [-1, -1, -1, 1, 1, 1]);
+    seedGalaxyTile(desc.logicalPath, makePayload([], [makeEllipsoid('seg-ell')]));
+    seedGalaxyShardsIndex(makeManifest([desc]));
+
+    const hwSphere = new THREE.SphereGeometry(1, 12, 8);
+    const swSphere = new THREE.SphereGeometry(1, 8, 6);
+
+    const hwRenderer = await ReactThreeTest.create(
+      <SpatialFrameProvider frame={MACRO_GALAXY_FRAME} focusPoint={[0, 0, 0]} lockToFocusPoint={false}>
+        <GalaxyTileHullsLayer getMaxUploadsPerFrame={() => 4} />
+      </SpatialFrameProvider>,
+    );
+    await hwRenderer.advanceFrames(1, 0.016);
+    const hwGroup = hwRenderer.scene.find((node) => node.props.name === 'galaxy-tile-hulls-layer').instance;
+    if (!(hwGroup instanceof THREE.Group)) {
+      throw new Error('Expected THREE.Group');
+    }
+    const hwInst = hwGroup.children[0];
+    if (!(hwInst instanceof THREE.InstancedMesh)) {
+      throw new Error('Expected InstancedMesh');
+    }
+    expect(hwInst.geometry.getAttribute('position').count).toBe(hwSphere.getAttribute('position').count);
+    await hwRenderer.unmount();
+
+    registerWebGLGpuTelemetry({ gpuRenderer: 'Google SwiftShader' });
+    const swRenderer = await ReactThreeTest.create(
+      <SpatialFrameProvider frame={MACRO_GALAXY_FRAME} focusPoint={[0, 0, 0]} lockToFocusPoint={false}>
+        <GalaxyTileHullsLayer getMaxUploadsPerFrame={() => 4} />
+      </SpatialFrameProvider>,
+    );
+    await swRenderer.advanceFrames(1, 0.016);
+    const swGroup = swRenderer.scene.find((node) => node.props.name === 'galaxy-tile-hulls-layer').instance;
+    if (!(swGroup instanceof THREE.Group)) {
+      throw new Error('Expected THREE.Group');
+    }
+    const swInst = swGroup.children[0];
+    if (!(swInst instanceof THREE.InstancedMesh)) {
+      throw new Error('Expected InstancedMesh');
+    }
+    expect(swInst.geometry.getAttribute('position').count).toBe(swSphere.getAttribute('position').count);
+    await swRenderer.unmount();
+
+    hwSphere.dispose();
+    swSphere.dispose();
   });
 });

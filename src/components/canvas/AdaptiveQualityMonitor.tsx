@@ -1,6 +1,7 @@
 import type React from 'react';
-import { useCallback, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
+import type * as THREE from 'three';
 import { extractWebGLGpuTelemetry } from '../../services/deviceTierProfiles';
 import {
   getInitialCanvasDpr,
@@ -13,6 +14,25 @@ import { AdaptiveQualityController } from '../../services/adaptiveQualityControl
 // Aliased outside useFrame so audit:r3f's /^set[A-Z]/ React setState check is not triggered.
 const applyRuntimeCutoffMultiplier = setRuntimeCutoffMultiplier;
 
+function syncDevCanvasTelemetry(
+  activeGl: THREE.WebGLRenderer | null,
+  lastDrawCallsRef: { current: number },
+  lastGeometriesRef: { current: number },
+): void {
+  const dataset = activeGl?.domElement?.dataset;
+  if (!dataset) return;
+  const drawCalls = activeGl?.info?.render?.calls;
+  if (typeof drawCalls === 'number' && drawCalls !== lastDrawCallsRef.current) {
+    lastDrawCallsRef.current = drawCalls;
+    dataset.glDrawCalls = String(drawCalls);
+  }
+  const geometries = activeGl?.info?.memory?.geometries;
+  if (typeof geometries === 'number' && geometries !== lastGeometriesRef.current) {
+    lastGeometriesRef.current = geometries;
+    dataset.glGeometries = String(geometries);
+  }
+}
+
 /**
  * Demand-mode adaptive DPR and entity cutoff monitor mounted inside R3F <Canvas>.
  */
@@ -22,22 +42,9 @@ export const AdaptiveQualityMonitor: React.FC = () => {
 
   const initialDpr = getInitialCanvasDpr();
   const controllerRef = useRef<AdaptiveQualityController | null>(null);
-  const glRef = useRef(gl);
+  const glRef = useRef<THREE.WebGLRenderer | null>(null);
   const lastDrawCallsRef = useRef<number>(-1);
-  const drawCallsQueuedRef = useRef<boolean>(false);
-  const flushDrawCalls = useCallback(() => {
-    drawCallsQueuedRef.current = false;
-    const activeGl = glRef.current;
-    const drawCalls = activeGl?.info?.render?.calls;
-    if (
-      typeof drawCalls === 'number' &&
-      drawCalls !== lastDrawCallsRef.current &&
-      activeGl?.domElement?.dataset
-    ) {
-      lastDrawCallsRef.current = drawCalls;
-      activeGl.domElement.dataset.glDrawCalls = String(drawCalls);
-    }
-  }, []);
+  const lastGeometriesRef = useRef<number>(-1);
   if (controllerRef.current === null) {
     controllerRef.current = new AdaptiveQualityController({
       initialDpr,
@@ -69,9 +76,8 @@ export const AdaptiveQualityMonitor: React.FC = () => {
       applyRuntimeCutoffMultiplier(decision.nextCutoffMultiplier);
     }
 
-    if (import.meta.env.DEV && !drawCallsQueuedRef.current) {
-      drawCallsQueuedRef.current = true;
-      queueMicrotask(flushDrawCalls);
+    if (import.meta.env.DEV) {
+      syncDevCanvasTelemetry(glRef.current, lastDrawCallsRef, lastGeometriesRef);
     }
   });
 

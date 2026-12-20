@@ -25,7 +25,7 @@ import type { SpatialEntityDefinition } from '../entity';
 import { SpatialEntityProvider } from '../entity/SpatialEntityProvider';
 import { createSpatialEntityStore } from '../entity/SpatialEntityStore';
 import { SpatialFrameProvider } from '../instrument/SpatialFrameProvider';
-import { GalaxyApertureSync } from './GalaxyApertureSync';
+import { GalaxyApertureSync, MAX_GALAXY_SCENE_ENTITIES } from './GalaxyApertureSync';
 import { buildGalaxySpatialIndexData } from './galaxyLandmarkResolver';
 
 function makeTileCloud(
@@ -352,6 +352,61 @@ describe('GalaxyApertureSync', () => {
       await renderer.advanceFrames(1, 0.016);
     });
     expect(useGalaxyApertureStore.getState().activeOrderedIds).toHaveLength(APERTURE_ACTIVE_CUTOFF_DESKTOP);
+
+    await renderer.unmount();
+  });
+
+  it('caps mounted 3D scene entities at MAX_GALAXY_SCENE_ENTITIES (12) while keeping 96 rankedCandidates and immediately mounts hovered entities', async () => {
+    expect(MAX_GALAXY_SCENE_ENTITIES).toBe(12);
+    const store = createSpatialEntityStore();
+    const landmarks: SpatialEntityDefinition[] = [
+      { id: SOL_REFERENCE_TARGET.id, name: 'Sol', position: [0, 0, 0], classification: 'stellar-system' },
+    ];
+    const tileEntities: GalaxyTileEllipsoidRecord[] = [];
+    for (let i = 0; i < 60; i++) {
+      tileEntities.push(makeTileCloud(`cloud-${String(i).padStart(2, '0')}`, [0.05 + i * 0.01, 0, 0], 50 - i * 0.5));
+    }
+    const { grid, landmarkById } = buildGalaxySpatialIndexData(tileEntities, landmarks);
+    const onCommittedActiveEntities = vi.fn<(entities: readonly SpatialEntityDefinition[]) => void>();
+
+    const renderer = await ReactThreeTest.create(
+      <SpatialFrameProvider frame={MACRO_GALAXY_FRAME} focusPoint={[0, 0, 0]} lockToFocusPoint={true}>
+        <SpatialEntityProvider store={store}>
+          <GalaxyApertureSync
+            grid={grid}
+            landmarkById={landmarkById}
+            onCommittedActiveEntities={onCommittedActiveEntities}
+          />
+        </SpatialEntityProvider>
+      </SpatialFrameProvider>,
+    );
+
+    await ReactThreeTest.act(async () => {
+      await renderer.advanceFrames(1, 0.016);
+    });
+
+    const ordered = useGalaxyApertureStore.getState().activeOrderedIds;
+    expect(ordered).toHaveLength(61);
+    expect(useGalaxyApertureStore.getState().rankedCandidates).toHaveLength(61);
+
+    const initialCommitted = onCommittedActiveEntities.mock.calls.at(-1)?.[0] ?? [];
+    expect(initialCommitted).toHaveLength(MAX_GALAXY_SCENE_ENTITIES);
+
+    const unmountedRankedId = ordered[35];
+    if (!unmountedRankedId) {
+      throw new Error('Expected ranked entity at index 35');
+    }
+    expect(initialCommitted.some((e) => e.id === unmountedRankedId)).toBe(false);
+
+    const callsBeforeHover = onCommittedActiveEntities.mock.calls.length;
+    await ReactThreeTest.act(async () => {
+      store.getState().setHovered(unmountedRankedId);
+    });
+
+    expect(onCommittedActiveEntities.mock.calls.length).toBe(callsBeforeHover + 1);
+    const hoverCommitted = onCommittedActiveEntities.mock.calls.at(-1)?.[0] ?? [];
+    expect(hoverCommitted.some((e) => e.id === unmountedRankedId)).toBe(true);
+    expect(hoverCommitted).toHaveLength(MAX_GALAXY_SCENE_ENTITIES + 1);
 
     await renderer.unmount();
   });

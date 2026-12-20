@@ -4,15 +4,13 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useLazyRef } from '../../../hooks/useLazyRef';
 import { useIsomorphicLayoutEffect } from '../../../hooks/useIsomorphicLayoutEffect';
 import { useThreeTokenStore } from '../../../stores/useThreeTokenStore';
+import { useUIStore } from '../../../stores/useUIStore';
 import { CartoHairlineMaterial } from '../materials/CartoLineMaterial';
 import { getCrossScaleInstrumentFade } from '../instrument/crossScaleFadeState';
 import { useSpatialFrameSafe } from '../instrument/spatialFrameContext';
 import { getCrossScaleSceneScale } from '../instrument/crossScaleVisualState';
 import type { CelestialClassification } from '../../../types/spatial';
-import {
-  createReticleGeometry,
-  DEFAULT_RETICLE_SIZE,
-} from '../cartography/reticleGeometry';
+import { createReticleGeometry, DEFAULT_RETICLE_SIZE } from '../cartography/reticleGeometry';
 import { resolveEntityScreenInvariantScale, NOOP_RAYCAST } from '../engineConfig';
 import type { CelestialInteractionState } from './types';
 
@@ -298,7 +296,7 @@ export const DropStalk: React.FC<DropStalkProps> = React.memo(({
       lastRes.proj11 = proj11;
     }
 
-    if (Math.abs(deltaZ) > 1e-4 && Math.abs(target - p) > 1e-4) {
+    if (Math.abs(deltaZ) > 1e-4 && Math.abs(target - p) > 1e-4 && !useUIStore.getState().isCameraTransitioning) {
       invalidate();
     }
   });

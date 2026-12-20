@@ -194,7 +194,12 @@ export function useGalaxyViewModel({ initialCorpus, locationPathname, locationSe
     prevUrlFocusSlugRef.current = urlFocusSlug;
   }, [urlFocusSlug, focusedEntity, storeApi, activeSceneStore]);
 
-  useEffect(() => () => { useGalaxyApertureStore.getState().setFocusedOverrideEntity(null); }, []);
+  useEffect(() => () => {
+    useGalaxyApertureStore.getState().setFocusedOverrideEntity(null);
+    useCameraStore.getState().setPendingCenterSlug(null);
+    useCameraStore.getState().setInFlightFocusSlug(undefined);
+    syncSpatialStoreFocus(storeApi, null, null);
+  }, [storeApi]);
 
   const { focusedDetails, focusedPreview } = useMemo(() => {
     void detailsVersion;

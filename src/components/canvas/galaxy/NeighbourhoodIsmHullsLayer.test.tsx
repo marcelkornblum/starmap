@@ -10,11 +10,13 @@ import {
 } from '../../../data/galaxyTileRepository';
 import {
   APERTURE_ACTIVE_CUTOFF_MOBILE,
+  registerWebGLGpuTelemetry,
   resetDeviceTierRuntimeState,
 } from '../../../services/deviceTierService';
 import { THROTTLE_INTERVAL_MS } from '../../../services/galaxy/galaxyApertureRanking';
 import {
   MAX_NEIGHBOURHOOD_ISM_DRAW_CALLS,
+  buildNeighbourhoodIsmBatchSnapshot,
   type NeighbourhoodIsmEntityMetadata,
 } from '../../../services/galaxy/neighbourhoodIsmPacker';
 import { useNeighbourhoodIsmStore } from '../../../stores/useNeighbourhoodIsmStore';
@@ -41,6 +43,7 @@ import { SpatialEntityProvider } from '../entity/SpatialEntityProvider';
 import { createSpatialEntityStore } from '../entity/SpatialEntityStore';
 import { SpatialFrameProvider } from '../instrument/SpatialFrameProvider';
 import { CartographicHullMaterial } from '../materials/CartographicHullMaterial';
+import { CARTOGRAPHIC_HULL_FRAGMENT_SHADER } from '../materials/cartographicHullShaders';
 import { NeighbourhoodIsmHullsLayer } from './NeighbourhoodIsmHullsLayer';
 import { NEIGHBOURHOOD_HULL_NEAR_FADE_PC } from './neighbourhoodIsmController';
 
@@ -210,6 +213,7 @@ describe('NeighbourhoodIsmHullsLayer', () => {
       }
       expect(mat.uniforms.uNearFadeRange.value.x).toBeCloseTo(NEIGHBOURHOOD_HULL_NEAR_FADE_PC[0]);
       expect(mat.uniforms.uNearFadeRange.value.y).toBeCloseTo(NEIGHBOURHOOD_HULL_NEAR_FADE_PC[1]);
+      expect(mat.side).toBe(child instanceof THREE.InstancedMesh ? THREE.FrontSide : THREE.DoubleSide);
       if (mat.patternMode === 'cavity-hatch') {
         expect(mat.uniforms.uZoomFadeRange.value.x).toBeCloseTo(10.0);
         expect(mat.uniforms.uZoomFadeRange.value.y).toBeCloseTo(120.0);
@@ -242,7 +246,7 @@ describe('NeighbourhoodIsmHullsLayer', () => {
     const meshes: GalaxyTileMeshBlock<Uint16Array>[] = [
       makeMesh('co-miville-pinned-far', GalaxyHullKindCode.MolecularCloud, GALAXY_CONFIDENCE_CONFIRMED, [0.15, 0, 0]),
       makeMesh('snr-selected-far', GalaxyHullKindCode.SupernovaRemnant, GALAXY_CONFIDENCE_CANDIDATE, [-0.14, 0, 0]),
-      makeMesh('landmark-cavity', GalaxyHullKindCode.CavityBubble, GALAXY_CONFIDENCE_CONFIRMED, [0, 0, 0]),
+      { ...makeMesh('landmark-cavity', GalaxyHullKindCode.CavityBubble, GALAXY_CONFIDENCE_CONFIRMED, [0, 0, 0]), characteristicRadiusPc: 45 },
     ];
     for (let i = 0; i < 45; i++) {
       meshes.push(
@@ -260,7 +264,7 @@ describe('NeighbourhoodIsmHullsLayer', () => {
           <NeighbourhoodIsmHullsLayer getMaxUploadsPerFrame={() => 4} />
         </SpatialEntityProvider>
       </SpatialFrameProvider>,
-      { width: 390, height: 844 },
+      { width: 390, height: 844, camera: { position: [0, 0, 34.9] } },
     );
 
     await ReactThreeTest.act(async () => {
@@ -279,6 +283,10 @@ describe('NeighbourhoodIsmHullsLayer', () => {
     expect(cavityEntity?.data?.isIsmStructure).toBe(true);
     expect(cavityEntity?.data?.reticleType).toBe('ism');
     expect(typeof cavityEntity?.data?.radiusPc).toBe('number');
+    const localIsmEntity = ismState.activeIsmSpatialEntities.find((e) => e.id === 'local-ism-ell');
+    if (localIsmEntity) {
+      expect(localIsmEntity.alwaysShowActiveLabel).toBeUndefined();
+    }
 
     const snrEntity = ismState.activeIsmSpatialEntities.find((e) => e.id === 'snr-selected-far');
     expect(snrEntity?.classification).toBe('supernova-remnant');
@@ -422,5 +430,81 @@ describe('NeighbourhoodIsmHullsLayer', () => {
     expect(farGeomDisposeSpy).toHaveBeenCalledTimes(1);
     expect(farMatDisposeSpy).toHaveBeenCalledTimes(1);
     expect(cloudMatDisposeSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips procedural hatch evaluation when baseEnvelope <= 0.004, caches scaled LOD 2 tiles, and coalesces > 4 tiles in one bucket upload', async () => {
+    const discardIdx = CARTOGRAPHIC_HULL_FRAGMENT_SHADER.indexOf('if (baseEnvelope <= 0.004)');
+    const hatchIdx = CARTOGRAPHIC_HULL_FRAGMENT_SHADER.indexOf('evaluateCavityHatch(screenPx');
+    expect(discardIdx).toBeGreaterThan(-1);
+    expect(hatchIdx).toBeGreaterThan(discardIdx);
+
+    const payloadA = makePayload([makeMesh('cache-mesh-a')], [makeEllipsoid('cache-ell-a')]);
+    const resident = new Map<string, GalaxyTilePayload>([['tile-cache-a', payloadA]]);
+    const snap1 = buildNeighbourhoodIsmBatchSnapshot(resident, 1);
+    const snap2 = buildNeighbourhoodIsmBatchSnapshot(resident, 2);
+    expect(snap2.activeIsmEntities[0]).toBe(snap1.activeIsmEntities[0]);
+    expect(snap2.spatialGridPc.items[0]).toBe(snap1.spatialGridPc.items[0]);
+
+    const descriptors: GalaxyShardTileDescriptor[] = [];
+    for (let i = 0; i < 6; i++) {
+      const desc = makeDescriptor(`lod2-batch-${i}`, [-0.1, -0.1, -0.1, 0.1, 0.1, 0.1], 2);
+      descriptors.push(desc);
+      seedGalaxyTile(
+        desc.logicalPath,
+        makePayload([makeMesh(`batch-cloud-${i}`, GalaxyHullKindCode.MolecularCloud, GALAXY_CONFIDENCE_CONFIRMED, [0.0002 * i, 0, 0])], []),
+      );
+    }
+    seedGalaxyShardsIndex(makeManifest(descriptors));
+
+    const renderer = await ReactThreeTest.create(
+      <SpatialFrameProvider frame={GALACTIC_FRAME} focusPoint={[0, 0, 0]} lockToFocusPoint={false}>
+        <NeighbourhoodIsmHullsLayer />
+      </SpatialFrameProvider>,
+    );
+
+    await ReactThreeTest.act(async () => {
+      await renderer.advanceFrames(1, 0.016);
+    });
+
+    expect(useNeighbourhoodIsmStore.getState().rankedIsmCandidates).toHaveLength(6);
+    const batchGroup = requireGroup(
+      renderer.scene.find((node) => node.props.name === 'neighbourhood-ism-hulls-layer').instance,
+    );
+    expect(batchGroup.visible).toBe(true);
+
+    await ReactThreeTest.act(async () => {
+      registerWebGLGpuTelemetry({ gpuRenderer: 'Google SwiftShader' });
+    });
+    expect(batchGroup.visible).toBe(true);
+    expect(useNeighbourhoodIsmStore.getState().rankedIsmCandidates).toHaveLength(6);
+
+    await renderer.unmount();
+
+    const swiftDesc = makeDescriptor('lod2-swift', [-0.1, -0.1, -0.1, 0.1, 0.1, 0.1], 2);
+    seedGalaxyTile(swiftDesc.logicalPath, makePayload([], [makeEllipsoid('swift-ell')]));
+    seedGalaxyShardsIndex(makeManifest([swiftDesc]));
+
+    const swiftRenderer = await ReactThreeTest.create(
+      <SpatialFrameProvider frame={GALACTIC_FRAME} focusPoint={[0, 0, 0]} lockToFocusPoint={false}>
+        <NeighbourhoodIsmHullsLayer getMaxUploadsPerFrame={() => 4} />
+      </SpatialFrameProvider>,
+    );
+    const swiftGroup = requireGroup(
+      swiftRenderer.scene.find((node) => node.props.name === 'neighbourhood-ism-hulls-layer').instance,
+    );
+    await ReactThreeTest.act(async () => {
+      await swiftRenderer.advanceFrames(1, 0.016);
+    });
+    expect(swiftGroup.visible).toBe(true);
+    const swiftInst = swiftGroup.children.find(
+      (c): c is THREE.InstancedMesh => c instanceof THREE.InstancedMesh,
+    );
+    const expectedSwiftSphere = new THREE.SphereGeometry(1, 8, 6);
+    expect(swiftInst?.geometry.getAttribute('position').count).toBe(
+      expectedSwiftSphere.getAttribute('position').count,
+    );
+    expectedSwiftSphere.dispose();
+
+    await swiftRenderer.unmount();
   });
 });

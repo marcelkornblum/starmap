@@ -7,6 +7,11 @@ import { RelativeVolumetricLayer } from './RelativeVolumetricLayer';
 import { SpatialFrameProvider } from '../instrument/SpatialFrameProvider';
 import { GALACTIC_FRAME } from '../../../config/referenceFrames';
 import { NOOP_RAYCAST } from '../engineConfig';
+import {
+  classifyDeviceTier,
+  registerWebGLGpuTelemetry,
+  resetDeviceTierRuntimeState,
+} from '../../../services/deviceTierService';
 import { useThreeTokenStore } from '../../../stores/useThreeTokenStore';
 import {
   clearDataManifestCache,
@@ -67,6 +72,7 @@ function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
 
 describe('RelativeVolumetricLayer', () => {
   beforeEach(() => {
+    resetDeviceTierRuntimeState();
     clearGalaxyRepositoryCache();
     clearDataManifestCache();
     useThreeTokenStore.getState().resetTokens();
@@ -75,6 +81,7 @@ describe('RelativeVolumetricLayer', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    resetDeviceTierRuntimeState();
     clearGalaxyRepositoryCache();
     clearDataManifestCache();
     useThreeTokenStore.getState().resetTokens();
@@ -99,8 +106,12 @@ describe('RelativeVolumetricLayer', () => {
       uBaselineDensity: 'float',
       uFocusTarget: 'vec3',
       uApertureRadius: 'float',
+      uGalacticCenterXY: 'vec2',
+      uDiscCutoffRadiusSq: 'float',
       uCamDist: 'float',
       uPixelRatio: 'float',
+      uRaymarchSteps: 'int',
+      uWashRaymarchSteps: 'int',
       uInstrumentFade: 'float',
       uOpacity: 'float',
       uGridPrimaryColor: 'vec3',
@@ -123,10 +134,12 @@ describe('RelativeVolumetricLayer', () => {
     expect(RELATIVE_VOLUMETRIC_FRAGMENT_SHADER).toContain(
       'mix(2.0, 1.5, smoothstep(0.35, 0.90, clamp(baselineDensity / 0.55, 0.0, 1.0)))',
     );
-    expect(RELATIVE_VOLUMETRIC_FRAGMENT_SHADER).toContain('mix(0.62, 1.0, pow(zoomT, 0.45))');
+    expect(RELATIVE_VOLUMETRIC_FRAGMENT_SHADER).toContain('mix(0.62, 1.0, sqrt(zoomT))');
     expect(RELATIVE_VOLUMETRIC_FRAGMENT_SHADER).toContain('dotR = mix(0.45, 2.35, smoothstep(0.05, 0.92, intensity))');
     expect(RELATIVE_VOLUMETRIC_FRAGMENT_SHADER).toContain('0.13');
     expect(RELATIVE_VOLUMETRIC_FRAGMENT_SHADER).toContain('0.55');
+    expect(RELATIVE_VOLUMETRIC_FRAGMENT_SHADER).toContain('computeStippleCellDistPx');
+    expect(RELATIVE_VOLUMETRIC_FRAGMENT_SHADER).toContain('smoothstep(10.0, 16.0, uCamDist)');
 
     dummyMacro.dispose();
     dummyLocal.dispose();
@@ -420,5 +433,57 @@ describe('RelativeVolumetricLayer', () => {
     expect(matDisposeSpy).toHaveBeenCalledTimes(1);
     expect(macroDisposeSpy).toHaveBeenCalledTimes(1);
     expect(localDisposeSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('resolves volumetric raymarch step budgets by tier and updates in-place when SwiftShader GPU telemetry registers', async () => {
+    vi.stubGlobal('navigator', { deviceMemory: 16, hardwareConcurrency: 12 });
+    expect(classifyDeviceTier()).toBe('tier3');
+
+    const renderer = await ReactThreeTest.create(
+      <SpatialFrameProvider frame={GALACTIC_FRAME}>
+        <RelativeVolumetricLayer />
+      </SpatialFrameProvider>,
+    );
+
+    const mesh = renderer.scene.find((node) => node.props.name === 'galaxy-relative-volumetric-layer')
+      .instance;
+    if (!(mesh instanceof THREE.Mesh) || !(mesh.material instanceof THREE.ShaderMaterial)) {
+      throw new Error('Expected volumetric mesh with ShaderMaterial');
+    }
+    const mat = mesh.material;
+
+    expect(mat.uniforms.uRaymarchSteps.value).toBe(26);
+    expect(mat.uniforms.uWashRaymarchSteps.value).toBe(6);
+
+    await ReactThreeTest.act(async () => {
+      registerWebGLGpuTelemetry({ gpuRenderer: 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device))' });
+    });
+
+    expect(mat.uniforms.uRaymarchSteps.value).toBe(1);
+    expect(mat.uniforms.uWashRaymarchSteps.value).toBe(0);
+
+    await renderer.unmount();
+
+    resetDeviceTierRuntimeState();
+    vi.stubGlobal('navigator', { deviceMemory: 4, hardwareConcurrency: 4 });
+    expect(classifyDeviceTier()).toBe('tier1');
+
+    const tier1Renderer = await ReactThreeTest.create(
+      <SpatialFrameProvider frame={GALACTIC_FRAME}>
+        <RelativeVolumetricLayer />
+      </SpatialFrameProvider>,
+    );
+    const tier1Mesh = tier1Renderer.scene.find(
+      (node) => node.props.name === 'galaxy-relative-volumetric-layer',
+    ).instance;
+    if (!(tier1Mesh instanceof THREE.Mesh) || !(tier1Mesh.material instanceof THREE.ShaderMaterial)) {
+      throw new Error('Expected tier1 volumetric mesh with ShaderMaterial');
+    }
+    const tier1Mat = tier1Mesh.material;
+
+    expect(tier1Mat.uniforms.uRaymarchSteps.value).toBe(16);
+    expect(tier1Mat.uniforms.uWashRaymarchSteps.value).toBe(4);
+
+    await tier1Renderer.unmount();
   });
 });

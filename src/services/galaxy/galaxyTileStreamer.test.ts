@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as galaxyTileSelectionModule from './galaxyTileSelection';
 import {
   clearDataManifestCache,
   seedDataManifest,
@@ -100,7 +101,7 @@ function makeEllipsoid(
     confidenceCode,
     characteristicRadiusPc: 25,
     centerKpc: [0.3, -0.4, 0.05],
-    semiAxesKpc: [0.05, 0.03, 0.02],
+    semiAxesKpc: [0.12, 0.06, 0.04],
     quaternion: [0, 0, 0, 1],
   };
 }
@@ -518,6 +519,26 @@ describe('galaxyTileStreamer', () => {
     ]);
     expect(uploaded.batch.ellipsoidBatches).toHaveLength(1);
     expect(uploaded.batch.ellipsoidBatches[0]?.count).toBe(1);
+
+    streamer.dispose();
+  });
+
+  it('skips updateFrameSelection tile scans when manifest is unchanged and focus/aperture/distance stay within 0.02 kpc', () => {
+    const desc = makeDescriptor('tile-cache', 0, [-1, -1, -1, 1, 1, 1]);
+    seedGalaxyTile(desc.logicalPath, makeTilePayload(0, [makeMesh('m1')], []));
+    seedGalaxyShardsIndex(makeManifest([desc]));
+
+    const selectSpy = vi.spyOn(galaxyTileSelectionModule, 'selectActiveTileIds');
+    const streamer = new GalaxyTileStreamer({ getMaxUploadsPerFrame: () => 4 });
+
+    streamer.tick(0, 0, 0, 3.0, 14.0);
+    expect(selectSpy).toHaveBeenCalledTimes(1);
+
+    streamer.tick(0.01, -0.01, 0.005, 3.01, 14.01);
+    expect(selectSpy).toHaveBeenCalledTimes(1);
+
+    streamer.tick(0.03, 0, 0, 3.0, 14.0);
+    expect(selectSpy).toHaveBeenCalledTimes(2);
 
     streamer.dispose();
   });

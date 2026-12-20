@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Line2 } from 'three/examples/jsm/lines/Line2.js';
 import { useThreeTokenStore } from '../../../stores/useThreeTokenStore';
+import { isRegisteredGpuConstrained } from '../../../services/deviceTierService';
 import { useLazyRef } from '../../../hooks/useLazyRef';
 import { useIsomorphicLayoutEffect } from '../../../hooks/useIsomorphicLayoutEffect';
 import { computeCrossScaleOrbitAttenuation } from '../../../utils/referenceFrameOrientation';
@@ -49,7 +50,7 @@ export const OrbitPath: React.FC<OrbitPathProps> = ({
   lineStyle,
   showPeriapsisTick = true,
   showDirectionIndicator = true,
-  segments = 64,
+  segments,
   position = [0, 0, 0],
 }) => {
   const orbitColor = useThreeTokenStore((s) => s.tokens.orbitColor);
@@ -91,6 +92,11 @@ export const OrbitPath: React.FC<OrbitPathProps> = ({
 
   const resolvedAlpha = isStateElevated ? kinematicAlpha : orbitAlpha;
 
+  const resolvedSegments = useMemo(
+    () => segments ?? (isRegisteredGpuConstrained() ? 32 : 64),
+    [segments],
+  );
+
   const geometries = useMemo(
     () =>
       shouldRender
@@ -100,7 +106,7 @@ export const OrbitPath: React.FC<OrbitPathProps> = ({
             inclination,
             ascendingNode,
             argumentOfPeriapsis,
-            segments,
+            segments: resolvedSegments,
             showPeriapsisTick,
             showDirectionIndicator,
           })
@@ -112,7 +118,7 @@ export const OrbitPath: React.FC<OrbitPathProps> = ({
       inclination,
       ascendingNode,
       argumentOfPeriapsis,
-      segments,
+      resolvedSegments,
       showPeriapsisTick,
       showDirectionIndicator,
     ],

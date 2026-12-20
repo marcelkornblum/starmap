@@ -13,6 +13,7 @@ const mockSetDpr = vi.fn();
 let capturedFrameCallback: FrameCallback | null = null;
 let mockGlContext: WebGLRenderingContext | null = null;
 let mockDrawCalls = 0;
+let mockGeometries = 0;
 let mockDataset: Record<string, string | undefined> = {};
 
 vi.mock('@react-three/fiber', async (importOriginal) => {
@@ -33,6 +34,11 @@ vi.mock('@react-three/fiber', async (importOriginal) => {
                 return mockDrawCalls;
               },
             },
+            memory: {
+              get geometries() {
+                return mockGeometries;
+              },
+            },
           },
           domElement: {
             dataset: mockDataset,
@@ -47,6 +53,7 @@ describe('AdaptiveQualityMonitor', () => {
     capturedFrameCallback = null;
     mockSetDpr.mockClear();
     mockDrawCalls = 0;
+    mockGeometries = 0;
     mockDataset = {};
     resetDeviceTierRuntimeState();
     vi.stubGlobal('navigator', {
@@ -125,7 +132,7 @@ describe('AdaptiveQualityMonitor', () => {
     expect(getRuntimeCutoffMultiplier()).toBe(0.75);
   });
 
-  it('writes dev draw-call telemetry to gl.domElement.dataset.glDrawCalls after render only when calls change', async () => {
+  it('writes dev draw-call telemetry to gl.domElement.dataset.glDrawCalls synchronously in useFrame only when calls change', () => {
     let storedDrawCalls: string | undefined;
     const setSpy = vi.fn((next: string) => {
       storedDrawCalls = next;
@@ -139,31 +146,59 @@ describe('AdaptiveQualityMonitor', () => {
     render(<AdaptiveQualityMonitor />);
     expect(capturedFrameCallback).not.toBeNull();
 
-    await act(async () => {
-      capturedFrameCallback?.({}, 0.016);
-      // Simulate gl.render() populating info.render.calls synchronously after useFrame callbacks
+    act(() => {
       mockDrawCalls = 14;
-      await Promise.resolve();
+      capturedFrameCallback?.({}, 0.016);
     });
     expect(storedDrawCalls).toBe('14');
     expect(setSpy).toHaveBeenCalledTimes(1);
 
-    // Same draw-call count on subsequent frames must not redundantly overwrite dataset
-    await act(async () => {
+    act(() => {
       capturedFrameCallback?.({}, 0.016);
-      await Promise.resolve();
       capturedFrameCallback?.({}, 0.016);
-      await Promise.resolve();
     });
     expect(setSpy).toHaveBeenCalledTimes(1);
 
-    // Changed draw-call count updates dataset again
-    await act(async () => {
-      capturedFrameCallback?.({}, 0.016);
+    act(() => {
       mockDrawCalls = 22;
-      await Promise.resolve();
+      capturedFrameCallback?.({}, 0.016);
     });
     expect(storedDrawCalls).toBe('22');
+    expect(setSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('writes dev geometry telemetry to gl.domElement.dataset.glGeometries synchronously in useFrame only when count changes', () => {
+    let storedGeometries: string | undefined;
+    const setSpy = vi.fn((next: string) => {
+      storedGeometries = next;
+    });
+    Object.defineProperty(mockDataset, 'glGeometries', {
+      configurable: true,
+      get: () => storedGeometries,
+      set: setSpy,
+    });
+
+    render(<AdaptiveQualityMonitor />);
+    expect(capturedFrameCallback).not.toBeNull();
+
+    act(() => {
+      mockGeometries = 9;
+      capturedFrameCallback?.({}, 0.016);
+    });
+    expect(storedGeometries).toBe('9');
+    expect(setSpy).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      capturedFrameCallback?.({}, 0.016);
+      capturedFrameCallback?.({}, 0.016);
+    });
+    expect(setSpy).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      mockGeometries = 12;
+      capturedFrameCallback?.({}, 0.016);
+    });
+    expect(storedGeometries).toBe('12');
     expect(setSpy).toHaveBeenCalledTimes(2);
   });
 });

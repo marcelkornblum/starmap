@@ -10,23 +10,9 @@ import {
   VOLUMETRIC_RAYMARCH_HELPERS_GLSL,
 } from './volumetricPatternGlsl';
 
-export const DEFAULT_MACRO_BOUNDS_KPC: GalaxyFieldBoundsKpc = {
-  xMin: -25,
-  xMax: 25,
-  yMin: -25,
-  yMax: 25,
-  zMin: -1.5,
-  zMax: 1.5,
-};
+export const DEFAULT_MACRO_BOUNDS_KPC: GalaxyFieldBoundsKpc = { xMin: -25, xMax: 25, yMin: -25, yMax: 25, zMin: -1.5, zMax: 1.5 };
 
-export const DEFAULT_LOCAL_BOUNDS_KPC: GalaxyFieldBoundsKpc = {
-  xMin: -4,
-  xMax: 4,
-  yMin: -4,
-  yMax: 4,
-  zMin: -0.8,
-  zMax: 0.8,
-};
+export const DEFAULT_LOCAL_BOUNDS_KPC: GalaxyFieldBoundsKpc = { xMin: -4, xMax: 4, yMin: -4, yMax: 4, zMin: -0.8, zMax: 0.8 };
 
 export const VOLUMETRIC_LOCKED_Z_EXAG = 1.0;
 export const VOLUMETRIC_DEFAULT_APERTURE_RADIUS_KPC = 3.0;
@@ -55,8 +41,12 @@ export const RELATIVE_VOLUMETRIC_FRAGMENT_SHADER = /* glsl */ `
   uniform float uBaselineDensity;
   uniform vec3 uFocusTarget;
   uniform float uApertureRadius;
+  uniform vec2 uGalacticCenterXY;
+  uniform float uDiscCutoffRadiusSq;
   uniform float uCamDist;
   uniform float uPixelRatio;
+  uniform int uRaymarchSteps;
+  uniform int uWashRaymarchSteps;
   uniform float uInstrumentFade;
   uniform float uOpacity;
   uniform vec3 uGridPrimaryColor;
@@ -75,6 +65,13 @@ export const RELATIVE_VOLUMETRIC_FRAGMENT_SHADER = /* glsl */ `
     if (uHasMacroField < 0.5 || uInstrumentFade <= 0.002 || uOpacity <= 0.002) {
       discard;
     }
+
+    vec2 screenPx = gl_FragCoord.xy / max(1.0, uPixelRatio);
+    float cellDistSqPx = computeStippleCellDistSqPx(screenPx);
+    if (uWashRaymarchSteps <= 0 && cellDistSqPx > 0.90) {
+      discard;
+    }
+    float cellDistPx = uWashRaymarchSteps <= 0 ? sqrt(cellDistSqPx) : computeStippleCellDistPx(screenPx);
 
     float safeZExag = max(1e-4, uZExag);
     vec3 scaledMin = vec3(uMacroMin.xy, uMacroMin.z * safeZExag);
@@ -110,24 +107,42 @@ export const RELATIVE_VOLUMETRIC_FRAGMENT_SHADER = /* glsl */ `
       discard;
     }
 
-    const int RAYMARCH_STEPS = 26;
-    float dt = (tEnd - tStart) / float(RAYMARCH_STEPS);
     float safeAperture = max(1e-4, uApertureRadius);
+    vec3 closestToFocus = (rayOrigin + rayDir * tFocus) - uFocusTarget;
+    float minFocusDistSq = dot(closestToFocus, closestToFocus);
+    float outerAperture = 1.04 * safeAperture;
+    bool rayOutsideAperture = minFocusDistSq >= outerAperture * outerAperture;
+    if (rayOutsideAperture && cellDistPx > 2.85) {
+      discard;
+    }
+    int baseSteps = cellDistPx > 2.85 ? uWashRaymarchSteps : uRaymarchSteps;
+    if (baseSteps <= 0) {
+      discard;
+    }
+    int activeSteps = clamp(rayOutsideAperture && uRaymarchSteps <= 6 ? min(baseSteps, 1) : baseSteps, 1, 26);
+    float dt = (tEnd - tStart) / float(activeSteps);
+    float effectiveHasLocal = uHasLocalField * (1.0 - smoothstep(10.0, 16.0, uCamDist));
     float baseSub = uBaselineDensity * 0.16 * (1.0 - zoomT);
+    vec3 midPos = rayOrigin + rayDir * (0.5 * (tStart + tEnd));
+    float rayOutMix = rayOutsideAperture ? 1.0 : smoothstep(0.94 * safeAperture, 1.04 * safeAperture, length(midPos - uFocusTarget));
 
-    vec3 accumCol = vec3(0.0);
-    float outAlpha = 0.0;
-    float confSum = 0.0;
-    float outMixSum = 0.0;
-    float confWeightSum = 0.0;
+    float starAcc = 0.0, cloudAcc = 0.0, cavAcc = 0.0, weightSum = 0.0;
+    float outAlpha = 0.0, confSum = 0.0, confWeightSum = 0.0;
 
     for (int i = 0; i < 26; i++) {
+      if (i >= activeSteps || outAlpha >= 0.92) {
+        break;
+      }
       float t = tStart + (float(i) + 0.5) * dt;
       vec3 pos = rayOrigin + rayDir * t;
       vec3 fieldPos = vec3(pos.xy, pos.z / safeZExag);
+      vec2 dGal = fieldPos.xy - uGalacticCenterXY;
+      if (dot(dGal, dGal) > uDiscCutoffRadiusSq) {
+        continue;
+      }
 
       vec4 sampleVal = sampleDualGalaxyField(
-        uMacroField, uLocalField, uHasLocalField,
+        uMacroField, uLocalField, effectiveHasLocal,
         uMacroMin, uMacroMax, uLocalMin, uLocalMax, fieldPos
       );
       float starD = max(0.0, sampleVal.r - baseSub) * adaptiveGain;
@@ -137,20 +152,15 @@ export const RELATIVE_VOLUMETRIC_FRAGMENT_SHADER = /* glsl */ `
       float effCloud = max(0.0, cloudD * (1.0 - 0.35 * cavD));
       float stepDensity = starD + effCloud * 0.45;
       if (stepDensity > 0.002) {
-        float stepAlpha = (1.0 - exp(-stepDensity * dt * 0.42)) * (1.0 - outAlpha);
-        float rSample = length(pos - uFocusTarget);
-        float sampleOutMix = smoothstep(0.94 * safeAperture, 1.04 * safeAperture, rSample);
-
-        vec3 starCol = mix(uGridSecondaryColor, uGridPrimaryColor, smoothstep(0.05, 0.45, starD));
-        starCol = mix(starCol, uBearingCoreColor, smoothstep(0.55, 0.95, starD));
-        starCol = mix(starCol, uStateFocus, 0.18 * (1.0 - sampleOutMix) * smoothstep(0.25, 0.85, starD));
-        vec3 stepCol = starCol * starD + uCategoryPlanet * (effCloud * 0.45) + uCategoryOrbit * (cavD * 0.12);
-        stepCol /= max(1e-4, stepDensity);
-
-        accumCol += stepCol * stepAlpha;
+        float optDepth = stepDensity * dt * 0.42;
+        float stepAlpha = (optDepth / (1.0 + 0.5 * optDepth)) * (1.0 - outAlpha);
+        float weight = stepAlpha / max(1e-4, stepDensity);
+        starAcc += starD * weight;
+        cloudAcc += (effCloud * 0.45) * weight;
+        cavAcc += (cavD * 0.12) * weight;
+        weightSum += weight;
         outAlpha += stepAlpha;
         confSum += sampleVal.a * stepAlpha;
-        outMixSum += sampleOutMix * stepAlpha;
         confWeightSum += stepAlpha;
       }
     }
@@ -159,15 +169,19 @@ export const RELATIVE_VOLUMETRIC_FRAGMENT_SHADER = /* glsl */ `
       discard;
     }
 
+    float meanStarD = starAcc / max(1e-4, weightSum);
+    vec3 starCol = mix(uGridSecondaryColor, uGridPrimaryColor, smoothstep(0.05, 0.45, meanStarD));
+    starCol = mix(starCol, uBearingCoreColor, smoothstep(0.55, 0.95, meanStarD));
+    starCol = mix(starCol, uStateFocus, 0.18 * (1.0 - rayOutMix) * smoothstep(0.25, 0.85, meanStarD));
+    vec3 accumCol = starCol * starAcc + uCategoryPlanet * cloudAcc + uCategoryOrbit * cavAcc;
     float integratedConf = clamp(confSum / confWeightSum, 0.0, 1.0);
-    float outsideMix = clamp(outMixSum / confWeightSum, 0.0, 1.0);
-    vec2 screenPx = gl_FragCoord.xy / max(1.0, uPixelRatio);
+    float outsideMix = rayOutMix;
     vec4 stipple = evaluateVolumetricStipple(
       screenPx, outAlpha, accumCol, lumScale, integratedConf, outsideMix, uGridSecondaryColor
     );
 
     float finalAlpha = stipple.a * uInstrumentFade * uOpacity;
-    if (finalAlpha <= 0.002) {
+    if (finalAlpha <= 0.008) {
       discard;
     }
     gl_FragColor = vec4(stipple.rgb, finalAlpha);
@@ -189,17 +203,21 @@ export function createEmptyData3DTexture(): THREE.Data3DTexture {
   return tex;
 }
 
-export function createGalaxyData3DTexture(field: GalaxyFieldPayload): THREE.Data3DTexture {
+export function createGalaxyData3DTexture(
+  field: GalaxyFieldPayload,
+  linearFilter = true,
+): THREE.Data3DTexture {
   const tex = new THREE.Data3DTexture(
     field.voxels,
     field.dims.nx,
     field.dims.ny,
     field.dims.nz,
   );
+  const filter = linearFilter ? THREE.LinearFilter : THREE.NearestFilter;
   tex.format = THREE.RGBAFormat;
   tex.type = THREE.UnsignedByteType;
-  tex.minFilter = THREE.LinearFilter;
-  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = filter;
+  tex.magFilter = filter;
   tex.wrapS = THREE.ClampToEdgeWrapping;
   tex.wrapT = THREE.ClampToEdgeWrapping;
   tex.wrapR = THREE.ClampToEdgeWrapping;
@@ -228,8 +246,12 @@ export function createRelativeVolumetricMaterial(
       uBaselineDensity: { value: 0 },
       uFocusTarget: { value: new THREE.Vector3(0, 0, 0) },
       uApertureRadius: { value: VOLUMETRIC_DEFAULT_APERTURE_RADIUS_KPC },
+      uGalacticCenterXY: { value: new THREE.Vector2(8.178, 0) },
+      uDiscCutoffRadiusSq: { value: 18.5 * 18.5 },
       uCamDist: { value: VOLUMETRIC_DEFAULT_CAM_DIST_KPC },
       uPixelRatio: { value: 1 },
+      uRaymarchSteps: { value: 26 },
+      uWashRaymarchSteps: { value: 6 },
       uInstrumentFade: { value: 1 },
       uOpacity: { value: 1 },
       uGridPrimaryColor: { value: new THREE.Color(defaults.gridPrimaryColor) },

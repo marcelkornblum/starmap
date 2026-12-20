@@ -38,6 +38,8 @@ export {
 
 export const MAX_GALAXY_HULL_DRAW_CALLS = 24;
 export const MAX_DRAW_CALLS_PER_LOD = 8;
+export const MIN_LOD0_ELLIPSOID_SEMI_AXIS_KPC = 0.10;
+export const MIN_LOD1_ELLIPSOID_SEMI_AXIS_KPC = 0.02;
 
 const LOD_LEVELS: readonly GalaxyTileLod[] = [0, 1, 2];
 
@@ -142,6 +144,15 @@ function buildSingleLodBucket(
         activeEntities.push(ell);
       }
       if (!isRenderableVolumetricEllipsoid(ell)) continue;
+      const minAxis =
+        lod === 0
+          ? MIN_LOD0_ELLIPSOID_SEMI_AXIS_KPC
+          : lod === 1
+            ? MIN_LOD1_ELLIPSOID_SEMI_AXIS_KPC
+            : 0;
+      if (minAxis > 0 && Math.max(ell.semiAxesKpc[0], ell.semiAxesKpc[1], ell.semiAxesKpc[2]) < minAxis) {
+        continue;
+      }
       ownedEllipsoidIds.push(ell.entityId);
       (classifyHullPatternMode(ell.kindCode) === 'cavity-hatch'
         ? cavityEllipsoids

@@ -146,6 +146,18 @@ export const SpatialViewportContent: React.FC<SpatialViewportContentProps> = Rea
     initialSelectedId,
   });
 
+  useEffect(() => {
+    return storeApi.subscribe((state, prev) => {
+      if (
+        state.hoveredId !== prev.hoveredId ||
+        state.selectedIds !== prev.selectedIds ||
+        state.focusedId !== prev.focusedId
+      ) {
+        invalidate();
+      }
+    });
+  }, [storeApi, invalidate]);
+
   const {
     handleEntityClick,
     handleEntityDoubleClick,

@@ -14,15 +14,18 @@ export const STARFIELD_VERTEX_SHADER = /* glsl */ `
 
   void main() {
     vec3 worldPos = (modelMatrix * vec4(position, 1.0)).xyz;
-    float distFromOrigin = distance(worldPos, uFocusCenter);
+    vec3 dOrigin = worldPos - uFocusCenter;
+    float distSq = dot(dOrigin, dOrigin);
 
-    if (distFromOrigin > uHorizonRadius) {
+    if (distSq > uHorizonRadius * uHorizonRadius) {
       vAlpha = 0.0;
       vLuminance = 0.0;
       gl_PointSize = 0.0;
-      gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       return;
     }
+
+    float distFromOrigin = sqrt(distSq);
 
     bool isInsideAperture = distFromOrigin <= uApertureRadius;
     float outerSpan = max(uHorizonRadius - uApertureRadius, 1.0);

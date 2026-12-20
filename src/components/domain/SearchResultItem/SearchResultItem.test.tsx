@@ -158,6 +158,8 @@ describe('<SearchResultItem />', () => {
     const focusFromSearchSpy = vi.fn();
     vi.spyOn(useCameraStore, 'getState').mockReturnValue({
       focusFromSearch: focusFromSearchSpy,
+      setPendingCenterSlug: vi.fn(),
+      setInFlightFocusSlug: vi.fn(),
     } as unknown as ReturnType<typeof useCameraStore.getState>);
 
     renderWithSearchContext(<SearchResultItem result={makeResult({})} />);
@@ -189,6 +191,8 @@ describe('<SearchResultItem />', () => {
     const focusFromSearchSpy = vi.fn();
     vi.spyOn(useCameraStore, 'getState').mockReturnValue({
       focusFromSearch: focusFromSearchSpy,
+      setPendingCenterSlug: vi.fn(),
+      setInFlightFocusSlug: vi.fn(),
     } as unknown as ReturnType<typeof useCameraStore.getState>);
 
     const spatialStore = createSpatialEntityStore();
@@ -223,6 +227,8 @@ describe('<SearchResultItem />', () => {
     const focusFromSearchSpy = vi.fn();
     vi.spyOn(useCameraStore, 'getState').mockReturnValue({
       focusFromSearch: focusFromSearchSpy,
+      setPendingCenterSlug: vi.fn(),
+      setInFlightFocusSlug: vi.fn(),
     } as unknown as ReturnType<typeof useCameraStore.getState>);
     const spatialStore = createSpatialEntityStore();
     const dismissSearch = vi.fn();
@@ -251,6 +257,8 @@ describe('<SearchResultItem />', () => {
     const focusFromSearchSpy = vi.fn();
     vi.spyOn(useCameraStore, 'getState').mockReturnValue({
       focusFromSearch: focusFromSearchSpy,
+      setPendingCenterSlug: vi.fn(),
+      setInFlightFocusSlug: vi.fn(),
     } as unknown as ReturnType<typeof useCameraStore.getState>);
 
     renderWithSearchContext(
@@ -319,6 +327,8 @@ describe('<SearchResultItem />', () => {
     const focusFromSearchSpy = vi.fn();
     vi.spyOn(useCameraStore, 'getState').mockReturnValue({
       focusFromSearch: focusFromSearchSpy,
+      setPendingCenterSlug: vi.fn(),
+      setInFlightFocusSlug: vi.fn(),
     } as unknown as ReturnType<typeof useCameraStore.getState>);
     const spatialStore = createSpatialEntityStore();
     const dismissSearch = vi.fn();
@@ -358,6 +368,8 @@ describe('<SearchResultItem />', () => {
     const focusFromSearchSpy = vi.fn();
     vi.spyOn(useCameraStore, 'getState').mockReturnValue({
       focusFromSearch: focusFromSearchSpy,
+      setPendingCenterSlug: vi.fn(),
+      setInFlightFocusSlug: vi.fn(),
     } as unknown as ReturnType<typeof useCameraStore.getState>);
     const spatialStore = createSpatialEntityStore();
     const dismissSearch = vi.fn();
@@ -429,5 +441,84 @@ describe('<SearchResultItem />', () => {
     expect(pushSpy).toHaveBeenCalledWith('/neighbourhood?focus=tau-ceti');
     expect(dismissSearch).toHaveBeenCalledWith(neighbourhoodStar);
     expect(onSelect).toHaveBeenCalledWith(neighbourhoodStar);
+  });
+
+  it('clears pendingCenterSlug and inFlightFocusSlug when navigating cross-scale from /galaxy Perseus Arm to /neighbourhood Tau Ceti', () => {
+    const pushSpy = vi.fn();
+    const spatialStore = createSpatialEntityStore();
+    const dismissSearch = vi.fn();
+
+    window.history.pushState({}, '', '/galaxy');
+    const perseusArm = makeResult({
+      id: 'perseus-arm',
+      name: 'Perseus Arm',
+      category: 'structures',
+      entityKind: 'galactic-structure',
+      reticleType: 'stellar-cluster',
+      targetView: 'galaxy',
+      href: '/galaxy?focus=perseus-arm',
+      position: [-1600, 1400, 0],
+    });
+    const tauCeti = makeResult({
+      id: 'tau-ceti',
+      name: 'Tau Ceti',
+      category: 'stars',
+      entityKind: 'star-system',
+      reticleType: 'stellar-system',
+      targetView: 'neighbourhood',
+      href: '/neighbourhood?focus=tau-ceti',
+      position: [-1.9, -2.0, -2.4],
+      spectralType: 'G8V',
+    });
+
+    const { rerender } = renderWithSearchContext(
+      <CanvasRouterBridgeContext.Provider
+        value={{
+          state: { location: { pathname: '/galaxy' } },
+          history: { push: pushSpy },
+        }}
+      >
+        <SearchResultItem result={perseusArm} />
+      </CanvasRouterBridgeContext.Provider>,
+      { query: 'perseus', dismissSearch },
+      spatialStore,
+    );
+
+    fireEvent.click(screen.getByRole('link', { name: /perseus arm/i }));
+    expect(useCameraStore.getState().pendingCenterSlug).toBe('perseus-arm');
+
+    rerender(
+      <SpatialEntityStoreContext.Provider value={spatialStore}>
+        <SearchContext.Provider
+          value={{
+            query: 'tau ceti',
+            filter: 'all',
+            status: 'ready',
+            errorMessage: null,
+            results: executeCatalogSearch([], { query: 'tau ceti', filter: 'all' }),
+            setQuery: vi.fn(),
+            setFilter: vi.fn(),
+            submitSearch: vi.fn(),
+            isFocused: true,
+            setIsFocused: vi.fn(),
+            dismissSearch,
+          }}
+        >
+          <CanvasRouterBridgeContext.Provider
+            value={{
+              state: { location: { pathname: '/galaxy' } },
+              history: { push: pushSpy },
+            }}
+          >
+            <SearchResultItem result={tauCeti} />
+          </CanvasRouterBridgeContext.Provider>
+        </SearchContext.Provider>
+      </SpatialEntityStoreContext.Provider>,
+    );
+
+    fireEvent.click(screen.getByRole('link', { name: /tau ceti/i }));
+    expect(useCameraStore.getState().pendingCenterSlug).toBeNull();
+    expect(useCameraStore.getState().inFlightFocusSlug).toBeUndefined();
+    expect(pushSpy).toHaveBeenCalledWith('/neighbourhood?focus=tau-ceti');
   });
 });

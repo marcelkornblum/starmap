@@ -222,6 +222,10 @@ export const SearchResultItem = ({ result, onSelect }: SearchResultItemProps) =>
       } else if (!parsedHref.hasCenter) {
         useCameraStore.getState().triggerRecenter();
       }
+    } else {
+      const cam = useCameraStore.getState();
+      cam.setPendingCenterSlug(null);
+      cam.setInFlightFocusSlug(undefined);
     }
 
     if (searchCtx.dismissSearch) {

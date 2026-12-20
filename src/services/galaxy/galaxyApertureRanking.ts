@@ -24,6 +24,7 @@ export interface RankGalaxyApertureOptions {
   readonly focusedEntityId?: string | null;
   readonly selectedEntityId?: string | null;
   readonly onlyLabelLandmarks?: boolean;
+  readonly landmarkMinProminenceRadiusKpc?: number;
   readonly scratchIndices?: number[];
 }
 
@@ -59,16 +60,27 @@ function compareScoredCandidates(a: ScoredCandidate, b: ScoredCandidate): number
   return a.item.entityId < b.item.entityId ? -1 : a.item.entityId > b.item.entityId ? 1 : 0;
 }
 
-function scoreItem(item: GalaxySpatialIndexItem, focusKpc: readonly [number, number, number]): ScoredCandidate {
+function scoreItem(
+  item: GalaxySpatialIndexItem,
+  focusKpc: readonly [number, number, number],
+  landmarkMinProminenceRadiusKpc?: number,
+): ScoredCandidate {
   const distanceToFocusKpc = Math.hypot(
     item.centerKpc[0] - focusKpc[0],
     item.centerKpc[1] - focusKpc[1],
     item.centerKpc[2] - focusKpc[2],
   );
+  const effectiveRadiusKpc =
+    item.isLandmark &&
+    item.characteristicRadiusKpc <= 0 &&
+    landmarkMinProminenceRadiusKpc !== undefined &&
+    landmarkMinProminenceRadiusKpc > 0
+      ? landmarkMinProminenceRadiusKpc
+      : item.characteristicRadiusKpc;
   return {
     item,
     distanceToFocusKpc,
-    score: computeAngularProminenceScore(item.characteristicRadiusKpc, distanceToFocusKpc, item.isLandmark),
+    score: computeAngularProminenceScore(effectiveRadiusKpc, distanceToFocusKpc, item.isLandmark),
   };
 }
 
@@ -79,6 +91,7 @@ function retainPinnedCandidates(
   focusKpc: readonly [number, number, number],
   cutoff: number,
   pinnedIds: ReadonlySet<string>,
+  landmarkMinProminenceRadiusKpc?: number,
 ): void {
   if (cutoff <= 0 || pinnedIds.size === 0) return;
 
@@ -96,7 +109,7 @@ function retainPinnedCandidates(
       const idx = grid.getItemIndexById(pinnedId);
       const item = idx !== undefined ? grid.items[idx] : undefined;
       if (!item) continue;
-      candidate = scoreItem(item, focusKpc);
+      candidate = scoreItem(item, focusKpc, landmarkMinProminenceRadiusKpc);
     }
     if (selected.length < cutoff) {
       selected.push(candidate);
@@ -131,7 +144,7 @@ export function rankGalaxyApertureCandidates(options: RankGalaxyApertureOptions)
   for (let i = 0; i < totalInApertureCount; i++) {
     const itemIndex = scratchIndices[i];
     const item = itemIndex !== undefined ? grid.items[itemIndex] : undefined;
-    if (item) scored.push(scoreItem(item, focusKpc));
+    if (item) scored.push(scoreItem(item, focusKpc, options.landmarkMinProminenceRadiusKpc));
   }
 
   scored.sort(compareScoredCandidates);
@@ -140,7 +153,15 @@ export function rankGalaxyApertureCandidates(options: RankGalaxyApertureOptions)
   const pinnedIds = new Set<string>();
   if (options.focusedEntityId) pinnedIds.add(options.focusedEntityId);
   if (options.selectedEntityId) pinnedIds.add(options.selectedEntityId);
-  retainPinnedCandidates(selected, scored, grid, focusKpc, effectiveCutoff, pinnedIds);
+  retainPinnedCandidates(
+    selected,
+    scored,
+    grid,
+    focusKpc,
+    effectiveCutoff,
+    pinnedIds,
+    options.landmarkMinProminenceRadiusKpc,
+  );
 
   const labelSet = new Set<string>();
   for (let i = 0; i < selected.length && labelSet.size < MAX_GALAXY_ALWAYS_LABELLED_ENTITIES; i++) {

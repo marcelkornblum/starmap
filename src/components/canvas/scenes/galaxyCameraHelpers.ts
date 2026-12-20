@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { AppRouterAdapter } from '../../../hooks/useSpaLocation';
 import {
   useCameraStore,
   type SavedGalaxyCameraPose,
@@ -18,6 +19,7 @@ import {
   applyImmediateCameraPose,
   computeCameraPoseSnapshot,
   isCameraTiltedOffGalacticUp,
+  navigatePanCenterToRouter,
   resolveGalacticRestorePose,
   syncCameraPoseSnapshotToStore,
 } from './galacticCameraHelpers';
@@ -100,12 +102,15 @@ export function bindGalaxyControlsListeners(params: {
   maxPanRadiusKpc: number;
   isClampingRef: { current: boolean };
   hasRestoredRef?: { readonly current: boolean };
+  router?: AppRouterAdapter;
+  targetPosRef?: { readonly current: { readonly x: number; readonly y: number; readonly z: number } };
+  pendingPanTargetRef?: { current: string | null };
   invalidate?: () => void;
   saveCurrentGalaxyPose: (force?: boolean) => void;
 }): (() => void) | undefined {
   const {
     camera, controls, persistGalaxyPose, maxPanRadiusKpc, isClampingRef,
-    hasRestoredRef, invalidate, saveCurrentGalaxyPose,
+    hasRestoredRef, router, targetPosRef, pendingPanTargetRef, invalidate, saveCurrentGalaxyPose,
   } = params;
   if (!controls?.addEventListener || !controls?.removeEventListener) return undefined;
 
@@ -124,7 +129,12 @@ export function bindGalaxyControlsListeners(params: {
   const handleEnd = () => {
     if (isClampingRef.current || useUIStore.getState().isCameraTransitioning) return;
     applyClampIfNeeded();
-    if (persistGalaxyPose && (hasRestoredRef?.current ?? true)) saveCurrentGalaxyPose(true);
+    if (persistGalaxyPose && (hasRestoredRef?.current ?? true)) {
+      saveCurrentGalaxyPose(true);
+      if (targetPosRef && pendingPanTargetRef) {
+        navigatePanCenterToRouter(router, controls, targetPosRef.current, pendingPanTargetRef);
+      }
+    }
   };
 
   controls.addEventListener('change', handleChange);
@@ -196,10 +206,20 @@ export function dispatchGalaxySearchFrame(params: {
   transitionTo(frameTarget, { targetDistance: clampedDistance, onComplete });
 }
 
+export function updateGalaxyControlsWithoutDamping(controls: GalaxyControlsLike): void {
+  if (typeof controls.saveState === 'function' && typeof controls.reset === 'function') {
+    controls.saveState();
+    controls.reset();
+  } else {
+    controls.update?.();
+  }
+}
+
 export function applyGalaxyInitialMountPose(params: {
   camera: THREE.Camera;
   controls: GalaxyControlsLike | undefined;
   prevControlsRef: { current: GalaxyControlsLike | undefined };
+  isClampingRef?: { current: boolean };
   poseMode: GalaxyPoseMode;
   explicitTarget: readonly [number, number, number] | undefined;
   clampedDistance: number | undefined;
@@ -213,7 +233,7 @@ export function applyGalaxyInitialMountPose(params: {
   onAppliedControls: () => void;
 }): readonly [number, number, number] {
   const {
-    camera, controls, prevControlsRef, poseMode, explicitTarget, clampedDistance,
+    camera, controls, prevControlsRef, isClampingRef, poseMode, explicitTarget, clampedDistance,
     persistGalaxyPose, maxPanRadiusKpc, outerStore, transitionToPose, invalidate,
     onArrivalStart, onArrivalEnd, onAppliedControls,
   } = params;
@@ -255,7 +275,13 @@ export function applyGalaxyInitialMountPose(params: {
     camera, controls, landing.position, landing.target, landing.up, landing.zoom, landing.fov,
   );
   if (applied && controls) {
-    clampGalaxyPanAndDistance(camera, controls, maxPanRadiusKpc);
+    if (isClampingRef) isClampingRef.current = true;
+    try {
+      updateGalaxyControlsWithoutDamping(controls);
+      clampGalaxyPanAndDistance(camera, controls, maxPanRadiusKpc);
+    } finally {
+      if (isClampingRef) isClampingRef.current = false;
+    }
     onAppliedControls();
   }
   syncAndPersistGalaxyPose(camera, controls, landing.target, persistGalaxyPose);

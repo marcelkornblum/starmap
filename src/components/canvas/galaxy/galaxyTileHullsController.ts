@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { isRegisteredGpuConstrained } from '../../../services/deviceTierService';
 import {
   GalaxyTileStreamer,
   MAX_GALAXY_HULL_DRAW_CALLS,
@@ -14,13 +15,16 @@ import {
   createLodGpuBucket,
   createPooledHullMaterial,
   disposeLodBucket,
+  updateLodBucketVisibility,
   type LodGpuBucket,
 } from './galaxyTileHullsGpuMeshes';
 
 const DEFAULT_APERTURE_KPC = 3.0;
 const DEFAULT_CAM_DIST_KPC = 28.0;
-const SPHERE_WIDTH_SEGMENTS = 20;
-const SPHERE_HEIGHT_SEGMENTS = 14;
+const SPHERE_WIDTH_SEGMENTS = 12;
+const SPHERE_HEIGHT_SEGMENTS = 8;
+const CONSTRAINED_SPHERE_WIDTH_SEGMENTS = 8;
+const CONSTRAINED_SPHERE_HEIGHT_SEGMENTS = 6;
 
 export class GalaxyTileHullsController {
   private readonly streamer: GalaxyTileStreamer;
@@ -41,6 +45,7 @@ export class GalaxyTileHullsController {
   private lastNotifiedRevision = -1;
   private pendingNotificationScheduled = false;
   private isDisposed = false;
+  private readonly isConstrainedGpu: boolean;
   private readonly notifyEntitiesTask: () => void;
 
   constructor(streamerOptions: GalaxyTileStreamerOptions = {}) {
@@ -55,14 +60,17 @@ export class GalaxyTileHullsController {
         return 1;
       },
     });
+    const isConstrainedGpu = isRegisteredGpuConstrained();
+    this.isConstrainedGpu = isConstrainedGpu;
     this.unitSphereGeometry = new THREE.SphereGeometry(
       1,
-      SPHERE_WIDTH_SEGMENTS,
-      SPHERE_HEIGHT_SEGMENTS,
+      isConstrainedGpu ? CONSTRAINED_SPHERE_WIDTH_SEGMENTS : SPHERE_WIDTH_SEGMENTS,
+      isConstrainedGpu ? CONSTRAINED_SPHERE_HEIGHT_SEGMENTS : SPHERE_HEIGHT_SEGMENTS,
     );
 
-    this.cloudMeshMat = createPooledHullMaterial('cloud-hachure', false, true);
-    this.cavityMeshMat = createPooledHullMaterial('cavity-hatch', false, true);
+    const meshSide = isConstrainedGpu ? THREE.FrontSide : THREE.DoubleSide;
+    this.cloudMeshMat = createPooledHullMaterial('cloud-hachure', false, true, meshSide);
+    this.cavityMeshMat = createPooledHullMaterial('cavity-hatch', false, true, meshSide);
     this.cloudInstancedMat = createPooledHullMaterial('cloud-hachure', true, false);
     this.cavityInstancedMat = createPooledHullMaterial('cavity-hatch', true, false);
 
@@ -168,12 +176,21 @@ export class GalaxyTileHullsController {
       safeAperture,
       safeCamDist,
     );
+    const hideInstanced = this.isConstrainedGpu && safeCamDist >= 22.0;
     if (!tickResult.changed) {
+      for (let i = 0; i < this.lodBuckets.length; i++) {
+        const b = this.lodBuckets[i];
+        if (b) updateLodBucketVisibility(b, focusPoint, safeAperture, hideInstanced);
+      }
       if (this.streamer.getPendingUploadCount() > 0) invalidate?.();
       return;
     }
 
     this.rebuildGroup(group, tickResult.batch);
+    for (let i = 0; i < this.lodBuckets.length; i++) {
+      const b = this.lodBuckets[i];
+      if (b) updateLodBucketVisibility(b, focusPoint, safeAperture, hideInstanced);
+    }
     invalidate?.();
     if (this.onActiveEntitiesChange && !this.pendingNotificationScheduled) {
       this.pendingNotificationScheduled = true;

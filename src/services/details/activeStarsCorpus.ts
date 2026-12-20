@@ -1,5 +1,6 @@
 import type { CompactSearchEntry } from '../../utils/compactDataTypes';
 import type { SystemSummaryNode } from '../../types/astro';
+import { normalizeCleanKey } from '../../utils/nomenclature';
 
 export interface MergedCorpusParts {
   readonly base: readonly CompactSearchEntry[];
@@ -218,14 +219,19 @@ export function mergeActiveStarsIntoCorpus(
       continue;
     }
     extraSeenIds.add(star.id);
+    const properAlias =
+      star.properName && star.properName !== star.name
+        ? normalizeCleanKey(star.properName)
+        : '';
     extraEntries.push({
       i: star.id,
-      n: star.properName ?? star.name,
+      n: star.name || star.properName || star.id,
       p: [star.x, star.y, star.z],
       m: star.hasHabitableCandidate
         ? [star.mag, star.spect ?? 'Unknown', star.planetCount, 1]
         : [star.mag, star.spect ?? 'Unknown', star.planetCount],
       ...(star.hazardMask ? { H: star.hazardMask } : {}),
+      ...(properAlias.length > 0 ? { a: properAlias } : {}),
       c: 'stars',
     });
   }

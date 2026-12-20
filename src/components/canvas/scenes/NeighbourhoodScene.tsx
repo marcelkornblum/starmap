@@ -58,7 +58,7 @@ export const NeighbourhoodScene: React.FC<NeighbourhoodSceneProps> = React.memo(
 }) => {
   const [hydrationState, setHydrationState] = useState<NeighbourhoodHydrationSnapshot>(() => ({
     streamedSummaries: [],
-    hasHydrated: useActiveStarsStore.getState().isHydrated,
+    hasHydrated: useActiveStarsStore.getState().summaries.length > 0,
     focusPointPc: [0, 0, 0],
   }));
   const { streamedSummaries, hasHydrated, focusPointPc } = hydrationState;
@@ -157,7 +157,7 @@ export const NeighbourhoodScene: React.FC<NeighbourhoodSceneProps> = React.memo(
         streamedSummaries,
         focusPointPc,
         budget.maxActiveEntities,
-        activeIsmEntities,
+        hasHydrated ? activeIsmEntities : undefined,
       ),
     [
       additionalEntities,
@@ -165,6 +165,7 @@ export const NeighbourhoodScene: React.FC<NeighbourhoodSceneProps> = React.memo(
       streamedSummaries,
       focusPointPc,
       budget.maxActiveEntities,
+      hasHydrated,
       activeIsmEntities,
     ],
   );

@@ -1,9 +1,5 @@
-import {
-  fetchGalaxyShardsIndex, fetchGalaxyTile, getCachedGalaxyShardsIndex, getCachedGalaxyTile,
-} from '../../data/galaxyTileRepository';
-import type {
-  GalaxyShardsIndexManifest, GalaxyShardTileDescriptor, GalaxyTileLod,
-} from '../../types/galaxyShards';
+import { fetchGalaxyShardsIndex, fetchGalaxyTile, getCachedGalaxyShardsIndex, getCachedGalaxyTile } from '../../data/galaxyTileRepository';
+import type { GalaxyShardsIndexManifest, GalaxyShardTileDescriptor, GalaxyTileLod } from '../../types/galaxyShards';
 import type { GalaxyTilePayload } from '../../utils/galaxyTileCodec';
 import { getDeviceTierBudget } from '../deviceTierService';
 import { EMPTY_GALAXY_BATCH_SNAPSHOT, buildHullBatchSnapshot, type GalaxyHullBatchSnapshot } from './galaxyTileBatching';
@@ -20,6 +16,7 @@ export {
 export { distanceToAabbKpc, selectActiveTileIds, type GalaxyLodBandState } from './galaxyTileSelection';
 
 const DEFAULT_MAX_UPLOADS_PER_FRAME = 1;
+const SELECTION_EPSILON_KPC = 0.02;
 
 export interface DisposableGpuResource { dispose: () => void; }
 export interface GalaxyTileStreamerOptions {
@@ -71,6 +68,12 @@ export class GalaxyTileStreamer {
   private batchSnapshot: GalaxyHullBatchSnapshot = EMPTY_GALAXY_BATCH_SNAPSHOT;
   private revision = 0;
   private isDisposed = false;
+  private manifestDirty = true;
+  private lastSelX = 0;
+  private lastSelY = 0;
+  private lastSelZ = 0;
+  private lastSelAperture = 0;
+  private lastSelCamDist = 0;
 
   constructor(options: GalaxyTileStreamerOptions = {}) {
     this.fetchImpl = options.fetchImpl ?? fetch;
@@ -84,6 +87,7 @@ export class GalaxyTileStreamer {
   /** Sets or replaces the spatial shards index manifest synchronously. */
   setManifest(manifest: GalaxyShardsIndexManifest): void {
     this.manifest = manifest;
+    this.manifestDirty = true;
     this.descriptorById.clear();
     for (let i = 0; i < manifest.tiles.length; i++) {
       const tile = manifest.tiles[i];
@@ -157,16 +161,22 @@ export class GalaxyTileStreamer {
       });
   }
 
-  private updateFrameSelection(
-    focusX: number, focusY: number, focusZ: number, apertureRadiusKpc: number, cameraDistanceKpc: number,
-  ): void {
+  private updateFrameSelection(focusX: number, focusY: number, focusZ: number, apertureRadiusKpc: number, cameraDistanceKpc: number): void {
     if (!this.manifest) return;
+    if (
+      !this.manifestDirty &&
+      Math.abs(focusX - this.lastSelX) <= SELECTION_EPSILON_KPC &&
+      Math.abs(focusY - this.lastSelY) <= SELECTION_EPSILON_KPC &&
+      Math.abs(focusZ - this.lastSelZ) <= SELECTION_EPSILON_KPC &&
+      Math.abs(apertureRadiusKpc - this.lastSelAperture) <= SELECTION_EPSILON_KPC &&
+      Math.abs(cameraDistanceKpc - this.lastSelCamDist) <= SELECTION_EPSILON_KPC
+    ) return;
+    this.manifestDirty = false;
+    this.lastSelX = focusX; this.lastSelY = focusY; this.lastSelZ = focusZ;
+    this.lastSelAperture = apertureRadiusKpc; this.lastSelCamDist = cameraDistanceKpc;
     this.activeDesiredIds.clear();
     for (const id of this.prevDesiredIds) this.activeDesiredIds.add(id);
-    selectActiveTileIds(
-      this.manifest, focusX, focusY, focusZ, apertureRadiusKpc, cameraDistanceKpc,
-      this.activeDesiredIds, this.bandState,
-    );
+    selectActiveTileIds(this.manifest, focusX, focusY, focusZ, apertureRadiusKpc, cameraDistanceKpc, this.activeDesiredIds, this.bandState);
 
     for (const prevId of this.prevDesiredIds) {
       if (this.activeDesiredIds.has(prevId)) continue;
@@ -230,9 +240,7 @@ export class GalaxyTileStreamer {
   }
 
   private removeFromReadyQueue(tileId: string): void {
-    for (let i = this.readyQueue.length - 1; i >= 0; i--) {
-      if (this.readyQueue[i] === tileId) this.readyQueue.splice(i, 1);
-    }
+    for (let i = this.readyQueue.length - 1; i >= 0; i--) { if (this.readyQueue[i] === tileId) this.readyQueue.splice(i, 1); }
   }
 
   private drainUploadQueue(focusX: number, focusY: number, focusZ: number): void {
@@ -266,6 +274,7 @@ export class GalaxyTileStreamer {
   dispose(): void {
     if (this.isDisposed) return;
     this.isDisposed = true;
+    this.manifestDirty = true;
     this.manifestFetchController?.abort();
     this.manifestFetchController = null;
     for (const controller of this.inFlightFetches.values()) controller.abort();

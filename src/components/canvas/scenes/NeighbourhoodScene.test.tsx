@@ -9,6 +9,7 @@ import {
   resetDeviceTierRuntimeState,
   setRuntimeCutoffMultiplier,
 } from '../../../services/deviceTierService';
+import { useActiveStarsStore } from '../../../stores/useActiveStarsStore';
 import { useNeighbourhoodIsmStore } from '../../../stores/useNeighbourhoodIsmStore';
 
 let capturedEntities: SpatialEntityDefinition[] = [];
@@ -59,12 +60,14 @@ describe('NeighbourhoodScene - Streamed Stars Deduplication & Classification Der
     capturedEntities = [];
     capturedViewportProps = {};
     triggerHydration = undefined;
+    useActiveStarsStore.getState().clear();
     useNeighbourhoodIsmStore.getState().resetNeighbourhoodIsmStore();
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
     resetDeviceTierRuntimeState();
+    useActiveStarsStore.getState().clear();
     useNeighbourhoodIsmStore.getState().resetNeighbourhoodIsmStore();
   });
 
@@ -376,6 +379,38 @@ describe('NeighbourhoodScene - Streamed Stars Deduplication & Classification Der
     unmount();
     expect(useNeighbourhoodIsmStore.getState().activeIsmSpatialEntities).toHaveLength(0);
     expect(useNeighbourhoodIsmStore.getState().activeOrderedIsmIds).toHaveLength(0);
+  });
+
+  it('defers ambient ISM entities until starfield hydrates', () => {
+    const ismEntity: SpatialEntityDefinition = {
+      id: 'g-cloud',
+      name: 'G-Cloud',
+      classification: 'nebula',
+      position: [1.3, -1.2, 0],
+      data: { isIsmStructure: true, reticleType: 'nebula', radiusPc: 3.5 },
+    };
+
+    act(() => {
+      useNeighbourhoodIsmStore.getState().commitIsmSnapshot({
+        rankedIsmCandidates: [
+          { id: 'g-cloud', name: 'G-Cloud', positionPc: [1.3, -1.2, 0], characteristicRadiusPc: 3.5, isLandmark: true },
+        ],
+        activeOrderedIsmIds: ['g-cloud'],
+        activeIsmSpatialEntities: [ismEntity],
+        focusPointPc: [0, 0, 0],
+        apertureRadiusPc: 1.15,
+        revision: 1,
+      });
+    });
+
+    const { unmount } = render(<NeighbourhoodScene additionalEntities={[]} />);
+    expect(capturedEntities.find((e) => e.id === 'g-cloud')).toBeUndefined();
+
+    act(() => {
+      triggerHydration?.([makeStreamedSummary('sol', 'Sol', 0, 0, 0)]);
+    });
+    expect(capturedEntities.find((e) => e.id === 'g-cloud')).toBeDefined();
+    unmount();
   });
 
   it('preserves rich ISM classification and data.isIsmStructure when additionalEntities contains a bare fallback entry for local-bubble', () => {
