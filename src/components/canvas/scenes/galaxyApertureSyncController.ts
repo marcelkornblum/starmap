@@ -1,19 +1,20 @@
 import type { GalaxyApertureBodyCandidate } from '../../../services/details/galaxyBodiesExtractor';
 import { getApertureActiveCutoff } from '../../../services/deviceTierService';
 import {
-  GalaxyApertureThrottleController,
-  THROTTLE_INTERVAL_MS,
-  areOrderedIdsEqual,
-  rankGalaxyApertureCandidates,
-  type GalaxyApertureEvaluationResult,
+  GalaxyApertureThrottleController, THROTTLE_INTERVAL_MS, areOrderedIdsEqual,
+  cloneGalaxyApertureEvaluation, createGalaxyApertureScratch, rankGalaxyApertureCandidates,
+  type GalaxyApertureEvaluationResult, type GalaxyApertureScratchBuffer,
 } from '../../../services/galaxy/galaxyApertureRanking';
-import type { GalaxySpatialHashGrid, GalaxySpatialIndexItem } from '../../../services/galaxy/galaxySpatialHash';
-import { resolveHullKindClassification } from '../../../services/galaxy/hullKindClassification';
+import type { GalaxySpatialHashGrid } from '../../../services/galaxy/galaxySpatialHash';
 import { useGalaxyApertureStore } from '../../../stores/useGalaxyApertureStore';
-import type { CelestialSymbolType } from '../../../types/astro';
-import type { CelestialClassification, SpatialEntityDefinition } from '../../../types/spatial';
-import { GalaxyHullKindCode } from '../../../utils/galaxyTileCodec';
+import { useUIStore } from '../../../stores/useUIStore';
+import type { SpatialEntityDefinition } from '../../../types/spatial';
 import { areSetsEqual, type SpatialEntityStore } from '../entity';
+import {
+  buildGalaxyApertureCommitOutputs,
+  hasGalaxyClampedAnchorDrifted,
+  type PinnedEntityIds,
+} from './galaxyApertureSyncHelpers';
 
 const APERTURE_EVAL_EPSILON_KPC = 1e-4;
 const APERTURE_FRAME_EPSILON_KPC = 0.05;
@@ -25,101 +26,13 @@ interface GalaxyApertureCommitSnapshot {
   readonly apertureRadiusKpc: number;
 }
 
-const SYMBOL_TYPES: ReadonlySet<string> = new Set<CelestialSymbolType>([
-  'star', 'stellar-system', 'multiple-system', 'brown-dwarf', 'white-dwarf', 'neutron-star',
-  'pulsar', 'hazard', 'black-hole', 'barycentre', 'stellar-cluster', 'construct', 'spacecraft',
-  'terrestrial', 'super-earth', 'gas-giant', 'ice-giant', 'dwarf-planet', 'moon', 'asteroid',
-  'comet', 'belt', 'asteroid-belt', 'kuiper-belt', 'kuiper-belt-object', 'oort-cloud',
-  'debris-disk', 'nebula', 'ism', 'supernova-remnant', 'habitable-zone',
-]);
-
-function isCelestialSymbolType(value: unknown): value is CelestialSymbolType {
-  return typeof value === 'string' && SYMBOL_TYPES.has(value);
+interface PendingMicrotaskCommit {
+  snapshot: GalaxyApertureCommitSnapshot | null;
+  rankedCandidates: readonly GalaxyApertureBodyCandidate[] | null;
+  activeSpatialEntities: SpatialEntityDefinition[];
 }
 
-function resolveCandidateSymbol(base: SpatialEntityDefinition | undefined): CelestialSymbolType | undefined {
-  const raw = base?.data?.reticleType;
-  return isCelestialSymbolType(raw) ? raw : base?.classification;
-}
-
-interface PinnedEntityIds {
-  readonly focusedId: string | null;
-  readonly selectedIds: ReadonlySet<string>;
-  readonly hoveredId: string | null;
-}
-
-function toSceneEntity(item: GalaxySpatialIndexItem, base: SpatialEntityDefinition | undefined): SpatialEntityDefinition {
-  const fromKind = resolveHullKindClassification(item.kindCode);
-  const classification: CelestialClassification =
-    base?.classification ??
-    (item.isLandmark && (!fromKind || item.kindCode === GalaxyHullKindCode.StellarCluster)
-      ? 'barycentre'
-      : (fromKind?.reticleType ?? 'stellar-cluster'));
-  return {
-    id: item.entityId,
-    name: base?.name ?? item.name,
-    position: [item.centerKpc[0], item.centerKpc[1], item.centerKpc[2]],
-    classification,
-    ...(base?.spectralType ? { spectralType: base.spectralType } : {}),
-    ...(base?.multiplicity !== undefined ? { multiplicity: base.multiplicity } : {}),
-    ...(base?.planets ? { planets: base.planets } : {}),
-  };
-}
-
-function resolveSceneEntityById(
-  id: string,
-  grid: GalaxySpatialHashGrid,
-  landmarkById: ReadonlyMap<string, SpatialEntityDefinition>,
-): SpatialEntityDefinition | null {
-  const base = landmarkById.get(id);
-  const idx = grid.getItemIndexById(id);
-  const item = idx !== undefined ? grid.items[idx] : undefined;
-  if (item) return toSceneEntity(item, base);
-  return base ?? null;
-}
-
-function buildCommitOutputs(
-  evaluation: GalaxyApertureEvaluationResult,
-  grid: GalaxySpatialHashGrid,
-  landmarkById: ReadonlyMap<string, SpatialEntityDefinition>,
-  pinned: PinnedEntityIds,
-  includeCandidates: boolean,
-): { readonly rankedCandidates: readonly GalaxyApertureBodyCandidate[]; readonly activeSpatialEntities: SpatialEntityDefinition[] } {
-  const rankedCandidates: GalaxyApertureBodyCandidate[] = [];
-  const activeSpatialEntities: SpatialEntityDefinition[] = [];
-  const mountedIds = new Set<string>();
-  for (let i = 0; i < evaluation.rankedItems.length; i++) {
-    const ranked = evaluation.rankedItems[i];
-    if (!ranked) continue;
-    const { item } = ranked;
-    const base = landmarkById.get(item.entityId);
-    if (includeCandidates) {
-      const candidateSymbol = resolveCandidateSymbol(base);
-      rankedCandidates.push({
-        id: item.entityId, name: base?.name ?? item.name, positionKpc: item.centerKpc,
-        ...(item.characteristicRadiusKpc > 0 ? { characteristicRadiusKpc: item.characteristicRadiusKpc } : {}),
-        ...(item.kindCode >= 0 ? { kindCode: item.kindCode } : {}),
-        ...(candidateSymbol ? { classification: candidateSymbol } : {}),
-        ...(item.confidenceCode > 0 ? { confidenceCode: item.confidenceCode } : {}),
-        isLandmark: item.isLandmark,
-      });
-    }
-    mountedIds.add(item.entityId);
-    activeSpatialEntities.push(toSceneEntity(item, base));
-  }
-  const pushPinned = (pinnedId: string | null) => {
-    if (!pinnedId || mountedIds.has(pinnedId)) return;
-    const resolved = resolveSceneEntityById(pinnedId, grid, landmarkById);
-    if (resolved) {
-      mountedIds.add(resolved.id);
-      activeSpatialEntities.push(resolved);
-    }
-  };
-  pushPinned(pinned.focusedId);
-  for (const selectedId of pinned.selectedIds) pushPinned(selectedId);
-  pushPinned(pinned.hoveredId);
-  return { rankedCandidates, activeSpatialEntities };
-}
+const EMPTY_ID_SET: ReadonlySet<string> = new Set<string>();
 
 /** Throttled spatial-hash aperture controller synchronising `/galaxy` scene reticles and `useGalaxyApertureStore`. */
 export class GalaxyApertureSyncController {
@@ -129,6 +42,10 @@ export class GalaxyApertureSyncController {
   private onCommittedActiveEntities: ((entities: SpatialEntityDefinition[]) => void) | undefined;
   private onInvalidate: (() => void) | undefined;
   private readonly throttle: GalaxyApertureThrottleController<GalaxyApertureCommitSnapshot>;
+  private readonly rankingScratch: GalaxyApertureScratchBuffer = createGalaxyApertureScratch();
+  private readonly scratchPinnedIds: { focusedId: string | null; selectedIds: ReadonlySet<string>; hoveredId: string | null } = {
+    focusedId: null, selectedIds: EMPTY_ID_SET, hoveredId: null,
+  };
   private lastCommittedFocusKpc: readonly [number, number, number] | null = null;
   private lastCommittedRadiusKpc: number | null = null;
   private lastCommittedSnapshot: GalaxyApertureCommitSnapshot | null = null;
@@ -140,12 +57,30 @@ export class GalaxyApertureSyncController {
   private lastEvaluatedSelectedIds = new Set<string>();
   private currentHoveredId: string | null = null;
   private lastCommittedActiveIds: readonly string[] = [];
+  private readonly lastCommittedPositionById = new Map<string, readonly [number, number, number]>();
+  private lastEvaluatedWhileTransitioning = false;
   private indexDirty = true;
+  private inFrameTick = false;
+  private pendingMicrotaskCommit: PendingMicrotaskCommit | null = null;
+  private commitMicrotaskScheduled = false;
   private disposed = false;
+  private readonly flushMicrotaskCommit: () => void;
 
   constructor(grid: GalaxySpatialHashGrid, landmarkById: ReadonlyMap<string, SpatialEntityDefinition>, storeApi: SpatialEntityStore) {
     this.grid = grid; this.landmarkById = landmarkById; this.storeApi = storeApi;
     this.throttle = new GalaxyApertureThrottleController<GalaxyApertureCommitSnapshot>((snapshot) => { this.applyCommit(snapshot); }, THROTTLE_INTERVAL_MS);
+    this.flushMicrotaskCommit = () => {
+      this.commitMicrotaskScheduled = false;
+      if (this.disposed || !this.pendingMicrotaskCommit) return;
+      const pending = this.pendingMicrotaskCommit;
+      this.pendingMicrotaskCommit = null;
+      if (pending.snapshot && pending.rankedCandidates) {
+        this.commitToStoresAndReact(pending.snapshot, pending.rankedCandidates, pending.activeSpatialEntities);
+      } else {
+        this.onCommittedActiveEntities?.(pending.activeSpatialEntities);
+        this.onInvalidate?.();
+      }
+    };
   }
 
   syncRefs(storeApi: SpatialEntityStore, onCommittedActiveEntities: ((entities: SpatialEntityDefinition[]) => void) | undefined, onInvalidate: (() => void) | undefined): void {
@@ -158,53 +93,78 @@ export class GalaxyApertureSyncController {
 
   tickAperture(focusTuple: readonly [number, number, number], apertureRadiusKpc: number, viewportWidthPx: number | undefined, pinnedFocusedId: string | null, pinnedSelectedIds: ReadonlySet<string>, pinnedHoveredId: string | null): void {
     if (this.disposed) return;
-    this.currentHoveredId = pinnedHoveredId;
-    const cutoff = getApertureActiveCutoff(viewportWidthPx);
-    const prev = this.lastEvaluatedFocusKpc;
-    const pinnedUnchanged =
-      pinnedFocusedId === this.lastEvaluatedFocusedId &&
-      areSetsEqual(pinnedSelectedIds, this.lastEvaluatedSelectedIds);
-    if (
-      !this.indexDirty && this.hasEvaluatedFocus && this.lastEvaluatedRadiusKpc !== null &&
-      cutoff === this.lastEvaluatedCutoff && pinnedUnchanged &&
-      Math.abs(focusTuple[0] - prev[0]) <= APERTURE_EVAL_EPSILON_KPC && Math.abs(focusTuple[1] - prev[1]) <= APERTURE_EVAL_EPSILON_KPC &&
-      Math.abs(focusTuple[2] - prev[2]) <= APERTURE_EVAL_EPSILON_KPC && Math.abs(apertureRadiusKpc - this.lastEvaluatedRadiusKpc) <= APERTURE_EVAL_EPSILON_KPC
-    ) return;
-    this.indexDirty = false;
-    prev[0] = focusTuple[0]; prev[1] = focusTuple[1]; prev[2] = focusTuple[2];
-    this.hasEvaluatedFocus = true; this.lastEvaluatedRadiusKpc = apertureRadiusKpc; this.lastEvaluatedCutoff = cutoff;
-    this.lastEvaluatedFocusedId = pinnedFocusedId;
-    if (!areSetsEqual(pinnedSelectedIds, this.lastEvaluatedSelectedIds)) {
-      this.lastEvaluatedSelectedIds.clear();
-      for (const id of pinnedSelectedIds) this.lastEvaluatedSelectedIds.add(id);
-    }
-    const evaluation = rankGalaxyApertureCandidates({
-      grid: this.grid, focusKpc: focusTuple, apertureRadiusKpc, maxActiveEntities: cutoff,
-    });
-    const lastIds = this.throttle.getLastCommittedIds();
-    const idsChanged = lastIds === null || !areOrderedIdsEqual(lastIds, evaluation.orderedIds);
-    if (!idsChanged) {
-      if (!pinnedUnchanged) {
-        this.rebuildActiveEntities(this.currentHoveredId);
+    this.inFrameTick = true;
+    try {
+      this.currentHoveredId = pinnedHoveredId;
+      const cutoff = getApertureActiveCutoff(viewportWidthPx);
+      const prev = this.lastEvaluatedFocusKpc;
+      const pinnedUnchanged =
+        pinnedFocusedId === this.lastEvaluatedFocusedId &&
+        areSetsEqual(pinnedSelectedIds, this.lastEvaluatedSelectedIds);
+      const isTransitioning = useUIStore.getState().isCameraTransitioning;
+      if (isTransitioning && this.hasEvaluatedFocus && !this.indexDirty && pinnedUnchanged) {
+        this.lastEvaluatedWhileTransitioning = true;
         return;
       }
+      if (
+        !this.indexDirty && !this.lastEvaluatedWhileTransitioning &&
+        this.hasEvaluatedFocus && this.lastEvaluatedRadiusKpc !== null &&
+        cutoff === this.lastEvaluatedCutoff && pinnedUnchanged &&
+        Math.abs(focusTuple[0] - prev[0]) <= APERTURE_EVAL_EPSILON_KPC && Math.abs(focusTuple[1] - prev[1]) <= APERTURE_EVAL_EPSILON_KPC &&
+        Math.abs(focusTuple[2] - prev[2]) <= APERTURE_EVAL_EPSILON_KPC && Math.abs(apertureRadiusKpc - this.lastEvaluatedRadiusKpc) <= APERTURE_EVAL_EPSILON_KPC
+      ) return;
+      this.indexDirty = false;
+      this.lastEvaluatedWhileTransitioning = isTransitioning;
+      prev[0] = focusTuple[0]; prev[1] = focusTuple[1]; prev[2] = focusTuple[2];
+      this.hasEvaluatedFocus = true; this.lastEvaluatedRadiusKpc = apertureRadiusKpc; this.lastEvaluatedCutoff = cutoff;
+      this.lastEvaluatedFocusedId = pinnedFocusedId;
+      if (!areSetsEqual(pinnedSelectedIds, this.lastEvaluatedSelectedIds)) {
+        this.lastEvaluatedSelectedIds.clear();
+        for (const id of pinnedSelectedIds) this.lastEvaluatedSelectedIds.add(id);
+      }
+      const evaluation = rankGalaxyApertureCandidates({
+        grid: this.grid, focusKpc: focusTuple, apertureRadiusKpc, maxActiveEntities: cutoff, scratch: this.rankingScratch,
+      });
+      const lastIds = this.throttle.getLastCommittedIds();
+      const idsChanged = lastIds === null || !areOrderedIdsEqual(lastIds, evaluation.orderedIds);
       const pf = this.lastCommittedFocusKpc, pr = this.lastCommittedRadiusKpc;
-      const frameMoved = pf === null || pr === null ||
+      const frameMoved = !isTransitioning && (
+        pf === null || pr === null ||
         Math.abs(focusTuple[0] - pf[0]) > APERTURE_FRAME_EPSILON_KPC || Math.abs(focusTuple[1] - pf[1]) > APERTURE_FRAME_EPSILON_KPC ||
-        Math.abs(focusTuple[2] - pf[2]) > APERTURE_FRAME_EPSILON_KPC || Math.abs(apertureRadiusKpc - pr) > APERTURE_FRAME_EPSILON_KPC;
-      if (!frameMoved) return;
+        Math.abs(focusTuple[2] - pf[2]) > APERTURE_FRAME_EPSILON_KPC || Math.abs(apertureRadiusKpc - pr) > APERTURE_FRAME_EPSILON_KPC
+      );
+      const anchorDrifted = !isTransitioning && hasGalaxyClampedAnchorDrifted(
+        evaluation, this.grid, this.populateScratchPinnedIds(pinnedHoveredId), focusTuple, apertureRadiusKpc, this.lastCommittedPositionById,
+      );
+      if (!idsChanged) {
+        if (!pinnedUnchanged && !frameMoved && !anchorDrifted) {
+          this.rebuildActiveEntities(this.currentHoveredId);
+          return;
+        }
+        if (!frameMoved && !anchorDrifted) return;
+      }
+      const clonedEvaluation = cloneGalaxyApertureEvaluation(evaluation);
+      this.throttle.submit({
+        orderedIds: clonedEvaluation.orderedIds, evaluation: clonedEvaluation,
+        focusPointKpc: [focusTuple[0], focusTuple[1], focusTuple[2]], apertureRadiusKpc,
+      }, !idsChanged);
+    } finally {
+      this.inFrameTick = false;
     }
-    this.throttle.submit({ orderedIds: evaluation.orderedIds, evaluation, focusPointKpc: [focusTuple[0], focusTuple[1], focusTuple[2]], apertureRadiusKpc }, !idsChanged);
+  }
+
+  private populateScratchPinnedIds(hoveredId: string | null): PinnedEntityIds {
+    const storeState = this.storeApi.getState();
+    const overrideEntity = useGalaxyApertureStore.getState().focusedOverrideEntity;
+    this.scratchPinnedIds.focusedId = overrideEntity ? overrideEntity.id : storeState.focusedId;
+    this.scratchPinnedIds.selectedIds = storeState.selectedIds;
+    this.scratchPinnedIds.hoveredId = hoveredId;
+    return this.scratchPinnedIds;
   }
 
   private getPinnedIds(hoveredId: string | null): PinnedEntityIds {
-    const storeState = this.storeApi.getState();
-    const overrideEntity = useGalaxyApertureStore.getState().focusedOverrideEntity;
-    return {
-      focusedId: overrideEntity ? overrideEntity.id : storeState.focusedId,
-      selectedIds: storeState.selectedIds,
-      hoveredId,
-    };
+    const p = this.populateScratchPinnedIds(hoveredId);
+    return { focusedId: p.focusedId, selectedIds: p.selectedIds, hoveredId: p.hoveredId };
   }
 
   onHoveredIdChanged(hoveredId: string | null): void {
@@ -213,16 +173,42 @@ export class GalaxyApertureSyncController {
     this.rebuildActiveEntities(hoveredId);
   }
 
+  private recordCommittedPositions(entities: readonly SpatialEntityDefinition[]): void {
+    this.lastCommittedPositionById.clear();
+    for (let i = 0; i < entities.length; i++) {
+      const e = entities[i];
+      if (e && Array.isArray(e.position)) {
+        this.lastCommittedPositionById.set(e.id, [e.position[0], e.position[1], e.position[2]]);
+      }
+    }
+  }
+
   rebuildActiveEntities(hoveredId: string | null = this.currentHoveredId): void {
     if (this.disposed) return;
     const snapshot = this.lastCommittedSnapshot;
     if (!snapshot) return;
-    const { activeSpatialEntities } = buildCommitOutputs(snapshot.evaluation, this.grid, this.landmarkById, this.getPinnedIds(hoveredId), false);
+    const { activeSpatialEntities } = buildGalaxyApertureCommitOutputs(
+      snapshot.evaluation, this.grid, this.landmarkById, this.getPinnedIds(hoveredId),
+      snapshot.focusPointKpc, snapshot.apertureRadiusKpc, false,
+    );
     const unchanged =
       activeSpatialEntities.length === this.lastCommittedActiveIds.length &&
       activeSpatialEntities.every((e, i) => e.id === this.lastCommittedActiveIds[i]);
     if (unchanged) return;
     this.lastCommittedActiveIds = activeSpatialEntities.map((e) => e.id);
+    this.recordCommittedPositions(activeSpatialEntities);
+    if (this.inFrameTick) {
+      if (this.pendingMicrotaskCommit) {
+        this.pendingMicrotaskCommit.activeSpatialEntities = activeSpatialEntities;
+      } else {
+        this.pendingMicrotaskCommit = { snapshot: null, rankedCandidates: null, activeSpatialEntities };
+      }
+      this.scheduleMicrotaskCommit();
+      return;
+    }
+    if (this.pendingMicrotaskCommit) {
+      this.pendingMicrotaskCommit.activeSpatialEntities = activeSpatialEntities;
+    }
     this.onCommittedActiveEntities?.(activeSpatialEntities);
     this.onInvalidate?.();
   }
@@ -232,9 +218,33 @@ export class GalaxyApertureSyncController {
     this.lastCommittedSnapshot = snapshot;
     this.lastCommittedFocusKpc = snapshot.focusPointKpc;
     this.lastCommittedRadiusKpc = snapshot.apertureRadiusKpc;
-    const store = this.storeApi.getState();
-    const { rankedCandidates, activeSpatialEntities } = buildCommitOutputs(snapshot.evaluation, this.grid, this.landmarkById, this.getPinnedIds(this.currentHoveredId), true);
+    const { rankedCandidates, activeSpatialEntities } = buildGalaxyApertureCommitOutputs(
+      snapshot.evaluation, this.grid, this.landmarkById, this.getPinnedIds(this.currentHoveredId),
+      snapshot.focusPointKpc, snapshot.apertureRadiusKpc, true,
+    );
     this.lastCommittedActiveIds = activeSpatialEntities.map((e) => e.id);
+    this.recordCommittedPositions(activeSpatialEntities);
+    if (this.inFrameTick) {
+      this.pendingMicrotaskCommit = { snapshot, rankedCandidates, activeSpatialEntities };
+      this.scheduleMicrotaskCommit();
+      return;
+    }
+    this.pendingMicrotaskCommit = null;
+    this.commitToStoresAndReact(snapshot, rankedCandidates, activeSpatialEntities);
+  }
+
+  private scheduleMicrotaskCommit(): void {
+    if (this.commitMicrotaskScheduled) return;
+    this.commitMicrotaskScheduled = true;
+    queueMicrotask(this.flushMicrotaskCommit);
+  }
+
+  private commitToStoresAndReact(
+    snapshot: GalaxyApertureCommitSnapshot,
+    rankedCandidates: readonly GalaxyApertureBodyCandidate[],
+    activeSpatialEntities: SpatialEntityDefinition[],
+  ): void {
+    const store = this.storeApi.getState();
     store.setApertureIds(new Set(snapshot.orderedIds));
     store.setApertureFrame(snapshot.focusPointKpc, snapshot.apertureRadiusKpc);
     this.onCommittedActiveEntities?.(activeSpatialEntities);
@@ -247,6 +257,10 @@ export class GalaxyApertureSyncController {
 
   dispose(): void {
     this.disposed = true;
+    this.pendingMicrotaskCommit = null;
+    this.commitMicrotaskScheduled = false;
+    this.onCommittedActiveEntities = undefined;
+    this.onInvalidate = undefined;
     this.throttle.dispose();
   }
 }

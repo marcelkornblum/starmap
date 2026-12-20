@@ -16,6 +16,13 @@ import {
   POINTER_TAP_SLOP_TOUCH_PX,
 } from '../engineConfig';
 
+function readClickDetail(value: unknown): number | undefined {
+  if (typeof value !== 'object' || value === null || !('detail' in value)) {
+    return undefined;
+  }
+  return typeof value.detail === 'number' ? value.detail : undefined;
+}
+
 export interface ViewportPointerHandlerOptions {
   readonly storeApi: SpatialEntityStore;
   readonly occlusionManager: ReturnType<typeof useOcclusionManager>;
@@ -70,8 +77,8 @@ export function useViewportPointerHandlers({
   // Single click: select, or advance cyclic selection when re-clicking the selected entity
   const handleEntityClick = useCallback(
     (id: string, e?: ThreeEvent<MouseEvent>) => {
-      const directDetail = (e as { detail?: number } | undefined)?.detail;
-      const nativeDetail = (e?.nativeEvent as { detail?: number } | undefined)?.detail;
+      const directDetail = readClickDetail(e);
+      const nativeDetail = readClickDetail(e?.nativeEvent);
       if (
         (directDetail !== undefined && directDetail >= 2) ||
         (nativeDetail !== undefined && nativeDetail >= 2)
@@ -100,9 +107,18 @@ export function useViewportPointerHandlers({
     (id: string, e: ThreeEvent<MouseEvent>) => {
       useUIStore.getState().clearCanvasEntityClick();
       const entity = storeApi.getState().entities[id];
-      if (entity?.position && enableFocusTransition) {
+      const tp = entity?.data?.truePosition;
+      const focusTarget: [number, number, number] | THREE.Vector3 | undefined =
+        Array.isArray(tp) &&
+        tp.length >= 3 &&
+        typeof tp[0] === 'number' &&
+        typeof tp[1] === 'number' &&
+        typeof tp[2] === 'number'
+          ? [tp[0], tp[1], tp[2]]
+          : entity?.position;
+      if (focusTarget && enableFocusTransition) {
         transitionTo(
-          entity.position,
+          focusTarget,
           focusTransitionDuration !== undefined ? { duration: focusTransitionDuration } : undefined,
         );
       }

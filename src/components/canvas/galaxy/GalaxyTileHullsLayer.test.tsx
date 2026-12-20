@@ -567,7 +567,7 @@ describe('GalaxyTileHullsLayer', () => {
     await ReactThreeTest.act(async () => {
       await renderer.update(
         <SpatialFrameProvider frame={MACRO_GALAXY_FRAME} focusPoint={[0, 0, 0]} lockToFocusPoint={false}>
-          <CameraPositionSync z={2.0} />
+          <CameraPositionSync z={0.8} />
           <GalaxyTileHullsLayer getMaxUploadsPerFrame={() => 4} />
         </SpatialFrameProvider>,
       );
@@ -594,7 +594,7 @@ describe('GalaxyTileHullsLayer', () => {
     await ReactThreeTest.act(async () => {
       await renderer.update(
         <SpatialFrameProvider frame={MACRO_GALAXY_FRAME} focusPoint={[0, 0, 0]} lockToFocusPoint={false}>
-          <CameraPositionSync z={3.2} />
+          <CameraPositionSync z={1.2} />
           <GalaxyTileHullsLayer getMaxUploadsPerFrame={() => 4} />
         </SpatialFrameProvider>,
       );

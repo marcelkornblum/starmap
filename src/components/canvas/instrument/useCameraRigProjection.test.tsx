@@ -277,6 +277,10 @@ describe('useCameraRigProjection', () => {
     rerender({ frame: SYSTEM_FRAME });
     expect(camera.far).toBe(SYSTEM_FRAME.camera.far);
     expect(result.current.orthoCamRef.current.far).toBe(SYSTEM_FRAME.camera.far);
+
+    rerender({ frame: { ...SYSTEM_FRAME, camera: { ...SYSTEM_FRAME.camera, near: 0.01 } } });
+    expect(camera.near).toBe(0.01);
+    expect(result.current.orthoCamRef.current.near).toBe(0.01);
   });
 
   it('allows upward frame.camera.maxDistance increases without clamping to stale controls.maxDistance or restoring prevMax on rerender', () => {

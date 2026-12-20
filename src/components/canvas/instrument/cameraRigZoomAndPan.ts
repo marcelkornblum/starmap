@@ -41,6 +41,23 @@ export function syncControlsDistance(
 }
 
 /**
+ * Synchronises a perspective camera's near clipping plane with the active frame
+ * when it differs.
+ */
+export function syncPerspectiveCameraNear(camera: THREE.Camera | null | undefined, near?: number): void {
+  if (
+    camera instanceof THREE.PerspectiveCamera &&
+    typeof near === 'number' &&
+    Number.isFinite(near) &&
+    near > 0 &&
+    camera.near !== near
+  ) {
+    camera.near = near;
+    camera.updateProjectionMatrix();
+  }
+}
+
+/**
  * Synchronises a perspective camera's far clipping plane with the active frame
  * when it differs.
  */
@@ -54,6 +71,26 @@ export function syncPerspectiveCameraFar(camera: THREE.Camera | null | undefined
   ) {
     camera.far = far;
     camera.updateProjectionMatrix();
+  }
+}
+
+/**
+ * Synchronises an orthographic camera's near clipping plane with the active frame
+ * when it differs.
+ */
+export function syncOrthographicCameraNear(
+  orthoCam: THREE.OrthographicCamera | null | undefined,
+  near?: number,
+): void {
+  if (
+    orthoCam instanceof THREE.OrthographicCamera &&
+    typeof near === 'number' &&
+    Number.isFinite(near) &&
+    near > 0 &&
+    orthoCam.near !== near
+  ) {
+    orthoCam.near = near;
+    orthoCam.updateProjectionMatrix();
   }
 }
 

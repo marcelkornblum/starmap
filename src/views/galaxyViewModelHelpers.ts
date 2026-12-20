@@ -95,10 +95,19 @@ export function syncSpatialStoreFocus(
   if (!hasFocusMutator(state)) return;
   if (targetId && entity) {
     const existing = state.entities[entity.id];
+    const existingIsClamped = existing?.data?.isAnchorClamped === true;
     const shouldUpdate = !existing || existing.data?.isPlaceholder === true || existing.classification !== entity.classification ||
-      (Array.isArray(existing.position) && Array.isArray(entity.position) &&
+      (!existingIsClamped && Array.isArray(existing.position) && Array.isArray(entity.position) &&
         (existing.position[0] !== entity.position[0] || existing.position[1] !== entity.position[1] || existing.position[2] !== entity.position[2]));
-    if (shouldUpdate) state.registerEntity(entity);
+    if (shouldUpdate) {
+      const preserveClamped = existingIsClamped && existing.classification !== entity.classification;
+      const truePos = existing?.data?.truePosition;
+      state.registerEntity(
+        preserveClamped
+          ? { ...entity, position: existing.position, data: { ...entity.data, ...(truePos !== undefined ? { truePosition: truePos } : {}), isAnchorClamped: true } }
+          : entity,
+      );
+    }
   }
   if (state.focusedId !== targetId) state.setFocused(targetId);
 }

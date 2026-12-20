@@ -125,7 +125,8 @@ function collectMeshEntity(
   indexItemsPc.push({
     entityId: mesh.entityId, name: mesh.name, kindCode: mesh.kindCode, confidenceCode: mesh.confidenceCode,
     centerKpc: bounds.centerPc, characteristicRadiusKpc: metaRadiusPc > 0 ? metaRadiusPc : bounds.halfDiagPc,
-    aabbKpc: bounds.aabbPc, isLandmark: !isBulkGalacticStructureId(mesh.entityId),
+    aabbKpc: bounds.aabbPc, meshPositions: positionsPc, meshIndices: mesh.indices,
+    isLandmark: !isBulkGalacticStructureId(mesh.entityId),
   });
 }
 

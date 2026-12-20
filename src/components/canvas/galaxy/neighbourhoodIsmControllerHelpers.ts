@@ -1,7 +1,15 @@
 import type * as THREE from 'three';
 import type { GalaxyApertureEvaluationResult } from '../../../services/galaxy/galaxyApertureRanking';
+import {
+  computeInApertureAnchorPosition,
+  computeSpatialItemClosestPoint,
+} from '../../../services/galaxy/galaxyAreaIntersection';
 import type { GalaxySpatialHashGrid } from '../../../services/galaxy/galaxySpatialHash';
-import { buildNeighbourhoodIsmCommitOutputs } from '../../../services/galaxy/neighbourhoodIsmCommitOutputs';
+import {
+  buildNeighbourhoodIsmCommitOutputs,
+  resolveGridItemByIdOrSlug,
+  resolveIsmAnchoredPosition,
+} from '../../../services/galaxy/neighbourhoodIsmCommitOutputs';
 import {
   MAX_NEIGHBOURHOOD_ISM_DRAW_CALLS,
   type NeighbourhoodIsmBatchSnapshot,
@@ -29,7 +37,7 @@ export interface NeighbourhoodIsmCommitSnapshot {
   readonly hoveredId: string | null;
 }
 
-/** Returns true when any focused, selected, or hovered ID is present in the ISM spatial grid. */
+/** Returns true when any focused, selected, or hovered ID or slug is present in the ISM spatial grid. */
 export function isAnyPinnedIdInGrid(
   grid: GalaxySpatialHashGrid,
   focusedId: string | null,
@@ -37,12 +45,12 @@ export function isAnyPinnedIdInGrid(
   hoveredId: string | null,
   selectedIds?: ReadonlySet<string>,
 ): boolean {
-  if (focusedId && grid.getItemIndexById(focusedId) !== undefined) return true;
-  if (selectedId && grid.getItemIndexById(selectedId) !== undefined) return true;
-  if (hoveredId && grid.getItemIndexById(hoveredId) !== undefined) return true;
+  if (focusedId && resolveGridItemByIdOrSlug(grid, focusedId) !== undefined) return true;
+  if (selectedId && resolveGridItemByIdOrSlug(grid, selectedId) !== undefined) return true;
+  if (hoveredId && resolveGridItemByIdOrSlug(grid, hoveredId) !== undefined) return true;
   if (selectedIds) {
     for (const sid of selectedIds) {
-      if (grid.getItemIndexById(sid) !== undefined) return true;
+      if (resolveGridItemByIdOrSlug(grid, sid) !== undefined) return true;
     }
   }
   return false;
@@ -56,6 +64,8 @@ export function commitNeighbourhoodIsmSnapshotToStore(snapshot: NeighbourhoodIsm
       selectedId: snapshot.selectedId,
       selectedIds: snapshot.selectedIds,
       hoveredId: snapshot.hoveredId,
+      focusPointPc: snapshot.focusPointPc,
+      apertureRadiusPc: snapshot.apertureRadiusPc,
     });
   useNeighbourhoodIsmStore.getState().commitIsmSnapshot({
     rankedIsmCandidates,
@@ -67,6 +77,73 @@ export function commitNeighbourhoodIsmSnapshotToStore(snapshot: NeighbourhoodIsm
     apertureRadiusPc: snapshot.apertureRadiusPc,
     revision: snapshot.batchRevision,
   });
+}
+
+const ANCHOR_DRIFT_RATIO = 0.06;
+const scratchClosestPc: [number, number, number] = [0, 0, 0];
+const scratchAnchorPc: [number, number, number] = [0, 0, 0];
+
+/** Checks if any active or overlapping pinned ISM clamped anchor drifted beyond 6% of `apertureRadiusPc`. */
+export function hasClampedIsmAnchorDrifted(
+  evaluation: GalaxyApertureEvaluationResult,
+  grid: GalaxySpatialHashGrid,
+  focusPc: readonly [number, number, number],
+  apertureRadiusPc: number,
+  lastPositionById: ReadonlyMap<string, readonly [number, number, number]>,
+  focusedId: string | null,
+  selectedId: string | null,
+  selectedIds: ReadonlySet<string>,
+  hoveredId: string | null,
+): boolean {
+  const thresholdSq = (ANCHOR_DRIFT_RATIO * apertureRadiusPc) * (ANCHOR_DRIFT_RATIO * apertureRadiusPc);
+  for (let i = 0; i < evaluation.rankedItems.length; i++) {
+    const ranked = evaluation.rankedItems[i];
+    if (!ranked?.isAnchorClamped) continue;
+    const prev = lastPositionById.get(ranked.item.entityId);
+    if (!prev) return true;
+    const dx = ranked.anchorPosition[0] - prev[0], dy = ranked.anchorPosition[1] - prev[1], dz = ranked.anchorPosition[2] - prev[2];
+    if (dx * dx + dy * dy + dz * dz > thresholdSq) return true;
+  }
+  const radiusSq = apertureRadiusPc > 0 ? apertureRadiusPc * apertureRadiusPc : -1;
+  const checkPinned = (id: string | null): boolean => {
+    if (!id || radiusSq <= 0) return false;
+    const item = resolveGridItemByIdOrSlug(grid, id);
+    if (!item) return false;
+    const dNearSq = computeSpatialItemClosestPoint(item, focusPc, scratchClosestPc);
+    if (dNearSq > radiusSq) return false;
+    const isClamped = computeInApertureAnchorPosition(item.centerKpc, scratchClosestPc, focusPc, apertureRadiusPc, scratchAnchorPc);
+    if (!isClamped) return false;
+    const prev = lastPositionById.get(item.entityId);
+    if (!prev) return true;
+    const dx = scratchAnchorPc[0] - prev[0], dy = scratchAnchorPc[1] - prev[1], dz = scratchAnchorPc[2] - prev[2];
+    return dx * dx + dy * dy + dz * dz > thresholdSq;
+  };
+  if (checkPinned(focusedId) || checkPinned(selectedId) || checkPinned(hoveredId)) return true;
+  for (const sid of selectedIds) if (checkPinned(sid)) return true;
+  return false;
+}
+
+/** Records committed active and overlapping pinned anchor positions for drift detection. */
+export function recordCommittedIsmPositions(
+  snapshot: NeighbourhoodIsmCommitSnapshot,
+  outMap: Map<string, readonly [number, number, number]>,
+): void {
+  outMap.clear();
+  for (let i = 0; i < snapshot.evaluation.rankedItems.length; i++) {
+    const ranked = snapshot.evaluation.rankedItems[i];
+    if (ranked) outMap.set(ranked.item.entityId, ranked.anchorPosition);
+  }
+  const recordPinned = (id: string | null) => {
+    if (!id) return;
+    const item = resolveGridItemByIdOrSlug(snapshot.grid, id);
+    if (!item || outMap.has(item.entityId)) return;
+    const anchored = resolveIsmAnchoredPosition(item, snapshot.focusPointPc, snapshot.apertureRadiusPc);
+    outMap.set(item.entityId, anchored ? anchored.position : item.centerKpc);
+  };
+  recordPinned(snapshot.focusedId);
+  recordPinned(snapshot.selectedId);
+  recordPinned(snapshot.hoveredId);
+  for (const sid of snapshot.selectedIds) recordPinned(sid);
 }
 
 /** Rebuilds LOD 2 ISM hull meshes and instanced ellipsoids inside `group`, enforcing the draw-call cap. */

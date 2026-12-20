@@ -1,4 +1,4 @@
-import type { GalaxyTileLod } from '../../types/galaxyShards';
+import { isBulkGalacticStructureId, type GalaxyTileLod } from '../../types/galaxyShards';
 import type {
   GalaxyTileEllipsoidRecord,
   GalaxyTileEntityMetadata,
@@ -40,6 +40,7 @@ export const MAX_GALAXY_HULL_DRAW_CALLS = 24;
 export const MAX_DRAW_CALLS_PER_LOD = 8;
 export const MIN_LOD0_ELLIPSOID_SEMI_AXIS_KPC = 0.10;
 export const MIN_LOD1_ELLIPSOID_SEMI_AXIS_KPC = 0.02;
+const MIN_LOD1_BULK_ELLIPSOID_AXIS_KPC = 0.025;
 
 const LOD_LEVELS: readonly GalaxyTileLod[] = [0, 1, 2];
 
@@ -100,14 +101,16 @@ function stringArraysEqual(a: readonly string[], b: readonly string[]): boolean 
   return true;
 }
 
+function entityMetadataIdsEqual(a: readonly GalaxyTileEntityMetadata[], b: readonly GalaxyTileEntityMetadata[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i]?.entityId !== b[i]?.entityId) return false;
+  return true;
+}
+
 function buildSingleLodBucket(
-  lod: GalaxyTileLod,
-  tiles: readonly GalaxyTilePayload[],
-  revision: number,
-  seenMeshes: Set<string>,
-  seenEllipsoids: Set<string>,
-  prevBucket: GalaxyLodHullBucket | undefined,
-  forceDirty: boolean,
+  lod: GalaxyTileLod, tiles: readonly GalaxyTilePayload[], revision: number,
+  seenMeshes: Set<string>, seenEllipsoids: Set<string>, prevBucket: GalaxyLodHullBucket | undefined,
+  forceDirty: boolean, hasLod1Tiles: boolean, hasLod2Tiles: boolean,
 ): { readonly bucket: GalaxyLodHullBucket; readonly rebuilt: boolean } {
   const cloudMeshes: GalaxyTileMeshBlock<Uint16Array>[] = [];
   const cavityMeshes: GalaxyTileMeshBlock<Uint16Array>[] = [];
@@ -138,37 +141,32 @@ function buildSingleLodBucket(
     for (let e = 0; e < payload.ellipsoids.length; e++) {
       const ell = payload.ellipsoids[e];
       if (!ell || seenEllipsoids.has(ell.entityId)) continue;
-      seenEllipsoids.add(ell.entityId);
-      if (!seenLodEntities.has(ell.entityId)) {
+      const maxAxis = Math.max(ell.semiAxesKpc[0], ell.semiAxesKpc[1], ell.semiAxesKpc[2]);
+      const includeActive =
+        lod !== 0 ||
+        maxAxis >= MIN_LOD0_ELLIPSOID_SEMI_AXIS_KPC ||
+        !isBulkGalacticStructureId(ell.entityId) ||
+        (maxAxis < MIN_LOD1_BULK_ELLIPSOID_AXIS_KPC ? hasLod2Tiles : hasLod1Tiles);
+      if (includeActive && !seenLodEntities.has(ell.entityId)) {
         seenLodEntities.add(ell.entityId);
         activeEntities.push(ell);
       }
-      if (!isRenderableVolumetricEllipsoid(ell)) continue;
-      const minAxis =
-        lod === 0
-          ? MIN_LOD0_ELLIPSOID_SEMI_AXIS_KPC
-          : lod === 1
-            ? MIN_LOD1_ELLIPSOID_SEMI_AXIS_KPC
-            : 0;
-      if (minAxis > 0 && Math.max(ell.semiAxesKpc[0], ell.semiAxesKpc[1], ell.semiAxesKpc[2]) < minAxis) {
-        continue;
-      }
+      if (!isRenderableVolumetricEllipsoid(ell)) { seenEllipsoids.add(ell.entityId); continue; }
+      const minAxis = lod === 0 ? MIN_LOD0_ELLIPSOID_SEMI_AXIS_KPC : lod === 1 ? MIN_LOD1_ELLIPSOID_SEMI_AXIS_KPC : 0;
+      if (minAxis > 0 && maxAxis < minAxis) continue;
+      seenEllipsoids.add(ell.entityId);
       ownedEllipsoidIds.push(ell.entityId);
-      (classifyHullPatternMode(ell.kindCode) === 'cavity-hatch'
-        ? cavityEllipsoids
-        : cloudEllipsoids
-      ).push(ell);
+      (classifyHullPatternMode(ell.kindCode) === 'cavity-hatch' ? cavityEllipsoids : cloudEllipsoids).push(ell);
     }
   }
 
   if (
-    prevBucket &&
-    !forceDirty &&
-    prevBucket.activeEntities.length === activeEntities.length &&
+    prevBucket && !forceDirty &&
     stringArraysEqual(ownedMeshIds, prevBucket.ownedMeshIds) &&
     stringArraysEqual(ownedEllipsoidIds, prevBucket.ownedEllipsoidIds)
   ) {
-    return { bucket: prevBucket, rebuilt: false };
+    if (entityMetadataIdsEqual(activeEntities, prevBucket.activeEntities)) return { bucket: prevBucket, rebuilt: false };
+    return { bucket: { ...prevBucket, activeEntities }, rebuilt: false };
   }
 
   if (ownedMeshIds.length === 0 && ownedEllipsoidIds.length === 0) {
@@ -241,6 +239,9 @@ export function buildHullBatchSnapshot(
   ];
   const dirtyLods: GalaxyTileLod[] = [];
 
+  const hasLod1Tiles = tilesByLod[1].length > 0;
+  const hasLod2Tiles = tilesByLod[2].length > 0;
+
   for (const lod of LOD_LEVELS) {
     const forceDirty = !prevSnapshot || Boolean(options?.dirtyLods?.has(lod));
     const res = buildSingleLodBucket(
@@ -251,6 +252,8 @@ export function buildHullBatchSnapshot(
       seenEllipsoids,
       prevSnapshot?.lodBuckets[lod],
       forceDirty,
+      hasLod1Tiles,
+      hasLod2Tiles,
     );
     lodBuckets[lod] = res.bucket;
     if (res.rebuilt) dirtyLods.push(lod);

@@ -112,6 +112,8 @@ describe('galaxySpatialHash', () => {
 
       const meshItem = items[1];
       expect(meshItem?.isLandmark).toBe(false);
+      expect(meshItem?.meshPositions).toBe(mesh.positionsKpc);
+      expect(meshItem?.meshIndices).toBe(mesh.indices);
       expect(meshItem?.aabbKpc[0]).toBeCloseTo(-1.2, 5);
       expect(meshItem?.aabbKpc[1]).toBeCloseTo(-2.0, 5);
       expect(meshItem?.aabbKpc[2]).toBeCloseTo(-0.3, 5);
@@ -295,6 +297,8 @@ describe('galaxySpatialHash', () => {
       const out: number[] = [];
 
       expect(grid.querySphere(cornerSphereCenter[0], cornerSphereCenter[1], cornerSphereCenter[2], testRadius, out)).toBe(0);
+      expect(grid.queryAabbOverlappingSphereIndices(cornerSphereCenter, testRadius, out)).toBe(1);
+      expect(out).toEqual([0]);
       expect(grid.querySphere(2.0, 2.0, 0, 0.1, out)).toBe(1);
       expect(grid.querySphere(1.5, 1.5 + 0.35, 0, 0.2, out)).toBe(1);
       expect(grid.querySphere(1.5, 1.5 + 0.6, 0, 0.2, out)).toBe(0);
@@ -323,6 +327,14 @@ describe('galaxySpatialHash', () => {
       };
       expect(intersectsSphereOrientedEllipsoidKpc(2.5, 2, -1, 0.1, center, zeroQuatEllipsoid)).toBe(true);
       expect(intersectsSphereOrientedEllipsoidKpc(1, 3.0, -1, 0.1, center, zeroQuatEllipsoid)).toBe(false);
+
+      const nanEllipsoid = {
+        semiAxesKpc: [Number.NaN, 0.25, Number.POSITIVE_INFINITY] as const,
+        quaternion: [0, 0, 0, 1] as const,
+      };
+      const nanAabb = computeOrientedEllipsoidAabbKpc(center, nanEllipsoid.semiAxesKpc, nanEllipsoid.quaternion);
+      expect(nanAabb.every(Number.isFinite)).toBe(true);
+      expect(intersectsSphereOrientedEllipsoidKpc(1, 2, -1, 0.1, center, nanEllipsoid)).toBe(true);
     });
 
     it('queryCentersInSphere excludes overlapping ellipsoids and AABBs whose centerKpc lies outside radiusKpc and deduplicates multi-cell hits', () => {
@@ -378,7 +390,7 @@ describe('galaxySpatialHash', () => {
   });
 
   describe('rankGalaxyApertureCandidates', () => {
-    it('ranks by angular prominence, boosts landmarks, and tie-breaks lexicographically when within cutoff', () => {
+    it('ranks by dNearSq ascending, tie-breaks deterministically, and exposes anchor clamping', () => {
       const items: GalaxySpatialIndexItem[] = [
         makePointItem('cluster-z-tie', [4, 0, 0], 0.5, false),
         makePointItem('cluster-a-tie', [-4, 0, 0], 0.5, false),
@@ -406,11 +418,12 @@ describe('galaxySpatialHash', () => {
       );
 
       expect(result.orderedIds).toHaveLength(17);
-      expect(result.orderedIds[0]).toBe('landmark-alpha');
+      expect(result.orderedIds[0]).toBe('landmark-beta');
       expect(result.orderedIds[1]).toBe('cluster-big');
-      expect(result.orderedIds[2]).toBe('landmark-beta');
+      expect(result.orderedIds[2]).toBe('landmark-alpha');
       expect(result.orderedIds[3]).toBe('cluster-a-tie');
       expect(result.orderedIds[4]).toBe('cluster-z-tie');
+      expect(result.rankedItems[0]?.isAnchorClamped).toBe(false);
     });
 
     it('enforces all-or-nothing active cutoff (40 / 60 / 96) and scales with runtimeCutoffMultiplier', () => {

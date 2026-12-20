@@ -1,4 +1,5 @@
 import { getApertureActiveCutoff } from '../deviceTierService';
+import { computeInApertureAnchorPosition, computeSpatialItemClosestPoint } from './galaxyAreaIntersection';
 import type { GalaxySpatialHashGrid, GalaxySpatialIndexItem } from './galaxySpatialHash';
 
 export const LANDMARK_PROMINENCE_WEIGHT = 2.5;
@@ -8,8 +9,36 @@ export const THROTTLE_INTERVAL_MS = 100;
 /** Scored aperture candidate returned by `rankGalaxyApertureCandidates`. */
 export interface GalaxyRankedApertureItem {
   readonly item: GalaxySpatialIndexItem;
+  readonly distanceSq: number;
+  readonly centerDistanceSq: number;
   readonly distanceToFocusKpc: number;
+  readonly anchorPosition: readonly [number, number, number];
+  readonly isAnchorClamped: boolean;
   readonly score: number;
+}
+
+interface MutableRankedApertureItem {
+  item: GalaxySpatialIndexItem;
+  distanceSq: number;
+  centerDistanceSq: number;
+  distanceToFocusKpc: number;
+  readonly anchorPosition: [number, number, number];
+  isAnchorClamped: boolean;
+  score: number;
+}
+
+/** Reusable scratch buffer enabling zero-allocation `rankGalaxyApertureCandidates` ticks. */
+export interface GalaxyApertureScratchBuffer {
+  readonly candidateIndices: number[];
+  readonly intersectingIndices: number[];
+  readonly intersectingDistSq: number[];
+  readonly intersectingClosest: number[];
+  readonly closestPoint: [number, number, number];
+  readonly anchorPoint: [number, number, number];
+  readonly rankedPool: MutableRankedApertureItem[];
+  readonly rankedItems: MutableRankedApertureItem[];
+  readonly orderedIds: string[];
+  readonly result: { rankedItems: readonly GalaxyRankedApertureItem[]; orderedIds: readonly string[]; totalInApertureCount: number; effectiveCutoff: number };
 }
 
 /** Input parameters for querying and ranking active galactic aperture entities. */
@@ -19,6 +48,7 @@ export interface RankGalaxyApertureOptions {
   readonly apertureRadiusKpc: number;
   readonly viewportWidthPx?: number;
   readonly maxActiveEntities?: number;
+  readonly scratch?: GalaxyApertureScratchBuffer;
 }
 
 /** Deterministic ranked aperture selection for `/galaxy` and `/neighbourhood` ISM overlays. */
@@ -42,64 +72,132 @@ export function computeAngularProminenceScore(
 }
 
 function compareScoredCandidates(a: GalaxyRankedApertureItem, b: GalaxyRankedApertureItem): number {
-  if (a.score !== b.score) return b.score - a.score;
+  if (a.distanceSq !== b.distanceSq) return a.distanceSq - b.distanceSq;
+  if (a.centerDistanceSq !== b.centerDistanceSq) return a.centerDistanceSq - b.centerDistanceSq;
+  if (a.item.isLandmark !== b.item.isLandmark) return a.item.isLandmark ? -1 : 1;
+  if (a.item.confidenceCode !== b.item.confidenceCode) return b.item.confidenceCode - a.item.confidenceCode;
   return a.item.entityId < b.item.entityId ? -1 : a.item.entityId > b.item.entityId ? 1 : 0;
-}
-
-function scoreItem(
-  item: GalaxySpatialIndexItem,
-  focusKpc: readonly [number, number, number],
-): GalaxyRankedApertureItem {
-  const distanceToFocusKpc = Math.hypot(
-    item.centerKpc[0] - focusKpc[0],
-    item.centerKpc[1] - focusKpc[1],
-    item.centerKpc[2] - focusKpc[2],
-  );
-  return {
-    item,
-    distanceToFocusKpc,
-    score: computeAngularProminenceScore(item.characteristicRadiusKpc, distanceToFocusKpc, item.isLandmark),
-  };
 }
 
 const EMPTY_RANKED_ITEMS: readonly GalaxyRankedApertureItem[] = Object.freeze([]);
 const EMPTY_ORDERED_IDS: readonly string[] = Object.freeze([]);
-const scratchCenterIndices: number[] = [];
 
-/** Queries center-in-sphere hits and enforces Neighbourhood's all-or-nothing `effectiveCutoff` rule. */
+/** Allocates a reusable scratch buffer for zero-allocation per-frame aperture ranking. */
+export function createGalaxyApertureScratch(): GalaxyApertureScratchBuffer {
+  return {
+    candidateIndices: [], intersectingIndices: [], intersectingDistSq: [], intersectingClosest: [],
+    closestPoint: [0, 0, 0], anchorPoint: [0, 0, 0], rankedPool: [], rankedItems: [], orderedIds: [],
+    result: { rankedItems: EMPTY_RANKED_ITEMS, orderedIds: EMPTY_ORDERED_IDS, totalInApertureCount: 0, effectiveCutoff: 0 },
+  };
+}
+
+const defaultScratch = createGalaxyApertureScratch();
+
+function insertionSortRankedItems(items: MutableRankedApertureItem[], count: number): void {
+  for (let i = 1; i < count; i++) {
+    const key = items[i];
+    if (!key) continue;
+    let j = i - 1;
+    while (j >= 0) {
+      const curr = items[j];
+      if (!curr || compareScoredCandidates(curr, key) <= 0) break;
+      items[j + 1] = curr;
+      j -= 1;
+    }
+    items[j + 1] = key;
+  }
+}
+
+/** Materialises an immutable snapshot clone from a scratch evaluation result prior to store commit. */
+export function cloneGalaxyApertureEvaluation(evaluation: GalaxyApertureEvaluationResult): GalaxyApertureEvaluationResult {
+  if (evaluation.rankedItems.length === 0) {
+    return { rankedItems: EMPTY_RANKED_ITEMS, orderedIds: EMPTY_ORDERED_IDS, totalInApertureCount: evaluation.totalInApertureCount, effectiveCutoff: evaluation.effectiveCutoff };
+  }
+  const rankedItems: GalaxyRankedApertureItem[] = [];
+  const orderedIds: string[] = [];
+  for (let i = 0; i < evaluation.rankedItems.length; i++) {
+    const r = evaluation.rankedItems[i];
+    if (!r) continue;
+    rankedItems.push({
+      item: r.item, distanceSq: r.distanceSq, centerDistanceSq: r.centerDistanceSq,
+      distanceToFocusKpc: r.distanceToFocusKpc, anchorPosition: [r.anchorPosition[0], r.anchorPosition[1], r.anchorPosition[2]],
+      isAnchorClamped: r.isAnchorClamped, score: r.score,
+    });
+    orderedIds.push(r.item.entityId);
+  }
+  return { rankedItems, orderedIds, totalInApertureCount: evaluation.totalInApertureCount, effectiveCutoff: evaluation.effectiveCutoff };
+}
+
+/** Queries broadphase AABB hits, tests exact 3D volume/shell overlap, and enforces the all-or-nothing cutoff. */
 export function rankGalaxyApertureCandidates(options: RankGalaxyApertureOptions): GalaxyApertureEvaluationResult {
   const { grid, focusKpc, apertureRadiusKpc } = options;
+  const scratch = options.scratch ?? defaultScratch;
   const effectiveCutoff = Math.max(0, options.maxActiveEntities ?? getApertureActiveCutoff(options.viewportWidthPx));
-  const totalInApertureCount = grid.queryCenterIndicesInSphere(
-    focusKpc,
-    apertureRadiusKpc,
-    scratchCenterIndices,
-  );
+  const safeAperture = Number.isFinite(apertureRadiusKpc) && apertureRadiusKpc >= 0 ? apertureRadiusKpc : 0;
+  const apertureRadiusSq = safeAperture * safeAperture;
+  const broadphaseCount = grid.queryAabbOverlappingSphereIndices(focusKpc, safeAperture, scratch.candidateIndices);
+
+  let totalInApertureCount = 0;
+  for (let i = 0; i < broadphaseCount; i++) {
+    const idx = scratch.candidateIndices[i];
+    if (idx === undefined) continue;
+    const item = grid.items[idx];
+    if (!item) continue;
+    const dNearSq = computeSpatialItemClosestPoint(item, focusKpc, scratch.closestPoint);
+    if (dNearSq <= apertureRadiusSq) {
+      scratch.intersectingIndices[totalInApertureCount] = idx;
+      scratch.intersectingDistSq[totalInApertureCount] = dNearSq;
+      const base = totalInApertureCount * 3;
+      scratch.intersectingClosest[base] = scratch.closestPoint[0];
+      scratch.intersectingClosest[base + 1] = scratch.closestPoint[1];
+      scratch.intersectingClosest[base + 2] = scratch.closestPoint[2];
+      totalInApertureCount += 1;
+    }
+  }
 
   if (effectiveCutoff === 0 || totalInApertureCount === 0 || totalInApertureCount > effectiveCutoff) {
-    return {
-      rankedItems: EMPTY_RANKED_ITEMS,
-      orderedIds: EMPTY_ORDERED_IDS,
-      totalInApertureCount,
-      effectiveCutoff,
-    };
+    scratch.result.rankedItems = EMPTY_RANKED_ITEMS; scratch.result.orderedIds = EMPTY_ORDERED_IDS;
+    scratch.result.totalInApertureCount = totalInApertureCount; scratch.result.effectiveCutoff = effectiveCutoff;
+    return options.scratch
+      ? scratch.result
+      : { rankedItems: EMPTY_RANKED_ITEMS, orderedIds: EMPTY_ORDERED_IDS, totalInApertureCount, effectiveCutoff };
   }
 
-  const rankedItems: GalaxyRankedApertureItem[] = [];
+  let rankedCount = 0;
   for (let i = 0; i < totalInApertureCount; i++) {
-    const idx = scratchCenterIndices[i];
+    const idx = scratch.intersectingIndices[i];
     const item = idx !== undefined ? grid.items[idx] : undefined;
-    if (item) rankedItems.push(scoreItem(item, focusKpc));
+    if (!item) continue;
+    const dNearSq = scratch.intersectingDistSq[i] ?? 0;
+    const base = i * 3;
+    scratch.closestPoint[0] = scratch.intersectingClosest[base] ?? item.centerKpc[0];
+    scratch.closestPoint[1] = scratch.intersectingClosest[base + 1] ?? item.centerKpc[1];
+    scratch.closestPoint[2] = scratch.intersectingClosest[base + 2] ?? item.centerKpc[2];
+    const isAnchorClamped = computeInApertureAnchorPosition(item.centerKpc, scratch.closestPoint, focusKpc, safeAperture, scratch.anchorPoint);
+    const dcx = item.centerKpc[0] - focusKpc[0], dcy = item.centerKpc[1] - focusKpc[1], dcz = item.centerKpc[2] - focusKpc[2];
+    const centerDistanceSq = dcx * dcx + dcy * dcy + dcz * dcz, distanceToFocusKpc = Math.sqrt(dNearSq);
+    let slot = scratch.rankedPool[rankedCount];
+    if (!slot) {
+      slot = { item, distanceSq: 0, centerDistanceSq: 0, distanceToFocusKpc: 0, anchorPosition: [0, 0, 0], isAnchorClamped: false, score: 0 };
+      scratch.rankedPool[rankedCount] = slot;
+    }
+    slot.item = item; slot.distanceSq = dNearSq; slot.centerDistanceSq = centerDistanceSq; slot.distanceToFocusKpc = distanceToFocusKpc;
+    slot.anchorPosition[0] = scratch.anchorPoint[0]; slot.anchorPosition[1] = scratch.anchorPoint[1]; slot.anchorPosition[2] = scratch.anchorPoint[2];
+    slot.isAnchorClamped = isAnchorClamped;
+    slot.score = computeAngularProminenceScore(item.characteristicRadiusKpc, distanceToFocusKpc, item.isLandmark);
+    scratch.rankedItems[rankedCount] = slot;
+    rankedCount += 1;
   }
-  rankedItems.sort(compareScoredCandidates);
-
-  const orderedIds: string[] = [];
-  for (let i = 0; i < rankedItems.length; i++) {
-    const entry = rankedItems[i];
-    if (entry) orderedIds.push(entry.item.entityId);
+  scratch.rankedItems.length = rankedCount;
+  insertionSortRankedItems(scratch.rankedItems, rankedCount);
+  for (let i = 0; i < rankedCount; i++) {
+    const entry = scratch.rankedItems[i];
+    if (entry) scratch.orderedIds[i] = entry.item.entityId;
   }
-
-  return { rankedItems, orderedIds, totalInApertureCount, effectiveCutoff };
+  scratch.orderedIds.length = rankedCount;
+  scratch.result.rankedItems = scratch.rankedItems; scratch.result.orderedIds = scratch.orderedIds;
+  scratch.result.totalInApertureCount = totalInApertureCount; scratch.result.effectiveCutoff = effectiveCutoff;
+  return options.scratch ? scratch.result : cloneGalaxyApertureEvaluation(scratch.result);
 }
 
 /** Compares two ordered entity ID arrays element-by-element without allocating sets. */

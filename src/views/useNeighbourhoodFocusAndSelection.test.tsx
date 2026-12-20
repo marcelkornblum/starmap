@@ -302,4 +302,37 @@ describe('useNeighbourhoodFocusAndSelection', () => {
     expect(result.current.selectedEntities[0]?.position).toEqual([220, -110, -80]);
     expect(result.current.selectedEntities[1]).toBe(staleStoreSelected[1]);
   });
+
+  it('unwraps data.truePosition when returning storeFocusedEntity with null urlFocusSlug or missing realEntry', () => {
+    const clampedIsm: SpatialEntityDefinition = {
+      id: 'ism-clamped-cloud',
+      name: 'Clamped Cloud',
+      classification: 'nebula',
+      position: [6.8, 0, 0],
+      data: {
+        isIsmStructure: true,
+        isAnchorClamped: true,
+        truePosition: [14.5, -2.0, 1.0],
+      },
+    };
+
+    const { result, rerender } = renderHook(
+      ({ slug }: { slug: string | null }) =>
+        useNeighbourhoodFocusAndSelection({
+          urlFocusSlug: slug,
+          storeFocusedEntity: clampedIsm,
+          apertureCorpus: corpus,
+          storeSelected: [],
+          layerIndex: [],
+          loadedLayers: [],
+          selectQuery: '',
+        }),
+      { initialProps: { slug: null as string | null } },
+    );
+
+    expect(result.current.focusedEntity?.position).toEqual([14.5, -2.0, 1.0]);
+
+    rerender({ slug: 'ism-clamped-cloud' });
+    expect(result.current.focusedEntity?.position).toEqual([14.5, -2.0, 1.0]);
+  });
 });

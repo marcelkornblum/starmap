@@ -243,6 +243,22 @@ test.describe('Galaxy View E2E Contracts (Track 06)', () => {
       .poll(async () => regionRows.count(), { timeout: 15_000 })
       .toBeLessThanOrEqual(10);
 
+    const partialBubbleRow = bodiesPanel.locator(
+      '[data-testid="bodies-galaxy-region-item"][data-region-id="local-bubble"]',
+    );
+    await expect(partialBubbleRow).toBeVisible({ timeout: 10_000 });
+    const partialBubbleLabel = page.getByTestId('entity-label-inner-local-bubble');
+    await expect(partialBubbleLabel).toHaveAttribute('data-state', 'active', { timeout: 10_000 });
+    await expect(partialBubbleLabel).toBeVisible({ timeout: 10_000 });
+    const bubbleBox = await partialBubbleLabel.boundingBox();
+    if (!bubbleBox) {
+      throw new Error('Expected bounding box for clamped active local-bubble label');
+    }
+    expect(bubbleBox.x + bubbleBox.width / 2).toBeGreaterThan(0);
+    expect(bubbleBox.x + bubbleBox.width / 2).toBeLessThan(1440);
+    expect(bubbleBox.y + bubbleBox.height / 2).toBeGreaterThan(0);
+    expect(bubbleBox.y + bubbleBox.height / 2).toBeLessThan(900);
+
     const tier2Row = regionRows.first();
     const tier2RegionId = await tier2Row.getAttribute('data-region-id');
     if (!tier2RegionId) {

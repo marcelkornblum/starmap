@@ -363,6 +363,12 @@ describe('neighbourhoodIsmPacker', () => {
     expect(preservedMeshItem?.centerKpc[1]).toBeCloseTo(80 / 3, 4);
     expect(preservedMeshItem?.centerKpc[2]).toBeCloseTo(0, 4);
     expect(preservedMeshItem?.characteristicRadiusKpc).toBeCloseTo(12, 4);
+    expect(preservedMeshItem?.meshIndices).toBe(payload.meshes[0]?.indices);
+    expect(Array.from(preservedMeshItem?.meshPositions ?? [])).toEqual([
+      0, 0, 0,
+      60, 0, 0,
+      0, 80, 0,
+    ]);
 
     const fallbackMeshIdx = snapshot.spatialGridPc.getItemIndexById('mesh-fallback-radius');
     const fallbackMeshItem = snapshot.spatialGridPc.items[fallbackMeshIdx ?? -1];

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { getApertureActiveCutoff, isRegisteredGpuConstrained } from '../../../services/deviceTierService';
 import {
-  GalaxyApertureThrottleController, THROTTLE_INTERVAL_MS, areOrderedIdsEqual,
-  rankGalaxyApertureCandidates,
+  GalaxyApertureThrottleController, areOrderedIdsEqual, cloneGalaxyApertureEvaluation,
+  createGalaxyApertureScratch, rankGalaxyApertureCandidates, type GalaxyApertureScratchBuffer,
 } from '../../../services/galaxy/galaxyApertureRanking';
 import type { NeighbourhoodIsmBatchSnapshot, NeighbourhoodIsmEntityMetadata } from '../../../services/galaxy/neighbourhoodIsmPacker';
 import { NeighbourhoodIsmStreamer, type NeighbourhoodIsmStreamerOptions } from '../../../services/galaxy/neighbourhoodIsmStreamer';
@@ -14,10 +14,14 @@ import { createLodGpuBucket, disposeLodBucket, updateLodBucketVisibility, type L
 import { createNeighbourhoodHullMaterial } from './neighbourhoodIsmMaterials';
 import {
   commitNeighbourhoodIsmSnapshotToStore,
+  hasClampedIsmAnchorDrifted,
   isAnyPinnedIdInGrid,
   rebuildNeighbourhoodIsmGroup,
+  recordCommittedIsmPositions,
   type NeighbourhoodIsmCommitSnapshot,
 } from './neighbourhoodIsmControllerHelpers';
+
+const NEIGHBOURHOOD_ISM_THROTTLE_MS = 80;
 
 const DEFAULT_APERTURE_PC = 10.0;
 const DEFAULT_CAM_DIST_PC = 40.0;
@@ -39,6 +43,7 @@ export class NeighbourhoodIsmController {
   private readonly allMaterials: readonly CartographicHullMaterial[];
   private readonly gpuBucket: LodGpuBucket;
   private readonly throttle: GalaxyApertureThrottleController<NeighbourhoodIsmCommitSnapshot>;
+  private readonly rankingScratch: GalaxyApertureScratchBuffer = createGalaxyApertureScratch();
   private readonly scratchFocusPc: [number, number, number] = [0, 0, 0];
   private readonly lastEvaluatedFocusPc: [number, number, number] = [0, 0, 0];
   private activeGroup: THREE.Group | null = null;
@@ -68,6 +73,7 @@ export class NeighbourhoodIsmController {
   private lastCommittedSelectedId: string | null = null;
   private lastCommittedSelectedIds: ReadonlySet<string> = EMPTY_ID_SET;
   private lastCommittedHoveredId: string | null = null;
+  private readonly lastCommittedPositionById = new Map<string, readonly [number, number, number]>();
   private isDisposed = false;
   private readonly notifyEntitiesTask: () => void;
   private readonly flushMicrotaskCommit: () => void;
@@ -96,7 +102,7 @@ export class NeighbourhoodIsmController {
     this.gpuBucket = createLodGpuBucket();
     this.throttle = new GalaxyApertureThrottleController<NeighbourhoodIsmCommitSnapshot>(
       (snapshot) => { this.applyCommit(snapshot); },
-      THROTTLE_INTERVAL_MS,
+      NEIGHBOURHOOD_ISM_THROTTLE_MS,
     );
     this.notifyEntitiesTask = () => {
       this.pendingNotificationScheduled = false;
@@ -219,22 +225,29 @@ export class NeighbourhoodIsmController {
     if (batch.spatialGridPc.itemCount === 0 && this.throttle.getLastCommittedIds() === null) return;
     this.scratchFocusPc[0] = focusPoint.x; this.scratchFocusPc[1] = focusPoint.y; this.scratchFocusPc[2] = focusPoint.z;
     const evaluation = rankGalaxyApertureCandidates({
-      grid: batch.spatialGridPc, focusKpc: this.scratchFocusPc, apertureRadiusKpc: apertureRadiusPc, maxActiveEntities: cutoff,
+      grid: batch.spatialGridPc, focusKpc: this.scratchFocusPc, apertureRadiusKpc: apertureRadiusPc, maxActiveEntities: cutoff, scratch: this.rankingScratch,
     });
     const lastIds = this.throttle.getLastCommittedIds();
     const idsChanged = lastIds === null || !areOrderedIdsEqual(lastIds, evaluation.orderedIds);
     const pinnedUnchanged = focusedId === this.lastCommittedFocusedId && selectedId === this.lastCommittedSelectedId &&
       hoveredId === this.lastCommittedHoveredId && areSetsEqual(this.lastEvaluatedSelectedIds, this.lastCommittedSelectedIds);
+    const isTransitioning = useUIStore.getState().isCameraTransitioning;
+    const anchorDrifted = !isTransitioning && hasClampedIsmAnchorDrifted(
+      evaluation, batch.spatialGridPc, this.scratchFocusPc, apertureRadiusPc,
+      this.lastCommittedPositionById, focusedId, selectedId, this.lastEvaluatedSelectedIds, hoveredId,
+    );
     if (!idsChanged && this.lastCommittedBatchRevision === batch.revision && pinnedUnchanged) {
       const pf = this.lastCommittedFocusPc, pr = this.lastCommittedRadiusPc;
       const moved = pf === null || pr === null ||
         Math.abs(focusPoint.x - pf[0]) > APERTURE_FRAME_EPSILON_PC || Math.abs(focusPoint.y - pf[1]) > APERTURE_FRAME_EPSILON_PC ||
         Math.abs(focusPoint.z - pf[2]) > APERTURE_FRAME_EPSILON_PC || Math.abs(apertureRadiusPc - pr) > APERTURE_FRAME_EPSILON_PC;
-      if (!moved) return;
+      if (!moved && !anchorDrifted) return;
     }
+    const clonedEvaluation = cloneGalaxyApertureEvaluation(evaluation);
     this.throttle.submit({
-      orderedIds: evaluation.orderedIds, evaluation, grid: batch.spatialGridPc, focusPointPc: [focusPoint.x, focusPoint.y, focusPoint.z],
-      apertureRadiusPc, batchRevision: batch.revision, focusedId, selectedId, selectedIds: this.lastEvaluatedSelectedIds, hoveredId,
+      orderedIds: clonedEvaluation.orderedIds, evaluation: clonedEvaluation, grid: batch.spatialGridPc,
+      focusPointPc: [focusPoint.x, focusPoint.y, focusPoint.z], apertureRadiusPc, batchRevision: batch.revision,
+      focusedId, selectedId, selectedIds: this.lastEvaluatedSelectedIds, hoveredId,
     }, !idsChanged);
   }
 
@@ -247,6 +260,7 @@ export class NeighbourhoodIsmController {
     this.lastCommittedSelectedId = snapshot.selectedId;
     this.lastCommittedHoveredId = snapshot.hoveredId;
     this.lastCommittedSelectedIds = snapshot.selectedIds;
+    recordCommittedIsmPositions(snapshot, this.lastCommittedPositionById);
     if (this.inFrameTick) {
       this.pendingMicrotaskSnapshot = snapshot;
       if (!this.commitMicrotaskScheduled) {
@@ -260,14 +274,7 @@ export class NeighbourhoodIsmController {
   }
 
   private rebuildGroup(group: THREE.Group, batch: NeighbourhoodIsmBatchSnapshot): void {
-    rebuildNeighbourhoodIsmGroup(
-      group,
-      batch,
-      this.gpuBucket,
-      this.unitSphereGeometry,
-      this.cloudMaterials,
-      this.cavityMaterials,
-    );
+    rebuildNeighbourhoodIsmGroup(group, batch, this.gpuBucket, this.unitSphereGeometry, this.cloudMaterials, this.cavityMaterials);
   }
 
   dispose(): void {
@@ -281,9 +288,7 @@ export class NeighbourhoodIsmController {
     this.activeGroup?.clear();
     this.activeGroup = null;
     this.unitSphereGeometry.dispose();
-    for (let i = 0; i < this.allMaterials.length; i++) {
-      this.allMaterials[i]?.dispose();
-    }
+    for (let i = 0; i < this.allMaterials.length; i++) this.allMaterials[i]?.dispose();
     this.streamer.dispose();
   }
 }

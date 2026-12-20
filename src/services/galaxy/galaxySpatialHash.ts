@@ -39,10 +39,13 @@ export interface GalaxySpatialIndexItem {
   readonly characteristicRadiusKpc: number;
   readonly aabbKpc: GalaxySpatialAabbKpc;
   readonly ellipsoid?: GalaxyEllipsoidBounds;
+  readonly meshPositions?: Float32Array;
+  readonly meshIndices?: Uint16Array;
   readonly isLandmark: boolean;
 }
 
 type RotationMatrix3Tuple = readonly [number, number, number, number, number, number, number, number, number];
+const sanitizeSemiAxisKpc = (v: number): number => (Number.isFinite(v) ? Math.max(Math.abs(v), MIN_ELLIPSOID_SEMI_AXIS_KPC) : MIN_ELLIPSOID_SEMI_AXIS_KPC);
 
 function computeRotationMatrixFromQuaternion(q: readonly [number, number, number, number]): RotationMatrix3Tuple {
   const normSq = q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3];
@@ -62,9 +65,9 @@ export function computeOrientedEllipsoidAabbKpc(
   quaternion: readonly [number, number, number, number],
 ): GalaxySpatialAabbKpc {
   const r = computeRotationMatrixFromQuaternion(quaternion);
-  const sx = Math.max(Math.abs(semiAxesKpc[0]), MIN_ELLIPSOID_SEMI_AXIS_KPC);
-  const sy = Math.max(Math.abs(semiAxesKpc[1]), MIN_ELLIPSOID_SEMI_AXIS_KPC);
-  const sz = Math.max(Math.abs(semiAxesKpc[2]), MIN_ELLIPSOID_SEMI_AXIS_KPC);
+  const sx = sanitizeSemiAxisKpc(semiAxesKpc[0]);
+  const sy = sanitizeSemiAxisKpc(semiAxesKpc[1]);
+  const sz = sanitizeSemiAxisKpc(semiAxesKpc[2]);
   const hx = Math.hypot(r[0] * sx, r[1] * sy, r[2] * sz);
   const hy = Math.hypot(r[3] * sx, r[4] * sy, r[5] * sz);
   const hz = Math.hypot(r[6] * sx, r[7] * sy, r[8] * sz);
@@ -101,9 +104,9 @@ export function intersectsSphereOrientedEllipsoidKpc(
     lz = dz + qw * tz + (-qx * ty + qy * tx);
   }
   const px = Math.abs(lx), py = Math.abs(ly), pz = Math.abs(lz);
-  const sx = Math.max(Math.abs(ellipsoid.semiAxesKpc[0]), MIN_ELLIPSOID_SEMI_AXIS_KPC);
-  const sy = Math.max(Math.abs(ellipsoid.semiAxesKpc[1]), MIN_ELLIPSOID_SEMI_AXIS_KPC);
-  const sz = Math.max(Math.abs(ellipsoid.semiAxesKpc[2]), MIN_ELLIPSOID_SEMI_AXIS_KPC);
+  const sx = sanitizeSemiAxisKpc(ellipsoid.semiAxesKpc[0]);
+  const sy = sanitizeSemiAxisKpc(ellipsoid.semiAxesKpc[1]);
+  const sz = sanitizeSemiAxisKpc(ellipsoid.semiAxesKpc[2]);
   const ux = px / sx, uy = py / sy, uz = pz / sz;
   if (ux * ux + uy * uy + uz * uz <= 1) return true;
   if (radiusKpc <= 0) return false;
@@ -161,8 +164,8 @@ export function buildSpatialIndexItemsFromTileEntities(
     const base = { entityId: entity.entityId, name: entity.name, kindCode: entity.kindCode, confidenceCode: entity.confidenceCode, centerKpc: entity.centerKpc, isLandmark };
 
     if (isEllipsoidRecord(entity)) {
-      const [sx, sy, sz] = entity.semiAxesKpc;
-      const axes: readonly [number, number, number] = isLandmark ? entity.semiAxesKpc : [Math.min(Math.abs(sx), bulkCap), Math.min(Math.abs(sy), bulkCap), Math.min(Math.abs(sz), bulkCap)];
+      const sx = sanitizeSemiAxisKpc(entity.semiAxesKpc[0]), sy = sanitizeSemiAxisKpc(entity.semiAxesKpc[1]), sz = sanitizeSemiAxisKpc(entity.semiAxesKpc[2]);
+      const axes: readonly [number, number, number] = isLandmark ? [sx, sy, sz] : [Math.min(sx, bulkCap), Math.min(sy, bulkCap), Math.min(sz, bulkCap)];
       const rawRadius = metaRadiusKpc > 0 ? metaRadiusKpc : Math.max(axes[0], axes[1], axes[2]);
       items.push({ ...base, characteristicRadiusKpc: isLandmark ? rawRadius : Math.min(rawRadius, bulkCap), aabbKpc: computeOrientedEllipsoidAabbKpc(entity.centerKpc, axes, entity.quaternion), ellipsoid: { semiAxesKpc: axes, quaternion: entity.quaternion } });
     } else if (isMeshBlock(entity) && entity.positionsKpc.length >= MESH_AXIS_COMPONENTS) {
@@ -174,7 +177,7 @@ export function buildSpatialIndexItemsFromTileEntities(
         const [cx, cy, cz] = entity.centerKpc;
         aabbKpc = [Math.max(aabbKpc[0], cx - bulkCap), Math.max(aabbKpc[1], cy - bulkCap), Math.max(aabbKpc[2], cz - bulkCap), Math.min(aabbKpc[3], cx + bulkCap), Math.min(aabbKpc[4], cy + bulkCap), Math.min(aabbKpc[5], cz + bulkCap)];
       }
-      items.push({ ...base, characteristicRadiusKpc: isBulkCluster ? Math.min(rawRadius, bulkCap) : rawRadius, aabbKpc });
+      items.push({ ...base, characteristicRadiusKpc: isBulkCluster ? Math.min(rawRadius, bulkCap) : rawRadius, aabbKpc, meshPositions: entity.positionsKpc, ...(entity.indices instanceof Uint16Array ? { meshIndices: entity.indices } : {}) });
     } else {
       const [cx, cy, cz] = entity.centerKpc;
       const radiusKpc = isLandmark ? metaRadiusKpc : Math.min(metaRadiusKpc, bulkCap);
@@ -185,9 +188,7 @@ export function buildSpatialIndexItemsFromTileEntities(
 }
 
 function packCellKey(ix: number, iy: number, iz: number): number | null {
-  if (ix < CELL_KEY_MIN || ix > CELL_KEY_MAX || iy < CELL_KEY_MIN || iy > CELL_KEY_MAX || iz < CELL_KEY_MIN || iz > CELL_KEY_MAX) {
-    return null;
-  }
+  if (ix < CELL_KEY_MIN || ix > CELL_KEY_MAX || iy < CELL_KEY_MIN || iy > CELL_KEY_MAX || iz < CELL_KEY_MIN || iz > CELL_KEY_MAX) return null;
   return ((ix + CELL_KEY_BIAS) * CELL_KEY_STRIDE + (iy + CELL_KEY_BIAS)) * CELL_KEY_STRIDE + (iz + CELL_KEY_BIAS);
 }
 
@@ -236,39 +237,33 @@ export class GalaxySpatialHashGrid {
     bucket.push(itemIndex);
   }
 
-  private collectSphereHits(cx: number, cy: number, cz: number, radiusKpc: number, centerOnly: boolean, outIndices: number[]): number {
+  private collectSphereHits(cx: number, cy: number, cz: number, radiusKpc: number, mode: 'exact' | 'center' | 'aabb', outIndices: number[]): number {
     if (!Number.isFinite(cx) || !Number.isFinite(cy) || !Number.isFinite(cz) || !Number.isFinite(radiusKpc) || radiusKpc < 0) {
-      outIndices.length = 0;
-      return 0;
+      outIndices.length = 0; return 0;
     }
-    if (this.queryGeneration === MAX_UINT32) { this.seenStampByIndex.fill(0); this.queryGeneration = 1; }
-    else { this.queryGeneration += 1; }
-    const stamp = this.queryGeneration;
-    const invCell = 1 / this.cellSizeKpc;
+    if (this.queryGeneration === MAX_UINT32) { this.seenStampByIndex.fill(0); this.queryGeneration = 1; } else { this.queryGeneration += 1; }
+    const stamp = this.queryGeneration, invCell = 1 / this.cellSizeKpc, radiusSq = radiusKpc * radiusKpc;
     const minX = Math.floor((cx - radiusKpc) * invCell), maxX = Math.floor((cx + radiusKpc) * invCell);
     const minY = Math.floor((cy - radiusKpc) * invCell), maxY = Math.floor((cy + radiusKpc) * invCell);
     const minZ = Math.floor((cz - radiusKpc) * invCell), maxZ = Math.floor((cz + radiusKpc) * invCell);
-    const radiusSq = radiusKpc * radiusKpc;
     let count = 0;
     for (let ix = minX; ix <= maxX; ix++) for (let iy = minY; iy <= maxY; iy++) for (let iz = minZ; iz <= maxZ; iz++) {
-          const packed = packCellKey(ix, iy, iz);
-          const bucket = packed !== null ? this.buckets.get(packed) : this.overflowBuckets?.get(`${ix},${iy},${iz}`);
-          if (!bucket) continue;
-          for (let b = 0; b < bucket.length; b++) {
-            const idx = bucket[b];
-            if (idx === undefined || this.seenStampByIndex[idx] === stamp) continue;
-            this.seenStampByIndex[idx] = stamp;
-            const item = this.items[idx];
-            if (!item) continue;
-            if (centerOnly) {
-              const dx = item.centerKpc[0] - cx, dy = item.centerKpc[1] - cy, dz = item.centerKpc[2] - cz;
-              if (dx * dx + dy * dy + dz * dz > radiusSq) continue;
-            } else if (!intersectsSphereAabbKpc(cx, cy, cz, radiusSq, item.aabbKpc) || (item.ellipsoid && !intersectsSphereOrientedEllipsoidKpc(cx, cy, cz, radiusKpc, item.centerKpc, item.ellipsoid))) {
-              continue;
-            }
-            outIndices[count] = idx;
-            count += 1;
-          }
+      const packed = packCellKey(ix, iy, iz);
+      const bucket = packed !== null ? this.buckets.get(packed) : this.overflowBuckets?.get(`${ix},${iy},${iz}`);
+      if (!bucket) continue;
+      for (let b = 0; b < bucket.length; b++) {
+        const idx = bucket[b];
+        if (idx === undefined || this.seenStampByIndex[idx] === stamp) continue;
+        this.seenStampByIndex[idx] = stamp;
+        const item = this.items[idx];
+        if (!item) continue;
+        if (mode === 'center') {
+          const dx = item.centerKpc[0] - cx, dy = item.centerKpc[1] - cy, dz = item.centerKpc[2] - cz;
+          if (dx * dx + dy * dy + dz * dz > radiusSq) continue;
+        } else if (!intersectsSphereAabbKpc(cx, cy, cz, radiusSq, item.aabbKpc)) continue;
+        else if (mode === 'exact' && item.ellipsoid && !intersectsSphereOrientedEllipsoidKpc(cx, cy, cz, radiusKpc, item.centerKpc, item.ellipsoid)) continue;
+        outIndices[count] = idx; count += 1;
+      }
     }
     outIndices.length = count;
     return count;
@@ -276,12 +271,17 @@ export class GalaxySpatialHashGrid {
 
   /** Visits overlapping cells and writes deduplicated exact-intersection item indices into `outIndices`. */
   querySphere(focusX: number, focusY: number, focusZ: number, apertureRadiusKpc: number, outIndices: number[]): number {
-    return this.collectSphereHits(focusX, focusY, focusZ, apertureRadiusKpc, false, outIndices);
+    return this.collectSphereHits(focusX, focusY, focusZ, apertureRadiusKpc, 'exact', outIndices);
+  }
+
+  /** Visits overlapping cells and writes deduplicated broadphase AABB-overlapping item indices into `outIndices`. */
+  queryAabbOverlappingSphereIndices(centerKpc: readonly [number, number, number], radiusKpc: number, outIndices: number[]): number {
+    return this.collectSphereHits(centerKpc[0], centerKpc[1], centerKpc[2], radiusKpc, 'aabb', outIndices);
   }
 
   /** Visits overlapping cells and writes deduplicated center-in-sphere item indices into `outIndices`. */
   queryCenterIndicesInSphere(centerKpc: readonly [number, number, number], radiusKpc: number, outIndices: number[]): number {
-    return this.collectSphereHits(centerKpc[0], centerKpc[1], centerKpc[2], radiusKpc, true, outIndices);
+    return this.collectSphereHits(centerKpc[0], centerKpc[1], centerKpc[2], radiusKpc, 'center', outIndices);
   }
 
   /** Visits overlapping cells and returns deduplicated items whose `centerKpc` lies within `radiusKpc`. */

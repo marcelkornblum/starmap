@@ -27,6 +27,20 @@ function isZeroPosition(pos: SpatialEntityDefinition['position']): boolean {
     : pos.x === 0 && pos.y === 0 && pos.z === 0;
 }
 
+function unwrapTruePosition(entity: SpatialEntityDefinition): SpatialEntityDefinition {
+  const tp = entity.data?.truePosition;
+  if (
+    Array.isArray(tp) &&
+    tp.length >= 3 &&
+    typeof tp[0] === 'number' &&
+    typeof tp[1] === 'number' &&
+    typeof tp[2] === 'number'
+  ) {
+    return { ...entity, position: [tp[0], tp[1], tp[2]] };
+  }
+  return entity;
+}
+
 export function useNeighbourhoodFocusAndSelection({
   urlFocusSlug,
   storeFocusedEntity,
@@ -49,14 +63,14 @@ export function useNeighbourhoodFocusAndSelection({
         toUrlSlug(e.name) === urlFocusSlug;
       const ismMatch = activeIsmEntities.find(matchFn) ?? pinnedIsmEntities.find(matchFn);
       if (ismMatch) {
-        return ismMatch;
+        return unwrapTruePosition(ismMatch);
       }
     }
     return corpusEntity;
   }, [urlFocusSlug, apertureCorpus, activeIsmEntities, pinnedIsmEntities]);
 
   const focusedEntity = useMemo(() => {
-    if (!urlFocusSlug) return storeFocusedEntity;
+    if (!urlFocusSlug) return storeFocusedEntity ? unwrapTruePosition(storeFocusedEntity) : null;
     if (
       storeFocusedEntity &&
       (storeFocusedEntity.id === urlFocusSlug ||
@@ -97,10 +111,10 @@ export function useNeighbourhoodFocusAndSelection({
         ) {
           return urlFocusEntity;
         }
-        return storeFocusedEntity;
+        return unwrapTruePosition(storeFocusedEntity);
       }
     }
-    return urlFocusEntity ?? storeFocusedEntity;
+    return urlFocusEntity ?? (storeFocusedEntity ? unwrapTruePosition(storeFocusedEntity) : null);
   }, [urlFocusSlug, storeFocusedEntity, apertureCorpus, urlFocusEntity]);
 
   const urlSelectedEntities = useMemo(

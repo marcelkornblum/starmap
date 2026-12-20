@@ -1354,7 +1354,9 @@ export function buildGalaxySpatialShards(input: {
       hull.entityId === 'local-bubble' ||
       hull.entityId === 'radcliffe-wave' ||
       (hull.massSolar !== undefined && hull.massSolar >= 5e5) ||
-      (hull.memberCount !== undefined && hull.memberCount >= 400) ||
+      (hull.memberCount !== undefined &&
+        (hull.memberCount >= 10_000 ||
+          (hull.memberCount >= 400 && hull.characteristicRadiusPc >= 25))) ||
       (hull.isCanonicalSeed && hull.characteristicRadiusPc > 0);
 
     const isLod1 =
@@ -1603,8 +1605,10 @@ export function buildSyntheticFixtureGalaxyArtifacts(options: {
       struct.z * PC_TO_KPC,
     ] as const;
 
-    // Preserve LOD 1 coverage in fixture mode for mid-scale structures (25 <= radiusPc < 150)
-    const treatAsCanonicalLod0 = radiusPc >= 150 || (struct.memberCount ?? 0) >= 400;
+    const treatAsCanonicalLod0 =
+      radiusPc >= 150 ||
+      (struct.memberCount ?? 0) >= 10_000 ||
+      ((struct.memberCount ?? 0) >= 400 && radiusPc >= 25);
 
     hulls.push({
       entityId: struct.id,
@@ -1626,7 +1630,7 @@ export function buildSyntheticFixtureGalaxyArtifacts(options: {
   }
 
   const syntheticArmRegionCount = 96;
-  const syntheticArmRadiusPc = 8;
+  const syntheticArmRadiusPc = 100;
   const syntheticArmRadiusKpc = syntheticArmRadiusPc * PC_TO_KPC;
   const quadrantCenterX = 0.4;
   const quadrantCenterY = 0.2;
@@ -1659,9 +1663,40 @@ export function buildSyntheticFixtureGalaxyArtifacts(options: {
     });
   }
 
+  const lod1FixtureCount = 16;
+  const lod1FixtureRadiusPc = 30;
+  const lod1FixtureRadiusKpc = lod1FixtureRadiusPc * PC_TO_KPC;
+  for (let i = 0; i < lod1FixtureCount; i++) {
+    const seq = String(i + 1).padStart(3, '0');
+    const entityId = `fixture-lod1-region-${seq}`;
+    const angle = (i / lod1FixtureCount) * Math.PI * 2;
+    const radialKpc = i < 2 ? 0.2 + i * 0.1 : 0.48 + ((i - 2) / 13) * 0.1;
+    const centerKpc: readonly [number, number, number] = [
+      quadrantCenterX + radialKpc * Math.cos(angle),
+      quadrantCenterY + radialKpc * Math.sin(angle),
+      (((i % 5) - 2) / 2) * 0.04,
+    ];
+    hulls.push({
+      entityId,
+      characteristicRadiusPc: lod1FixtureRadiusPc,
+      centerKpc,
+      isCanonicalSeed: false,
+      ellipsoid: {
+        entityId,
+        name: `Fixture Quadrant Cloud ${seq}`,
+        kindCode: GalaxyHullKindCode.HiiRegion,
+        confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+        characteristicRadiusPc: lod1FixtureRadiusPc,
+        centerKpc,
+        semiAxesKpc: [lod1FixtureRadiusKpc, lod1FixtureRadiusKpc, lod1FixtureRadiusKpc],
+        quaternion: [0, 0, 0, 1],
+      },
+    });
+  }
+
   const { manifest, tileBuffers } = buildGalaxySpatialShards({
     hulls,
-    totalEntities: options.structures.length + syntheticArmRegionCount,
+    totalEntities: options.structures.length + syntheticArmRegionCount + lod1FixtureCount,
     sourceDigestBitmask,
     generatedAt: options.generatedAt,
   });

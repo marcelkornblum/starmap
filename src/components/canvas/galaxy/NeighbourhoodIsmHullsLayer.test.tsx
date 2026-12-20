@@ -571,4 +571,59 @@ describe('NeighbourhoodIsmHullsLayer', () => {
     rankSpy.mockRestore();
     await renderer.unmount();
   });
+
+  it('clamps partially intersecting ISM anchors and re-commits at 80ms throttle when anchor drifts > (0.06 * R)^2', async () => {
+    const desc = makeDescriptor('lod2-partial', [-0.2, -0.2, -0.2, 0.2, 0.2, 0.2], 2);
+    const partialEll = makeEllipsoid(
+      'partial-ism-ell',
+      GalaxyHullKindCode.MolecularCloud,
+      GALAXY_CONFIDENCE_CONFIRMED,
+      [0.014, 0, 0],
+    );
+    seedGalaxyTile(desc.logicalPath, makePayload([], [partialEll]));
+    seedGalaxyShardsIndex(makeManifest([desc]));
+
+    const renderer = await ReactThreeTest.create(
+      <SpatialFrameProvider frame={GALACTIC_FRAME} focusPoint={[0, 0, 0]} lockToFocusPoint={false}>
+        <NeighbourhoodIsmHullsLayer getMaxUploadsPerFrame={() => 4} />
+      </SpatialFrameProvider>,
+      { camera: { position: [0, 0, 34.9], fov: GALACTIC_FRAME.camera.baseFov } },
+    );
+
+    await ReactThreeTest.act(async () => {
+      await renderer.advanceFrames(1, 0.016);
+    });
+
+    const initialEntity = useNeighbourhoodIsmStore.getState().activeIsmSpatialEntities.find(
+      (e) => e.id === 'partial-ism-ell',
+    );
+    expect(Array.isArray(initialEntity?.position) ? initialEntity.position[0] : undefined).toBeCloseTo(6.8, 4);
+    expect(initialEntity?.data?.truePosition).toEqual([14, 0, 0]);
+    expect(initialEntity?.data?.isAnchorClamped).toBe(true);
+
+    await ReactThreeTest.act(async () => {
+      await renderer.update(
+        <SpatialFrameProvider frame={GALACTIC_FRAME} focusPoint={[1.5, 0, 0]} lockToFocusPoint={false}>
+          <NeighbourhoodIsmHullsLayer getMaxUploadsPerFrame={() => 4} />
+        </SpatialFrameProvider>,
+      );
+    });
+    await ReactThreeTest.act(async () => {
+      await renderer.advanceFrames(1, 0.016);
+    });
+
+    expect(useNeighbourhoodIsmStore.getState().focusPointPc).toEqual([0, 0, 0]);
+
+    await ReactThreeTest.act(async () => {
+      vi.advanceTimersByTime(80);
+    });
+
+    const driftedEntity = useNeighbourhoodIsmStore.getState().activeIsmSpatialEntities.find(
+      (e) => e.id === 'partial-ism-ell',
+    );
+    expect(useNeighbourhoodIsmStore.getState().focusPointPc).toEqual([1.5, 0, 0]);
+    expect(Array.isArray(driftedEntity?.position) ? driftedEntity.position[0] : undefined).toBeCloseTo(8.3063, 3);
+
+    await renderer.unmount();
+  });
 });

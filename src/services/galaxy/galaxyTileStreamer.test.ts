@@ -152,25 +152,25 @@ describe('galaxyTileStreamer', () => {
     expect(active.has('lod1-inner')).toBe(false);
     expect(active.has('lod2-inner')).toBe(false);
 
-    selectActiveTileIds(manifest, 0, 0, 0, 2.0, 12.0, active);
+    selectActiveTileIds(manifest, 0, 0, 0, 2.0, 3.2, active);
     expect(active.has('lod1-inner')).toBe(true);
     expect(active.has('lod1-border')).toBe(false);
     expect(active.has('lod2-inner')).toBe(false);
 
-    selectActiveTileIds(manifest, 0, 0, 0, 2.0, 13.5, active);
+    selectActiveTileIds(manifest, 0, 0, 0, 2.0, 3.65, active);
     expect(active.has('lod1-inner')).toBe(true);
 
-    selectActiveTileIds(manifest, 0, 0, 0, 2.0, 13.9, active);
+    selectActiveTileIds(manifest, 0, 0, 0, 2.0, 3.8, active);
     expect(active.has('lod1-inner')).toBe(false);
 
-    selectActiveTileIds(manifest, 0, 0, 0, 0.5, 2.4, active);
+    selectActiveTileIds(manifest, 0, 0, 0, 0.5, 0.85, active);
     expect(active.has('lod2-inner')).toBe(true);
     expect(active.has('lod2-border')).toBe(false);
 
-    selectActiveTileIds(manifest, 0, 0, 0, 0.5, 2.75, active);
+    selectActiveTileIds(manifest, 0, 0, 0, 0.5, 0.98, active);
     expect(active.has('lod2-inner')).toBe(true);
 
-    selectActiveTileIds(manifest, 0, 0, 0, 0.5, 2.9, active);
+    selectActiveTileIds(manifest, 0, 0, 0, 0.5, 1.05, active);
     expect(active.has('lod2-inner')).toBe(false);
 
     const spatialHysteresis = new Set<string>(['lod0-near']);
@@ -447,7 +447,7 @@ describe('galaxyTileStreamer', () => {
     const lod0BucketRef = tickLod0Only.batch.lodBuckets[0];
     expect(lod0BucketRef.drawCalls).toBe(2);
 
-    const tickLod2Enter = streamer.tick(0, 0, 0, 1.0, 2.0);
+    const tickLod2Enter = streamer.tick(0, 0, 0, 1.0, 0.8);
     expect(tickLod2Enter.changed).toBe(true);
     expect(tickLod2Enter.uploadedTileIds).toEqual(['tile_2_0_0_0']);
     expect(tickLod2Enter.batch.dirtyLods).toEqual([2]);
@@ -455,7 +455,7 @@ describe('galaxyTileStreamer', () => {
     expect(tickLod2Enter.batch.lodBuckets[2].drawCalls).toBe(1);
     expect(tickLod2Enter.batch.totalDrawCalls).toBe(3);
 
-    const tickLod2Exit = streamer.tick(0, 0, 0, 1.0, 3.2);
+    const tickLod2Exit = streamer.tick(0, 0, 0, 1.0, 1.2);
     expect(tickLod2Exit.changed).toBe(true);
     expect(tickLod2Exit.evictedTileIds).toEqual(['tile_2_0_0_0']);
     expect(tickLod2Exit.batch.dirtyLods).toEqual([2]);

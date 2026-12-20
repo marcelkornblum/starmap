@@ -462,4 +462,32 @@ describe('useViewportPointerHandlers hook', () => {
 
     nowSpy.mockRestore();
   });
+
+  it('transitions to data.truePosition when double-clicking a clamped in-aperture entity', () => {
+    mockStore.getState().registerEntity({
+      id: 'clamped-cloud',
+      name: 'Clamped Cloud',
+      classification: 'nebula',
+      position: [0.68, 0, 0],
+      data: {
+        isAnchorClamped: true,
+        truePosition: [1.4, -0.5, 0.2],
+      },
+    });
+    const { result } = renderHook(() =>
+      useViewportPointerHandlers({
+        storeApi: mockStore,
+        occlusionManager: mockOcclusionManager,
+        transitionTo,
+        invalidate: mockInvalidate,
+        onInspect,
+      }),
+    );
+
+    act(() => {
+      result.current.handleEntityDoubleClick('clamped-cloud', {} as ThreeEvent<MouseEvent>);
+    });
+    expect(transitionTo).toHaveBeenCalledWith([1.4, -0.5, 0.2], undefined);
+    expect(onInspect).toHaveBeenCalledWith('clamped-cloud');
+  });
 });

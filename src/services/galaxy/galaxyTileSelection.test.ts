@@ -59,28 +59,28 @@ describe('galaxyTileSelection', () => {
     const bandState: GalaxyLodBandState = { lod1Active: false, lod2Active: false };
     const active = new Set<string>();
 
-    selectActiveTileIds(manifest, 0, 0, 0, 2.0, 12.0, active, bandState);
+    selectActiveTileIds(manifest, 0, 0, 0, 2.0, 3.2, active, bandState);
     expect(bandState.lod1Active).toBe(true);
     expect(bandState.lod2Active).toBe(false);
     expect(active.has('lod1-a')).toBe(true);
 
-    selectActiveTileIds(manifest, 0, 0, 0, 2.0, 13.7, active, bandState);
+    selectActiveTileIds(manifest, 0, 0, 0, 2.0, 3.69, active, bandState);
     expect(bandState.lod1Active).toBe(true);
     expect(active.has('lod1-a')).toBe(true);
 
-    selectActiveTileIds(manifest, 0, 0, 0, 2.0, 13.9, active, bandState);
+    selectActiveTileIds(manifest, 0, 0, 0, 2.0, 3.71, active, bandState);
     expect(bandState.lod1Active).toBe(false);
     expect(active.has('lod1-a')).toBe(false);
 
-    selectActiveTileIds(manifest, 0, 0, 0, 0.5, 2.4, active, bandState);
+    selectActiveTileIds(manifest, 0, 0, 0, 0.5, 0.85, active, bandState);
     expect(bandState.lod2Active).toBe(true);
     expect(active.has('lod2-a')).toBe(true);
 
-    selectActiveTileIds(manifest, 0, 0, 0, 0.5, 2.84, active, bandState);
+    selectActiveTileIds(manifest, 0, 0, 0, 0.5, 0.99, active, bandState);
     expect(bandState.lod2Active).toBe(true);
     expect(active.has('lod2-a')).toBe(true);
 
-    selectActiveTileIds(manifest, 0, 0, 0, 0.5, 2.86, active, bandState);
+    selectActiveTileIds(manifest, 0, 0, 0, 0.5, 1.01, active, bandState);
     expect(bandState.lod2Active).toBe(false);
     expect(active.has('lod2-a')).toBe(false);
   });

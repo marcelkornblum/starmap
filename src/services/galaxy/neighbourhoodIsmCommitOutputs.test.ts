@@ -38,8 +38,24 @@ describe('buildNeighbourhoodIsmCommitOutputs', () => {
 
     const evaluation: GalaxyApertureEvaluationResult = {
       rankedItems: [
-        { item: cavity, distanceToFocusKpc: 0, score: 2.5 },
-        { item: unknownKind, distanceToFocusKpc: 17.7, score: 0.01 },
+        {
+          item: cavity,
+          distanceSq: 0,
+          centerDistanceSq: 0,
+          distanceToFocusKpc: 0,
+          anchorPosition: [0, 0, 0],
+          isAnchorClamped: false,
+          score: 2.5,
+        },
+        {
+          item: unknownKind,
+          distanceSq: 314,
+          centerDistanceSq: 314,
+          distanceToFocusKpc: 17.7,
+          anchorPosition: [15, -5, 8],
+          isAnchorClamped: false,
+          score: 0.01,
+        },
       ],
       orderedIds: ['local-bubble', 'mystery-cloud'],
       totalInApertureCount: 2,
@@ -121,5 +137,47 @@ describe('buildNeighbourhoodIsmCommitOutputs', () => {
     expect(secondResult.pinnedIsmSpatialEntities.map((entity) => entity.id)).toEqual([
       'orion-nebula-id',
     ]);
+  });
+
+  it('uses clamped anchorPosition for active and overlapping pinned ISM entities while keeping centerPc on rankedIsmCandidates and distant pinned items', () => {
+    const partialCloud = makePcItem('partial-cloud', 'Partial Cloud', [14, 0, 0], 8, GalaxyHullKindCode.MolecularCloud);
+    const distantCloud = makePcItem('distant-cloud', 'Distant Cloud', [50, 0, 0], 4, GalaxyHullKindCode.SupernovaRemnant);
+    const grid = new GalaxySpatialHashGrid([partialCloud, distantCloud], 80);
+
+    const evaluation: GalaxyApertureEvaluationResult = {
+      rankedItems: [
+        {
+          item: partialCloud,
+          distanceSq: 36,
+          centerDistanceSq: 196,
+          distanceToFocusKpc: 6,
+          anchorPosition: [6.8, 0, 0],
+          isAnchorClamped: true,
+          score: 1,
+        },
+      ],
+      orderedIds: ['partial-cloud'],
+      totalInApertureCount: 1,
+      effectiveCutoff: 96,
+    };
+
+    const result = buildNeighbourhoodIsmCommitOutputs(evaluation, grid, {
+      focusedId: 'partial-cloud',
+      hoveredId: 'distant-cloud',
+      focusPointPc: [0, 0, 0],
+      apertureRadiusPc: 10,
+    });
+
+    expect(result.rankedIsmCandidates[0]?.positionPc).toEqual([14, 0, 0]);
+    expect(result.activeIsmSpatialEntities[0]?.position).toEqual([6.8, 0, 0]);
+    expect(result.activeIsmSpatialEntities[0]?.data?.truePosition).toEqual([14, 0, 0]);
+    expect(result.activeIsmSpatialEntities[0]?.data?.isAnchorClamped).toBe(true);
+
+    const pinnedPartial = result.pinnedIsmSpatialEntities.find((e) => e.id === 'partial-cloud');
+    expect(Array.isArray(pinnedPartial?.position) ? pinnedPartial.position[0] : undefined).toBeCloseTo(6.8, 5);
+    expect(pinnedPartial?.data?.truePosition).toEqual([14, 0, 0]);
+
+    const pinnedDistant = result.pinnedIsmSpatialEntities.find((e) => e.id === 'distant-cloud');
+    expect(pinnedDistant?.position).toEqual([50, 0, 0]);
   });
 });
