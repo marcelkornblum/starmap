@@ -297,7 +297,7 @@ describe('neighbourhoodBodiesExtractor', () => {
     });
   });
 
-  it('caps ismRegions by remainingIsmBudget so systems.length + ismRegions.length <= effectiveMaxActive', () => {
+  it('enforces all-or-nothing combined stars + ISM cutoff (clears both systems and ismRegions when combined > effectiveMaxActive or !isHydrated)', () => {
     const ismCandidates: readonly NeighbourhoodIsmCandidateInput[] = [
       {
         id: 'local-bubble',
@@ -318,16 +318,33 @@ describe('neighbourhoodBodiesExtractor', () => {
       },
     ];
 
-    const summary = extractNeighbourhoodBodies({
+    const overSummary = extractNeighbourhoodBodies({
       corpus: SAMPLE_NEIGHBOURHOOD_CORPUS,
       ismCandidates,
-      maxActiveEntities: 5,
+      totalInApertureIsmCount: 3,
+      maxActiveEntities: 6,
     });
+    expect(overSummary.systems).toEqual([]);
+    expect(overSummary.ismRegions).toBeUndefined();
 
-    expect(summary.systems).toHaveLength(4);
-    expect(summary.ismRegions).toHaveLength(1);
-    expect(summary.systems.length + (summary.ismRegions?.length ?? 0)).toBeLessThanOrEqual(5);
-    expect(summary.ismRegions?.[0]?.id).toBe('local-bubble');
+    const unhydratedSummary = extractNeighbourhoodBodies({
+      corpus: SAMPLE_NEIGHBOURHOOD_CORPUS,
+      ismCandidates,
+      totalInApertureIsmCount: 3,
+      maxActiveEntities: 10,
+      isHydrated: false,
+    });
+    expect(unhydratedSummary.systems).toEqual([]);
+    expect(unhydratedSummary.ismRegions).toBeUndefined();
+
+    const withinSummary = extractNeighbourhoodBodies({
+      corpus: SAMPLE_NEIGHBOURHOOD_CORPUS,
+      ismCandidates,
+      totalInApertureIsmCount: 3,
+      maxActiveEntities: 7,
+    });
+    expect(withinSummary.systems).toHaveLength(4);
+    expect(withinSummary.ismRegions).toHaveLength(3);
   });
 
   it('promotes focused origin ISM region to index 0 while preserving remaining ranked order', () => {
@@ -374,93 +391,31 @@ describe('neighbourhoodBodiesExtractor', () => {
     expect(summary.ismRegions?.[0]?.distanceFromFocus).toEqual({ value: 0, unit: 'pc' });
   });
 
-  it('still populates ismRegions up to effectiveMaxActive when stars exceed activeCutoff and systems is empty', () => {
+  it('clears ismRegions alongside systems when inApertureStarCount + totalInApertureIsmCount > effectiveMaxActive even if ismCandidates has pinned items', () => {
     const ismCandidates: readonly NeighbourhoodIsmCandidateInput[] = [
       {
         id: 'local-bubble',
         name: 'Local Bubble',
-        positionPc: [0, 0, 0],
-        kindCode: GalaxyHullKindCode.CavityBubble,
-      },
-      {
-        id: 'coalsack-nebula',
-        name: 'Coalsack Nebula',
-        positionPc: [180, 0, 0],
-        kindCode: GalaxyHullKindCode.MolecularCloud,
-      },
-      {
-        id: 'third-ism',
-        name: 'Third ISM',
-        positionPc: [220, 0, 0],
-      },
-    ];
-
-    const summary = extractNeighbourhoodBodies({
-      corpus: SAMPLE_NEIGHBOURHOOD_CORPUS,
-      ismCandidates,
-      maxActiveEntities: 2,
-    });
-
-    expect(summary.systems).toHaveLength(0);
-    expect(summary.ismRegions).toHaveLength(2);
-    expect(summary.ismRegions?.map((r) => r.id)).toEqual([
-      'local-bubble',
-      'coalsack-nebula',
-    ]);
-  });
-
-  it('pins focused and selected ISM candidates past remainingIsmBudget so they are retained within the slice', () => {
-    const ismCandidates: readonly NeighbourhoodIsmCandidateInput[] = [
-      {
-        id: 'active-cloud-1',
-        name: 'Active Cloud 1',
-        positionPc: [10, 0, 0],
-        kindCode: GalaxyHullKindCode.MolecularCloud,
-      },
-      {
-        id: 'active-cloud-2',
-        name: 'Active Cloud 2',
-        positionPc: [20, 0, 0],
-        kindCode: GalaxyHullKindCode.MolecularCloud,
-      },
-      {
-        id: 'selected-cloud-late',
-        name: 'Selected Cloud Late',
-        positionPc: [30, 0, 0],
-        kindCode: GalaxyHullKindCode.HiiRegion,
-      },
-      {
-        id: 'focused-cavity-late',
-        name: 'Focused Cavity Late',
-        positionPc: [5, 0, 0],
+        positionPc: [20, 10, 20],
         kindCode: GalaxyHullKindCode.CavityBubble,
       },
     ];
 
     const summary = extractNeighbourhoodBodies({
       corpus: SAMPLE_NEIGHBOURHOOD_CORPUS,
+      cameraState: { x: 0, y: 0, z: 0, dist: 35 },
       focusedEntity: {
-        id: 'focused-cavity-late',
-        name: 'Focused Cavity Late',
-        position: [5, 0, 0],
+        id: 'local-bubble',
+        name: 'Local Bubble',
+        position: [20, 10, 20],
         classification: 'ism',
       },
-      selectedEntities: [
-        {
-          id: 'selected-cloud-late',
-          name: 'Selected Cloud Late',
-          position: [30, 0, 0],
-          classification: 'nebula',
-        },
-      ],
       ismCandidates,
-      maxActiveEntities: 6,
+      totalInApertureIsmCount: 1,
+      maxActiveEntities: 4,
     });
 
-    expect(summary.systems).toHaveLength(4);
-    expect(summary.ismRegions).toHaveLength(2);
-    const ids = summary.ismRegions?.map((r) => r.id);
-    expect(ids).toContain('focused-cavity-late');
-    expect(ids).toContain('selected-cloud-late');
+    expect(summary.systems).toEqual([]);
+    expect(summary.ismRegions).toBeUndefined();
   });
 });

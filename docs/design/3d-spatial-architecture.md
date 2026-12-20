@@ -141,10 +141,11 @@ The map operates within an **unbounded continuous galactic starfield**, eliminat
 ### 3.1 The Focal Inspection Sphere ($r \le R_{fin}$)
 * **Aperture Boundary:** The travelling coordinate fins define an active spherical inspection aperture of radius $R_{fin}$ centered on the camera focal point.
 * **Equal Internal Baseline:** Inside this aperture, physical distance from the camera introduces **zero depth fog or metric attenuation**. All systems within $R_{fin}$ possess equal baseline visual integrity.
-* **Two-Tier Data Gating:**
-  * **Geometric Reticles (Full Sphere):** Rendered across the entire interior volume ($r \le R_{fin}$), providing complete tactical contact awareness across the active inspection zone (governed by reticle priority masking).
-  * **Typographic Labels (Closest Segment Only):** Restricting labels strictly to the **closest depth segment / foreground horizon** of the inspection volume prevents high-density text collisions and "wall-of-text" occlusion. Background systems within the sphere retain their reticles, but suppress text labels until approached or hovered.
-  * **Target & Hover Immunity:** Any actively focused, selected, or hovered system displays its full typographic label immediately, completely overriding the segment threshold.
+* **Two-Tier Data Gating (Unified Across `/neighbourhood` Stars + ISM and `/galaxy` Structures):**
+  * **Center-in-Sphere Membership ($d^2 \le R_{fin}^2$):** Entities (star systems, ISM hulls/cavities, and galactic structures/landmarks) belong to the active aperture iff their centroid lies inside the spherical aperture radius (`dSq <= rSq`).
+  * **All-or-Nothing Active Cutoff (`40 / 60 / 96`):** Active reticles and `<BodiesPanel />` lists obey `deviceTierService` `activeCutoff` uniformly across mobile (`40`), tablet (`60`), and desktop (`96`) viewports — evaluated over combined `stars + ISM` on `/neighbourhood` and structures/landmarks on `/galaxy`. When the in-aperture count exceeds `activeCutoff`, `apertureIds` is empty (`0` active reticles; `<BodiesPanel />` prompts to zoom in), and only explicitly `focused`, `selected`, or `hovered` pinned targets mount their annotated reticle, 3D `<EntityLabel>`, and `<DropStalk>`.
+  * **Typographic Labels (`<= 10` Threshold):** Active 3D `<EntityLabel>` elements render only when `apertureIds.size <= 10`, with zero per-entity `alwaysShowActiveLabel` or scene-count overrides; when `apertureIds.size > 10`, active labels yield and only `focused`, `selected`, and `hovered` entities render their 3D `<EntityLabel>`.
+  * **Target & Hover Immunity:** Any actively focused, selected, or hovered entity displays its annotated reticle, full typographic label, and drop stalk immediately regardless of aperture density.
 * **Zoom-Level Clamping Note:** Data display and occlusion rules (such as label visibility thresholds, reticle rendering, and density limits) may require clamping to specific zoom levels (e.g. suppressing ambient labels entirely during macro zoom-out to prevent screen-space clutter). Exact thresholds will be calibrated through interactive mockups.
 
 ### 3.2 Perimeter Feathered Transition Buffer

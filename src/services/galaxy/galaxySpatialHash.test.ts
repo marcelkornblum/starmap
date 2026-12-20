@@ -23,7 +23,6 @@ import { MAX_RENDERABLE_ELLIPSOID_SEMI_AXIS_KPC } from './galaxyTileMeshPacker';
 import {
   GalaxyApertureThrottleController,
   LANDMARK_PROMINENCE_WEIGHT,
-  MAX_GALAXY_ALWAYS_LABELLED_ENTITIES,
   MIN_PROMINENCE_RADIUS_KPC,
   THROTTLE_INTERVAL_MS,
   areOrderedIdsEqual,
@@ -325,10 +324,61 @@ describe('galaxySpatialHash', () => {
       expect(intersectsSphereOrientedEllipsoidKpc(2.5, 2, -1, 0.1, center, zeroQuatEllipsoid)).toBe(true);
       expect(intersectsSphereOrientedEllipsoidKpc(1, 3.0, -1, 0.1, center, zeroQuatEllipsoid)).toBe(false);
     });
+
+    it('queryCentersInSphere excludes overlapping ellipsoids and AABBs whose centerKpc lies outside radiusKpc and deduplicates multi-cell hits', () => {
+      const overlappingEllipsoid: GalaxySpatialIndexItem = {
+        entityId: 'ell-overlapping',
+        name: 'Overlapping Ellipsoid',
+        kindCode: GalaxyHullKindCode.MolecularCloud,
+        confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+        centerKpc: [3.0, 0, 0],
+        characteristicRadiusKpc: 2.5,
+        aabbKpc: [0.5, -1, -1, 5.5, 1, 1],
+        ellipsoid: { semiAxesKpc: [2.5, 1.0, 1.0], quaternion: [0, 0, 0, 1] },
+        isLandmark: false,
+      };
+      const overlappingAabb: GalaxySpatialIndexItem = {
+        entityId: 'aabb-overlapping',
+        name: 'Overlapping AABB',
+        kindCode: GalaxyHullKindCode.CavityBubble,
+        confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+        centerKpc: [0, 2.5, 0],
+        characteristicRadiusKpc: 2.0,
+        aabbKpc: [-2, 0.5, -2, 2, 4.5, 2],
+        isLandmark: true,
+      };
+      const boundaryHit = makePointItem('boundary-hit', [0, 0, 2.0], 0.5, false);
+      const interiorMultiCell = makePointItem('interior-multi', [1.0, 1.0, 0], 3.0, true);
+
+      const grid = new GalaxySpatialHashGrid(
+        [overlappingEllipsoid, overlappingAabb, boundaryHit, interiorMultiCell],
+        1.0,
+      );
+
+      const outIndices: number[] = [];
+      expect(grid.querySphere(0, 0, 0, 2.0, outIndices)).toBe(4);
+
+      const centerHits = grid.queryCentersInSphere([0, 0, 0], 2.0);
+      expect(centerHits.map((item) => item.entityId).sort()).toEqual([
+        'boundary-hit',
+        'interior-multi',
+      ]);
+      expect(grid.queryCentersInSphere([0, 0, 0], -1)).toEqual([]);
+
+      const centerIndices: number[] = [999, 998, 997];
+      expect(grid.queryCenterIndicesInSphere([0, 0, 0], 2.0, centerIndices)).toBe(2);
+      expect(centerIndices).toHaveLength(2);
+      expect(centerIndices.map((idx) => grid.items[idx]?.entityId).sort()).toEqual([
+        'boundary-hit',
+        'interior-multi',
+      ]);
+      expect(grid.queryCenterIndicesInSphere([0, 0, 0], -1, centerIndices)).toBe(0);
+      expect(centerIndices).toEqual([]);
+    });
   });
 
   describe('rankGalaxyApertureCandidates', () => {
-    it('ranks by angular prominence, boosts landmarks, tie-breaks lexicographically, and marks top 8 alwaysShowActiveLabel', () => {
+    it('ranks by angular prominence, boosts landmarks, and tie-breaks lexicographically when within cutoff', () => {
       const items: GalaxySpatialIndexItem[] = [
         makePointItem('cluster-z-tie', [4, 0, 0], 0.5, false),
         makePointItem('cluster-a-tie', [-4, 0, 0], 0.5, false),
@@ -355,23 +405,17 @@ describe('galaxySpatialHash', () => {
         8,
       );
 
+      expect(result.orderedIds).toHaveLength(17);
       expect(result.orderedIds[0]).toBe('landmark-alpha');
       expect(result.orderedIds[1]).toBe('cluster-big');
       expect(result.orderedIds[2]).toBe('landmark-beta');
       expect(result.orderedIds[3]).toBe('cluster-a-tie');
       expect(result.orderedIds[4]).toBe('cluster-z-tie');
-
-      expect(result.alwaysLabelledIds).toHaveLength(MAX_GALAXY_ALWAYS_LABELLED_ENTITIES);
-      expect(result.alwaysLabelledIds).toContain('landmark-alpha');
-      expect(result.alwaysLabelledIds).toContain('landmark-beta');
-
-      const labelledFlags = result.rankedItems.filter((entry) => entry.alwaysShowActiveLabel);
-      expect(labelledFlags).toHaveLength(MAX_GALAXY_ALWAYS_LABELLED_ENTITIES);
     });
 
-    it('clamps active cutoff to 40 / 60 / 96 and scales with runtimeCutoffMultiplier while retaining pinned IDs', () => {
+    it('enforces all-or-nothing active cutoff (40 / 60 / 96) and scales with runtimeCutoffMultiplier', () => {
       const items: GalaxySpatialIndexItem[] = [];
-      for (let i = 0; i < 120; i++) {
+      for (let i = 0; i < 70; i++) {
         items.push(
           makePointItem(
             `cluster-${String(i).padStart(3, '0')}`,
@@ -389,7 +433,9 @@ describe('galaxySpatialHash', () => {
         apertureRadiusKpc: 15,
         viewportWidthPx: 1440,
       });
-      expect(desktop.orderedIds).toHaveLength(96);
+      expect(desktop.totalInApertureCount).toBe(70);
+      expect(desktop.effectiveCutoff).toBe(96);
+      expect(desktop.orderedIds).toHaveLength(70);
 
       const tablet = rankGalaxyApertureCandidates({
         grid,
@@ -397,47 +443,29 @@ describe('galaxySpatialHash', () => {
         apertureRadiusKpc: 15,
         viewportWidthPx: 800,
       });
-      expect(tablet.orderedIds).toHaveLength(60);
+      expect(tablet.totalInApertureCount).toBe(70);
+      expect(tablet.effectiveCutoff).toBe(60);
+      expect(tablet.orderedIds).toEqual([]);
+      expect(tablet.rankedItems).toEqual([]);
 
       const mobile = rankGalaxyApertureCandidates({
         grid,
         focusKpc: [0, 0, 0],
         apertureRadiusKpc: 15,
         viewportWidthPx: 390,
-        focusedEntityId: 'cluster-118',
-        selectedEntityId: 'cluster-119',
       });
-      expect(mobile.orderedIds).toHaveLength(40);
-      expect(mobile.orderedIds).toContain('cluster-118');
-      expect(mobile.orderedIds).toContain('cluster-119');
+      expect(mobile.effectiveCutoff).toBe(40);
+      expect(mobile.orderedIds).toEqual([]);
 
       setRuntimeCutoffMultiplier(0.5);
-      const scaledMobile = rankGalaxyApertureCandidates({
+      const scaledDesktop = rankGalaxyApertureCandidates({
         grid,
         focusKpc: [0, 0, 0],
         apertureRadiusKpc: 15,
-        viewportWidthPx: 390,
-      });
-      expect(scaledMobile.orderedIds).toHaveLength(20);
-    });
-
-    it('prioritises all landmarks within cutoff for alwaysShowActiveLabel even if ranked below top 8', () => {
-      const items: GalaxySpatialIndexItem[] = [];
-      for (let i = 0; i < 12; i++) {
-        items.push(makePointItem(`cluster-near-${String(i).padStart(2, '0')}`, [1 + i * 0.01, 0, 0], 0.9, false));
-      }
-      items.push(makePointItem('landmark-distant', [9.5, 0, 0], 0.1, true));
-
-      const grid = new GalaxySpatialHashGrid(items, 2.0);
-      const result = rankGalaxyApertureCandidates({
-        grid,
-        focusKpc: [0, 0, 0],
-        apertureRadiusKpc: 12,
         viewportWidthPx: 1440,
       });
-
-      expect(result.alwaysLabelledIds).toHaveLength(MAX_GALAXY_ALWAYS_LABELLED_ENTITIES);
-      expect(result.alwaysLabelledIds).toContain('landmark-distant');
+      expect(scaledDesktop.effectiveCutoff).toBe(48);
+      expect(scaledDesktop.orderedIds).toEqual([]);
     });
   });
 

@@ -6,6 +6,10 @@ import * as THREE from 'three';
 import { OuterGalaxyContourLayer } from './OuterGalaxyContourLayer';
 import { SpatialFrameProvider } from '../instrument/SpatialFrameProvider';
 import { GALACTIC_FRAME } from '../../../config/referenceFrames';
+import {
+  registerWebGLGpuTelemetry,
+  resetDeviceTierRuntimeState,
+} from '../../../services/deviceTierService';
 import { NOOP_RAYCAST } from '../engineConfig';
 import { useThreeTokenStore } from '../../../stores/useThreeTokenStore';
 import {
@@ -66,6 +70,7 @@ describe('OuterGalaxyContourLayer', () => {
     clearGalaxyRepositoryCache();
     clearDataManifestCache();
     useThreeTokenStore.getState().resetTokens();
+    resetDeviceTierRuntimeState();
   });
 
   afterEach(() => {
@@ -74,6 +79,7 @@ describe('OuterGalaxyContourLayer', () => {
     clearGalaxyRepositoryCache();
     clearDataManifestCache();
     useThreeTokenStore.getState().resetTokens();
+    resetDeviceTierRuntimeState();
   });
 
   it('declares all outer contour uniforms and implements aperture discard, 4 isolines, cavity contour, stepped fill, and disc edge fade', () => {
@@ -352,5 +358,36 @@ describe('OuterGalaxyContourLayer', () => {
     expect(geomDisposeSpy).toHaveBeenCalledTimes(1);
     expect(matDisposeSpy).toHaveBeenCalledTimes(1);
     expect(texDisposeSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses NearestFilter, CONSTRAINED_CONTOUR_GPU define, and 35.7x35.7 clamped bounds when SwiftShader GPU telemetry is registered', async () => {
+    registerWebGLGpuTelemetry({ gpuRenderer: 'Google SwiftShader' });
+    const macro = createMacroField(
+      { xMin: -25, xMax: 27, yMin: -25, yMax: 25, zMin: -1.5, zMax: 1.5 },
+      { nx: 4, ny: 4, nz: 3 },
+      [128, 64, 110, GALAXY_CONFIDENCE_CANDIDATE],
+    );
+    seedGalaxyFields({ macro });
+
+    const renderer = await ReactThreeTest.create(
+      <SpatialFrameProvider frame={GALACTIC_FRAME}>
+        <OuterGalaxyContourLayer />
+      </SpatialFrameProvider>,
+    );
+
+    const mesh = renderer.scene.find((node) => node.props.name === 'galaxy-outer-contour-layer')
+      .instance as THREE.Mesh;
+    const mat = mesh.material as THREE.ShaderMaterial;
+    const tex = mat.uniforms.uMidplaneTex.value as THREE.DataTexture;
+
+    expect(tex.minFilter).toBe(THREE.NearestFilter);
+    expect(tex.magFilter).toBe(THREE.NearestFilter);
+    expect(mat.defines?.CONSTRAINED_CONTOUR_GPU).toBe(1);
+    expect(mesh.position.x).toBeCloseTo(8.178);
+    expect(mesh.position.y).toBeCloseTo(0);
+    expect(mesh.scale.x).toBeCloseTo(35.7);
+    expect(mesh.scale.y).toBeCloseTo(35.7);
+
+    await renderer.unmount();
   });
 });

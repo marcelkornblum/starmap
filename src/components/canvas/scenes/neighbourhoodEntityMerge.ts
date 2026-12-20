@@ -49,6 +49,7 @@ export function buildStreamedEntitiesIndex(
   hasHydrated: boolean,
   maxActiveEntities: number,
   activeCutoff: number,
+  totalInApertureIsmCount = 0,
 ): StreamedEntitiesIndex {
   const maxActive = Math.min(maxActiveEntities, NEIGHBOURHOOD_SCENE_MAX_STREAMED_ENTITIES);
   const summaryById = new Map<string, SystemSummaryNode>();
@@ -67,7 +68,11 @@ export function buildStreamedEntitiesIndex(
   const entityById = new Map<string, SpatialEntityDefinition>();
   const entityBySlug = new Map<string, SpatialEntityDefinition>();
 
-  if (hasHydrated && streamedSummaries.length > 0 && streamedSummaries.length <= activeCutoff) {
+  if (
+    hasHydrated &&
+    streamedSummaries.length > 0 &&
+    streamedSummaries.length + totalInApertureIsmCount <= activeCutoff
+  ) {
     const limit = Math.min(streamedSummaries.length, maxActive);
     for (let i = 0; i < limit; i++) {
       const summary = streamedSummaries[i];
@@ -101,6 +106,7 @@ export function mergeNeighbourhoodEntities(
   focusPointPc: readonly [number, number, number],
   maxActiveEntities: number,
   ismEntities?: readonly SpatialEntityDefinition[],
+  pinnedIsmEntities?: readonly SpatialEntityDefinition[],
 ): SpatialEntityDefinition[] {
   const {
     streamedEntities,
@@ -136,17 +142,20 @@ export function mergeNeighbourhoodEntities(
 
   const ismById = new Map<string, SpatialEntityDefinition>();
   const ismBySlug = new Map<string, SpatialEntityDefinition>();
-  if (ismEntities) {
-    for (const ismEntity of ismEntities) {
-      ismById.set(ismEntity.id, ismEntity);
+  const registerIsmLookup = (list: readonly SpatialEntityDefinition[] | undefined) => {
+    if (!list) return;
+    for (const ismEntity of list) {
+      if (!ismById.has(ismEntity.id)) ismById.set(ismEntity.id, ismEntity);
       const idSlug = toUrlSlug(ismEntity.id);
-      if (idSlug) ismBySlug.set(idSlug, ismEntity);
+      if (idSlug && !ismBySlug.has(idSlug)) ismBySlug.set(idSlug, ismEntity);
       if (ismEntity.name) {
         const nameSlug = toUrlSlug(ismEntity.name);
         if (nameSlug && !ismBySlug.has(nameSlug)) ismBySlug.set(nameSlug, ismEntity);
       }
     }
-  }
+  };
+  registerIsmLookup(ismEntities);
+  registerIsmLookup(pinnedIsmEntities);
 
   const existingIds = new Set<string>();
   const baseEntities: SpatialEntityDefinition[] = [];

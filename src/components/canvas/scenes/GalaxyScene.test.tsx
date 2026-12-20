@@ -373,7 +373,6 @@ describe('GalaxyScene', () => {
         name: 'Cloud 12',
         position: [1.2, 0.3, -0.1],
         classification: 'stellar-cluster',
-        alwaysShowActiveLabel: true,
       },
     ];
     act(() => {

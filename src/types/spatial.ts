@@ -63,7 +63,6 @@ export interface SpatialEntityDefinition {
   bodyRadius?: number;
   bodyMinPixelSize?: number;
   bodyFadeRange?: number;
-  readonly alwaysShowActiveLabel?: boolean;
   data?: Record<string, unknown>;
 }
 

@@ -8,6 +8,8 @@ export const CONTOUR_GALACTIC_CENTER_Y_KPC = 0;
 export const CONTOUR_SLICE_WIDTH = 256;
 export const CONTOUR_SLICE_HEIGHT = 256;
 export const CONTOUR_DEFAULT_APERTURE_RADIUS_KPC = 3.0;
+const CONTOUR_DASH_CYCLE_PX = 12.0;
+const CONTOUR_MAX_DASH_HALF_WIDTH_WITH_AA_PX = 5.48;
 
 export const DEFAULT_CONTOUR_BOUNDS_XY = {
   xMin: -25,
@@ -62,6 +64,12 @@ export const OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER = /* glsl */ `
 
     #ifdef CONSTRAINED_CONTOUR_GPU
       if (rGcSq >= 17.8 * 17.8 || rFocusSq <= innerLens * innerLens) {
+        discard;
+      }
+      vec2 preScreenPx = gl_FragCoord.xy / max(1.0, uPixelRatio);
+      float preDashCycle = ${CONTOUR_DASH_CYCLE_PX.toFixed(1)};
+      float preDashDist = abs(fract(((preScreenPx.x + preScreenPx.y) * 0.70710678) / preDashCycle) - 0.5) * preDashCycle;
+      if (preDashDist > ${CONTOUR_MAX_DASH_HALF_WIDTH_WITH_AA_PX.toFixed(2)}) {
         discard;
       }
       vec4 sliceVal = texture2D(uMidplaneTex, clamp(uv, 0.0, 1.0));
@@ -163,7 +171,10 @@ export function createEmptyDataTexture(): THREE.DataTexture {
   return tex;
 }
 
-export function createMidplaneDataTexture(slice: GalaxyMidplaneSlice): THREE.DataTexture {
+export function createMidplaneDataTexture(
+  slice: GalaxyMidplaneSlice,
+  linearFilter = true,
+): THREE.DataTexture {
   const tex = new THREE.DataTexture(
     slice.rgba,
     slice.width,
@@ -171,8 +182,9 @@ export function createMidplaneDataTexture(slice: GalaxyMidplaneSlice): THREE.Dat
     THREE.RGBAFormat,
     THREE.UnsignedByteType,
   );
-  tex.minFilter = THREE.LinearFilter;
-  tex.magFilter = THREE.LinearFilter;
+  const filter = linearFilter ? THREE.LinearFilter : THREE.NearestFilter;
+  tex.minFilter = filter;
+  tex.magFilter = filter;
   tex.wrapS = THREE.ClampToEdgeWrapping;
   tex.wrapT = THREE.ClampToEdgeWrapping;
   tex.generateMipmaps = false;

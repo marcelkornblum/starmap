@@ -14,6 +14,7 @@ const GALAXY_HULL_ZOOM_FADE: readonly [number, number] = [0.55, 6.0];
 const GALAXY_HULL_CLOSE_OPACITY_SCALE = 0.72;
 const GALAXY_HULL_OPACITY_SCALE = 1.0;
 const RENDER_ORDER_HULLS = -2;
+const CONSTRAINED_SUBPIXEL_MESH_APERTURE_RATIO = 0.05;
 
 export interface LodGpuBucket {
   revision: number;
@@ -126,7 +127,12 @@ export function updateLodBucketVisibility(
     const originClear = typeof mesh.geometry.userData?.originClearRadius === 'number'
       ? mesh.geometry.userData.originClearRadius
       : 0;
-    mesh.visible = !(d - bs.radius >= farEdge || innerClear - d >= farEdge || originClear - dOrigin >= farEdge);
+    mesh.visible = !(
+      d - bs.radius >= farEdge ||
+      innerClear - d >= farEdge ||
+      originClear - dOrigin >= farEdge ||
+      (hideInstancedEllipsoids && bs.radius < safeAperture * CONSTRAINED_SUBPIXEL_MESH_APERTURE_RATIO)
+    );
   }
   for (let i = 0; i < bucket.instancedMeshes.length; i++) {
     const inst = bucket.instancedMeshes[i];

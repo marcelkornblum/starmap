@@ -205,7 +205,6 @@ export class GalaxySpatialHashGrid {
     this.items = items;
     this.cellSizeKpc = Number.isFinite(cellSizeKpc) && cellSizeKpc > 0 ? cellSizeKpc : DEFAULT_GALAXY_HASH_CELL_SIZE_KPC;
     this.seenStampByIndex = new Uint32Array(items.length);
-
     const invCell = 1 / this.cellSizeKpc;
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
@@ -214,11 +213,7 @@ export class GalaxySpatialHashGrid {
       const a = item.aabbKpc;
       const minX = Math.floor(a[0] * invCell), minY = Math.floor(a[1] * invCell), minZ = Math.floor(a[2] * invCell);
       const maxX = Math.floor(a[3] * invCell), maxY = Math.floor(a[4] * invCell), maxZ = Math.floor(a[5] * invCell);
-      for (let ix = minX; ix <= maxX; ix++) {
-        for (let iy = minY; iy <= maxY; iy++) {
-          for (let iz = minZ; iz <= maxZ; iz++) this.insertIntoCell(ix, iy, iz, i);
-        }
-      }
+      for (let ix = minX; ix <= maxX; ix++) for (let iy = minY; iy <= maxY; iy++) for (let iz = minZ; iz <= maxZ; iz++) this.insertIntoCell(ix, iy, iz, i);
     }
   }
 
@@ -241,25 +236,21 @@ export class GalaxySpatialHashGrid {
     bucket.push(itemIndex);
   }
 
-  /** Visits overlapping cells and writes deduplicated exact-intersection item indices into `outIndices`. */
-  querySphere(focusX: number, focusY: number, focusZ: number, apertureRadiusKpc: number, outIndices: number[]): number {
-    if (!Number.isFinite(focusX) || !Number.isFinite(focusY) || !Number.isFinite(focusZ) || !Number.isFinite(apertureRadiusKpc) || apertureRadiusKpc < 0) {
+  private collectSphereHits(cx: number, cy: number, cz: number, radiusKpc: number, centerOnly: boolean, outIndices: number[]): number {
+    if (!Number.isFinite(cx) || !Number.isFinite(cy) || !Number.isFinite(cz) || !Number.isFinite(radiusKpc) || radiusKpc < 0) {
       outIndices.length = 0;
       return 0;
     }
     if (this.queryGeneration === MAX_UINT32) { this.seenStampByIndex.fill(0); this.queryGeneration = 1; }
-    else this.queryGeneration += 1;
+    else { this.queryGeneration += 1; }
     const stamp = this.queryGeneration;
     const invCell = 1 / this.cellSizeKpc;
-    const radiusSq = apertureRadiusKpc * apertureRadiusKpc;
-    const minX = Math.floor((focusX - apertureRadiusKpc) * invCell), maxX = Math.floor((focusX + apertureRadiusKpc) * invCell);
-    const minY = Math.floor((focusY - apertureRadiusKpc) * invCell), maxY = Math.floor((focusY + apertureRadiusKpc) * invCell);
-    const minZ = Math.floor((focusZ - apertureRadiusKpc) * invCell), maxZ = Math.floor((focusZ + apertureRadiusKpc) * invCell);
-
+    const minX = Math.floor((cx - radiusKpc) * invCell), maxX = Math.floor((cx + radiusKpc) * invCell);
+    const minY = Math.floor((cy - radiusKpc) * invCell), maxY = Math.floor((cy + radiusKpc) * invCell);
+    const minZ = Math.floor((cz - radiusKpc) * invCell), maxZ = Math.floor((cz + radiusKpc) * invCell);
+    const radiusSq = radiusKpc * radiusKpc;
     let count = 0;
-    for (let ix = minX; ix <= maxX; ix++) {
-      for (let iy = minY; iy <= maxY; iy++) {
-        for (let iz = minZ; iz <= maxZ; iz++) {
+    for (let ix = minX; ix <= maxX; ix++) for (let iy = minY; iy <= maxY; iy++) for (let iz = minZ; iz <= maxZ; iz++) {
           const packed = packCellKey(ix, iy, iz);
           const bucket = packed !== null ? this.buckets.get(packed) : this.overflowBuckets?.get(`${ix},${iy},${iz}`);
           if (!bucket) continue;
@@ -268,15 +259,40 @@ export class GalaxySpatialHashGrid {
             if (idx === undefined || this.seenStampByIndex[idx] === stamp) continue;
             this.seenStampByIndex[idx] = stamp;
             const item = this.items[idx];
-            if (!item || !intersectsSphereAabbKpc(focusX, focusY, focusZ, radiusSq, item.aabbKpc)) continue;
-            if (item.ellipsoid && !intersectsSphereOrientedEllipsoidKpc(focusX, focusY, focusZ, apertureRadiusKpc, item.centerKpc, item.ellipsoid)) continue;
+            if (!item) continue;
+            if (centerOnly) {
+              const dx = item.centerKpc[0] - cx, dy = item.centerKpc[1] - cy, dz = item.centerKpc[2] - cz;
+              if (dx * dx + dy * dy + dz * dz > radiusSq) continue;
+            } else if (!intersectsSphereAabbKpc(cx, cy, cz, radiusSq, item.aabbKpc) || (item.ellipsoid && !intersectsSphereOrientedEllipsoidKpc(cx, cy, cz, radiusKpc, item.centerKpc, item.ellipsoid))) {
+              continue;
+            }
             outIndices[count] = idx;
             count += 1;
           }
-        }
-      }
     }
     outIndices.length = count;
     return count;
+  }
+
+  /** Visits overlapping cells and writes deduplicated exact-intersection item indices into `outIndices`. */
+  querySphere(focusX: number, focusY: number, focusZ: number, apertureRadiusKpc: number, outIndices: number[]): number {
+    return this.collectSphereHits(focusX, focusY, focusZ, apertureRadiusKpc, false, outIndices);
+  }
+
+  /** Visits overlapping cells and writes deduplicated center-in-sphere item indices into `outIndices`. */
+  queryCenterIndicesInSphere(centerKpc: readonly [number, number, number], radiusKpc: number, outIndices: number[]): number {
+    return this.collectSphereHits(centerKpc[0], centerKpc[1], centerKpc[2], radiusKpc, true, outIndices);
+  }
+
+  /** Visits overlapping cells and returns deduplicated items whose `centerKpc` lies within `radiusKpc`. */
+  queryCentersInSphere(centerKpc: readonly [number, number, number], radiusKpc: number): GalaxySpatialIndexItem[] {
+    const indices: number[] = [];
+    const count = this.queryCenterIndicesInSphere(centerKpc, radiusKpc, indices);
+    const hits: GalaxySpatialIndexItem[] = [];
+    for (let i = 0; i < count; i++) {
+      const item = this.items[indices[i] ?? -1];
+      if (item) hits.push(item);
+    }
+    return hits;
   }
 }

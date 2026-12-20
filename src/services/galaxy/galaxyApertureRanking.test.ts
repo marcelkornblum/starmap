@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GalaxyHullKindCode } from '../../utils/galaxyTileCodec';
-import {
-  MAX_GALAXY_ALWAYS_LABELLED_ENTITIES,
-  rankGalaxyApertureCandidates,
-} from './galaxyApertureRanking';
+import { rankGalaxyApertureCandidates } from './galaxyApertureRanking';
 import {
   GalaxySpatialHashGrid,
   type GalaxySpatialIndexItem,
@@ -37,7 +34,7 @@ function makeIndexItem(
 }
 
 describe('galaxyApertureRanking', () => {
-  it('promotes non-landmark bulk entities up to 8 active labels when onlyLabelLandmarks is false or omitted', () => {
+  it('returns all in-aperture candidates sorted deterministically when count <= effectiveCutoff', () => {
     const items: GalaxySpatialIndexItem[] = [
       makeIndexItem('landmark-1', [1, 0, 0], 5, true),
       makeIndexItem('landmark-2', [2, 0, 0], 4, true),
@@ -47,33 +44,25 @@ describe('galaxyApertureRanking', () => {
     }
     const grid = new GalaxySpatialHashGrid(items, 50);
 
-    const omittedResult = rankGalaxyApertureCandidates({
+    const result = rankGalaxyApertureCandidates({
       grid,
       focusKpc: [0, 0, 0],
       apertureRadiusKpc: 100,
       maxActiveEntities: 20,
     });
-    expect(omittedResult.alwaysLabelledIds).toHaveLength(MAX_GALAXY_ALWAYS_LABELLED_ENTITIES);
-    expect(omittedResult.alwaysLabelledIds.slice(0, 2)).toEqual(['landmark-1', 'landmark-2']);
-    expect(omittedResult.alwaysLabelledIds.slice(2).every((id) => id.startsWith('co-miville-'))).toBe(true);
 
-    const falseResult = rankGalaxyApertureCandidates({
-      grid,
-      focusKpc: [0, 0, 0],
-      apertureRadiusKpc: 100,
-      maxActiveEntities: 20,
-      onlyLabelLandmarks: false,
-    });
-    expect(falseResult.alwaysLabelledIds).toHaveLength(MAX_GALAXY_ALWAYS_LABELLED_ENTITIES);
+    expect(result.totalInApertureCount).toBe(12);
+    expect(result.rankedItems).toHaveLength(12);
+    expect(result.orderedIds).toHaveLength(12);
+    expect(result.orderedIds.slice(0, 2)).toEqual(['landmark-1', 'landmark-2']);
   });
 
-  it('strictly labels landmarks only when onlyLabelLandmarks is true even with fewer than 8 landmarks in aperture', () => {
+  it('enforces all-or-nothing cutoff by returning empty rankedItems and orderedIds when totalInApertureCount > effectiveCutoff', () => {
     const items: GalaxySpatialIndexItem[] = [
       makeIndexItem('landmark-local-bubble', [1, 0, 0], 5, true),
-      makeIndexItem('landmark-radcliffe', [2, 0, 0], 4, true),
     ];
-    for (let i = 0; i < 12; i++) {
-      items.push(makeIndexItem(`co-miville-cloud-${i}`, [0.5 + i * 0.2, 0, 0], 10, false));
+    for (let i = 0; i < 10; i++) {
+      items.push(makeIndexItem(`co-miville-cloud-${i}`, [0.5 + i * 0.2, 0, 0], 2, false));
     }
     const grid = new GalaxySpatialHashGrid(items, 50);
 
@@ -81,42 +70,32 @@ describe('galaxyApertureRanking', () => {
       grid,
       focusKpc: [0, 0, 0],
       apertureRadiusKpc: 100,
-      maxActiveEntities: 20,
-      onlyLabelLandmarks: true,
+      maxActiveEntities: 10,
     });
 
-    expect(result.alwaysLabelledIds).toEqual([
-      'landmark-local-bubble',
-      'landmark-radcliffe',
-    ]);
-    for (const ranked of result.rankedItems) {
-      if (ranked.item.isLandmark) {
-        expect(ranked.alwaysShowActiveLabel).toBe(true);
-      } else {
-        expect(ranked.alwaysShowActiveLabel).toBe(false);
-      }
-    }
+    expect(result.totalInApertureCount).toBe(11);
+    expect(result.effectiveCutoff).toBe(10);
+    expect(result.rankedItems).toEqual([]);
+    expect(result.orderedIds).toEqual([]);
+    expect(Object.isFrozen(result.rankedItems)).toBe(true);
+    expect(Object.isFrozen(result.orderedIds)).toBe(true);
   });
 
-  it('applies landmarkMinProminenceRadiusKpc to point landmarks without evicting them behind small bulk clouds', () => {
+  it('queries center-in-sphere so overlapping structures with centers outside radiusKpc are excluded', () => {
     const items: GalaxySpatialIndexItem[] = [
-      makeIndexItem('sol', [0, 0, 0], 0, true),
-      makeIndexItem('perseus-arm', [1.8, 0, 0], 0, true),
+      makeIndexItem('inside-center', [4, 0, 0], 1, true),
+      makeIndexItem('overlapping-outside-center', [8, 0, 0], 5, true),
     ];
-    for (let i = 0; i < 15; i++) {
-      items.push(makeIndexItem(`cloud-${i}`, [0.05 + i * 0.01, 0, 0], 0.02, false));
-    }
-    const grid = new GalaxySpatialHashGrid(items, 50);
+    const grid = new GalaxySpatialHashGrid(items, 10);
 
     const result = rankGalaxyApertureCandidates({
       grid,
-      focusKpc: [0.2, 0, 0],
-      apertureRadiusKpc: 10,
-      maxActiveEntities: 5,
-      landmarkMinProminenceRadiusKpc: 0.35,
+      focusKpc: [0, 0, 0],
+      apertureRadiusKpc: 5,
+      maxActiveEntities: 10,
     });
 
-    expect(result.orderedIds).toContain('sol');
-    expect(result.orderedIds).toContain('perseus-arm');
+    expect(result.totalInApertureCount).toBe(1);
+    expect(result.orderedIds).toEqual(['inside-center']);
   });
 });

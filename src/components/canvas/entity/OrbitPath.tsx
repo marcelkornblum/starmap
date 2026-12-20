@@ -15,6 +15,9 @@ import { calculateScreenInvariantScale, NOOP_RAYCAST } from '../engineConfig';
 import type { CelestialInteractionState } from './types';
 import { buildOrbitGeometries } from './orbitPathGeometry';
 
+const CONSTRAINED_ORBIT_SEGMENTS = 24;
+const DEFAULT_ORBIT_SEGMENTS = 64;
+
 export interface OrbitPathProps {
   id: string;
   semiMajorAxis: number;
@@ -93,7 +96,7 @@ export const OrbitPath: React.FC<OrbitPathProps> = ({
   const resolvedAlpha = isStateElevated ? kinematicAlpha : orbitAlpha;
 
   const resolvedSegments = useMemo(
-    () => segments ?? (isRegisteredGpuConstrained() ? 32 : 64),
+    () => segments ?? (isRegisteredGpuConstrained() ? CONSTRAINED_ORBIT_SEGMENTS : DEFAULT_ORBIT_SEGMENTS),
     [segments],
   );
 

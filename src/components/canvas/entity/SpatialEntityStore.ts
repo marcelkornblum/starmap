@@ -10,7 +10,6 @@ import {
   mergeRegisteredEntity,
   isEntityUpdateUnchanged,
   areSetsEqual,
-  countNonIsmApertureIds,
   findEntitiesInAperture,
   findEntitiesByState,
   resolveInitialEntitySelection,
@@ -28,7 +27,6 @@ export interface SpatialEntityState {
   focusedId: string | null;
   focusedIds: Set<string>;
   apertureIds: Set<string>;
-  nonIsmApertureCount: number;
   apertureRadius: number | null;
   apertureCenter: readonly [number, number, number] | null;
 
@@ -76,7 +74,6 @@ export const createSpatialEntityStore = (initial?: SpatialEntityStoreInitial) =>
     focusedId: initialFocusedId,
     focusedIds: initialFocusedSet,
     apertureIds: initial?.apertureIds ?? new Set<string>(),
-    nonIsmApertureCount: initial?.apertureIds?.size ?? 0,
     apertureRadius: initial?.apertureRadius ?? null,
     apertureCenter: initial?.apertureCenter ?? null,
 
@@ -93,9 +90,6 @@ export const createSpatialEntityStore = (initial?: SpatialEntityStoreInitial) =>
         return {
           entities: nextEntities,
           entityIdBySlug: indexEntitySlugs(state.entityIdBySlug, entity, existing),
-          ...(state.apertureIds.has(entity.id)
-            ? { nonIsmApertureCount: countNonIsmApertureIds(nextEntities, state.apertureIds) }
-            : {}),
         };
       });
     },
@@ -122,9 +116,6 @@ export const createSpatialEntityStore = (initial?: SpatialEntityStoreInitial) =>
         return {
           entities: nextEntities,
           entityIdBySlug: nextSlugIndex,
-          ...(state.apertureIds.size > 0
-            ? { nonIsmApertureCount: countNonIsmApertureIds(nextEntities, state.apertureIds) }
-            : {}),
         };
       });
     },
@@ -159,7 +150,6 @@ export const createSpatialEntityStore = (initial?: SpatialEntityStoreInitial) =>
           entities: nextEntities,
           entityIdBySlug: nextSlugIndex,
           apertureIds: nextAperture,
-          nonIsmApertureCount: countNonIsmApertureIds(nextEntities, nextAperture),
         };
       });
     },
@@ -177,7 +167,6 @@ export const createSpatialEntityStore = (initial?: SpatialEntityStoreInitial) =>
           entities: {},
           entityIdBySlug: {},
           apertureIds: new Set<string>(),
-          nonIsmApertureCount: 0,
         };
       });
     },
@@ -193,9 +182,6 @@ export const createSpatialEntityStore = (initial?: SpatialEntityStoreInitial) =>
         return {
           entities: nextEntities,
           entityIdBySlug: indexEntitySlugs(state.entityIdBySlug, updated, existing),
-          ...(state.apertureIds.has(id)
-            ? { nonIsmApertureCount: countNonIsmApertureIds(nextEntities, state.apertureIds) }
-            : {}),
         };
       });
     },
@@ -255,7 +241,7 @@ export const createSpatialEntityStore = (initial?: SpatialEntityStoreInitial) =>
         const next = new Set(state.apertureIds);
         if (inAperture) next.add(id);
         else next.delete(id);
-        return { apertureIds: next, nonIsmApertureCount: countNonIsmApertureIds(state.entities, next) };
+        return { apertureIds: next };
       });
     },
 
@@ -264,7 +250,7 @@ export const createSpatialEntityStore = (initial?: SpatialEntityStoreInitial) =>
         if (areSetsEqual(state.apertureIds, apertureIds)) {
           return state;
         }
-        return { apertureIds, nonIsmApertureCount: countNonIsmApertureIds(state.entities, apertureIds) };
+        return { apertureIds };
       }),
 
     setApertureFrame: (center, radius) =>

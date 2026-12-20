@@ -148,9 +148,9 @@ Ephemeral stores hold high-frequency, transient, or hardware-specific state that
    - Scoped per viewport instance via `SpatialEntityProvider` (`src/components/canvas/entity/SpatialEntityProvider.tsx`).
    - Dynamic 3D raycast hitarea bounding boxes, screen coordinates, and hover tracking.
 6. **`useGalaxyApertureStore` (`src/stores/useGalaxyApertureStore.ts`):**
-   - Bridges `/galaxy` 3D spatial-hash aperture commits (`GalaxyApertureSync` / `GalaxyScene`) with HUD panels (`useGalaxyViewModel` $\rightarrow$ `<BodiesPanel scope="galaxy" />`) and URL-hydrated focus overrides (`focusedOverrideEntity`).
+   - Bridges `/galaxy` center-in-sphere (`dSq <= rSq`) spatial-hash aperture commits (`GalaxyApertureSync` / `GalaxyScene`) with HUD panels (`useGalaxyViewModel` $\rightarrow$ `<BodiesPanel scope="galaxy" />`) and URL-hydrated focus overrides (`focusedOverrideEntity`) under the unified all-or-nothing `activeCutoff` (`40 / 60 / 96`).
 7. **`useNeighbourhoodIsmStore` (`src/stores/useNeighbourhoodIsmStore.ts`):**
-   - Bridges `/neighbourhood` `LOD 2` ISM aperture evaluation (`rankedIsmCandidates`, `activeOrderedIsmIds`, `activeIsmSpatialEntities`, `focusPointPc`, `apertureRadiusPc`, `revision`) with HUD panels and scene label overlays.
+   - Bridges `/neighbourhood` `LOD 2` ISM center-in-sphere evaluation (`rankedIsmCandidates`, `activeOrderedIsmIds`, `activeIsmSpatialEntities`, `pinnedIsmSpatialEntities`, `totalInApertureIsmCount`, `focusPointPc`, `apertureRadiusPc`, `revision`) with HUD panels and scene overlays under the unified combined `stars + ISM <= activeCutoff` rule.
 
 ---
 

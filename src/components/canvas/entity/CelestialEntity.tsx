@@ -2,12 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { type ThreeEvent, useFrame, useThree } from '@react-three/fiber';
 import { useLazyRef } from '../../../hooks/useLazyRef';
-import {
-  useSpatialEntityStoreApi,
-  useSpatialEntityStore,
-  useEntityTier,
-  useOcclusionManager,
-} from './SpatialEntityContext';
+import { useSpatialEntityStoreApi, useSpatialEntityStore, useEntityTier, useOcclusionManager } from './SpatialEntityContext';
 import { BodyMarker } from './BodyMarker';
 import { Reticle } from './Reticle';
 import { DropStalk } from './DropStalk';
@@ -17,26 +12,17 @@ import { EntityLabel } from './EntityLabel';
 import { useSpatialFrameSafe } from '../instrument/spatialFrameContext';
 import { getCrossScaleSceneScale } from '../instrument/crossScaleVisualState';
 import { useActiveStarsStore } from '../../../stores/useActiveStarsStore';
+import { useGalaxyApertureStore } from '../../../stores/useGalaxyApertureStore';
 import { useNeighbourhoodIsmStore } from '../../../stores/useNeighbourhoodIsmStore';
 import { getApertureActiveCutoff } from '../../../services/deviceTierService';
 import { DEFAULT_RETICLE_SIZE } from '../engineConfig';
 import {
-  projectedPixelDiameter,
-  nodeVisibility,
-  DEFAULT_BODY_MIN_PIXEL_SIZE,
-  DEFAULT_BODY_FADE_RANGE,
-  CROSSFADE_VISIBILITY_EPSILON,
+  projectedPixelDiameter, nodeVisibility, DEFAULT_BODY_MIN_PIXEL_SIZE, DEFAULT_BODY_FADE_RANGE, CROSSFADE_VISIBILITY_EPSILON,
 } from '../math/bodyCrossfade';
-import type {
-  SpatialEntityDefinition,
-  CelestialInteractionState,
-} from '../../../types/spatial';
+import type { SpatialEntityDefinition, CelestialInteractionState } from '../../../types/spatial';
 import {
-  areCelestialEntityPropsEqual,
-  resolvePrimaryEntityPosition,
-  resolveKeplerianEntityPosition,
-  resolveEntityVelocity,
-  calculateOrbitOffset,
+  areCelestialEntityPropsEqual, countInApertureEntitiesForMount, resolvePrimaryEntityPosition,
+  resolveKeplerianEntityPosition, resolveEntityVelocity, calculateOrbitOffset,
 } from './celestialEntityHelpers';
 import { useCelestialEntityInteractions } from './useCelestialEntityInteractions';
 import { useCelestialEntityOcclusion } from './useCelestialEntityOcclusion';
@@ -68,29 +54,18 @@ interface BodyCrossfadeTrackerProps {
 }
 
 const BodyCrossfadeTracker: React.FC<BodyCrossfadeTrackerProps> = ({
-  nodeGroupRef,
-  nodeAlphaRef,
-  bodyRadius,
-  bodyMinPixelSize,
-  bodyFadeRange,
+  nodeGroupRef, nodeAlphaRef, bodyRadius, bodyMinPixelSize, bodyFadeRange,
 }) => {
   const scratchWorldPosRef = useLazyRef(() => new THREE.Vector3());
-
   useFrame(({ camera, size }) => {
-    if (nodeGroupRef.current) {
-      const worldPos = nodeGroupRef.current.getWorldPosition(scratchWorldPosRef.current);
-      const effectiveRadius = bodyRadius * getCrossScaleSceneScale();
-      const diameterPx = projectedPixelDiameter(camera, worldPos, effectiveRadius, size.height);
-      const alpha = nodeVisibility(
-        diameterPx,
-        bodyMinPixelSize ?? DEFAULT_BODY_MIN_PIXEL_SIZE,
-        bodyFadeRange ?? DEFAULT_BODY_FADE_RANGE,
-      );
-      nodeAlphaRef.current = alpha;
-      nodeGroupRef.current.visible = alpha > CROSSFADE_VISIBILITY_EPSILON;
-    }
+    if (!nodeGroupRef.current) return;
+    const worldPos = nodeGroupRef.current.getWorldPosition(scratchWorldPosRef.current);
+    const effectiveRadius = bodyRadius * getCrossScaleSceneScale();
+    const diameterPx = projectedPixelDiameter(camera, worldPos, effectiveRadius, size.height);
+    const alpha = nodeVisibility(diameterPx, bodyMinPixelSize ?? DEFAULT_BODY_MIN_PIXEL_SIZE, bodyFadeRange ?? DEFAULT_BODY_FADE_RANGE);
+    nodeAlphaRef.current = alpha;
+    nodeGroupRef.current.visible = alpha > CROSSFADE_VISIBILITY_EPSILON;
   });
-
   return null;
 };
 
@@ -109,7 +84,6 @@ const CelestialEntityComponent: React.FC<CelestialEntityProps> = ({
   bodyRadius,
   bodyMinPixelSize,
   bodyFadeRange,
-  alwaysShowActiveLabel,
   data,
   onClick,
   onDoubleClick,
@@ -120,6 +94,7 @@ const CelestialEntityComponent: React.FC<CelestialEntityProps> = ({
   const storeApi = useSpatialEntityStoreApi();
   const occlusionManager = useOcclusionManager();
   const invalidate = useThree((s) => s.invalidate);
+  const getThreeState = useThree((s) => s.get);
   const nodeGroupRef = useRef<THREE.Group>(null);
   const nodeAlphaRef = useRef(1);
   const hasBodyCrossfade = bodyRadius !== undefined && bodyRadius > 0;
@@ -143,52 +118,79 @@ const CelestialEntityComponent: React.FC<CelestialEntityProps> = ({
 
   useEffect(() => {
     if (frameCtx?.frameRef?.current && frameCtx.frame.id !== 'galaxy') {
-      const activeCutoff = getApertureActiveCutoff();
-      if (frameCtx.frame.id === 'galactic' && data?.isIsmStructure === true) {
-        const storeState = storeApi.getState();
-        if (
-          useNeighbourhoodIsmStore.getState().activeOrderedIsmIds.includes(id) &&
-          !storeState.apertureIds.has(id) &&
-          storeState.apertureIds.size < activeCutoff
-        ) {
-          storeState.setEntityInAperture(id, true);
+      const r3fWidth = typeof getThreeState === 'function' ? getThreeState()?.size?.width : undefined;
+      const activeCutoff = getApertureActiveCutoff(r3fWidth);
+      const isGalactic = frameCtx.frame.id === 'galactic';
+      const starsState = useActiveStarsStore.getState();
+      const isHydrated = isGalactic ? starsState.isHydrated : true;
+      const streamedCount = isGalactic ? starsState.summaries.length : 0;
+      if (!isHydrated) return;
+      const ismInApertureCount = isGalactic
+        ? useNeighbourhoodIsmStore.getState().totalInApertureIsmCount
+        : 0;
+      const { focusPoint, apertureRadius } = frameCtx.frameRef.current;
+      const storeState = storeApi.getState();
+      const { selfInAperture, nonIsmInEntities, ismInEntities } = countInApertureEntitiesForMount(
+        storeState.entities,
+        id,
+        resolvedPos,
+        data?.isIsmStructure === true,
+        focusPoint,
+        apertureRadius,
+      );
+      const combinedInApertureCount =
+        Math.max(streamedCount, nonIsmInEntities) +
+        Math.max(ismInApertureCount, ismInEntities);
+      if (combinedInApertureCount > activeCutoff) {
+        if (storeState.apertureIds.size > 0) {
+          storeState.setApertureIds(new Set());
         }
         return;
       }
-      const { summaries, isHydrated } = useActiveStarsStore.getState();
-      if (!isHydrated || summaries.length > activeCutoff) return;
-      const { focusPoint, apertureRadius } = frameCtx.frameRef.current;
-      const storeState = storeApi.getState();
-      if (
-        resolvedPos.distanceTo(focusPoint) <= apertureRadius &&
-        !storeState.apertureIds.has(id) &&
-        storeState.apertureIds.size < activeCutoff
-      ) {
+      if (selfInAperture && !storeState.apertureIds.has(id)) {
         storeState.setEntityInAperture(id, true);
       }
     }
-  }, [frameCtx, resolvedPos, id, data?.isIsmStructure, storeApi]);
+  }, [frameCtx, resolvedPos, id, data?.isIsmStructure, storeApi, getThreeState]);
 
   const storeTier = useEntityTier(id);
   const activeState = stateOverride ?? storeTier;
-  const suppressActiveLabels = useSpatialEntityStore((s) => s.nonIsmApertureCount > 10);
+  const suppressActiveLabels = useSpatialEntityStore((s) => s.apertureIds.size > 10);
 
   const resolvedVelocity = useMemo(() => resolveEntityVelocity(velocity, orbit), [velocity, orbit]);
   const orbitOffset = useMemo(() => calculateOrbitOffset(resolvedPrimaryPos, resolvedPos), [resolvedPrimaryPos, resolvedPos]);
 
-  useEffect(() => () => { storeApi.getState().unregisterEntity(id); }, [storeApi, id]);
+  const strictModeApertureRestoreIdRef = useRef<{ id: string; storeApi: typeof storeApi } | null>(null);
+  useEffect(() => {
+    const saved = strictModeApertureRestoreIdRef.current;
+    strictModeApertureRestoreIdRef.current = null;
+    if (
+      saved?.id === id &&
+      saved.storeApi === storeApi &&
+      frameCtx?.frame.id === 'galaxy' &&
+      useGalaxyApertureStore.getState().activeOrderedIds.includes(id)
+    ) {
+      storeApi.getState().setEntityInAperture(id, true);
+    }
+    return () => {
+      const storeState = storeApi.getState();
+      strictModeApertureRestoreIdRef.current = storeState.apertureIds.has(id)
+        ? { id, storeApi }
+        : null;
+      storeState.unregisterEntity(id);
+    };
+  }, [storeApi, id, frameCtx?.frame.id]);
 
   useEffect(() => {
     const store = storeApi.getState();
     const entityPayload = {
       id, name, position: resolvedPos, classification, spectralType, multiplicity,
       planets, velocity: resolvedVelocity, orbit, bodyRadius, bodyMinPixelSize, bodyFadeRange,
-      alwaysShowActiveLabel,
       ...(data ? { data } : {}),
     };
     if (!store.entities[id]) store.registerEntity(entityPayload);
     else store.updateEntity(id, entityPayload);
-  }, [id, name, resolvedPos, classification, spectralType, multiplicity, planets, resolvedVelocity, orbit, bodyRadius, bodyMinPixelSize, bodyFadeRange, alwaysShowActiveLabel, data, storeApi]);
+  }, [id, name, resolvedPos, classification, spectralType, multiplicity, planets, resolvedVelocity, orbit, bodyRadius, bodyMinPixelSize, bodyFadeRange, data, storeApi]);
 
   const { footprintRef } = useCelestialEntityOcclusion({
     id, name, activeState, classification, multiplicity, planets, resolvedPos, occlusionManager,
@@ -252,7 +254,7 @@ const CelestialEntityComponent: React.FC<CelestialEntityProps> = ({
         )}
       </group>
 
-      {(activeState === 'selected' || activeState === 'focused' || (activeState === 'active' && (Boolean(alwaysShowActiveLabel) || !suppressActiveLabels))) && (
+      {(activeState === 'focused' || activeState === 'selected' || (activeState === 'active' && !suppressActiveLabels)) && (
         <EntityLabel
           id={id} name={name} position={ZERO_POS} worldPosition={resolvedPos}
           spectralType={spectralType} state={activeState} reticleSize={DEFAULT_RETICLE_SIZE} footprintRef={footprintRef}

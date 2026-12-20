@@ -186,7 +186,7 @@ test.describe('Galaxy View E2E Contracts (Track 06)', () => {
     );
   });
 
-  test('5. populates BodiesPanel scope="galaxy" (<= 96 rows), syncs hover to 3D selected label, and focuses on click', async ({
+  test('5. enforces all 3 unified Neighbourhood zoom tiers on /galaxy (> 96 empty state, 11..96 suppressed active labels with hover select, 1..10 automatic active labels and focus on click)', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -196,35 +196,75 @@ test.describe('Galaxy View E2E Contracts (Track 06)', () => {
     const bodiesPanel = page.getByTestId('bodies-panel');
     await expect(bodiesPanel).toBeVisible({ timeout: 15_000 });
     await expect(bodiesPanel).toHaveAttribute('data-scope', 'galaxy');
+    await expect(page.getByTestId('bodies-galaxy-regions-empty')).toHaveText(
+      'Zoom in to inspect galactic regions',
+      { timeout: 15_000 },
+    );
 
     const regionRows = bodiesPanel.locator('[data-testid="bodies-galaxy-region-item"]');
+    expect(await regionRows.count()).toBe(0);
+    expect(await page.locator('[data-testid^="entity-label-inner-"]').count()).toBe(0);
+
+    await page.goto('/galaxy?center=0.4,0.2,0&dist=2.2', { waitUntil: 'networkidle' });
+    await waitForGalaxyCanvasReady(page);
+    await expect(bodiesPanel).toBeVisible({ timeout: 15_000 });
+
+    await expect
+      .poll(async () => regionRows.count(), { timeout: 15_000 })
+      .toBeGreaterThan(10);
+
+    const tier1Count = await regionRows.count();
+    expect(tier1Count).toBeLessThanOrEqual(96);
+    await expect
+      .poll(
+        async () => page.locator('[data-testid^="entity-label-inner-"][data-state="active"]').count(),
+        { timeout: 5_000 },
+      )
+      .toBe(0);
+
+    const tier1Row = regionRows.first();
+    const tier1RegionId = await tier1Row.getAttribute('data-region-id');
+    if (!tier1RegionId) {
+      throw new Error('Expected data-region-id on first galaxy region row in Tier 1');
+    }
+    await tier1Row.hover();
+
+    const tier1Label = page.getByTestId(`entity-label-inner-${tier1RegionId}`);
+    await expect(tier1Label).toHaveAttribute('data-state', 'selected', { timeout: 5_000 });
+
+    await page.goto('/galaxy?center=0.4,0.2,0&dist=1.4', { waitUntil: 'networkidle' });
+    await waitForGalaxyCanvasReady(page);
+    await expect(bodiesPanel).toBeVisible({ timeout: 15_000 });
+
     await expect
       .poll(async () => regionRows.count(), { timeout: 15_000 })
       .toBeGreaterThan(0);
+    await expect
+      .poll(async () => regionRows.count(), { timeout: 15_000 })
+      .toBeLessThanOrEqual(10);
 
-    const rowCount = await regionRows.count();
-    expect(rowCount).toBeLessThanOrEqual(96);
-
-    const targetRow = regionRows.first();
-    const matchedRegionId = await targetRow.getAttribute('data-region-id');
-    if (!matchedRegionId) {
-      throw new Error('Expected data-region-id on first galaxy region row');
+    const tier2Row = regionRows.first();
+    const tier2RegionId = await tier2Row.getAttribute('data-region-id');
+    if (!tier2RegionId) {
+      throw new Error('Expected data-region-id on first galaxy region row in Tier 2');
     }
-    await targetRow.hover();
 
-    const targetLabel = page.getByTestId(`entity-label-inner-${matchedRegionId}`);
-    await expect(targetLabel).toHaveAttribute('data-state', 'selected', { timeout: 5_000 });
+    const tier2Label = page.getByTestId(`entity-label-inner-${tier2RegionId}`);
+    await expect(tier2Label).toHaveAttribute('data-state', 'active', { timeout: 10_000 });
 
-    const targetLink = targetRow.getByTestId('bodies-galaxy-region-link');
+    await tier2Row.hover();
+    await expect(tier2Label).toHaveAttribute('data-state', 'selected', { timeout: 5_000 });
+
+    const targetLink = tier2Row.getByTestId('bodies-galaxy-region-link');
     await targetLink.click();
 
-    await expect(page).toHaveURL(new RegExp(`focus=${matchedRegionId}`), { timeout: 15_000 });
+    await expect(page).toHaveURL(new RegExp(`focus=${tier2RegionId}`), { timeout: 15_000 });
     const detailsPanel = page.getByTestId('details-panel');
     await expect(detailsPanel).toBeVisible({ timeout: 15_000 });
-    await expect(detailsPanel).toHaveAttribute('data-entity-id', matchedRegionId);
+    await expect(detailsPanel).toHaveAttribute('data-entity-id', tier2RegionId);
   });
 
-  test('6. transitions Sol -> Neighbourhood, hydrates Local Bubble ISM section, and climbs Galaxy breadcrumb preserving Tau Ceti at 10.50 kpc', async ({
+  test('6. transitions Sol -> Neighbourhood, enforces unified cutoff & zoomed-in ISM section, focuses Local Bubble, and climbs Galaxy breadcrumb preserving Tau Ceti at 10.50 kpc', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -237,11 +277,28 @@ test.describe('Galaxy View E2E Contracts (Track 06)', () => {
 
     await expect(page).toHaveURL(/\/neighbourhood\?.*center=sol/, { timeout: 15_000 });
     await expect(page.getByTestId('neighbourhood-view-root')).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId('bodies-neighbourhood-ism-section')).toBeAttached({ timeout: 15_000 });
+    await expect(page.getByTestId('bodies-neighbourhood-systems-empty')).toHaveText(
+      'Zoom in to inspect nearby systems',
+      { timeout: 15_000 },
+    );
+
+    await page.goto('/neighbourhood?center=sol&dist=7', { waitUntil: 'networkidle' });
+    await expect(page.getByTestId('neighbourhood-view-root')).toBeVisible({ timeout: 15_000 });
+    await expect(
+      page.locator('[data-testid="bodies-neighbourhood-systems-list"] [data-testid="bodies-neighbourhood-system-item"]').first(),
+    ).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('bodies-neighbourhood-ism-section')).toBeVisible({ timeout: 15_000 });
 
     await page.goto('/neighbourhood?focus=local-bubble', { waitUntil: 'networkidle' });
     await expect(page.getByTestId('neighbourhood-view-root')).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId('bodies-neighbourhood-ism-section')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('details-panel')).toHaveAttribute('data-entity-id', 'local-bubble', {
+      timeout: 15_000,
+    });
+    await expect(page.getByTestId('entity-label-inner-local-bubble')).toHaveAttribute(
+      'data-state',
+      'focused',
+      { timeout: 15_000 },
+    );
 
     await page.goto('/neighbourhood?focus=tau-ceti', { waitUntil: 'networkidle' });
     await expect(page.getByTestId('neighbourhood-view-root')).toBeVisible({ timeout: 15_000 });

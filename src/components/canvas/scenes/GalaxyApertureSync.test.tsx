@@ -13,7 +13,6 @@ import {
   APERTURE_ACTIVE_CUTOFF_MOBILE,
   resetDeviceTierRuntimeState,
 } from '../../../services/deviceTierService';
-import { MAX_GALAXY_ALWAYS_LABELLED_ENTITIES } from '../../../services/galaxy/galaxyApertureRanking';
 import { useGalaxyApertureStore } from '../../../stores/useGalaxyApertureStore';
 import { GALAXY_CONFIDENCE_CONFIRMED } from '../../../utils/galaxyFieldCodec';
 import {
@@ -25,7 +24,7 @@ import type { SpatialEntityDefinition } from '../entity';
 import { SpatialEntityProvider } from '../entity/SpatialEntityProvider';
 import { createSpatialEntityStore } from '../entity/SpatialEntityStore';
 import { SpatialFrameProvider } from '../instrument/SpatialFrameProvider';
-import { GalaxyApertureSync, MAX_GALAXY_SCENE_ENTITIES } from './GalaxyApertureSync';
+import { GalaxyApertureSync } from './GalaxyApertureSync';
 import { buildGalaxySpatialIndexData } from './galaxyLandmarkResolver';
 
 function makeTileCloud(
@@ -88,14 +87,23 @@ describe('GalaxyApertureSync', () => {
     expect(grid.getItemIndexById('co-miville-12')).toBeDefined();
   });
 
-  it('commits lockstep SpatialEntityStore.apertureIds, useGalaxyApertureStore, and alwaysShowActiveLabel on top 8 landmarks', async () => {
+  it('commits lockstep SpatialEntityStore.apertureIds, useGalaxyApertureStore, and kindCode-derived reticle classifications', async () => {
     const store = createSpatialEntityStore();
-    const tileEntities: GalaxyTileEllipsoidRecord[] = [];
-    for (let i = 0; i < 6; i++) {
-      tileEntities.push(
-        makeTileCloud(`co-miville-${i}`, [0.2 + i * 0.15, 0, 0], 100),
-      );
-    }
+    const tileEntities: GalaxyTileEllipsoidRecord[] = [
+      makeTileCloud('co-miville-0', [0.2, 0, 0], 100),
+      {
+        ...makeTileCloud('snr-1', [0.35, 0, 0], 90),
+        kindCode: GalaxyHullKindCode.SupernovaRemnant,
+      },
+      {
+        ...makeTileCloud('cav-1', [0.5, 0, 0], 120),
+        kindCode: GalaxyHullKindCode.CavityBubble,
+      },
+      {
+        ...makeTileCloud('ngc-1', [0.65, 0, 0], 50),
+        kindCode: GalaxyHullKindCode.StellarCluster,
+      },
+    ];
     const landmarks: SpatialEntityDefinition[] = [
       {
         id: SOL_REFERENCE_TARGET.id,
@@ -113,7 +121,7 @@ describe('GalaxyApertureSync', () => {
         id: 'local-bubble',
         name: 'Local Bubble',
         position: [0.05, 0.05, 0],
-        classification: 'barycentre',
+        classification: 'ism',
       },
       {
         id: 'perseus-arm',
@@ -157,7 +165,7 @@ describe('GalaxyApertureSync', () => {
     const apertureState = useGalaxyApertureStore.getState();
     const storeApertureIds = Array.from(store.getState().apertureIds);
 
-    expect(apertureState.activeOrderedIds.length).toBeGreaterThan(0);
+    expect(apertureState.activeOrderedIds.length).toBe(9);
     expect(apertureState.activeOrderedIds).not.toContain(GALACTIC_CENTRE_TARGET_ID);
     expect(storeApertureIds).toEqual(apertureState.activeOrderedIds);
     expect(apertureState.rankedCandidates.map((c) => c.id)).toEqual(apertureState.activeOrderedIds);
@@ -167,17 +175,11 @@ describe('GalaxyApertureSync', () => {
 
     const committedEntities = onCommittedActiveEntities.mock.calls.at(-1)?.[0] ?? [];
     expect(committedEntities.map((e) => e.id)).toEqual(apertureState.activeOrderedIds);
-    const alwaysLabelled = committedEntities.filter((e) => e.alwaysShowActiveLabel);
-    expect(alwaysLabelled.length).toBe(MAX_GALAXY_ALWAYS_LABELLED_ENTITIES);
-    expect(alwaysLabelled.map((e) => e.id)).toEqual(
-      expect.arrayContaining([
-        SOL_REFERENCE_TARGET.id,
-        'orion-spur',
-        'local-bubble',
-        'perseus-arm',
-        'carina-arm',
-      ]),
-    );
+    expect(committedEntities.find((e) => e.id === 'co-miville-0')?.classification).toBe('nebula');
+    expect(committedEntities.find((e) => e.id === 'snr-1')?.classification).toBe('supernova-remnant');
+    expect(committedEntities.find((e) => e.id === 'cav-1')?.classification).toBe('ism');
+    expect(committedEntities.find((e) => e.id === 'ngc-1')?.classification).toBe('stellar-cluster');
+    expect(committedEntities.find((e) => e.id === 'orion-spur')?.classification).toBe('barycentre');
 
     await renderer.unmount();
   });
@@ -240,7 +242,7 @@ describe('GalaxyApertureSync', () => {
     expect(onCommittedActiveEntities.mock.calls.length).toBe(commitsBeforeUnmount);
   });
 
-  it('retains focusedOverrideEntity even when outside the current aperture sphere', async () => {
+  it('mounts out-of-aperture focusedOverrideEntity in scene entities while keeping it out of apertureIds', async () => {
     const store = createSpatialEntityStore();
     useGalaxyApertureStore.getState().setFocusedOverrideEntity({
       id: DEFAULT_GUIDE_BENCHMARKS.stellarBenchmarkId,
@@ -264,11 +266,16 @@ describe('GalaxyApertureSync', () => {
       },
     ];
     const { grid, landmarkById } = buildGalaxySpatialIndexData([], landmarks);
+    const onCommittedActiveEntities = vi.fn<(entities: readonly SpatialEntityDefinition[]) => void>();
 
     const renderer = await ReactThreeTest.create(
       <SpatialFrameProvider frame={MACRO_GALAXY_FRAME} focusPoint={[8.178, 0, 0]} lockToFocusPoint={true}>
         <SpatialEntityProvider store={store}>
-          <GalaxyApertureSync grid={grid} landmarkById={landmarkById} />
+          <GalaxyApertureSync
+            grid={grid}
+            landmarkById={landmarkById}
+            onCommittedActiveEntities={onCommittedActiveEntities}
+          />
         </SpatialEntityProvider>
       </SpatialFrameProvider>,
     );
@@ -277,23 +284,26 @@ describe('GalaxyApertureSync', () => {
       await renderer.advanceFrames(1, 0.016);
     });
 
-    expect(useGalaxyApertureStore.getState().activeOrderedIds).toContain(
+    expect(useGalaxyApertureStore.getState().activeOrderedIds).not.toContain(
       DEFAULT_GUIDE_BENCHMARKS.stellarBenchmarkId,
     );
     expect(useGalaxyApertureStore.getState().activeOrderedIds).toContain(GALACTIC_CENTRE_TARGET_ID);
-    expect(store.getState().apertureIds.has(DEFAULT_GUIDE_BENCHMARKS.stellarBenchmarkId)).toBe(true);
+    expect(store.getState().apertureIds.has(DEFAULT_GUIDE_BENCHMARKS.stellarBenchmarkId)).toBe(false);
+
+    const committedEntities = onCommittedActiveEntities.mock.calls.at(-1)?.[0] ?? [];
+    expect(committedEntities.some((e) => e.id === DEFAULT_GUIDE_BENCHMARKS.stellarBenchmarkId)).toBe(true);
 
     await renderer.unmount();
   });
 
-  it('throttles frame-only moves through the unified 100 ms timer and re-evaluates when viewport width cutoff changes', async () => {
+  it('throttles frame-only moves through the unified 100 ms timer and enforces all-or-nothing cutoff when viewport width cutoff changes', async () => {
     const store = createSpatialEntityStore();
     const landmarks: SpatialEntityDefinition[] = [
       { id: 'orion-spur', name: 'Orion Spur', position: [0.5, 0, 0], classification: 'barycentre' },
       { id: 'perseus-arm', name: 'Perseus Arm', position: [1.5, 0, 0], classification: 'barycentre' },
     ];
     const tileEntities: GalaxyTileEllipsoidRecord[] = [];
-    for (let i = 0; i < 110; i++) {
+    for (let i = 0; i < 65; i++) {
       tileEntities.push(makeTileCloud(`co-miville-${String(i).padStart(3, '0')}`, [2.0 + i * 0.005, 0, 0], 50));
     }
     const { grid, landmarkById } = buildGalaxySpatialIndexData(tileEntities, landmarks);
@@ -327,7 +337,9 @@ describe('GalaxyApertureSync', () => {
       await renderer.advanceFrames(1, 0.016);
     });
     expect(onCommittedActiveEntities).toHaveBeenCalledTimes(1);
-    expect(useGalaxyApertureStore.getState().activeOrderedIds).toHaveLength(APERTURE_ACTIVE_CUTOFF_MOBILE);
+    expect(APERTURE_ACTIVE_CUTOFF_MOBILE).toBe(40);
+    expect(useGalaxyApertureStore.getState().activeOrderedIds).toEqual([]);
+    expect(store.getState().apertureIds.size).toBe(0);
 
     await ReactThreeTest.act(async () => {
       vi.advanceTimersByTime(16);
@@ -351,13 +363,13 @@ describe('GalaxyApertureSync', () => {
     await ReactThreeTest.act(async () => {
       await renderer.advanceFrames(1, 0.016);
     });
-    expect(useGalaxyApertureStore.getState().activeOrderedIds).toHaveLength(APERTURE_ACTIVE_CUTOFF_DESKTOP);
+    expect(APERTURE_ACTIVE_CUTOFF_DESKTOP).toBe(96);
+    expect(useGalaxyApertureStore.getState().activeOrderedIds).toHaveLength(67);
 
     await renderer.unmount();
   });
 
-  it('caps mounted 3D scene entities at MAX_GALAXY_SCENE_ENTITIES (12) while keeping 96 rankedCandidates and immediately mounts hovered entities', async () => {
-    expect(MAX_GALAXY_SCENE_ENTITIES).toBe(12);
+  it('mounts all <= 96 aperture entities without a 12-entity cap, and mounts only pinned entities when > cutoff', async () => {
     const store = createSpatialEntityStore();
     const landmarks: SpatialEntityDefinition[] = [
       { id: SOL_REFERENCE_TARGET.id, name: 'Sol', position: [0, 0, 0], classification: 'stellar-system' },
@@ -390,24 +402,46 @@ describe('GalaxyApertureSync', () => {
     expect(useGalaxyApertureStore.getState().rankedCandidates).toHaveLength(61);
 
     const initialCommitted = onCommittedActiveEntities.mock.calls.at(-1)?.[0] ?? [];
-    expect(initialCommitted).toHaveLength(MAX_GALAXY_SCENE_ENTITIES);
-
-    const unmountedRankedId = ordered[35];
-    if (!unmountedRankedId) {
-      throw new Error('Expected ranked entity at index 35');
-    }
-    expect(initialCommitted.some((e) => e.id === unmountedRankedId)).toBe(false);
-
-    const callsBeforeHover = onCommittedActiveEntities.mock.calls.length;
-    await ReactThreeTest.act(async () => {
-      store.getState().setHovered(unmountedRankedId);
-    });
-
-    expect(onCommittedActiveEntities.mock.calls.length).toBe(callsBeforeHover + 1);
-    const hoverCommitted = onCommittedActiveEntities.mock.calls.at(-1)?.[0] ?? [];
-    expect(hoverCommitted.some((e) => e.id === unmountedRankedId)).toBe(true);
-    expect(hoverCommitted).toHaveLength(MAX_GALAXY_SCENE_ENTITIES + 1);
+    expect(initialCommitted).toHaveLength(61);
 
     await renderer.unmount();
+
+    const denseTiles: GalaxyTileEllipsoidRecord[] = [];
+    for (let i = 0; i < 100; i++) {
+      denseTiles.push(makeTileCloud(`dense-${String(i).padStart(3, '0')}`, [0.05 + i * 0.005, 0, 0], 20));
+    }
+    const denseIndex = buildGalaxySpatialIndexData(denseTiles, landmarks);
+    const denseStore = createSpatialEntityStore({ focusedId: 'dense-005', selectedId: 'dense-010' });
+    const denseOnCommitted = vi.fn<(entities: readonly SpatialEntityDefinition[]) => void>();
+
+    const denseRenderer = await ReactThreeTest.create(
+      <SpatialFrameProvider frame={MACRO_GALAXY_FRAME} focusPoint={[0, 0, 0]} lockToFocusPoint={true}>
+        <SpatialEntityProvider store={denseStore}>
+          <GalaxyApertureSync
+            grid={denseIndex.grid}
+            landmarkById={denseIndex.landmarkById}
+            onCommittedActiveEntities={denseOnCommitted}
+          />
+        </SpatialEntityProvider>
+      </SpatialFrameProvider>,
+    );
+
+    await ReactThreeTest.act(async () => {
+      await denseRenderer.advanceFrames(1, 0.016);
+    });
+
+    expect(useGalaxyApertureStore.getState().activeOrderedIds).toEqual([]);
+    expect(useGalaxyApertureStore.getState().rankedCandidates).toEqual([]);
+    expect(denseStore.getState().apertureIds.size).toBe(0);
+    const pinnedCommitted = denseOnCommitted.mock.calls.at(-1)?.[0] ?? [];
+    expect(pinnedCommitted.map((e) => e.id).sort()).toEqual(['dense-005', 'dense-010']);
+
+    await ReactThreeTest.act(async () => {
+      denseStore.getState().setHovered('dense-020');
+    });
+    const hoverCommitted = denseOnCommitted.mock.calls.at(-1)?.[0] ?? [];
+    expect(hoverCommitted.map((e) => e.id).sort()).toEqual(['dense-005', 'dense-010', 'dense-020']);
+
+    await denseRenderer.unmount();
   });
 });

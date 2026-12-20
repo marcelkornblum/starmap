@@ -91,7 +91,6 @@ function areOverrideEntitiesEqual(
     a.classification === b.classification &&
     a.spectralType === b.spectralType &&
     a.multiplicity === b.multiplicity &&
-    a.alwaysShowActiveLabel === b.alwaysShowActiveLabel &&
     areTuplesEqual3(
       extractEntityPositionTuple(a.position),
       extractEntityPositionTuple(b.position),

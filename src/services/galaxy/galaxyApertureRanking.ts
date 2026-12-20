@@ -3,15 +3,13 @@ import type { GalaxySpatialHashGrid, GalaxySpatialIndexItem } from './galaxySpat
 
 export const LANDMARK_PROMINENCE_WEIGHT = 2.5;
 export const MIN_PROMINENCE_RADIUS_KPC = 1e-4;
-export const MAX_GALAXY_ALWAYS_LABELLED_ENTITIES = 8;
 export const THROTTLE_INTERVAL_MS = 100;
 
-/** Scored and labelled aperture candidate returned by `rankGalaxyApertureCandidates`. */
+/** Scored aperture candidate returned by `rankGalaxyApertureCandidates`. */
 export interface GalaxyRankedApertureItem {
   readonly item: GalaxySpatialIndexItem;
   readonly distanceToFocusKpc: number;
   readonly score: number;
-  readonly alwaysShowActiveLabel: boolean;
 }
 
 /** Input parameters for querying and ranking active galactic aperture entities. */
@@ -21,26 +19,14 @@ export interface RankGalaxyApertureOptions {
   readonly apertureRadiusKpc: number;
   readonly viewportWidthPx?: number;
   readonly maxActiveEntities?: number;
-  readonly focusedEntityId?: string | null;
-  readonly selectedEntityId?: string | null;
-  readonly onlyLabelLandmarks?: boolean;
-  readonly landmarkMinProminenceRadiusKpc?: number;
-  readonly scratchIndices?: number[];
 }
 
-/** Deterministic ranked aperture selection and auto-label assignment for `/galaxy`. */
+/** Deterministic ranked aperture selection for `/galaxy` and `/neighbourhood` ISM overlays. */
 export interface GalaxyApertureEvaluationResult {
   readonly rankedItems: readonly GalaxyRankedApertureItem[];
   readonly orderedIds: readonly string[];
-  readonly alwaysLabelledIds: readonly string[];
   readonly totalInApertureCount: number;
   readonly effectiveCutoff: number;
-}
-
-interface ScoredCandidate {
-  readonly item: GalaxySpatialIndexItem;
-  readonly distanceToFocusKpc: number;
-  readonly score: number;
 }
 
 /** Computes angular-prominence score with landmark weight boost. */
@@ -55,7 +41,7 @@ export function computeAngularProminenceScore(
   return (effRadius / Math.max(safeDist, effRadius)) * (isLandmark ? LANDMARK_PROMINENCE_WEIGHT : 1.0);
 }
 
-function compareScoredCandidates(a: ScoredCandidate, b: ScoredCandidate): number {
+function compareScoredCandidates(a: GalaxyRankedApertureItem, b: GalaxyRankedApertureItem): number {
   if (a.score !== b.score) return b.score - a.score;
   return a.item.entityId < b.item.entityId ? -1 : a.item.entityId > b.item.entityId ? 1 : 0;
 }
@@ -63,131 +49,57 @@ function compareScoredCandidates(a: ScoredCandidate, b: ScoredCandidate): number
 function scoreItem(
   item: GalaxySpatialIndexItem,
   focusKpc: readonly [number, number, number],
-  landmarkMinProminenceRadiusKpc?: number,
-): ScoredCandidate {
+): GalaxyRankedApertureItem {
   const distanceToFocusKpc = Math.hypot(
     item.centerKpc[0] - focusKpc[0],
     item.centerKpc[1] - focusKpc[1],
     item.centerKpc[2] - focusKpc[2],
   );
-  const effectiveRadiusKpc =
-    item.isLandmark &&
-    item.characteristicRadiusKpc <= 0 &&
-    landmarkMinProminenceRadiusKpc !== undefined &&
-    landmarkMinProminenceRadiusKpc > 0
-      ? landmarkMinProminenceRadiusKpc
-      : item.characteristicRadiusKpc;
   return {
     item,
     distanceToFocusKpc,
-    score: computeAngularProminenceScore(effectiveRadiusKpc, distanceToFocusKpc, item.isLandmark),
+    score: computeAngularProminenceScore(item.characteristicRadiusKpc, distanceToFocusKpc, item.isLandmark),
   };
 }
 
-function retainPinnedCandidates(
-  selected: ScoredCandidate[],
-  allCandidates: readonly ScoredCandidate[],
-  grid: GalaxySpatialHashGrid,
-  focusKpc: readonly [number, number, number],
-  cutoff: number,
-  pinnedIds: ReadonlySet<string>,
-  landmarkMinProminenceRadiusKpc?: number,
-): void {
-  if (cutoff <= 0 || pinnedIds.size === 0) return;
+const EMPTY_RANKED_ITEMS: readonly GalaxyRankedApertureItem[] = Object.freeze([]);
+const EMPTY_ORDERED_IDS: readonly string[] = Object.freeze([]);
+const scratchCenterIndices: number[] = [];
 
-  const selectedIdSet = new Set<string>(selected.map((entry) => entry.item.entityId));
-  const candidateById = new Map<string, ScoredCandidate>();
-  for (let i = 0; i < allCandidates.length; i++) {
-    const candidate = allCandidates[i];
-    if (candidate && pinnedIds.has(candidate.item.entityId)) candidateById.set(candidate.item.entityId, candidate);
-  }
-
-  for (const pinnedId of pinnedIds) {
-    if (selectedIdSet.has(pinnedId)) continue;
-    let candidate = candidateById.get(pinnedId);
-    if (!candidate) {
-      const idx = grid.getItemIndexById(pinnedId);
-      const item = idx !== undefined ? grid.items[idx] : undefined;
-      if (!item) continue;
-      candidate = scoreItem(item, focusKpc, landmarkMinProminenceRadiusKpc);
-    }
-    if (selected.length < cutoff) {
-      selected.push(candidate);
-      selectedIdSet.add(pinnedId);
-      continue;
-    }
-    for (let i = selected.length - 1; i >= 0; i--) {
-      const existing = selected[i];
-      if (existing && !pinnedIds.has(existing.item.entityId)) {
-        selectedIdSet.delete(existing.item.entityId);
-        selected[i] = candidate;
-        selectedIdSet.add(pinnedId);
-        break;
-      }
-    }
-  }
-  selected.sort(compareScoredCandidates);
-}
-
-/** Queries the 3D spatial hash, ranks hits by angular prominence, clamps to viewport cutoff, and assigns top-8 persistent labels. */
+/** Queries center-in-sphere hits and enforces Neighbourhood's all-or-nothing `effectiveCutoff` rule. */
 export function rankGalaxyApertureCandidates(options: RankGalaxyApertureOptions): GalaxyApertureEvaluationResult {
   const { grid, focusKpc, apertureRadiusKpc } = options;
   const effectiveCutoff = Math.max(0, options.maxActiveEntities ?? getApertureActiveCutoff(options.viewportWidthPx));
-  const scratchIndices = options.scratchIndices ?? [];
-  const totalInApertureCount = grid.querySphere(focusKpc[0], focusKpc[1], focusKpc[2], apertureRadiusKpc, scratchIndices);
-
-  if (effectiveCutoff === 0) {
-    return { rankedItems: [], orderedIds: [], alwaysLabelledIds: [], totalInApertureCount, effectiveCutoff };
-  }
-
-  const scored: ScoredCandidate[] = [];
-  for (let i = 0; i < totalInApertureCount; i++) {
-    const itemIndex = scratchIndices[i];
-    const item = itemIndex !== undefined ? grid.items[itemIndex] : undefined;
-    if (item) scored.push(scoreItem(item, focusKpc, options.landmarkMinProminenceRadiusKpc));
-  }
-
-  scored.sort(compareScoredCandidates);
-  const selected = scored.slice(0, effectiveCutoff);
-
-  const pinnedIds = new Set<string>();
-  if (options.focusedEntityId) pinnedIds.add(options.focusedEntityId);
-  if (options.selectedEntityId) pinnedIds.add(options.selectedEntityId);
-  retainPinnedCandidates(
-    selected,
-    scored,
-    grid,
+  const totalInApertureCount = grid.queryCenterIndicesInSphere(
     focusKpc,
-    effectiveCutoff,
-    pinnedIds,
-    options.landmarkMinProminenceRadiusKpc,
+    apertureRadiusKpc,
+    scratchCenterIndices,
   );
 
-  const labelSet = new Set<string>();
-  for (let i = 0; i < selected.length && labelSet.size < MAX_GALAXY_ALWAYS_LABELLED_ENTITIES; i++) {
-    const entry = selected[i];
-    if (entry?.item.isLandmark) labelSet.add(entry.item.entityId);
-  }
-  if (options.onlyLabelLandmarks !== true) {
-    for (let i = 0; i < selected.length && labelSet.size < MAX_GALAXY_ALWAYS_LABELLED_ENTITIES; i++) {
-      const entry = selected[i];
-      if (entry && !labelSet.has(entry.item.entityId)) labelSet.add(entry.item.entityId);
-    }
+  if (effectiveCutoff === 0 || totalInApertureCount === 0 || totalInApertureCount > effectiveCutoff) {
+    return {
+      rankedItems: EMPTY_RANKED_ITEMS,
+      orderedIds: EMPTY_ORDERED_IDS,
+      totalInApertureCount,
+      effectiveCutoff,
+    };
   }
 
   const rankedItems: GalaxyRankedApertureItem[] = [];
+  for (let i = 0; i < totalInApertureCount; i++) {
+    const idx = scratchCenterIndices[i];
+    const item = idx !== undefined ? grid.items[idx] : undefined;
+    if (item) rankedItems.push(scoreItem(item, focusKpc));
+  }
+  rankedItems.sort(compareScoredCandidates);
+
   const orderedIds: string[] = [];
-  const alwaysLabelledIds: string[] = [];
-  for (let i = 0; i < selected.length; i++) {
-    const entry = selected[i];
-    if (!entry) continue;
-    const alwaysShowActiveLabel = labelSet.has(entry.item.entityId);
-    rankedItems.push({ ...entry, alwaysShowActiveLabel });
-    orderedIds.push(entry.item.entityId);
-    if (alwaysShowActiveLabel) alwaysLabelledIds.push(entry.item.entityId);
+  for (let i = 0; i < rankedItems.length; i++) {
+    const entry = rankedItems[i];
+    if (entry) orderedIds.push(entry.item.entityId);
   }
 
-  return { rankedItems, orderedIds, alwaysLabelledIds, totalInApertureCount, effectiveCutoff };
+  return { rankedItems, orderedIds, totalInApertureCount, effectiveCutoff };
 }
 
 /** Compares two ordered entity ID arrays element-by-element without allocating sets. */

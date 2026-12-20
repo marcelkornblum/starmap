@@ -232,6 +232,8 @@ export function useNeighbourhoodViewModel({
     storeApi, urlFocusSlug: optimisticFocusSlug, actualUrlFocusSlug: urlFocusSlug,
     hasExplicitFocus: effectiveHasExplicitFocus, focusedEntity, urlSelectedEntities,
     hasExplicitSelection, apertureIds: instrumentAperture.apertureIds,
+    inApertureStarCount: instrumentAperture.inApertureStarCount,
+    isHydrated,
     liveApertureRadius, pathname, search, isExplicitLocation,
   });
 

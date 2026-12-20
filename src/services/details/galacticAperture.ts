@@ -243,6 +243,7 @@ export function resolveGalacticInstrumentAperture(
     apertureRadiusPc,
     apertureRadiusLy,
     apertureIds,
+    inApertureStarCount: inApertureCandidates.length,
     ceilingApertureRadiusPc,
     systemsById,
   };

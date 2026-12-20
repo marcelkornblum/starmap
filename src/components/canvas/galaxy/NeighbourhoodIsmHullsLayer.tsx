@@ -6,6 +6,7 @@ import { getDeviceTierBudget } from '../../../services/deviceTierService';
 import type { NeighbourhoodIsmEntityMetadata } from '../../../services/galaxy/neighbourhoodIsmPacker';
 import { useNeighbourhoodIsmStore } from '../../../stores/useNeighbourhoodIsmStore';
 import { useThreeTokenStore } from '../../../stores/useThreeTokenStore';
+import { useUIStore } from '../../../stores/useUIStore';
 import type { GalaxyShardsIndexManifest } from '../../../types/galaxyShards';
 import { useOptionalSpatialEntityStoreApi } from '../entity/SpatialEntityContext';
 import { useSpatialFrame } from '../instrument/spatialFrameContext';
@@ -79,7 +80,9 @@ export const NeighbourhoodIsmHullsLayer: React.FC<NeighbourhoodIsmHullsLayerProp
       const controller = new NeighbourhoodIsmController({
         getMaxUploadsPerFrame: () =>
           getDeviceTierBudget().maxGpuUploadsPerFrame * TILES_PER_GPU_BUCKET_UPLOAD,
-        onQueueReady: () => invalidateRef.current(),
+        onQueueReady: () => {
+          if (!useUIStore.getState().isCameraTransitioning) invalidateRef.current();
+        },
       });
       controllerRef.current = controller;
       controller.setFetchImpl(fetchImplRef.current);
@@ -115,13 +118,31 @@ export const NeighbourhoodIsmHullsLayer: React.FC<NeighbourhoodIsmHullsLayerProp
     useEffect(() => {
       if (!spatialEntityStore) return;
       let prevHoveredId = spatialEntityStore.getState().hoveredId;
+      let prevFocusedId = spatialEntityStore.getState().focusedId;
+      let prevSelectedIds = spatialEntityStore.getState().selectedIds;
       return spatialEntityStore.subscribe((state) => {
-        if (state.hoveredId !== prevHoveredId) {
+        if (
+          state.hoveredId !== prevHoveredId ||
+          state.focusedId !== prevFocusedId ||
+          state.selectedIds !== prevSelectedIds
+        ) {
           prevHoveredId = state.hoveredId;
-          invalidateRef.current();
+          prevFocusedId = state.focusedId;
+          prevSelectedIds = state.selectedIds;
+          if (!useUIStore.getState().isCameraTransitioning) invalidateRef.current();
         }
       });
     }, [spatialEntityStore]);
+
+    useEffect(() => {
+      let prevTransitioning = useUIStore.getState().isCameraTransitioning;
+      return useUIStore.subscribe((state) => {
+        if (prevTransitioning && !state.isCameraTransitioning) {
+          invalidateRef.current();
+        }
+        prevTransitioning = state.isCameraTransitioning;
+      });
+    }, []);
 
     useEffect(() => {
       controllerRef.current?.setOnActiveEntitiesChange(onActiveEntitiesChange);
@@ -167,6 +188,7 @@ export const NeighbourhoodIsmHullsLayer: React.FC<NeighbourhoodIsmHullsLayerProp
         entityState ? entityState.selectedId : null,
         entityState ? entityState.hoveredId : null,
         invalidateRef.current,
+        entityState ? entityState.selectedIds : undefined,
       );
     });
 

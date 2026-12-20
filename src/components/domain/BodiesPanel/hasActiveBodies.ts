@@ -13,7 +13,7 @@ export function hasActiveBodiesSummary(
   }
 
   if (elements.scope === 'galaxy') {
-    return true;
+    return elements.regions.length > 0;
   }
 
   if (elements.scope === 'neighbourhood') {

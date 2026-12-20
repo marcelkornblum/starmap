@@ -22,6 +22,8 @@ interface VolumetricTokenColors {
 }
 
 const MIN_POSITIVE_METRIC = 1e-4, RENDER_ORDER_BACKDROP = -10, BASELINE_MOVE_EPSILON_SQ = 0.005 * 0.005;
+const CONSTRAINED_VOLUMETRIC_APERTURE_SCALE = 0.48;
+const CONSTRAINED_VOLUMETRIC_HALF_Z_KPC = 0.12;
 interface VolumetricStepBudget { readonly raymarchSteps: number; readonly washSteps: number; }
 interface BaselineDensityCache {
   macroField: GalaxyFieldPayload | undefined; localField: GalaxyFieldPayload | undefined;
@@ -55,13 +57,13 @@ function applyVolumetricStepBudget(mat: THREE.ShaderMaterial): void {
 function applyVolumetricBounds(
   mesh: THREE.Mesh, boundsKpc: GalaxyFieldBoundsKpc, focusVec?: THREE.Vector3, apertureRadius?: number,
 ): void {
-  const r = focusVec && apertureRadius && isRegisteredGpuConstrained() ? apertureRadius * 0.70 : 0;
+  const r = focusVec && apertureRadius && isRegisteredGpuConstrained() ? apertureRadius * CONSTRAINED_VOLUMETRIC_APERTURE_SCALE : 0;
   const xMin = r > 0 && focusVec ? Math.max(boundsKpc.xMin, focusVec.x - r) : boundsKpc.xMin;
   const xMax = r > 0 && focusVec ? Math.min(boundsKpc.xMax, focusVec.x + r) : boundsKpc.xMax;
   const yMin = r > 0 && focusVec ? Math.max(boundsKpc.yMin, focusVec.y - r) : boundsKpc.yMin;
   const yMax = r > 0 && focusVec ? Math.min(boundsKpc.yMax, focusVec.y + r) : boundsKpc.yMax;
-  const zMin = r > 0 ? Math.max(boundsKpc.zMin, -0.22) : boundsKpc.zMin;
-  const zMax = r > 0 ? Math.min(boundsKpc.zMax, 0.22) : boundsKpc.zMax;
+  const zMin = r > 0 ? Math.max(boundsKpc.zMin, -CONSTRAINED_VOLUMETRIC_HALF_Z_KPC) : boundsKpc.zMin;
+  const zMax = r > 0 ? Math.min(boundsKpc.zMax, CONSTRAINED_VOLUMETRIC_HALF_Z_KPC) : boundsKpc.zMax;
   mesh.position.set((xMin + xMax) * 0.5, (yMin + yMax) * 0.5, (zMin + zMax) * 0.5);
   mesh.scale.set(
     Math.max(MIN_POSITIVE_METRIC, xMax - xMin),

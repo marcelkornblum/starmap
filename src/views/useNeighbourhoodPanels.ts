@@ -24,6 +24,7 @@ import { toAnnotationLookupKey } from '../utils/datasetLayerSlugs';
 import { isDiscoverPathname } from '../utils/spatialRoute';
 import { getCachedDetailRecord } from '../data/detailsRepository';
 import { useEntityAnnotations } from '../hooks/useLayerData';
+import { useActiveStarsStore } from '../stores/useActiveStarsStore';
 import { useNeighbourhoodIsmStore } from '../stores/useNeighbourhoodIsmStore';
 
 export interface UseNeighbourhoodPanelsParams {
@@ -178,6 +179,8 @@ export function useNeighbourhoodPanels({
 
   const nonFocusSearch = useMemo(() => stripFocusFromSearch(search), [search]);
   const rankedIsmCandidates = useNeighbourhoodIsmStore((s) => s.rankedIsmCandidates);
+  const totalInApertureIsmCount = useNeighbourhoodIsmStore((s) => s.totalInApertureIsmCount);
+  const isStarsHydrated = useActiveStarsStore((s) => s.isHydrated);
 
   const neighbourhoodBodies = useMemo(
     () =>
@@ -192,6 +195,8 @@ export function useNeighbourhoodPanels({
         currentSearch: nonFocusSearch,
         aperture: instrumentAperture,
         ismCandidates: rankedIsmCandidates,
+        totalInApertureIsmCount,
+        isHydrated: isStarsHydrated,
       }),
     [
       apertureCorpus,
@@ -204,6 +209,8 @@ export function useNeighbourhoodPanels({
       nonFocusSearch,
       instrumentAperture,
       rankedIsmCandidates,
+      totalInApertureIsmCount,
+      isStarsHydrated,
     ],
   );
 

@@ -19,6 +19,7 @@ import {
   buildNeighbourhoodIsmBatchSnapshot,
   type NeighbourhoodIsmEntityMetadata,
 } from '../../../services/galaxy/neighbourhoodIsmPacker';
+import * as galaxyApertureRanking from '../../../services/galaxy/galaxyApertureRanking';
 import { useNeighbourhoodIsmStore } from '../../../stores/useNeighbourhoodIsmStore';
 import { useThreeTokenStore } from '../../../stores/useThreeTokenStore';
 import type {
@@ -45,7 +46,7 @@ import { SpatialFrameProvider } from '../instrument/SpatialFrameProvider';
 import { CartographicHullMaterial } from '../materials/CartographicHullMaterial';
 import { CARTOGRAPHIC_HULL_FRAGMENT_SHADER } from '../materials/cartographicHullShaders';
 import { NeighbourhoodIsmHullsLayer } from './NeighbourhoodIsmHullsLayer';
-import { NEIGHBOURHOOD_HULL_NEAR_FADE_PC } from './neighbourhoodIsmController';
+import { NEIGHBOURHOOD_HULL_NEAR_FADE_PC } from './neighbourhoodIsmMaterials';
 
 function makeDescriptor(
   tileId: string,
@@ -237,18 +238,18 @@ describe('NeighbourhoodIsmHullsLayer', () => {
     await renderer.unmount();
   });
 
-  it('commits throttled pc aperture rankings with pinned SpatialEntityStore IDs and resets store on unmount', async () => {
+  it('commits throttled pc aperture rankings within cutoff, preserves pinned ISM entities when over cutoff, and resets store on unmount', async () => {
     const entityStore = createSpatialEntityStore({
       focusedId: 'co-miville-pinned-far',
       selectedId: 'snr-selected-far',
     });
 
     const meshes: GalaxyTileMeshBlock<Uint16Array>[] = [
-      makeMesh('co-miville-pinned-far', GalaxyHullKindCode.MolecularCloud, GALAXY_CONFIDENCE_CONFIRMED, [0.15, 0, 0]),
-      makeMesh('snr-selected-far', GalaxyHullKindCode.SupernovaRemnant, GALAXY_CONFIDENCE_CANDIDATE, [-0.14, 0, 0]),
+      makeMesh('co-miville-pinned-far', GalaxyHullKindCode.MolecularCloud, GALAXY_CONFIDENCE_CONFIRMED, [0.008, 0, 0]),
+      makeMesh('snr-selected-far', GalaxyHullKindCode.SupernovaRemnant, GALAXY_CONFIDENCE_CANDIDATE, [-0.007, 0, 0]),
       { ...makeMesh('landmark-cavity', GalaxyHullKindCode.CavityBubble, GALAXY_CONFIDENCE_CONFIRMED, [0, 0, 0]), characteristicRadiusPc: 45 },
     ];
-    for (let i = 0; i < 45; i++) {
+    for (let i = 0; i < 30; i++) {
       meshes.push(
         makeMesh(`co-miville-bulk-${i}`, GalaxyHullKindCode.HiiRegion, GALAXY_CONFIDENCE_CANDIDATE, [0.00002 * i, 0, 0]),
       );
@@ -272,35 +273,28 @@ describe('NeighbourhoodIsmHullsLayer', () => {
     });
 
     const ismState = useNeighbourhoodIsmStore.getState();
-    expect(ismState.activeOrderedIsmIds).toHaveLength(APERTURE_ACTIVE_CUTOFF_MOBILE);
+    expect(ismState.totalInApertureIsmCount).toBe(34);
+    expect(ismState.activeOrderedIsmIds).toHaveLength(34);
     expect(ismState.activeOrderedIsmIds).toContain('co-miville-pinned-far');
     expect(ismState.activeOrderedIsmIds).toContain('snr-selected-far');
     expect(ismState.activeOrderedIsmIds).toContain('landmark-cavity');
 
     const cavityEntity = ismState.activeIsmSpatialEntities.find((e) => e.id === 'landmark-cavity');
     expect(cavityEntity?.classification).toBe('ism');
-    expect(cavityEntity?.alwaysShowActiveLabel).toBe(true);
     expect(cavityEntity?.data?.isIsmStructure).toBe(true);
     expect(cavityEntity?.data?.reticleType).toBe('ism');
     expect(typeof cavityEntity?.data?.radiusPc).toBe('number');
-    const localIsmEntity = ismState.activeIsmSpatialEntities.find((e) => e.id === 'local-ism-ell');
-    if (localIsmEntity) {
-      expect(localIsmEntity.alwaysShowActiveLabel).toBeUndefined();
-    }
 
     const snrEntity = ismState.activeIsmSpatialEntities.find((e) => e.id === 'snr-selected-far');
     expect(snrEntity?.classification).toBe('supernova-remnant');
-    expect(snrEntity?.alwaysShowActiveLabel).toBeUndefined();
     expect(snrEntity?.data?.reticleType).toBe('supernova-remnant');
 
     const cloudEntity = ismState.activeIsmSpatialEntities.find((e) => e.id === 'co-miville-pinned-far');
     expect(cloudEntity?.classification).toBe('nebula');
-    expect(cloudEntity?.alwaysShowActiveLabel).toBeUndefined();
     expect(cloudEntity?.data?.reticleType).toBe('nebula');
 
     const bulkCloudEntity = ismState.activeIsmSpatialEntities.find((e) => e.id.startsWith('co-miville-bulk-'));
     expect(bulkCloudEntity).toBeDefined();
-    expect(bulkCloudEntity?.alwaysShowActiveLabel).toBeFalsy();
 
     const prevRevision = ismState.revision;
     await ReactThreeTest.act(async () => {
@@ -328,6 +322,43 @@ describe('NeighbourhoodIsmHullsLayer', () => {
     expect(useNeighbourhoodIsmStore.getState().rankedIsmCandidates).toEqual([]);
     expect(useNeighbourhoodIsmStore.getState().activeOrderedIsmIds).toEqual([]);
     expect(useNeighbourhoodIsmStore.getState().activeIsmSpatialEntities).toEqual([]);
+    expect(useNeighbourhoodIsmStore.getState().totalInApertureIsmCount).toBe(0);
+
+    const overMeshes: GalaxyTileMeshBlock<Uint16Array>[] = [
+      makeMesh('co-miville-pinned-far', GalaxyHullKindCode.MolecularCloud, GALAXY_CONFIDENCE_CONFIRMED, [0.008, 0, 0]),
+    ];
+    for (let i = 0; i < 45; i++) {
+      overMeshes.push(
+        makeMesh(`over-bulk-${i}`, GalaxyHullKindCode.HiiRegion, GALAXY_CONFIDENCE_CANDIDATE, [0.00002 * i, 0, 0]),
+      );
+    }
+    const overDesc = makeDescriptor('lod2-over', [-0.2, -0.2, -0.2, 0.2, 0.2, 0.2], 2);
+    clearGalaxyTileRepositoryCache();
+    seedGalaxyTile(overDesc.logicalPath, makePayload(overMeshes, []));
+    seedGalaxyShardsIndex(makeManifest([overDesc]));
+
+    const overStore = createSpatialEntityStore({ focusedId: 'co-miville-pinned-far' });
+    const overRenderer = await ReactThreeTest.create(
+      <SpatialFrameProvider frame={GALACTIC_FRAME} focusPoint={[0, 0, 0]} lockToFocusPoint={false}>
+        <SpatialEntityProvider store={overStore}>
+          <NeighbourhoodIsmHullsLayer getMaxUploadsPerFrame={() => 4} />
+        </SpatialEntityProvider>
+      </SpatialFrameProvider>,
+      { width: 390, height: 844, camera: { position: [0, 0, 34.9] } },
+    );
+    await ReactThreeTest.act(async () => {
+      await overRenderer.advanceFrames(1, 0.016);
+    });
+
+    const overState = useNeighbourhoodIsmStore.getState();
+    expect(overState.totalInApertureIsmCount).toBe(46);
+    expect(overState.totalInApertureIsmCount).toBeGreaterThan(APERTURE_ACTIVE_CUTOFF_MOBILE);
+    expect(overState.activeOrderedIsmIds).toEqual([]);
+    expect(overState.rankedIsmCandidates).toEqual([]);
+    expect(overState.activeIsmSpatialEntities).toEqual([]);
+    expect(overState.pinnedIsmSpatialEntities.map((e) => e.id)).toEqual(['co-miville-pinned-far']);
+
+    await overRenderer.unmount();
   });
 
   it('updates semantic colours in-place and disposes geometries and materials on eviction and unmount', async () => {
@@ -460,6 +491,7 @@ describe('NeighbourhoodIsmHullsLayer', () => {
       <SpatialFrameProvider frame={GALACTIC_FRAME} focusPoint={[0, 0, 0]} lockToFocusPoint={false}>
         <NeighbourhoodIsmHullsLayer />
       </SpatialFrameProvider>,
+      { camera: { position: [0, 0, 10] } },
     );
 
     await ReactThreeTest.act(async () => {
@@ -506,5 +538,37 @@ describe('NeighbourhoodIsmHullsLayer', () => {
     expectedSwiftSphere.dispose();
 
     await swiftRenderer.unmount();
+  });
+
+  it('skips redundant aperture ranking when focus, aperture, cutoff, revision, and pinned IDs are unchanged', async () => {
+    const desc = makeDescriptor('lod2-idle', [-0.1, -0.1, -0.1, 0.1, 0.1, 0.1], 2);
+    seedGalaxyTile(desc.logicalPath, makePayload([makeMesh('idle-cloud')], []));
+    seedGalaxyShardsIndex(makeManifest([desc]));
+
+    const rankSpy = vi.spyOn(galaxyApertureRanking, 'rankGalaxyApertureCandidates');
+    const entityStore = createSpatialEntityStore({ focusedId: 'sol' });
+
+    const renderer = await ReactThreeTest.create(
+      <SpatialFrameProvider frame={GALACTIC_FRAME} focusPoint={[0, 0, 0]} lockToFocusPoint={false}>
+        <SpatialEntityProvider store={entityStore}>
+          <NeighbourhoodIsmHullsLayer getMaxUploadsPerFrame={() => 4} />
+        </SpatialEntityProvider>
+      </SpatialFrameProvider>,
+      { camera: { position: [0, 0, 35] } },
+    );
+
+    await ReactThreeTest.act(async () => {
+      await renderer.advanceFrames(1, 0.016);
+    });
+    const callsAfterHydration = rankSpy.mock.calls.length;
+    expect(callsAfterHydration).toBe(1);
+
+    await ReactThreeTest.act(async () => {
+      await renderer.advanceFrames(5, 0.016);
+    });
+    expect(rankSpy.mock.calls.length).toBe(callsAfterHydration);
+
+    rankSpy.mockRestore();
+    await renderer.unmount();
   });
 });

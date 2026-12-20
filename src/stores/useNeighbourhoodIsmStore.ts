@@ -11,6 +11,8 @@ export interface NeighbourhoodIsmSnapshotPayload {
   readonly rankedIsmCandidates: readonly NeighbourhoodIsmBodyCandidate[];
   readonly activeOrderedIsmIds: readonly string[];
   readonly activeIsmSpatialEntities: readonly SpatialEntityDefinition[];
+  readonly pinnedIsmSpatialEntities: readonly SpatialEntityDefinition[];
+  readonly totalInApertureIsmCount: number;
   readonly focusPointPc: readonly [number, number, number];
   readonly apertureRadiusPc: number;
   readonly revision: number;
@@ -21,6 +23,8 @@ export interface NeighbourhoodIsmState {
   readonly rankedIsmCandidates: readonly NeighbourhoodIsmBodyCandidate[];
   readonly activeOrderedIsmIds: readonly string[];
   readonly activeIsmSpatialEntities: readonly SpatialEntityDefinition[];
+  readonly pinnedIsmSpatialEntities: readonly SpatialEntityDefinition[];
+  readonly totalInApertureIsmCount: number;
   readonly focusPointPc: readonly [number, number, number];
   readonly apertureRadiusPc: number;
   readonly revision: number;
@@ -45,6 +49,8 @@ export const INITIAL_NEIGHBOURHOOD_ISM_STATE: NeighbourhoodIsmState = {
   rankedIsmCandidates: EMPTY_CANDIDATES,
   activeOrderedIsmIds: EMPTY_IDS,
   activeIsmSpatialEntities: EMPTY_ENTITIES,
+  pinnedIsmSpatialEntities: EMPTY_ENTITIES,
+  totalInApertureIsmCount: 0,
   focusPointPc: DEFAULT_FOCUS_POINT_PC,
   apertureRadiusPc: GALACTIC_FRAME.radius,
   revision: 0,
@@ -98,7 +104,6 @@ function areEntitiesEqual(
       entA.id !== entB.id ||
       entA.name !== entB.name ||
       entA.classification !== entB.classification ||
-      entA.alwaysShowActiveLabel !== entB.alwaysShowActiveLabel ||
       entA.data?.reticleType !== entB.data?.reticleType ||
       entA.data?.radiusPc !== entB.data?.radiusPc ||
       entA.data?.isIsmStructure !== entB.data?.isIsmStructure ||
@@ -119,14 +124,26 @@ export const useNeighbourhoodIsmStore = create<NeighbourhoodIsmStore>()((set) =>
 
   commitIsmSnapshot: (snapshot) =>
     set((state) => {
+      const nextPinned = snapshot.pinnedIsmSpatialEntities;
       const idsUnchanged = areOrderedIdsEqual(state.activeOrderedIsmIds, snapshot.activeOrderedIsmIds);
       const focusUnchanged = areTuplesEqual3(state.focusPointPc, snapshot.focusPointPc);
       const radiusUnchanged = state.apertureRadiusPc === snapshot.apertureRadiusPc;
       const revisionUnchanged = state.revision === snapshot.revision;
+      const totalUnchanged = state.totalInApertureIsmCount === snapshot.totalInApertureIsmCount;
       const candidatesUnchanged = areCandidatesEqual(state.rankedIsmCandidates, snapshot.rankedIsmCandidates);
       const entitiesUnchanged = areEntitiesEqual(state.activeIsmSpatialEntities, snapshot.activeIsmSpatialEntities);
+      const pinnedUnchanged = areEntitiesEqual(state.pinnedIsmSpatialEntities, nextPinned);
 
-      if (idsUnchanged && focusUnchanged && radiusUnchanged && revisionUnchanged && candidatesUnchanged && entitiesUnchanged) {
+      if (
+        idsUnchanged &&
+        focusUnchanged &&
+        radiusUnchanged &&
+        revisionUnchanged &&
+        totalUnchanged &&
+        candidatesUnchanged &&
+        entitiesUnchanged &&
+        pinnedUnchanged
+      ) {
         return state;
       }
 
@@ -134,6 +151,8 @@ export const useNeighbourhoodIsmStore = create<NeighbourhoodIsmStore>()((set) =>
         rankedIsmCandidates: candidatesUnchanged ? state.rankedIsmCandidates : snapshot.rankedIsmCandidates,
         activeOrderedIsmIds: idsUnchanged ? state.activeOrderedIsmIds : snapshot.activeOrderedIsmIds,
         activeIsmSpatialEntities: entitiesUnchanged ? state.activeIsmSpatialEntities : snapshot.activeIsmSpatialEntities,
+        pinnedIsmSpatialEntities: pinnedUnchanged ? state.pinnedIsmSpatialEntities : nextPinned,
+        totalInApertureIsmCount: snapshot.totalInApertureIsmCount,
         focusPointPc: focusUnchanged
           ? state.focusPointPc
           : [snapshot.focusPointPc[0], snapshot.focusPointPc[1], snapshot.focusPointPc[2]],

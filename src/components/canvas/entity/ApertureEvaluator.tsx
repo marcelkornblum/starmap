@@ -13,6 +13,21 @@ import { useNeighbourhoodIsmStore } from '../../../stores/useNeighbourhoodIsmSto
 import { useSpatialEntityStoreApi } from './SpatialEntityContext';
 
 const APERTURE_EPSILON = 0.05;
+const APERTURE_FRAME_EVAL_EPSILON = 1e-4;
+
+interface LastApertureEvalSnapshot {
+  hasEvaluated: boolean;
+  fx: number;
+  fy: number;
+  fz: number;
+  radius: number;
+  cutoff: number;
+  isHydrated: boolean;
+  streamedCount: number;
+  ismCount: number;
+  entities: SpatialEntityState['entities'] | null;
+  apertureIds: SpatialEntityState['apertureIds'] | null;
+}
 
 function commitApertureState(
   state: SpatialEntityState,
@@ -43,28 +58,65 @@ export const ApertureEvaluator: React.FC = () => {
   const frameCtx = useSpatialFrameSafe();
   const store = useSpatialEntityStoreApi();
   const scratchApertureRef = useLazyRef(() => new Set<string>());
+  const lastEvalRef = useLazyRef<LastApertureEvalSnapshot>(() => ({
+    hasEvaluated: false,
+    fx: 0,
+    fy: 0,
+    fz: 0,
+    radius: 0,
+    cutoff: -1,
+    isHydrated: false,
+    streamedCount: -1,
+    ismCount: -1,
+    entities: null,
+    apertureIds: null,
+  }));
 
   useFrame((r3fState) => {
     if (!frameCtx?.frameRef?.current || frameCtx.frameRef.current.frame.id === 'galaxy') return;
     const { focusPoint, apertureRadius } = frameCtx.frameRef.current;
-    const rSq = apertureRadius * apertureRadius;
     const state = store.getState();
+    const activeCutoff = getApertureActiveCutoff(r3fState?.size?.width);
+    const isGalactic = frameCtx.frameRef.current.frame.id === 'galactic';
+    const starsState = useActiveStarsStore.getState();
+    const isHydrated = isGalactic ? starsState.isHydrated : true;
+    const streamedInApertureCount = isGalactic ? starsState.summaries.length : 0;
+    const ismInApertureCount = isGalactic
+      ? useNeighbourhoodIsmStore.getState().totalInApertureIsmCount
+      : 0;
+    const prevEval = lastEvalRef.current;
+    if (
+      prevEval.hasEvaluated &&
+      state.apertureCenter !== null &&
+      state.apertureRadius !== null &&
+      prevEval.entities === state.entities &&
+      prevEval.apertureIds === state.apertureIds &&
+      prevEval.cutoff === activeCutoff &&
+      prevEval.isHydrated === isHydrated &&
+      prevEval.streamedCount === streamedInApertureCount &&
+      prevEval.ismCount === ismInApertureCount &&
+      Math.abs(focusPoint.x - prevEval.fx) <= APERTURE_FRAME_EVAL_EPSILON &&
+      Math.abs(focusPoint.y - prevEval.fy) <= APERTURE_FRAME_EVAL_EPSILON &&
+      Math.abs(focusPoint.z - prevEval.fz) <= APERTURE_FRAME_EVAL_EPSILON &&
+      Math.abs(apertureRadius - prevEval.radius) <= APERTURE_FRAME_EVAL_EPSILON
+    ) {
+      return;
+    }
+
+    const rSq = apertureRadius * apertureRadius;
     const currentAperture = state.apertureIds;
     let idsChanged = false;
     const scratch = scratchApertureRef.current;
     scratch.clear();
 
-    const activeCutoff = getApertureActiveCutoff(r3fState?.size?.width);
-    const starsState = useActiveStarsStore.getState();
-    const isHydrated = starsState.isHydrated;
-    const streamedInApertureCount = starsState.summaries.length;
-
-    if (isHydrated && streamedInApertureCount <= activeCutoff) {
+    if (isHydrated) {
       const entities = state.entities;
+      let ismInStoreCount = 0;
+      let nonIsmInStoreCount = 0;
       for (const id in entities) {
         if (!Object.prototype.hasOwnProperty.call(entities, id)) continue;
         const entity = entities[id];
-        if (!entity || entity.data?.isIsmStructure === true) continue;
+        if (!entity) continue;
         const pos = entity.position;
         let x = 0;
         let y = 0;
@@ -84,24 +136,19 @@ export const ApertureEvaluator: React.FC = () => {
         const dSq = dx * dx + dy * dy + dz * dz;
         if (dSq <= rSq) {
           scratch.add(id);
-        }
-      }
-
-      if (scratch.size > activeCutoff) {
-        scratch.clear();
-      }
-    }
-
-    if (frameCtx.frameRef.current.frame.id === 'galactic') {
-      const orderedIsmIds = useNeighbourhoodIsmStore.getState().activeOrderedIsmIds;
-      if (orderedIsmIds.length > 0 && scratch.size < activeCutoff) {
-        const entities = state.entities;
-        for (let i = 0; i < orderedIsmIds.length && scratch.size < activeCutoff; i++) {
-          const ismId = orderedIsmIds[i];
-          if (ismId && Object.prototype.hasOwnProperty.call(entities, ismId)) {
-            scratch.add(ismId);
+          if (entity.data?.isIsmStructure === true) {
+            ismInStoreCount += 1;
+          } else {
+            nonIsmInStoreCount += 1;
           }
         }
+      }
+
+      const combinedInApertureCount =
+        Math.max(streamedInApertureCount, nonIsmInStoreCount) +
+        Math.max(ismInApertureCount, ismInStoreCount);
+      if (combinedInApertureCount > activeCutoff) {
+        scratch.clear();
       }
     }
 
@@ -138,6 +185,19 @@ export const ApertureEvaluator: React.FC = () => {
         apertureRadius,
       );
     }
+
+    const nextState = idsChanged || frameChanged ? store.getState() : state;
+    prevEval.hasEvaluated = true;
+    prevEval.fx = focusPoint.x;
+    prevEval.fy = focusPoint.y;
+    prevEval.fz = focusPoint.z;
+    prevEval.radius = apertureRadius;
+    prevEval.cutoff = activeCutoff;
+    prevEval.isHydrated = isHydrated;
+    prevEval.streamedCount = streamedInApertureCount;
+    prevEval.ismCount = ismInApertureCount;
+    prevEval.entities = nextState.entities;
+    prevEval.apertureIds = nextState.apertureIds;
   }, FRAME_PRIORITY.entityAperture);
 
   return null;

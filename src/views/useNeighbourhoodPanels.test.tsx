@@ -84,6 +84,7 @@ const dummyAperture: GalacticInstrumentApertureResult = {
   apertureRadiusPc: 50,
   apertureRadiusLy: 163,
   apertureIds: new Set<string>(),
+  inApertureStarCount: 0,
   systemsById: new Map(),
 };
 

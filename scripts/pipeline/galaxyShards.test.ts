@@ -789,12 +789,45 @@ describe('galaxyShards', () => {
     expect(fixture.manifest.tiles.some((t) => t.lod === 1)).toBe(true);
     expect(fixture.manifest.tiles.some((t) => t.lod === 2)).toBe(true);
 
+    const lod0FixtureIds = new Set<string>();
+    const nonLod0FixtureIds = new Set<string>();
     for (const tile of fixture.manifest.tiles) {
       const buf = fixture.tileBuffers.get(tile.logicalPath);
       expect(buf).toBeDefined();
       const decoded = decodeGalaxyTile(buf!);
       expect(decoded.lod).toBe(tile.lod);
+      const localBubbleMesh = decoded.meshes.find((m) => m.entityId === 'local-bubble');
+      if (localBubbleMesh) {
+        expect(localBubbleMesh.centerKpc[0]).toBeCloseTo(0.02, 3);
+        expect(localBubbleMesh.centerKpc[1]).toBeCloseTo(0.01, 3);
+        expect(localBubbleMesh.centerKpc[2]).toBeCloseTo(0.02, 3);
+      }
+      for (const ell of decoded.ellipsoids) {
+        if (!ell.entityId.startsWith('fixture-arm-region-')) continue;
+        if (tile.lod === 0) {
+          lod0FixtureIds.add(ell.entityId);
+          const distQuadrant = Math.hypot(
+            ell.centerKpc[0] - 0.4,
+            ell.centerKpc[1] - 0.2,
+            ell.centerKpc[2],
+          );
+          const distLanding = Math.hypot(
+            ell.centerKpc[0] - 4.2,
+            ell.centerKpc[1],
+            ell.centerKpc[2],
+          );
+          const distSol = Math.hypot(ell.centerKpc[0], ell.centerKpc[1], ell.centerKpc[2]);
+          expect(distQuadrant).toBeGreaterThan(0.86);
+          expect(distQuadrant).toBeLessThanOrEqual(3.009);
+          expect(distLanding).toBeLessThanOrEqual(8.023);
+          expect(distSol).toBeGreaterThan(0.55);
+        } else {
+          nonLod0FixtureIds.add(ell.entityId);
+        }
+      }
     }
+    expect(lod0FixtureIds.size).toBe(96);
+    expect(nonLod0FixtureIds.size).toBe(0);
   }, 20_000);
 
   it('hard-fails empirical assertions if missing raw files or counts fall below anti-fabrication thresholds', () => {

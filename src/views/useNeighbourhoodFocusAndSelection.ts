@@ -37,23 +37,23 @@ export function useNeighbourhoodFocusAndSelection({
   selectQuery,
 }: UseNeighbourhoodFocusAndSelectionParams) {
   const activeIsmEntities = useNeighbourhoodIsmStore((s) => s.activeIsmSpatialEntities);
+  const pinnedIsmEntities = useNeighbourhoodIsmStore((s) => s.pinnedIsmSpatialEntities);
 
   const urlFocusEntity = useMemo(() => {
     if (!urlFocusSlug) return null;
     const corpusEntity = resolveFocusedEntityFromCorpus(urlFocusSlug, apertureCorpus);
     if (!corpusEntity || corpusEntity.data?.isPlaceholder === true) {
-      const ismMatch = activeIsmEntities.find(
-        (e) =>
-          e.id === urlFocusSlug ||
-          toUrlSlug(e.id) === urlFocusSlug ||
-          toUrlSlug(e.name) === urlFocusSlug,
-      );
+      const matchFn = (e: SpatialEntityDefinition) =>
+        e.id === urlFocusSlug ||
+        toUrlSlug(e.id) === urlFocusSlug ||
+        toUrlSlug(e.name) === urlFocusSlug;
+      const ismMatch = activeIsmEntities.find(matchFn) ?? pinnedIsmEntities.find(matchFn);
       if (ismMatch) {
         return ismMatch;
       }
     }
     return corpusEntity;
-  }, [urlFocusSlug, apertureCorpus, activeIsmEntities]);
+  }, [urlFocusSlug, apertureCorpus, activeIsmEntities, pinnedIsmEntities]);
 
   const focusedEntity = useMemo(() => {
     if (!urlFocusSlug) return storeFocusedEntity;
