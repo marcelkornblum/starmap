@@ -42,7 +42,7 @@ export const AdaptiveQualityMonitor: React.FC = () => {
 
   const initialDpr = getInitialCanvasDpr();
   const controllerRef = useRef<AdaptiveQualityController | null>(null);
-  const glRef = useRef<THREE.WebGLRenderer | null>(null);
+  const glRef = useRef<THREE.WebGLRenderer | null>(gl);
   const lastDrawCallsRef = useRef<number>(-1);
   const lastGeometriesRef = useRef<number>(-1);
   if (controllerRef.current === null) {
@@ -64,7 +64,7 @@ export const AdaptiveQualityMonitor: React.FC = () => {
     }
   }, [gl, applyDpr]);
 
-  useFrame((_, delta) => {
+  useFrame((state, delta) => {
     const controller = controllerRef.current;
     if (!controller) return;
     const decision = controller.recordFrame(delta * 1000);
@@ -77,7 +77,7 @@ export const AdaptiveQualityMonitor: React.FC = () => {
     }
 
     if (import.meta.env.DEV) {
-      syncDevCanvasTelemetry(glRef.current, lastDrawCallsRef, lastGeometriesRef);
+      syncDevCanvasTelemetry(state?.gl ?? glRef.current, lastDrawCallsRef, lastGeometriesRef);
     }
   });
 
