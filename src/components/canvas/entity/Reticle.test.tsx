@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import ReactThreeTest from '@react-three/test-renderer';
+import * as THREE from 'three';
 import { Reticle } from './Reticle';
 import { SpatialEntityProvider } from './SpatialEntityProvider';
 import { SpatialFrameProvider, GALACTIC_FRAME } from '../instrument';
@@ -78,7 +79,7 @@ describe('Reticle Primitive (Layer 2: Tactical Geometric Reticle)', () => {
     await renderer.unmount();
   });
 
-  it('renders category-specific reticle geometries for brown dwarfs, white dwarfs, and black holes', async () => {
+  it('renders category-specific reticle geometries for brown dwarfs, white dwarfs, black holes, and ISM/nebula/SNR hulls', async () => {
     const classifications: readonly CelestialClassification[] = [
       'brown-dwarf',
       'white-dwarf',
@@ -89,6 +90,9 @@ describe('Reticle Primitive (Layer 2: Tactical Geometric Reticle)', () => {
       'ice-giant',
       'stellar-cluster',
       'construct',
+      'ism',
+      'nebula',
+      'supernova-remnant',
     ];
 
     for (const cls of classifications) {
@@ -105,6 +109,13 @@ describe('Reticle Primitive (Layer 2: Tactical Geometric Reticle)', () => {
       );
 
       expect(renderer.scene.findAll((node) => node.props.name === `reticle-reticle-${cls}`)).toHaveLength(1);
+      const geomNode = renderer.scene.find((node) => node.props.name === 'reticle-geometry');
+      if (!(geomNode.instance instanceof THREE.LineSegments)) {
+        throw new Error('Expected THREE.LineSegments');
+      }
+      const posAttr = geomNode.instance.geometry.getAttribute('position');
+      expect(posAttr).toBeDefined();
+      expect(posAttr.count).toBeGreaterThan(0);
       await renderer.unmount();
     }
   });

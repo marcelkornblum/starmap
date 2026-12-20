@@ -12,6 +12,34 @@ function appendCircleSegments(coords: number[], r: number, segs: number): void {
   }
 }
 
+function appendBrokenArcRing(
+  coords: number[],
+  r: number,
+  segsPerArc: number,
+  gapRad: number,
+): void {
+  const quadrantSpan = Math.PI * 0.5;
+  const arcSpan = quadrantSpan - gapRad * 2;
+  for (let q = 0; q < 4; q++) {
+    const startAngle = q * quadrantSpan + gapRad;
+    for (let i = 0; i < segsPerArc; i++) {
+      const th1 = startAngle + (i / segsPerArc) * arcSpan;
+      const th2 = startAngle + ((i + 1) / segsPerArc) * arcSpan;
+      pushSegment(coords, Math.cos(th1) * r, Math.sin(th1) * r, Math.cos(th2) * r, Math.sin(th2) * r);
+    }
+  }
+}
+
+function appendIsmWaveChevron(
+  coords: number[],
+  baseY: number,
+  inflectionY: number,
+  halfSpanX: number,
+): void {
+  pushSegment(coords, -halfSpanX, baseY, 0, inflectionY);
+  pushSegment(coords, 0, inflectionY, halfSpanX, baseY);
+}
+
 /**
  * Appends flat (x, y, z) line-segment coordinates for the 2D taxonomy bracket or footprint shape in the local XY plane.
  */
@@ -140,6 +168,30 @@ export function appendReticleBracketPoints(
       const sin45 = Math.SQRT1_2;
       pushSegment(coords, -rOuter * cos45, -rOuter * sin45, -rInner * cos45, -rInner * sin45);
       pushSegment(coords, rInner * cos45, rInner * sin45, rOuter * cos45, rOuter * sin45);
+      break;
+    }
+    case 'ism': {
+      const halfSpan = 0.75 * s;
+      const inflection = 0.15 * s;
+      appendIsmWaveChevron(coords, 0.55 * s, 0.55 * s + inflection, halfSpan);
+      appendIsmWaveChevron(coords, 0.85 * s, 0.85 * s + inflection, halfSpan);
+      appendIsmWaveChevron(coords, -0.55 * s, -0.55 * s - inflection, halfSpan);
+      appendIsmWaveChevron(coords, -0.85 * s, -0.85 * s - inflection, halfSpan);
+      break;
+    }
+    case 'nebula': {
+      appendBrokenArcRing(coords, 0.8 * s, 6, Math.PI / 16);
+      break;
+    }
+    case 'supernova-remnant': {
+      appendBrokenArcRing(coords, 0.65 * s, 6, Math.PI / 16);
+      const tickInner = 0.7 * s;
+      const tickOuter = 1.1 * s;
+      const diag = Math.SQRT1_2;
+      pushSegment(coords, diag * tickInner, diag * tickInner, diag * tickOuter, diag * tickOuter);
+      pushSegment(coords, -diag * tickInner, diag * tickInner, -diag * tickOuter, diag * tickOuter);
+      pushSegment(coords, diag * tickInner, -diag * tickInner, diag * tickOuter, -diag * tickOuter);
+      pushSegment(coords, -diag * tickInner, -diag * tickInner, -diag * tickOuter, -diag * tickOuter);
       break;
     }
   }

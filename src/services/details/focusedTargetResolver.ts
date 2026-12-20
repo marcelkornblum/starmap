@@ -20,6 +20,7 @@ import {
   resolveDiskResidentBodies,
   resolveOrbitingBodies,
 } from './focusedChildrenResolver';
+import { isCelestialClassification } from '../galaxy/hullKindClassification';
 import type {
   FocusedDiskDetail,
   FocusedEntityKind,
@@ -160,7 +161,11 @@ export function resolveFocusedTarget(
     : structureRecord ||
         matchedCorpusEntry?.k === 5 ||
         (focusedEntity ? isBulkGalacticStructureId(focusedEntity.id) : false) ||
-        focusedEntity?.classification === 'stellar-cluster'
+        focusedEntity?.classification === 'stellar-cluster' ||
+        focusedEntity?.data?.isIsmStructure === true ||
+        focusedEntity?.classification === 'ism' ||
+        focusedEntity?.classification === 'nebula' ||
+        focusedEntity?.classification === 'supernova-remnant'
       ? 'structure'
       : !focusedEntity
         ? 'system'
@@ -200,16 +205,20 @@ export function resolveFocusedTarget(
 
   const minorBodyCategoryLabel = focusedKind === 'minor-body' ? resolveMinorBodyCategoryLabel(matchedCorpusEntry) : undefined;
   const minorBodyParentName = focusedKind === 'minor-body' ? (solarBodyRecord?.parentBodyId ? formatSlugFallbackTitle(solarBodyRecord.parentBodyId) : matchedCorpusEntry?.o ? formatSlugFallbackTitle(matchedCorpusEntry.o) : systemName) : undefined;
+  const dataReticleType = isCelestialClassification(focusedEntity?.data?.reticleType)
+    ? focusedEntity.data.reticleType
+    : undefined;
   const reticleType: CelestialClassification =
     focusedKind === 'belt'
       ? 'terrestrial'
       : focusedKind === 'planet'
         ? planetComposition
         : (focusedEntity?.classification ??
+          dataReticleType ??
           (matchedCorpusEntry
             ? resolveReticleType(matchedCorpusEntry)
             : focusedKind === 'structure'
-              ? 'stellar-cluster'
+              ? (focusedEntity?.data?.isIsmStructure === true ? 'ism' : 'stellar-cluster')
               : 'stellar-system'));
 
   return {

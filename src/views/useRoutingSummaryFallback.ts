@@ -1,14 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import { SOL_REFERENCE_TARGET } from '../config/referenceTargets';
 import {
+  fetchDetailRecord,
   fetchDetailsRoutingTable,
   fetchSummaryNode,
+  getCachedDetailRecord,
   getCachedSummaryNode,
+  isBulkGalacticStructureId,
 } from '../data/detailsRepository';
 import { appendExtraEntriesToCorpus } from '../services/details/activeStarsCorpus';
 import { findFocusedEntryInCorpus } from '../services/search/searchCorpusHelpers';
 import { extractUrlSelectSlugs } from '../services/search/searchUrlSelection';
 import type { SystemSummaryNode } from '../types/astro';
+import type { GalacticStructureRecord } from '../types/astroStructures';
 import type { DatasetLayerIndexEntry } from '../types/datasetLayers';
 import { SYSTEM_TAG_BITS } from '../utils/compactDataConstants';
 import type { CompactSearchEntry, SearchSummaryTuple } from '../utils/compactDataTypes';
@@ -30,34 +34,22 @@ export function collectUnresolvedUrlSlugs(params: {
   readonly corpus: readonly CompactSearchEntry[];
 }): readonly string[] {
   const candidates = new Set<string>();
-  if (params.centerId && params.centerId !== 'search') {
-    const normalizedCenter = toUrlSlug(params.centerId);
-    if (normalizedCenter && normalizedCenter !== 'search') {
-      candidates.add(normalizedCenter);
-    }
-  }
-  if (params.optimisticFocusSlug && params.optimisticFocusSlug !== 'search') {
-    const normalizedFocus = toUrlSlug(params.optimisticFocusSlug);
-    if (normalizedFocus && normalizedFocus !== 'search') {
-      candidates.add(normalizedFocus);
+  for (const raw of [params.centerId, params.optimisticFocusSlug]) {
+    if (raw && raw !== 'search') {
+      const normalized = toUrlSlug(raw);
+      if (normalized && normalized !== 'search') candidates.add(normalized);
     }
   }
   if (params.selectQuery) {
     const { entitySlugs } = extractUrlSelectSlugs(params.selectQuery, params.layerIndex);
     for (const entitySlug of entitySlugs) {
-      if (entitySlug && entitySlug !== 'search') {
-        candidates.add(entitySlug);
-      }
+      if (entitySlug && entitySlug !== 'search') candidates.add(entitySlug);
     }
   }
-  if (candidates.size === 0) {
-    return EMPTY_SLUGS;
-  }
+  if (candidates.size === 0) return EMPTY_SLUGS;
   const unresolved: string[] = [];
   for (const slug of candidates) {
-    if (!findFocusedEntryInCorpus(slug, params.corpus)) {
-      unresolved.push(slug);
-    }
+    if (!findFocusedEntryInCorpus(slug, params.corpus)) unresolved.push(slug);
   }
   return unresolved.length > 0 ? unresolved : EMPTY_SLUGS;
 }
@@ -116,14 +108,9 @@ export function summaryNodeToCompactSearchEntry(node: SystemSummaryNode): Compac
   if (tagsMask !== undefined) {
     entry.g = tagsMask;
   }
-  if (
-    node.planetCompositionCounts &&
-    ((node.planetCompositionCounts[0] ?? 0) > 0 ||
-      (node.planetCompositionCounts[1] ?? 0) > 0 ||
-      (node.planetCompositionCounts[2] ?? 0) > 0 ||
-      (node.planetCompositionCounts[3] !== undefined && node.planetCompositionCounts[3] > 0))
-  ) {
-    entry.b = node.planetCompositionCounts;
+  const counts = node.planetCompositionCounts;
+  if (counts && ((counts[0] ?? 0) > 0 || (counts[1] ?? 0) > 0 || (counts[2] ?? 0) > 0 || (counts[3] ?? 0) > 0)) {
+    entry.b = counts;
   }
   if (node.hazardMask && node.hazardMask > 0) {
     entry.H = node.hazardMask;
@@ -135,11 +122,60 @@ export function summaryNodeToCompactSearchEntry(node: SystemSummaryNode): Compac
 }
 
 /**
- * Resolves cold deep-link slugs (`hip-*`, `gaia-*`, `hyg-*`, `exo-*`, or IDs indexed in
- * `details/routing.json`) directly via `fetchSummaryNode` without waiting for `stars.json`.
+ * Converts a decoded `GalacticStructureRecord` into a `CompactSearchEntry` carrying
+ * parsec coordinates for cold deep-link fallback resolution.
+ */
+export function structureRecordToCompactSearchEntry(
+  rec: GalacticStructureRecord,
+): CompactSearchEntry {
+  return {
+    i: rec.id,
+    n: rec.name,
+    k: 5,
+    c: 'structures',
+    p: [rec.x, rec.y, rec.z],
+    ...(rec.radiusPc !== undefined && rec.radiusPc > 0
+      ? { r: rec.radiusPc }
+      : {}),
+  };
+}
+
+function resolveCachedSlugEntry(slug: string): CompactSearchEntry | undefined {
+  if (CANONICAL_ID_PREFIX_RE.test(slug)) {
+    const cached = getCachedSummaryNode(slug);
+    return cached ? summaryNodeToCompactSearchEntry(cached) : undefined;
+  }
+  if (isBulkGalacticStructureId(slug)) {
+    const cached = getCachedDetailRecord(slug);
+    return cached?.kind === 'structure' ? structureRecordToCompactSearchEntry(cached.record) : undefined;
+  }
+  const cachedDetail = getCachedDetailRecord(slug);
+  if (cachedDetail?.kind === 'structure') {
+    return structureRecordToCompactSearchEntry(cachedDetail.record);
+  }
+  const cachedNode = getCachedSummaryNode(slug);
+  return cachedNode ? summaryNodeToCompactSearchEntry(cachedNode) : undefined;
+}
+
+function mergeResolvedEntries(
+  prev: ReadonlyMap<string, CompactSearchEntry>,
+  additions: ReadonlyArray<readonly [string, CompactSearchEntry]>,
+): ReadonlyMap<string, CompactSearchEntry> {
+  if (additions.every(([slug]) => prev.has(slug))) return prev;
+  const next = new Map(prev);
+  for (const [slug, entry] of additions) {
+    next.set(slug, entry);
+  }
+  return next;
+}
+
+/**
+ * Resolves cold deep-link slugs (`hip-*`, `gaia-*`, `hyg-*`, `exo-*`, bulk galactic structure
+ * prefixes, or IDs indexed in `details/routing.json`) without waiting for `stars.json`.
  */
 export function useRoutingSummaryFallback(
   unresolvedSlugs: readonly string[],
+  fetchImpl: typeof fetch = fetch,
 ): readonly CompactSearchEntry[] {
   const slugsKey = unresolvedSlugs.join('\0');
 
@@ -162,107 +198,81 @@ export function useRoutingSummaryFallback(
   );
 
   useEffect(() => {
-    if (normalizedSlugs.length === 0) {
-      return undefined;
-    }
-
+    if (normalizedSlugs.length === 0) return undefined;
     const controller = new AbortController();
 
     const resolveSlugs = async () => {
       try {
-        const prefixedSlugs: string[] = [];
+        const candidateSlugs: string[] = [];
+        const structureSlugs: string[] = [];
         const unprefixedSlugs: string[] = [];
 
         for (const slug of normalizedSlugs) {
           if (CANONICAL_ID_PREFIX_RE.test(slug)) {
-            if (!getCachedSummaryNode(slug)) {
-              prefixedSlugs.push(slug);
-            }
-          } else {
+            if (!getCachedSummaryNode(slug)) candidateSlugs.push(slug);
+          } else if (isBulkGalacticStructureId(slug)) {
+            if (!getCachedDetailRecord(slug)) structureSlugs.push(slug);
+          } else if (!getCachedSummaryNode(slug) && getCachedDetailRecord(slug)?.kind !== 'structure') {
             unprefixedSlugs.push(slug);
           }
         }
 
-        const candidateSlugs = [...prefixedSlugs];
         if (unprefixedSlugs.length > 0) {
-          const routing = await fetchDetailsRoutingTable(fetch, controller.signal).catch(() => null);
+          const routing = await fetchDetailsRoutingTable(fetchImpl, controller.signal).catch(() => null);
           if (controller.signal.aborted) return;
-          if (routing?.s) {
+          if (routing) {
             for (const slug of unprefixedSlugs) {
-              if (Object.prototype.hasOwnProperty.call(routing.s, slug)) {
+              if (routing.s && Object.prototype.hasOwnProperty.call(routing.s, slug)) {
                 candidateSlugs.push(slug);
+              } else if (routing.d && Object.prototype.hasOwnProperty.call(routing.d, slug) && routing.d[slug] === -2) {
+                structureSlugs.push(slug);
               }
             }
           }
         }
 
-        if (candidateSlugs.length === 0 || controller.signal.aborted) {
+        if ((candidateSlugs.length === 0 && structureSlugs.length === 0) || controller.signal.aborted) {
           return;
         }
 
-        const results = await Promise.allSettled(
-          candidateSlugs.map(async (slug) => {
-            const node = await fetchSummaryNode(slug, fetch, controller.signal);
-            return node ? ([slug, summaryNodeToCompactSearchEntry(node)] as const) : undefined;
+        const results = await Promise.allSettled([
+          ...candidateSlugs.map(async (slug): Promise<readonly [string, CompactSearchEntry] | undefined> => {
+            const node = await fetchSummaryNode(slug, fetchImpl, controller.signal);
+            return node ? [slug, summaryNodeToCompactSearchEntry(node)] : undefined;
           }),
-        );
+          ...structureSlugs.map(async (slug): Promise<readonly [string, CompactSearchEntry] | undefined> => {
+            const detail = await fetchDetailRecord(slug, fetchImpl, controller.signal);
+            return detail?.kind === 'structure'
+              ? [slug, structureRecordToCompactSearchEntry(detail.record)]
+              : undefined;
+          }),
+        ]);
 
-        if (controller.signal.aborted) {
-          return;
-        }
-
+        if (controller.signal.aborted) return;
         const additions: Array<readonly [string, CompactSearchEntry]> = [];
         for (const res of results) {
-          if (res.status === 'fulfilled' && res.value) {
-            additions.push(res.value);
-          }
+          if (res.status === 'fulfilled' && res.value) additions.push(res.value);
         }
-        if (additions.length === 0) {
-          return;
+        if (additions.length > 0) {
+          setResolvedBySlug((prev) => mergeResolvedEntries(prev, additions));
         }
-
-        setResolvedBySlug((prev) => {
-          let changed = false;
-          for (const [slug] of additions) {
-            if (!prev.has(slug)) {
-              changed = true;
-              break;
-            }
-          }
-          if (!changed) return prev;
-          const next = new Map(prev);
-          for (const [slug, entry] of additions) {
-            next.set(slug, entry);
-          }
-          return next;
-        });
       } catch {
         // Ignore transient network failures during cold deep-link fallback.
       }
     };
 
     void resolveSlugs();
-
     return () => {
       controller.abort();
     };
-  }, [normalizedSlugs]);
+  }, [normalizedSlugs, fetchImpl]);
 
   return useMemo(() => {
-    if (normalizedSlugs.length === 0) {
-      return EMPTY_ENTRIES;
-    }
+    if (normalizedSlugs.length === 0) return EMPTY_ENTRIES;
     const entries: CompactSearchEntry[] = [];
     const seenIds = new Set<string>();
     for (const slug of normalizedSlugs) {
-      const entry =
-        resolvedBySlug.get(slug) ??
-        (CANONICAL_ID_PREFIX_RE.test(slug)
-          ? (() => {
-              const cached = getCachedSummaryNode(slug);
-              return cached ? summaryNodeToCompactSearchEntry(cached) : undefined;
-            })()
-          : undefined);
+      const entry = resolvedBySlug.get(slug) ?? resolveCachedSlugEntry(slug);
       if (entry && !seenIds.has(entry.i)) {
         seenIds.add(entry.i);
         entries.push(entry);

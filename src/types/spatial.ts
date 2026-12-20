@@ -10,6 +10,9 @@ export type CelestialClassification =
   | 'barycentre'
   | 'stellar-cluster'
   | 'construct'
+  | 'ism'
+  | 'nebula'
+  | 'supernova-remnant'
   | PlanetComposition;
 
 export interface PlanetCensusEntry {

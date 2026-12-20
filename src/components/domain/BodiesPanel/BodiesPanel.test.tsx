@@ -601,4 +601,88 @@ describe('<BodiesPanel />', () => {
       'Pan or zoom to inspect Galactic regions',
     );
   });
+
+  it('renders neighbourhood Interstellar Medium collapsible section, handles bidirectional hover, and activates panel when systems is empty', () => {
+    const store = createSpatialEntityStore();
+    const onHoverEntity = vi.fn();
+
+    const ismRegions: NonNullable<NeighbourhoodBodiesSummary['ismRegions']> = [
+      {
+        id: 'local-bubble',
+        name: 'Local Bubble',
+        href: '/neighbourhood?focus=local-bubble',
+        tier: 'focused',
+        reticleType: 'ism',
+        categoryLabel: 'Superbubble Cavity',
+        confidence: 'confirmed',
+        distanceFromFocus: { value: 0, unit: 'pc' },
+        characteristicRadius: { value: 145, unit: 'pc' },
+        isFocusedOrigin: true,
+      },
+      {
+        id: 'coalsack-nebula',
+        name: 'Coalsack Nebula',
+        href: '/neighbourhood?focus=coalsack-nebula',
+        tier: 'selected',
+        reticleType: 'nebula',
+        categoryLabel: 'Molecular Cloud',
+        confidence: 'candidate',
+        distanceFromFocus: { value: 180, unit: 'pc' },
+        characteristicRadius: { value: 12, unit: 'pc' },
+      },
+    ];
+
+    const systemsEmptyWithIsm: NeighbourhoodBodiesSummary = {
+      ...mockNeighbourhoodFixture,
+      focusedSystemId: 'local-bubble',
+      focusedSystemName: 'Local Bubble',
+      selectedEntityIds: ['coalsack-nebula'],
+      systems: [],
+      ismRegions,
+    };
+
+    expect(hasActiveBodiesSummary(systemsEmptyWithIsm)).toBe(true);
+    expect(
+      hasActiveBodiesSummary({
+        ...mockNeighbourhoodFixture,
+        systems: [],
+        ismRegions: [],
+      }),
+    ).toBe(false);
+
+    render(
+      <SpatialEntityStoreContext.Provider value={store}>
+        <BodiesPanel elements={systemsEmptyWithIsm} onHoverEntity={onHoverEntity} />
+      </SpatialEntityStoreContext.Provider>,
+    );
+
+    const ismSection = screen.getByTestId('bodies-neighbourhood-ism-section');
+    expect(ismSection).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 3, name: /Interstellar Medium/i }),
+    ).toBeInTheDocument();
+
+    const ismList = screen.getByTestId('bodies-neighbourhood-ism-list');
+    expect(ismList.tagName).toBe('UL');
+
+    const regionRows = screen.getAllByTestId('bodies-galaxy-region-item');
+    expect(regionRows).toHaveLength(2);
+    expect(regionRows[0]).toHaveAttribute('data-region-id', 'local-bubble');
+    expect(regionRows[0]).toHaveAttribute('data-focused', 'true');
+    expect(regionRows[1]).toHaveAttribute('data-region-id', 'coalsack-nebula');
+    expect(regionRows[1]).toHaveAttribute('data-selected', 'true');
+
+    fireEvent.mouseEnter(regionRows[1]);
+    expect(onHoverEntity).toHaveBeenCalledWith('coalsack-nebula');
+    expect(store.getState().hoveredId).toBe('coalsack-nebula');
+
+    fireEvent.mouseLeave(regionRows[1]);
+    expect(onHoverEntity).toHaveBeenCalledWith(null);
+    expect(store.getState().hoveredId).toBeNull();
+
+    act(() => {
+      store.getState().setHovered('local-bubble');
+    });
+    expect(regionRows[0]).toHaveAttribute('data-hovered', 'true');
+  });
 });

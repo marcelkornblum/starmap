@@ -17,6 +17,7 @@ import { EntityLabel } from './EntityLabel';
 import { useSpatialFrameSafe } from '../instrument/spatialFrameContext';
 import { getCrossScaleSceneScale } from '../instrument/crossScaleVisualState';
 import { useActiveStarsStore } from '../../../stores/useActiveStarsStore';
+import { useNeighbourhoodIsmStore } from '../../../stores/useNeighbourhoodIsmStore';
 import { getApertureActiveCutoff } from '../../../services/deviceTierService';
 import { DEFAULT_RETICLE_SIZE } from '../engineConfig';
 import {
@@ -109,6 +110,7 @@ const CelestialEntityComponent: React.FC<CelestialEntityProps> = ({
   bodyMinPixelSize,
   bodyFadeRange,
   alwaysShowActiveLabel,
+  data,
   onClick,
   onDoubleClick,
   onPointerOver,
@@ -141,14 +143,31 @@ const CelestialEntityComponent: React.FC<CelestialEntityProps> = ({
 
   useEffect(() => {
     if (frameCtx?.frameRef?.current && frameCtx.frame.id !== 'galaxy') {
+      const activeCutoff = getApertureActiveCutoff();
+      if (frameCtx.frame.id === 'galactic' && data?.isIsmStructure === true) {
+        const storeState = storeApi.getState();
+        if (
+          useNeighbourhoodIsmStore.getState().activeOrderedIsmIds.includes(id) &&
+          !storeState.apertureIds.has(id) &&
+          storeState.apertureIds.size < activeCutoff
+        ) {
+          storeState.setEntityInAperture(id, true);
+        }
+        return;
+      }
       const { summaries, isHydrated } = useActiveStarsStore.getState();
-      if (!isHydrated || summaries.length > getApertureActiveCutoff()) return;
+      if (!isHydrated || summaries.length > activeCutoff) return;
       const { focusPoint, apertureRadius } = frameCtx.frameRef.current;
-      if (resolvedPos.distanceTo(focusPoint) <= apertureRadius && !storeApi.getState().apertureIds.has(id)) {
-        storeApi.getState().setEntityInAperture(id, true);
+      const storeState = storeApi.getState();
+      if (
+        resolvedPos.distanceTo(focusPoint) <= apertureRadius &&
+        !storeState.apertureIds.has(id) &&
+        storeState.apertureIds.size < activeCutoff
+      ) {
+        storeState.setEntityInAperture(id, true);
       }
     }
-  }, [frameCtx, resolvedPos, id, storeApi]);
+  }, [frameCtx, resolvedPos, id, data?.isIsmStructure, storeApi]);
 
   const storeTier = useEntityTier(id);
   const activeState = stateOverride ?? storeTier;
@@ -165,10 +184,11 @@ const CelestialEntityComponent: React.FC<CelestialEntityProps> = ({
       id, name, position: resolvedPos, classification, spectralType, multiplicity,
       planets, velocity: resolvedVelocity, orbit, bodyRadius, bodyMinPixelSize, bodyFadeRange,
       alwaysShowActiveLabel,
+      ...(data ? { data } : {}),
     };
     if (!store.entities[id]) store.registerEntity(entityPayload);
     else store.updateEntity(id, entityPayload);
-  }, [id, name, resolvedPos, classification, spectralType, multiplicity, planets, resolvedVelocity, orbit, bodyRadius, bodyMinPixelSize, bodyFadeRange, alwaysShowActiveLabel, storeApi]);
+  }, [id, name, resolvedPos, classification, spectralType, multiplicity, planets, resolvedVelocity, orbit, bodyRadius, bodyMinPixelSize, bodyFadeRange, alwaysShowActiveLabel, data, storeApi]);
 
   const { footprintRef } = useCelestialEntityOcclusion({
     id, name, activeState, classification, multiplicity, planets, resolvedPos, occlusionManager,

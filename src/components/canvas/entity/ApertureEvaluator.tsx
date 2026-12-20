@@ -9,6 +9,7 @@ import { useSpatialFrameSafe } from '../instrument/spatialFrameContext';
 import { FRAME_PRIORITY } from '../engineConfig';
 import { getApertureActiveCutoff } from '../../../services/deviceTierService';
 import { useActiveStarsStore } from '../../../stores/useActiveStarsStore';
+import { useNeighbourhoodIsmStore } from '../../../stores/useNeighbourhoodIsmStore';
 import { useSpatialEntityStoreApi } from './SpatialEntityContext';
 
 const APERTURE_EPSILON = 0.05;
@@ -63,6 +64,7 @@ export const ApertureEvaluator: React.FC = () => {
       for (const id in entities) {
         if (!Object.prototype.hasOwnProperty.call(entities, id)) continue;
         const entity = entities[id];
+        if (!entity || entity.data?.isIsmStructure === true) continue;
         const pos = entity.position;
         let x = 0;
         let y = 0;
@@ -87,6 +89,19 @@ export const ApertureEvaluator: React.FC = () => {
 
       if (scratch.size > activeCutoff) {
         scratch.clear();
+      }
+    }
+
+    if (frameCtx.frameRef.current.frame.id === 'galactic') {
+      const orderedIsmIds = useNeighbourhoodIsmStore.getState().activeOrderedIsmIds;
+      if (orderedIsmIds.length > 0 && scratch.size < activeCutoff) {
+        const entities = state.entities;
+        for (let i = 0; i < orderedIsmIds.length && scratch.size < activeCutoff; i++) {
+          const ismId = orderedIsmIds[i];
+          if (ismId && Object.prototype.hasOwnProperty.call(entities, ismId)) {
+            scratch.add(ismId);
+          }
+        }
       }
     }
 

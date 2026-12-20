@@ -20,6 +20,7 @@ import { useCameraTransition } from '../instrument/useCameraTransition';
 import { useSpatialFrameSafe } from '../instrument/spatialFrameContext';
 import { useActiveStarsStore } from '../../../stores/useActiveStarsStore';
 import { useCanvasStageStore } from '../../../stores/useCanvasStageStore';
+import { useNeighbourhoodIsmStore } from '../../../stores/useNeighbourhoodIsmStore';
 import { getApertureActiveCutoff } from '../../../services/deviceTierService';
 import { useViewportStoreSync } from './useViewportStoreSync';
 import { useViewportPointerHandlers } from './useViewportPointerHandlers';
@@ -95,11 +96,12 @@ export const SpatialViewportContent: React.FC<SpatialViewportContentProps> = Rea
     if (frameCtx?.frameRef?.current && frameCtx.frame.id !== 'galaxy') {
       const { summaries, isHydrated } = useActiveStarsStore.getState();
       const activeCutoff = getApertureActiveCutoff();
+      const nextAperture = new Set<string>();
       if (isHydrated && summaries.length <= activeCutoff) {
         const { focusPoint, apertureRadius } = frameCtx.frameRef.current;
         const rSq = apertureRadius * apertureRadius;
-        const nextAperture = new Set<string>();
         for (const ent of entities) {
+          if (ent.data?.isIsmStructure === true) continue;
           const p = ent.position;
           let x = 0, y = 0, z = 0;
           if (p instanceof THREE.Vector3) {
@@ -114,9 +116,25 @@ export const SpatialViewportContent: React.FC<SpatialViewportContentProps> = Rea
             nextAperture.add(ent.id);
           }
         }
-        if (nextAperture.size <= activeCutoff) {
+        if (nextAperture.size > activeCutoff) {
+          nextAperture.clear();
+        }
+      }
+      if (frameCtx.frame.id === 'galactic') {
+        const orderedIsmIds = useNeighbourhoodIsmStore.getState().activeOrderedIsmIds;
+        for (let i = 0; i < orderedIsmIds.length && nextAperture.size < activeCutoff; i++) {
+          const ismId = orderedIsmIds[i];
+          if (ismId && nextIds.has(ismId)) {
+            nextAperture.add(ismId);
+          }
+        }
+        if (nextAperture.size > 0 && nextAperture.size <= activeCutoff) {
+          store.setApertureIds(nextAperture);
+        } else if (isHydrated && summaries.length <= activeCutoff && nextAperture.size <= activeCutoff) {
           store.setApertureIds(nextAperture);
         }
+      } else if (isHydrated && summaries.length <= activeCutoff && nextAperture.size <= activeCutoff) {
+        store.setApertureIds(nextAperture);
       }
     }
     invalidate();

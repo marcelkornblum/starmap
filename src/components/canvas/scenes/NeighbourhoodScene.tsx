@@ -3,7 +3,9 @@ import { SpatialViewport } from '../viewport/SpatialViewport';
 import { GALACTIC_FRAME } from '../../../config/referenceFrames';
 import { STANDARD_CAMERA_DISTANCES } from '../cartography/cartographyCamera';
 import { SectorPointCloud, type SpatialEntityDefinition } from '../entity';
+import { NeighbourhoodIsmHullsLayer } from '../galaxy/NeighbourhoodIsmHullsLayer';
 import { useActiveStarsStore } from '../../../stores/useActiveStarsStore';
+import { useNeighbourhoodIsmStore } from '../../../stores/useNeighbourhoodIsmStore';
 import {
   getApertureActiveCutoff,
   getDeviceTierBudget,
@@ -73,6 +75,7 @@ export const NeighbourhoodScene: React.FC<NeighbourhoodSceneProps> = React.memo(
     void tierSnapshot;
     return getApertureActiveCutoff();
   }, [tierSnapshot]);
+  const activeIsmEntities = useNeighbourhoodIsmStore((s) => s.activeIsmSpatialEntities);
 
   const lastCeilingRadiusRef = useRef<number | null>(null);
   const hasReceivedFirstSummariesRef = useRef(false);
@@ -110,7 +113,10 @@ export const NeighbourhoodScene: React.FC<NeighbourhoodSceneProps> = React.memo(
     [],
   );
 
-  useEffect(() => () => { useActiveStarsStore.getState().clear(); }, []);
+  useEffect(() => () => {
+    useActiveStarsStore.getState().clear();
+    useNeighbourhoodIsmStore.getState().resetNeighbourhoodIsmStore();
+  }, []);
 
   useEffect(() => {
     let nextRadius: number | null = null;
@@ -151,8 +157,16 @@ export const NeighbourhoodScene: React.FC<NeighbourhoodSceneProps> = React.memo(
         streamedSummaries,
         focusPointPc,
         budget.maxActiveEntities,
+        activeIsmEntities,
       ),
-    [additionalEntities, streamedIndex, streamedSummaries, focusPointPc, budget.maxActiveEntities],
+    [
+      additionalEntities,
+      streamedIndex,
+      streamedSummaries,
+      focusPointPc,
+      budget.maxActiveEntities,
+      activeIsmEntities,
+    ],
   );
 
   const sectorPointCloudElement = useMemo(
@@ -174,6 +188,7 @@ export const NeighbourhoodScene: React.FC<NeighbourhoodSceneProps> = React.memo(
       debugHitarea={debugHitarea}
     >
       {sectorPointCloudElement}
+      <NeighbourhoodIsmHullsLayer />
     </SpatialViewport>
   );
 });

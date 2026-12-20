@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import ReactThreeTest from '@react-three/test-renderer';
 import { extractNeighbourhoodBodies } from '../../../services/details/neighbourhoodBodiesExtractor';
 import { extractUrlSceneCameraState } from '../../../services/details/detailsCamera';
@@ -10,6 +10,9 @@ import { ApertureEvaluator } from './ApertureEvaluator';
 import { SpatialEntityProvider } from './SpatialEntityProvider';
 import { createSpatialEntityStore } from './SpatialEntityStore';
 import { SpatialFrameProvider, GALACTIC_FRAME } from '../instrument';
+import { getApertureActiveCutoff } from '../../../services/deviceTierService';
+import { useActiveStarsStore } from '../../../stores/useActiveStarsStore';
+import { useNeighbourhoodIsmStore } from '../../../stores/useNeighbourhoodIsmStore';
 
 const makeStar = (id: string, x: number, overrides: Partial<SystemSummaryNode> = {}): SystemSummaryNode => ({
   id,
@@ -33,6 +36,16 @@ const CORPUS: readonly CompactSearchEntry[] = [
 ];
 
 describe('ApertureEvaluator & Active Stars Aperture Algorithms', () => {
+  beforeEach(() => {
+    useActiveStarsStore.getState().clear();
+    useNeighbourhoodIsmStore.getState().resetNeighbourhoodIsmStore();
+  });
+
+  afterEach(() => {
+    useActiveStarsStore.getState().clear();
+    useNeighbourhoodIsmStore.getState().resetNeighbourhoodIsmStore();
+  });
+
   it('mounts ApertureEvaluator component and evaluates entities inside aperture frame', async () => {
     const store = createSpatialEntityStore();
     store.getState().registerEntity({
@@ -52,6 +65,216 @@ describe('ApertureEvaluator & Active Stars Aperture Algorithms', () => {
 
     await renderer.advanceFrames(1, 0.016);
     expect(store.getState().apertureIds.has('local-star')).toBe(true);
+
+    await renderer.unmount();
+  });
+
+  it('keeps active LOD 2 ISM entities in apertureIds when dense star field exceeds activeCutoff', async () => {
+    const cutoff = getApertureActiveCutoff(1280);
+    const denseStars = Array.from({ length: cutoff + 20 }, (_, i) =>
+      makeStar(`dense-star-${i}`, (i + 1) * 0.01),
+    );
+    useActiveStarsStore.getState().setSummaries(denseStars);
+
+    const ismCount = cutoff + 4;
+    const orderedIsmIds = Array.from({ length: ismCount }, (_, i) => `ism-region-${i}`);
+    useNeighbourhoodIsmStore.getState().commitIsmSnapshot({
+      rankedIsmCandidates: orderedIsmIds.map((id, i) => ({
+        id,
+        name: `Region ${i}`,
+        positionPc: [i + 5, 0, 0],
+        isLandmark: i === 0,
+      })),
+      activeOrderedIsmIds: orderedIsmIds,
+      activeIsmSpatialEntities: orderedIsmIds.map((id, i) => ({
+        id,
+        name: `Region ${i}`,
+        position: [i + 5, 0, 0],
+        classification: i === 0 ? 'barycentre' : 'stellar-cluster',
+        data: { isIsmStructure: true },
+      })),
+      focusPointPc: [0, 0, 0],
+      apertureRadiusPc: 150,
+      revision: 1,
+    });
+
+    const store = createSpatialEntityStore();
+    store.getState().registerEntity({
+      id: 'dense-star-0',
+      name: 'DENSE-STAR-0',
+      position: [0.01, 0, 0],
+      classification: 'star',
+    });
+    for (const ismId of orderedIsmIds) {
+      store.getState().registerEntity({
+        id: ismId,
+        name: ismId,
+        position: [10, 0, 0],
+        classification: 'barycentre',
+        data: { isIsmStructure: true },
+      });
+    }
+
+    const renderer = await ReactThreeTest.create(
+      <SpatialFrameProvider frame={GALACTIC_FRAME}>
+        <SpatialEntityProvider store={store}>
+          <ApertureEvaluator />
+        </SpatialEntityProvider>
+      </SpatialFrameProvider>,
+      { width: 1280, height: 800 },
+    );
+
+    await renderer.advanceFrames(1, 0.016);
+
+    const apertureIds = store.getState().apertureIds;
+    expect(apertureIds.has('dense-star-0')).toBe(false);
+    expect(apertureIds.has('ism-region-0')).toBe(true);
+    expect(apertureIds.size).toBe(cutoff);
+
+    await renderer.unmount();
+  });
+
+  it('caps combined stars and ISM entities in apertureIds at activeCutoff when stars <= activeCutoff', async () => {
+    const cutoff = getApertureActiveCutoff(1280);
+    const starCount = Math.max(1, cutoff - 2);
+    const nearStars = Array.from({ length: starCount }, (_, i) =>
+      makeStar(`near-star-${i}`, (i + 1) * 0.01),
+    );
+    useActiveStarsStore.getState().setSummaries(nearStars);
+
+    const orderedIsmIds = ['ism-a', 'ism-b', 'ism-c', 'ism-d'];
+    useNeighbourhoodIsmStore.getState().commitIsmSnapshot({
+      rankedIsmCandidates: orderedIsmIds.map((id, i) => ({
+        id,
+        name: `ISM ${id}`,
+        positionPc: [i + 1, 0, 0],
+        isLandmark: i === 0,
+      })),
+      activeOrderedIsmIds: orderedIsmIds,
+      activeIsmSpatialEntities: orderedIsmIds.map((id, i) => ({
+        id,
+        name: `ISM ${id}`,
+        position: [i + 1, 0, 0],
+        classification: 'barycentre',
+        data: { isIsmStructure: true },
+      })),
+      focusPointPc: [0, 0, 0],
+      apertureRadiusPc: 28,
+      revision: 1,
+    });
+
+    const store = createSpatialEntityStore();
+    for (let i = 0; i < starCount; i++) {
+      store.getState().registerEntity({
+        id: `near-star-${i}`,
+        name: `NEAR-STAR-${i}`,
+        position: [(i + 1) * 0.01, 0, 0],
+        classification: 'star',
+      });
+    }
+    for (const ismId of orderedIsmIds) {
+      store.getState().registerEntity({
+        id: ismId,
+        name: ismId,
+        position: [100, 0, 0],
+        classification: 'barycentre',
+        data: { isIsmStructure: true },
+      });
+    }
+
+    const renderer = await ReactThreeTest.create(
+      <SpatialFrameProvider frame={GALACTIC_FRAME}>
+        <SpatialEntityProvider store={store}>
+          <ApertureEvaluator />
+        </SpatialEntityProvider>
+      </SpatialFrameProvider>,
+      { width: 1280, height: 800 },
+    );
+
+    await renderer.advanceFrames(1, 0.016);
+
+    const apertureIds = store.getState().apertureIds;
+    expect(apertureIds.size).toBe(cutoff);
+    expect(apertureIds.has('near-star-0')).toBe(true);
+    expect(apertureIds.has('ism-a')).toBe(true);
+    expect(apertureIds.has('ism-b')).toBe(true);
+    expect(apertureIds.has('ism-c')).toBe(false);
+    expect(apertureIds.has('ism-d')).toBe(false);
+
+    await renderer.unmount();
+  });
+
+  it('excludes ISM entities from the star cutoff loop so 38 mobile stars remain active alongside top 2 ISM IDs', async () => {
+    const cutoff = getApertureActiveCutoff(390);
+    expect(cutoff).toBe(40);
+    const starCount = cutoff - 2;
+    const nearStars = Array.from({ length: starCount }, (_, i) =>
+      makeStar(`mobile-star-${i}`, (i + 1) * 0.01),
+    );
+    useActiveStarsStore.getState().setSummaries(nearStars);
+
+    const orderedIsmIds = ['ism-1', 'ism-2', 'ism-3', 'ism-4', 'ism-5'];
+    useNeighbourhoodIsmStore.getState().commitIsmSnapshot({
+      rankedIsmCandidates: orderedIsmIds.map((id, i) => ({
+        id,
+        name: `ISM ${i}`,
+        positionPc: [0.5 + i * 0.1, 0, 0],
+        isLandmark: i === 0,
+      })),
+      activeOrderedIsmIds: orderedIsmIds,
+      activeIsmSpatialEntities: orderedIsmIds.map((id, i) => ({
+        id,
+        name: `ISM ${i}`,
+        position: [0.5 + i * 0.1, 0, 0],
+        classification: 'ism',
+        data: { isIsmStructure: true },
+      })),
+      focusPointPc: [0, 0, 0],
+      apertureRadiusPc: 28,
+      revision: 1,
+    });
+
+    const store = createSpatialEntityStore();
+    for (let i = 0; i < starCount; i++) {
+      store.getState().registerEntity({
+        id: `mobile-star-${i}`,
+        name: `MOBILE-STAR-${i}`,
+        position: [(i + 1) * 0.01, 0, 0],
+        classification: 'star',
+      });
+    }
+    for (let i = 0; i < orderedIsmIds.length; i++) {
+      const ismId = orderedIsmIds[i];
+      store.getState().registerEntity({
+        id: ismId,
+        name: ismId,
+        position: [0.5 + i * 0.1, 0, 0],
+        classification: 'ism',
+        data: { isIsmStructure: true },
+      });
+    }
+
+    const renderer = await ReactThreeTest.create(
+      <SpatialFrameProvider frame={GALACTIC_FRAME}>
+        <SpatialEntityProvider store={store}>
+          <ApertureEvaluator />
+        </SpatialEntityProvider>
+      </SpatialFrameProvider>,
+      { width: 390, height: 844 },
+    );
+
+    await renderer.advanceFrames(1, 0.016);
+
+    const apertureIds = store.getState().apertureIds;
+    expect(apertureIds.size).toBe(cutoff);
+    for (let i = 0; i < starCount; i++) {
+      expect(apertureIds.has(`mobile-star-${i}`)).toBe(true);
+    }
+    expect(apertureIds.has('ism-1')).toBe(true);
+    expect(apertureIds.has('ism-2')).toBe(true);
+    expect(apertureIds.has('ism-3')).toBe(false);
+    expect(apertureIds.has('ism-4')).toBe(false);
+    expect(apertureIds.has('ism-5')).toBe(false);
 
     await renderer.unmount();
   });

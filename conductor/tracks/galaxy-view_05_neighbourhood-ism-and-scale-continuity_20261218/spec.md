@@ -19,11 +19,11 @@ Track 05 graduates **Volumetric Interstellar Media (ISM), CLIC Clouds & Galactic
     - Vergely et al. (2022) and Edenhofer et al. (2024) local 3D dust and cavity isosurfaces.
   - Convert `kpc` tile origins, vertex coordinates, bounding extents, and ellipsoid semi-axes to `pc` (`× 1000`) at tile decode / GPU buffer upload time.
 - **Shared `cartographicHullMaterial` & Parsec Fade Calibration:**
-  - Render 1 merged indexed triangle mesh (`45°` diagonal cavity hatching) plus 1 `THREE.InstancedMesh` (staggered horizontal broken-stroke cloud hachures) per active `LOD 2` tile, with `raycast={NOOP_RAYCAST}` and deterministic `.dispose()` on tile eviction and unmount.
+  - Coalesce resident `LOD 2` tiles into merged indexed cavity shell mesh(es) (`45°` diagonal cavity hatching) and `THREE.InstancedMesh` cloud hachures (staggered horizontal broken-stroke hachures) within a `<= 4` total scene hull draw-call budget across resident `LOD 2` tiles, with `raycast={NOOP_RAYCAST}` and deterministic `.dispose()` on tile eviction and unmount.
   - Calibrate `uNearFadeRange` and `uZoomFadeRange` in parsecs so the `~100–300 pc` Local Bubble shell remains legible at `/neighbourhood`'s `28 pc` landing pose (`STANDARD_CAMERA_DISTANCES.galactic`) and aligns twist-free across `100 pc -> 500 pc -> 0.55 kpc` `/galaxy` handoffs.
 - **Aperture Integration, `<BodiesPanel scope="neighbourhood" />` & `<DetailsPanel />`:**
   - Integrate active `LOD 2` ISM entities into `/neighbourhood` aperture evaluation (`ApertureEvaluator.tsx`, `galacticAperture.ts`, `neighbourhoodEntityMerge.ts`) gated by the shared `deviceTierService` `activeCutoff` (`40` Mobile / `60` Tablet / `96` Desktop, scaled by `runtimeCutoffMultiplier`).
-  - Expose interactive 3D `<CelestialEntity>` anchors, `<BodiesPanel scope="neighbourhood" />` ISM rows (`neighbourhoodBodiesExtractor.ts`), and `<DetailsPanel />` dossiers resolved via `details/<0..z>.json` (`manifest.json`-mapped hashed buckets).
+  - Expose interactive 3D `<CelestialEntity>` anchors, `<BodiesPanel scope="neighbourhood" />` ISM rows (`neighbourhoodBodiesExtractor.ts`), and `<DetailsPanel />` dossiers resolved via `details/structures/<0..z>.json` (via `details/routing.json` and `manifest.json`-mapped hashed buckets).
 
 ## 3. Out of Scope
 
@@ -48,9 +48,9 @@ boundsRadiusPc = boundsRadiusKpc * PC_PER_KPC;
 - Maintain exact Heliocentric Galactic J2000 XYZ orientation (`+X` → `Sgr A*`, `+Y` → `l = 90°`, `+Z` → NGP) established in Track 01 so Local Bubble walls, CLIC clouds, and Radcliffe Wave filaments align twist-free across `100 pc -> 500 pc -> 0.55 kpc` transitions between `/neighbourhood` and `/galaxy`.
 
 ### 4.2 Shared `cartographicHullMaterial` & Parsec-Calibrated Fade Uniforms
-- Mount per-tile ISM hulls inside `NeighbourhoodScene.tsx` using Track 03's scale-agnostic `cartographicHullMaterial` (`src/components/canvas/materials/`):
-  - **1 merged indexed triangle mesh** per active `LOD 2` tile for triangulated shell surfaces (`O'Neill 2024` Local Bubble / Local Chimney cavities rendered with `45°` diagonal hairline hatching, `edgeFeather = smoothstep(0.10, 0.64, |N·V|)`, `4%` interior wash, zero rim outlines).
-  - **1 `THREE.InstancedMesh`** per active `LOD 2` tile for analytical 3D ellipsoid gas/molecular clouds (`Redfield & Linsky 2008` CLIC clouds, `Cahlon 2023`, `Zucker 2020`, `Konietzka 2024` rendered with `6 × 12px` staggered horizontal broken-stroke hachures, `5%` interior wash, `0.54` hachure alpha).
+- Mount coalesced ISM hulls inside `NeighbourhoodScene.tsx` using Track 03's scale-agnostic `cartographicHullMaterial` (`src/components/canvas/materials/`), staying within a `<= 4` total scene hull draw-call budget across resident `LOD 2` tiles:
+  - **Merged indexed triangle mesh(es)** across resident `LOD 2` tiles for triangulated shell surfaces (`O'Neill 2024` Local Bubble / Local Chimney cavities rendered with `45°` diagonal hairline hatching, `edgeFeather = smoothstep(0.10, 0.64, |N·V|)`, `4%` interior wash, zero rim outlines).
+  - **`THREE.InstancedMesh` batch(es)** across resident `LOD 2` tiles for analytical 3D ellipsoid gas/molecular clouds (`Redfield & Linsky 2008` CLIC clouds, `Cahlon 2023`, `Zucker 2020`, `Konietzka 2024` rendered with `6 × 12px` staggered horizontal broken-stroke hachures, `5%` interior wash, `0.54` hachure alpha).
 - Calibrate uniform ranges specifically for `GALACTIC_FRAME` parsec distances (`5–500 pc`):
   - `uNearFadeRange`: fades geometry smoothly near the camera clipping plane without extinguishing the `~100–300 pc` Local Bubble wall at the `28 pc` landing pose.
   - `uZoomFadeRange`: ramps sub-15 pc CLIC cloud opacity smoothly during close inspection near Sol while keeping macro cavity hulls balanced up to `500 pc` and matching `/galaxy` handoff density at `0.55 kpc`.
@@ -63,19 +63,19 @@ boundsRadiusPc = boundsRadiusKpc * PC_PER_KPC;
   - Rank intersecting ISM candidates deterministically (angular prominence / proximity with landmark weighting) and gate interactive `<CelestialEntity>` anchors and active aperture membership under the unified `deviceTierService` `activeCutoff` (`40` Mobile / `60` Tablet / `96` Desktop scaled by `runtimeCutoffMultiplier`).
   - Keep active ISM aperture evaluation decoupled from dense star-count cutoff suppression so the Local Bubble and intersecting ISM clouds remain inspectable across `28–500 pc` camera distances while respecting the `activeCutoff` cap.
 - Feed 3D `<CelestialEntity>` anchors (using canonical `ism` / `nebula` / `supernova-remnant` reticle classifications) and `<BodiesPanel scope="neighbourhood" />` (`src/services/details/neighbourhoodBodiesExtractor.ts` + `src/components/domain/BodiesPanel/`) in lockstep with bidirectional hover, selection, and focus state in `SpatialEntityStore`.
-- Resolve focused `LOD 2` ISM structures in `<DetailsPanel />` via lazy `public/data/details/<0..z>.json` shards (`manifest.json`-mapped hashed buckets in `detailsRepository.ts`), displaying structure classification, `pc` dimensions/extent, heliocentric distance, survey citations, confidence indicator, and `Centre on map`.
+- Resolve focused `LOD 2` ISM structures in `<DetailsPanel />` via lazy `public/data/details/structures/<0..z>.json` shards (via `details/routing.json` and `manifest.json`-mapped hashed buckets in `detailsRepository.ts`), displaying structure classification, `pc` dimensions/extent, heliocentric distance, survey citations, confidence indicator, and `Centre on map`.
 
 ## 5. Non-Functional Requirements
 
-- **Draw-Call Discipline:** At most 1 merged indexed triangle mesh and 1 `THREE.InstancedMesh` per active `LOD 2` tile (`<= 2` hull draw calls per tile).
+- **Draw-Call Discipline:** Coalesce resident `LOD 2` tile cavity shell geometry and `THREE.InstancedMesh` cloud hachures into a `<= 4` total scene hull draw-call budget across resident `LOD 2` tiles.
 - **Zero-Allocation Render Loop & GPU Disposal:** Zero allocations inside `useFrame`; explicit `.dispose()` on every dynamically created geometry/material on tile eviction and unmount (`npm run audit:r3f` passes with zero errors).
-- **Single Data Contract:** Zero `overlays/ism-structures.json` files or duplicate JSON fetches; `LOD 2` binary shards and `details/<0..z>.json` remain the sole sources.
+- **Single Data Contract:** Zero `overlays/ism-structures.json` files or duplicate JSON fetches; `LOD 2` binary shards and `details/structures/<0..z>.json` (via `details/routing.json`) remain the sole sources.
 - **Guardrails & Accessibility:** Zero hardcoded structure names/IDs in `src/` (`G-literals`), full component quads and semantic tokens (`npm run audit:ui` passes with zero errors), and zero `renderToString` usage in tests.
 
 ## 6. Acceptance Criteria
 
 1. `NeighbourhoodScene.tsx` streams `public/data/galaxy/shards/tile_2_*.bin` tiles, scales coordinates and extents `× 1000` (`kpc` → `pc`) at buffer upload, and renders 0 duplicate `overlays/ism-structures.json` assets.
-2. Each active `LOD 2` tile renders at most 1 merged indexed triangle mesh (Local Bubble / Chimney `45°` hatched shells) and 1 `THREE.InstancedMesh` (CLIC / Cahlon / Zucker / Radcliffe Wave hachured clouds) with `raycast={NOOP_RAYCAST}`, deterministic `.dispose()`, and `pc`-calibrated `uNearFadeRange` and `uZoomFadeRange` verified at `28 pc`, `100 pc`, and `500 pc`.
+2. Resident `LOD 2` tiles render within the coalesced `<= 4` total scene hull draw-call budget (Local Bubble / Chimney `45°` hatched shells and CLIC / Cahlon / Zucker / Radcliffe Wave hachured `THREE.InstancedMesh` clouds) with `raycast={NOOP_RAYCAST}`, deterministic `.dispose()`, and `pc`-calibrated `uNearFadeRange` and `uZoomFadeRange` verified at `28 pc`, `100 pc`, and `500 pc`.
 3. `LOD 2` ISM shells and clouds align twist-free in Heliocentric Galactic J2000 coordinates across the `100 pc -> 500 pc -> 0.55 kpc` boundary between `/neighbourhood` and `/galaxy`.
-4. `/neighbourhood` aperture evaluation integrates active `LOD 2` ISM entities under the shared `deviceTierService` `activeCutoff` (`40 / 60 / 96`), driving `<CelestialEntity>` anchors, `<BodiesPanel scope="neighbourhood" />` ISM entries, and `<DetailsPanel />` dossiers resolved via `details/<0..z>.json`.
+4. `/neighbourhood` aperture evaluation integrates active `LOD 2` ISM entities under the shared `deviceTierService` `activeCutoff` (`40 / 60 / 96`), driving `<CelestialEntity>` anchors, `<BodiesPanel scope="neighbourhood" />` ISM entries, and `<DetailsPanel />` dossiers resolved via `details/structures/<0..z>.json` (via `details/routing.json`).
 5. `npm run check`, `npm run build`, `npm run audit:bundle`, and `npm run test:coverage` pass with zero errors.

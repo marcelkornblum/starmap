@@ -13,6 +13,7 @@ import type {
 import { Block, Button, CollapsibleSection, Heading, Stack } from '../../interface';
 import { useBoundedDeferredValue } from '../../../hooks/useBoundedDeferredValue';
 import { BodiesNeighbourhoodSystemRow } from './BodiesNeighbourhoodSystemRow';
+import { BodiesGalaxyRegionRow } from './BodiesGalaxyRegionRow';
 import { BodiesGalaxySection } from './BodiesGalaxySection';
 import { BodiesMinorBodyRow } from './BodiesMinorBodyRow';
 import { BodiesPrimaryRow } from './BodiesPrimaryRow';
@@ -41,8 +42,16 @@ const BodiesNeighbourhoodView = React.memo(function BodiesNeighbourhoodView({
   hoveredEntityId,
   onHoverEntity,
 }: BodiesNeighbourhoodViewProps) {
+  const storeApi = useOptionalSpatialEntityStoreApi();
   const storeHoveredId = useSpatialEntityStore((state) => state.hoveredId);
   const activeHoveredId = hoveredEntityId !== undefined ? hoveredEntityId : storeHoveredId;
+  const handleHoverEntity = useCallback(
+    (id: string | null) => {
+      storeApi?.getState().setHovered(id);
+      onHoverEntity?.(id);
+    },
+    [storeApi, onHoverEntity],
+  );
   const selectedEntityIds = elements.selectedEntityIds;
   const selectedSet = useMemo(() => new Set(selectedEntityIds ?? []), [selectedEntityIds]);
   const { centerId, apertureRadiusPc, focusedSystemId, focusedSystemName, systems } = elements;
@@ -75,7 +84,7 @@ const BodiesNeighbourhoodView = React.memo(function BodiesNeighbourhoodView({
               isItemFocused={sys.tier === 'focused'}
               isItemSelected={sys.tier === 'selected' || selectedSet.has(sys.id)}
               isItemHovered={(activeHoveredId ?? elements.hoveredEntityId) === sys.id}
-              onHoverEntity={onHoverEntity}
+              onHoverEntity={handleHoverEntity}
             />
           ))
         ) : (
@@ -84,6 +93,28 @@ const BodiesNeighbourhoodView = React.memo(function BodiesNeighbourhoodView({
           </Block>
         )}
       </Stack>
+
+      {elements.ismRegions && elements.ismRegions.length > 0 ? (
+        <CollapsibleSection
+          title="Interstellar Medium"
+          headingAs="h3"
+          headingId="bodies-neighbourhood-ism-heading"
+          data-testid="bodies-neighbourhood-ism-section"
+        >
+          <Stack as="ul" gap="fib-2" data-testid="bodies-neighbourhood-ism-list">
+            {elements.ismRegions.map((region) => (
+              <BodiesGalaxyRegionRow
+                key={region.id}
+                region={region}
+                isItemFocused={region.tier === 'focused'}
+                isItemSelected={region.tier === 'selected' || selectedSet.has(region.id)}
+                isItemHovered={(activeHoveredId ?? elements.hoveredEntityId) === region.id}
+                onHoverEntity={handleHoverEntity}
+              />
+            ))}
+          </Stack>
+        </CollapsibleSection>
+      ) : null}
     </section>
   );
 });

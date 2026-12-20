@@ -17,7 +17,7 @@ export function hasActiveBodiesSummary(
   }
 
   if (elements.scope === 'neighbourhood') {
-    return elements.systems.length > 0;
+    return elements.systems.length > 0 || (elements.ismRegions?.length ?? 0) > 0;
   }
 
   return (
