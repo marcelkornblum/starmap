@@ -53,10 +53,10 @@ import {
   loadZucker2020Handbook,
 } from './galaxyEmpiricalLoaders';
 import { LOCAL_FIELD_BOUNDS_KPC, MACRO_FIELD_BOUNDS_KPC } from './galaxyField';
+import { buildGalacticOrientedEllipsoid } from './geometry/primitives';
 import {
   type CahlonCloudSummary,
   buildCahlon3dCloudMeshes,
-  buildGalacticOrientedEllipsoid,
   buildLocalBubbleMeshFromHealpixShell,
   buildRadcliffeWaveSpineMesh,
 } from './galaxyMeshBuilder';

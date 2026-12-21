@@ -25,7 +25,7 @@ Phases marked **[visual]** also need `npm run capture:views -- --routes=/galaxy,
 - [x] Run a real-data build into `/tmp/starmap-remediation-baseline/real-before`, using the existing `data/raw/`. Check `scripts/build-data.ts` for the output-dir flag (314,082 stars, 6,473 sectors, 15,265 structures; all 6 dir env vars passed).
 
 ## Phase 1: Pipeline decomposition (M7), no behaviour change
-- [ ] Extract the geometry kernels (marching cubes, Taubin, QEM) from `galaxyMeshBuilder.ts` into `scripts/pipeline/geometry/`, moving their tests with them.
+- [x] Extract the geometry kernels (marching cubes, Taubin, QEM) from `galaxyMeshBuilder.ts` into `scripts/pipeline/geometry/`, moving their tests with them (`scripts/pipeline/geometry/{meshTopology,taubinSmoothing,qemDecimation,marchingCubes,primitives}.ts`).
 - [ ] Extract the survey-specific builders and loaders (`galaxyMeshBuilder.ts`, `galaxyEmpiricalLoaders.ts`) into `scripts/pipeline/surveys/<survey>.ts`, one adapter per survey, with tests.
 - [ ] Extract synthetic fixture generation (`galaxyShards.ts`) into `scripts/pipeline/fixtures/`.
 - [ ] Re-run both baseline builds into `…/after` and `…/real-after`. `diff -r` must be empty for both.
