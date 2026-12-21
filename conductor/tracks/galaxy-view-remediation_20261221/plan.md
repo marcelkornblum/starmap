@@ -27,7 +27,7 @@ Phases marked **[visual]** also need `npm run capture:views -- --routes=/galaxy,
 ## Phase 1: Pipeline decomposition (M7), no behaviour change
 - [x] Extract the geometry kernels (marching cubes, Taubin, QEM) from `galaxyMeshBuilder.ts` into `scripts/pipeline/geometry/`, moving their tests with them (`scripts/pipeline/geometry/{meshTopology,taubinSmoothing,qemDecimation,marchingCubes,primitives}.ts`).
 - [x] Extract the survey-specific builders and loaders (`galaxyMeshBuilder.ts`, `galaxyEmpiricalLoaders.ts`) into `scripts/pipeline/surveys/<survey>.ts`, one adapter per survey, with tests (`scripts/pipeline/surveys/{edenhofer2024,vergelyLallement2022,oneill2024,cahlon2023,konietzka2024,zucker2020,redfield2008,gaiaDr3StarGrid,reid2019Masers,miville2017Co,anderson2014WiseHii,chen2020Clouds}.ts`).
-- [ ] Extract synthetic fixture generation (`galaxyShards.ts`) into `scripts/pipeline/fixtures/`.
+- [x] Extract synthetic fixture generation (`galaxyShards.ts`) into `scripts/pipeline/fixtures/` (`scripts/pipeline/fixtures/syntheticGalaxyFixtures.ts`).
 - [ ] Re-run both baseline builds into `…/after` and `…/real-after`. `diff -r` must be empty for both.
 - [ ] Phase checkpoint.
 

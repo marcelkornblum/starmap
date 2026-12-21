@@ -32,9 +32,9 @@ import {
   type EmpiricalGalaxySourcePaths,
 } from './surveys/surveyPaths';
 import { buildEmpiricalGalaxyFields } from './galaxyField';
+import { buildSyntheticFixtureGalaxyArtifacts } from './fixtures/syntheticGalaxyFixtures';
 import {
   buildGalaxySpatialShards,
-  buildSyntheticFixtureGalaxyArtifacts,
   consolidateGalacticAndIsmCatalog,
 } from './galaxyShards';
 import { resolveBuildTimestampIso } from './seedCatalogs';
