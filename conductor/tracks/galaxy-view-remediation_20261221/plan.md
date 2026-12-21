@@ -1,0 +1,130 @@
+# Plan: Galaxy View Architecture Remediation
+
+Spec: [`spec.md`](./spec.md) · Findings and decisions: [`architecture-review.md`](./architecture-review.md)
+
+**Rules for every task:**
+- Red → Green → Refactor.
+- Each task commit is green on `npm run lint`, `npm run typecheck`, `npm run audit:guards` and the relevant tests.
+- Commit on `refactor/galaxy-view-remediation` using Conventional Commits.
+- Breaking cutovers use expand → switch → contract inside one phase, and nothing old survives the phase checkpoint.
+- Plan module boundaries up front, so that no production file goes over 300 lines.
+- All generated output goes to `/tmp/starmap-*`.
+
+**Phase checkpoint, run at the end of every phase:**
+- run the `standards` cleanup;
+- run `npm run lint`, `npm run typecheck`, `npm run audit:guards`, `npm run audit:ui`, `npm run audit:r3f`, `npm run audit:budgets` and `npm run test:coverage`;
+- commit `chore(checkpoint): phase N`.
+
+Phases marked **[visual]** also need `npm run capture:views -- --routes=/galaxy,/neighbourhood --out-dir=/tmp/starmap-screenshots` across all 5 viewports, compared against a baseline captured before Phase 1. Any difference outside the spec §5 "Accepted user-visible changes" list is a defect.
+
+---
+
+## Phase 0: Baselines
+- [ ] Capture 5-viewport screenshots of `/galaxy`, `/galaxy?pose=solar-quadrant` and `/neighbourhood` into `/tmp/starmap-screenshots/baseline`.
+- [ ] Run `npm run data:fixture -- --data-dir /tmp/starmap-remediation-baseline/before`.
+- [ ] Run a real-data build into `/tmp/starmap-remediation-baseline/real-before`, using the existing `data/raw/`. Check `scripts/build-data.ts` for the output-dir flag.
+
+## Phase 1: Pipeline decomposition (M7), no behaviour change
+- [ ] Extract the geometry kernels (marching cubes, Taubin, QEM) from `galaxyMeshBuilder.ts` into `scripts/pipeline/geometry/`, moving their tests with them.
+- [ ] Extract the survey-specific builders and loaders (`galaxyMeshBuilder.ts`, `galaxyEmpiricalLoaders.ts`) into `scripts/pipeline/surveys/<survey>.ts`, one adapter per survey, with tests.
+- [ ] Extract synthetic fixture generation (`galaxyShards.ts`) into `scripts/pipeline/fixtures/`.
+- [ ] Re-run both baseline builds into `…/after` and `…/real-after`. `diff -r` must be empty for both.
+- [ ] Phase checkpoint.
+
+## Phase 2: Shared constants (M5, L5) [visual]
+- [ ] Create `src/config/galacticConstants.ts` (rank 1) holding:
+  - Galactic Centre distance in pc (8178);
+  - disc radius in pc, plus named margins;
+  - `PC_PER_KPC` and `DEG_TO_RAD`;
+  - `GALACTIC_UP` and `isGalacticUpVector`;
+  - confidence codes and float thresholds.
+- [ ] Replace every duplicate in `scripts/` (about 10 `DEG_TO_RAD` and `PC_TO_KPC` copies, `galaxyModels`, `galaxyShards`) and in `src/` (`referenceFrames`, shaders, layers, the `[0, 0, 1]` literals, the `0.9999` checks).
+- [ ] Make `REID_2019_R0_KPC = 8.15` local to `galacticKinematics.ts`.
+- [ ] Inject the shader constants as defines or uniforms. Derive the GLSL `confidence >= 0.85` thresholds from the shared constants.
+  - Runtime is still kpc in this phase, so galaxy consumers derive kpc values from the pc constants. Phase 5 removes those derivations.
+- [ ] Phase checkpoint, including visual review (disc-edge shift ≤ 0.7 kpc accepted).
+
+## Phase 3: Fetch core and fetch ownership (M8, M2)
+- [ ] Write the fetch core in `src/data/` (deduplication, manifest resolution, reference-counted abort) with tests for concurrent subscribers, partial abort, full abort and manifest absence.
+- [ ] Migrate `galaxyRepository`, `galaxyTileRepository` and `shardFetchHelper`, keeping only the parse/decode step in each.
+- [ ] Add view-model hooks for the GALX fields, the midplane slice and the landmark details.
+- [ ] Make `RelativeVolumetricLayer`, `OuterGalaxyContourLayer` and `galaxyLandmarkResolver` take data as props. Keep error behaviour unchanged.
+- [ ] Add the `no-fetch-in-canvas` rule to `scripts/audit-guards.ts`, with fixture tests, and document its import-based limitation in `layering-and-guardrails.md`.
+- [ ] Phase checkpoint.
+
+## Phase 4: Unified aperture engine (H2) [visual]
+- [ ] Write a pure, unit-agnostic `rankApertureCandidates`, adapted from `galaxyApertureRanking`:
+  - points and volumes;
+  - closest-point overlap;
+  - all-or-nothing cutoff with required `widthPx`;
+  - landmark and confidence tie-breaks.
+  
+  Test that points behave identically to centre-in-sphere.
+- [ ] Write the aperture controller (pinning, throttle, anchor drift, microtask commit, `setApertureFrame` ownership) as the only writer of `apertureIds`, including the initial seed. Add one aperture snapshot store to replace `useGalaxyApertureStore` and `useNeighbourhoodIsmStore`.
+- [ ] Add candidate suppliers for:
+  - galaxy: structures and landmarks;
+  - neighbourhood: stars plus ISM from the current ISM batch;
+  - system and planet: bodies.
+- [ ] Remove the gate logic from `ApertureEvaluator`, `CelestialEntity`, `SpatialViewport` (seed), `SpatialViewportContent` and `useNeighbourhoodStoreSync`. Delete `galaxyApertureSyncController` and the ISM aperture tick.
+- [ ] Make `neighbourhoodBodiesExtractor` and `galaxyBodiesExtractor` read the engine snapshot.
+- [ ] Remove the `frame.id` checks and scene-store imports from shared primitives. Make `getApertureActiveCutoff(widthPx)` require its argument.
+- [ ] Add the `single-aperture-writer` guard rule with fixture tests.
+- [ ] Add tests showing panel and reticle sets are identical at 390, 768 and 1440 px.
+- [ ] Amend GV-008 in `conductor/archive/initiatives/galaxy-view/decision-log.md` and in `docs/`.
+- [ ] Phase checkpoint, including visual review and the existing aperture/label E2E journeys.
+
+## Phase 5: Data contracts, unit cutover and unified streaming (C1, M1, M3, M9, H1, M4, L1, L2) [visual]
+Use expand → switch → contract. The old codecs, streamers and controllers are gone by the checkpoint.
+
+- [ ] **Rename list.** Record the exact GTIL, GALX and shards-index field rename list in this plan, under this task, before coding (AC-2).
+- [ ] **Classification.** Complete `resolveStructureReticleType` (every `StructureSymbolType`). Precalculate `reticleType`, `isLandmark` and render eligibility on structure and details records.
+- [ ] **New formats.** Encoders and decoders for GTIL v2, GALX vN+1 and the shards index vN+1:
+  - all values in pc;
+  - unit-neutral names;
+  - per-entity `Uint16` holding flags (landmark, render-eligible) and a `reticleType` code from a shared table in `src/types/`.
+  
+  Add round-trip tests and tests that previous versions are rejected.
+- [ ] **Pipeline.** Emit the new formats. Delete `isLocalNeighbourhoodIsmHull` (size-based LOD only). Move the bulk-prefix lists into `scripts/`. Regenerate fixtures, rebuild real data locally, and check `audit:budgets`.
+- [ ] **Frame scale.** Add `ReferenceFrame.worldUnitsPerPc` and a frame world↔data helper. `SpatialViewport` converts entity positions at registration. `GalaxyScene` wraps data-space content in one group at `worldUnitsPerPc`.
+- [ ] **Shaders in data space.** Convert the volumetric, contour and hull shaders to data space: inverse-model-matrix camera, focus and ray transforms; all length constants in pc; ellipsoid culling scaled by the model matrix. Add tests for the uniform values and the culling threshold.
+- [ ] **Runtime constants.** Re-express the kpc runtime constants listed in spec FR-1.5. Delete the placeholder bounds and read them from the GALX header.
+- [ ] **Unified streaming.** Merge selection (shared constants, plus a per-scene horizon clamp and resident-tile cap), the snapshot builder (with spatial hash), `TileStreamer` and `TileHullsController` (per-scene config: draw-call cap and fade ranges). Batching respects the scene draw-call cap across LODs. Delete:
+  - the `NeighbourhoodIsm*` streamer, controller, packer, commit-output, helper and material modules;
+  - the `galaxyTileStreamer` re-export barrel;
+  - `trackGpuResource` and `DisposableGpuResource`.
+- [ ] **Rebuild budget.** The tier budget caps bucket rebuilds per frame. Delete `TILES_PER_GPU_BUCKET_UPLOAD`.
+- [ ] **Units formatter.** Fix `MinimapOrientationSummary` to carry pc. Route all pc/kpc display through the formatter. Remove the ad-hoc conversions in search, view models and details.
+- [ ] **Kind and landmark at runtime.**
+  - Landmark status and render eligibility come from the GTIL flags and the records.
+  - Kind comes from payloads and search entries.
+  - `detailsRepository` lookup is keyed by `{ id, kind }`.
+  - Slug-only cold links resolve the kind via `galactic-catalog.<bucket>` (structures) or `search/minor-bodies` (minor bodies).
+  - Delete `isBulk*`, the prefix list in `src/`, the `detailsRepository` re-export, `resolveStructureSymbolType`, the `galaxyBodiesExtractor` classification and the duplicated `SYMBOL_TYPES` sets.
+- [ ] **Baseline.** Add a `/neighbourhood` `maxGeometryDeltaPerFrame` entry and recalibrate `maxDrawCalls` in `scripts/guards/frame-time-baseline.json`. Run the E2E baseline.
+- [ ] **Fixtures and expectations.** Update any Storybook, E2E or fixture expectations that carry kpc minimap values or the old ISM set.
+- [ ] Phase checkpoint, including visual review, `e2e/url-contracts.spec.ts` and cold deep links (structure slug, minor-body slug).
+
+## Phase 6: Camera consolidation and router ownership (M6) [visual]
+- [ ] Merge `GalaxyCameraController`, `GalacticCameraController` and their helpers into one map camera controller with per-scale config. Delete `OrbitControlsLike.enableDamping`.
+- [ ] Have controllers emit pan commits. Move URL writes and echo suppression (`pendingPanTargetRef`, the `search.center` check) into the views. Move `StandaloneSceneShell`'s router use to its host.
+- [ ] Add the `no-router-in-canvas` guard rule with fixture tests.
+- [ ] Phase checkpoint, including visual review, `e2e/url-contracts.spec.ts` and the pan/search-framing journeys.
+
+## Phase 7: GPU probe, docs and backlog (H3, L4)
+- [ ] Write one services-layer probe that runs once and calls `loseContext()`, used by `canMountWebGLCanvas`, `getRegisteredWebGLGpuTelemetry` and `probeBrowserDeviceCapabilities`. Update `resetDeviceTierRuntimeState`. Delete `webglTelemetryProbe.ts`, `hasRetainedBrowserWebGLProbeContext` and the `sessionStorage` cache.
+- [ ] Docs:
+  - `data-formats.md`: new formats, code table, pc;
+  - `data-pipeline.md`;
+  - `3d-canvas-management.md`: frame scale, aperture engine;
+  - `routing-and-state.md`;
+  - `layering-and-guardrails.md`: 90 MiB, new guards;
+  - the Track 06 plan's Phase 5 values.
+- [ ] Add the backlog entry "Data-failure UX & silent-catch remediation (all 64 sites)" to `conductor/backlog.md`.
+- [ ] Phase checkpoint.
+
+## Phase 8: Review and delivery
+- [ ] Run the `code-review` and `architecture-review` skills on the track diff (`git diff feat/galaxy-view-06-e2e-frame-baselines-and-docs...HEAD`). Fix findings in a "Review Fixes" sub-phase.
+- [ ] Run `npm run test:e2e`.
+- [ ] Verify every Acceptance Criterion in `spec.md` §6 and record the evidence in this plan.
+- [ ] Add the `CHANGELOG.md` entry. Mark the track `[x]` in `conductor/tracks.md` and archive it to `conductor/archive/tracks/` (standalone track).
+- [ ] Push, then open a PR with base `feat/galaxy-view-06-e2e-frame-baselines-and-docs` (`gh pr create`). Pass CI, then run the Gemini review loop: fix, resolve threads, `/review`, until clean. Then hand over for human review.
