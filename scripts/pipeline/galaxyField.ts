@@ -26,36 +26,60 @@ import {
   type GalaxyFieldPayload,
 } from '../../src/utils/galaxyFieldCodec';
 import {
-  DEFAULT_EMPIRICAL_GALAXY_SOURCE_PATHS,
-  isInsideONeillLocalBubble,
   loadAnderson2014WiseHii,
-  loadCahlon2023Clouds,
-  loadChen2020Clouds,
-  loadGaiaDr3StarGrid,
-  loadKonietzka2024RadcliffeWave,
-  loadMiville2017CoClouds,
-  loadONeill2024LocalBubble,
-  loadRedfield2008Clic,
-  loadReid2019Masers,
-  loadVergelyLallement2022,
-  loadZucker2020Handbook,
-  sampleGaiaStarGridDensity,
-  sampleVergelyLallementAtPc,
-  withEdenhoferHealpixSampler,
   type AndersonHiiRecord,
+} from './surveys/anderson2014WiseHii';
+import {
+  loadCahlon2023Clouds,
   type Cahlon2023Dataset,
+} from './surveys/cahlon2023';
+import {
+  loadChen2020Clouds,
   type ChenCloudRecord,
+} from './surveys/chen2020Clouds';
+import {
+  withEdenhoferHealpixSampler,
   type EdenhoferHealpixSampler,
-  type EmpiricalGalaxySourcePaths,
+} from './surveys/edenhofer2024';
+import {
+  loadGaiaDr3StarGrid,
+  sampleGaiaStarGridDensity,
   type GaiaDr3StarGrid,
+} from './surveys/gaiaDr3StarGrid';
+import {
+  loadKonietzka2024RadcliffeWave,
   type Konietzka2024Dataset,
+} from './surveys/konietzka2024';
+import {
+  loadMiville2017CoClouds,
   type MivilleCoCloudRecord,
+} from './surveys/miville2017Co';
+import {
+  isInsideONeillLocalBubble,
+  loadONeill2024LocalBubble,
   type ONeillLocalBubbleShell,
+} from './surveys/oneill2024';
+import {
+  loadRedfield2008Clic,
   type RedfieldClicCloud,
+} from './surveys/redfield2008';
+import {
+  loadReid2019Masers,
   type ReidMaserRecord,
+} from './surveys/reid2019Masers';
+import {
+  DEFAULT_EMPIRICAL_GALAXY_SOURCE_PATHS,
+  type EmpiricalGalaxySourcePaths,
+} from './surveys/surveyPaths';
+import {
+  loadVergelyLallement2022,
+  sampleVergelyLallementAtPc,
   type VergelyLallementHorizonMap,
+} from './surveys/vergelyLallement2022';
+import {
+  loadZucker2020Handbook,
   type Zucker2020Dataset,
-} from './galaxyEmpiricalLoaders';
+} from './surveys/zucker2020';
 import {
   evaluateFarDiscAtZ,
   evaluateFarDiscColumnXY,

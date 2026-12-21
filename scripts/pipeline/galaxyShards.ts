@@ -31,35 +31,51 @@ import {
   loadAllGalacticStructures,
 } from './galacticStructures';
 import {
+  loadAnderson2014WiseHii,
   type AndersonHiiRecord,
+} from './surveys/anderson2014WiseHii';
+import {
+  buildCahlon3dCloudMeshes,
+  loadCahlon2023Clouds,
   type Cahlon2023Dataset,
+  type CahlonCloudSummary,
+} from './surveys/cahlon2023';
+import {
+  loadChen2020Clouds,
   type ChenCloudRecord,
+} from './surveys/chen2020Clouds';
+import {
+  buildRadcliffeWaveSpineMesh,
+  loadKonietzka2024RadcliffeWave,
+  type Konietzka2024Dataset,
+} from './surveys/konietzka2024';
+import {
+  loadMiville2017CoClouds,
+  type MivilleCoCloudRecord,
+} from './surveys/miville2017Co';
+import {
+  buildLocalBubbleMeshFromHealpixShell,
+  loadONeill2024LocalBubble,
+  type ONeillLocalBubbleShell,
+} from './surveys/oneill2024';
+import {
+  loadRedfield2008Clic,
+  type RedfieldClicCloud,
+} from './surveys/redfield2008';
+import {
+  loadReid2019Masers,
+  type ReidMaserRecord,
+} from './surveys/reid2019Masers';
+import {
   DEFAULT_EMPIRICAL_GALAXY_SOURCE_PATHS,
   type EmpiricalGalaxySourcePaths,
-  type Konietzka2024Dataset,
-  type MivilleCoCloudRecord,
-  type ONeillLocalBubbleShell,
-  type RedfieldClicCloud,
-  type ReidMaserRecord,
-  type Zucker2020Dataset,
-  loadAnderson2014WiseHii,
-  loadCahlon2023Clouds,
-  loadChen2020Clouds,
-  loadKonietzka2024RadcliffeWave,
-  loadMiville2017CoClouds,
-  loadONeill2024LocalBubble,
-  loadRedfield2008Clic,
-  loadReid2019Masers,
+} from './surveys/surveyPaths';
+import {
   loadZucker2020Handbook,
-} from './galaxyEmpiricalLoaders';
+  type Zucker2020Dataset,
+} from './surveys/zucker2020';
 import { LOCAL_FIELD_BOUNDS_KPC, MACRO_FIELD_BOUNDS_KPC } from './galaxyField';
 import { buildGalacticOrientedEllipsoid } from './geometry/primitives';
-import {
-  type CahlonCloudSummary,
-  buildCahlon3dCloudMeshes,
-  buildLocalBubbleMeshFromHealpixShell,
-  buildRadcliffeWaveSpineMesh,
-} from './galaxyMeshBuilder';
 import { nsideToNpix } from './healpix';
 
 const DEG_TO_RAD = Math.PI / 180;

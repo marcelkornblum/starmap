@@ -2,7 +2,7 @@ import type {
   SystemManifest,
   SystemSummaryNode,
 } from '../../src/types/astro';
-import type { EmpiricalGalaxySourcePaths } from './galaxyEmpiricalLoaders';
+import type { EmpiricalGalaxySourcePaths } from './surveys/surveyPaths';
 
 export interface HygCrossMatch {
   id: number;

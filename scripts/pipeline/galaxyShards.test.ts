@@ -11,17 +11,15 @@ import {
   GalaxyHullKindCode,
   decodeGalaxyTile,
 } from '../../src/utils/galaxyTileCodec';
-import type {
-  AndersonHiiRecord,
-  Cahlon2023Dataset,
-  ChenCloudRecord,
-  Konietzka2024Dataset,
-  MivilleCoCloudRecord,
-  ONeillLocalBubbleShell,
-  RedfieldClicCloud,
-  ReidMaserRecord,
-  Zucker2020Dataset,
-} from './galaxyEmpiricalLoaders';
+import type { AndersonHiiRecord } from './surveys/anderson2014WiseHii';
+import type { Cahlon2023Dataset } from './surveys/cahlon2023';
+import type { ChenCloudRecord } from './surveys/chen2020Clouds';
+import type { Konietzka2024Dataset } from './surveys/konietzka2024';
+import type { MivilleCoCloudRecord } from './surveys/miville2017Co';
+import type { ONeillLocalBubbleShell } from './surveys/oneill2024';
+import type { RedfieldClicCloud } from './surveys/redfield2008';
+import type { ReidMaserRecord } from './surveys/reid2019Masers';
+import type { Zucker2020Dataset } from './surveys/zucker2020';
 import {
   buildGalaxySpatialShards,
   buildSyntheticFixtureGalaxyArtifacts,

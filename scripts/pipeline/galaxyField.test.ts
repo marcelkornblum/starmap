@@ -18,7 +18,7 @@ import {
   extractMidplaneSlice,
   sampleGalaxyFieldTrilinear,
 } from '../../src/utils/galaxyFieldCodec';
-import type { EmpiricalGalaxySourcePaths } from './galaxyEmpiricalLoaders';
+import type { EmpiricalGalaxySourcePaths } from './surveys/surveyPaths';
 import {
   LOCAL_FIELD_BOUNDS_KPC,
   LOCAL_FIELD_DIMS,

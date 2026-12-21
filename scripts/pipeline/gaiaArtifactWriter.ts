@@ -30,7 +30,7 @@ import { loadAllGalacticStructures } from './galacticStructures';
 import {
   DEFAULT_EMPIRICAL_GALAXY_SOURCE_PATHS,
   type EmpiricalGalaxySourcePaths,
-} from './galaxyEmpiricalLoaders';
+} from './surveys/surveyPaths';
 import { buildEmpiricalGalaxyFields } from './galaxyField';
 import {
   buildGalaxySpatialShards,
