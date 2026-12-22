@@ -1,6 +1,6 @@
 import { DEG_TO_RAD } from '../../src/config/galacticConstants';
 
-export const GALACTIC_R0_KPC = 8.15;
+const REID_2019_R0_KPC = 8.15;
 export const GALACTIC_THETA0_KMS = 236.0;
 export const GALACTIC_HI_SCALE_HEIGHT_KPC = 0.065;
 export const MIN_KINEMATIC_DISTANCE_KPC = 0.05;
@@ -16,14 +16,14 @@ const SIN_12_DEG = Math.sin(12 * DEG_TO_RAD);
 const SCALE_HEIGHT_THRESHOLD_KPC = 2.5 * GALACTIC_HI_SCALE_HEIGHT_KPC;
 
 function unnormalizedUrcSquared(rGalKpc: number): number {
-  const rho = Math.max(1e-4, rGalKpc / (URC_A2 * GALACTIC_R0_KPC));
+  const rho = Math.max(1e-4, rGalKpc / (URC_A2 * REID_2019_R0_KPC));
   const rhoSq = rho * rho;
   const vDiskSq = (URC_BETA * 1.97 * Math.pow(rho, 1.22)) / Math.pow(rhoSq + 0.78 * 0.78, 1.43);
   const vHaloSq = ((1 - URC_BETA) * (1 + URC_A3 * URC_A3) * rhoSq) / (rhoSq + URC_A3 * URC_A3);
   return Math.max(1e-8, vDiskSq + vHaloSq);
 }
 
-const URC_NORM_AT_R0 = GALACTIC_THETA0_KMS / Math.sqrt(unnormalizedUrcSquared(GALACTIC_R0_KPC));
+const URC_NORM_AT_R0 = GALACTIC_THETA0_KMS / Math.sqrt(unnormalizedUrcSquared(REID_2019_R0_KPC));
 
 export interface KinematicDistanceInput {
   lDeg: number;
@@ -94,8 +94,8 @@ export function solveKinematicDistanceFromVlsr(
     return null;
   }
 
-  const omega0 = GALACTIC_THETA0_KMS / GALACTIC_R0_KPC;
-  const omegaTarget = omega0 + vlsrKms / (GALACTIC_R0_KPC * sinL * cosB);
+  const omega0 = GALACTIC_THETA0_KMS / REID_2019_R0_KPC;
+  const omegaTarget = omega0 + vlsrKms / (REID_2019_R0_KPC * sinL * cosB);
 
   // Quadrants II & III (cosL <= 0): sightline stays strictly outside R0 (R_gal >= R0)
   if (cosL <= 0 && omegaTarget > omega0) {
@@ -108,9 +108,9 @@ export function solveKinematicDistanceFromVlsr(
     if (omegaTarget <= angularVelocity(rMaxSearch)) {
       return null;
     }
-    const rGal = solveRGalByBisection(GALACTIC_R0_KPC, rMaxSearch, omegaTarget);
-    const radicand = Math.max(0, rGal * rGal - GALACTIC_R0_KPC * GALACTIC_R0_KPC * sinL * sinL);
-    const rawDist = (GALACTIC_R0_KPC * cosL + Math.sqrt(radicand)) / cosB;
+    const rGal = solveRGalByBisection(REID_2019_R0_KPC, rMaxSearch, omegaTarget);
+    const radicand = Math.max(0, rGal * rGal - REID_2019_R0_KPC * REID_2019_R0_KPC * sinL * sinL);
+    const rawDist = (REID_2019_R0_KPC * cosL + Math.sqrt(radicand)) / cosB;
     if (!Number.isFinite(rawDist) || rawDist <= MIN_KINEMATIC_DISTANCE_KPC) {
       return null;
     }
@@ -128,8 +128,8 @@ export function solveKinematicDistanceFromVlsr(
   }
 
   // Inner Galaxy (cosL > 0 and R_gal < R0)
-  const rTan = Math.max(0.05, GALACTIC_R0_KPC * absSinL);
-  const dTanRaw = (GALACTIC_R0_KPC * cosL) / cosB;
+  const rTan = Math.max(0.05, REID_2019_R0_KPC * absSinL);
+  const dTanRaw = (REID_2019_R0_KPC * cosL) / cosB;
   const omegaTan = angularVelocity(rTan);
 
   if (omegaTarget >= omegaTan) {
@@ -149,11 +149,11 @@ export function solveKinematicDistanceFromVlsr(
     };
   }
 
-  const rGal = solveRGalByBisection(rTan, GALACTIC_R0_KPC, omegaTarget);
-  const radicand = Math.max(0, rGal * rGal - GALACTIC_R0_KPC * GALACTIC_R0_KPC * sinL * sinL);
+  const rGal = solveRGalByBisection(rTan, REID_2019_R0_KPC, omegaTarget);
+  const radicand = Math.max(0, rGal * rGal - REID_2019_R0_KPC * REID_2019_R0_KPC * sinL * sinL);
   const root = Math.sqrt(radicand);
-  const dNear = (GALACTIC_R0_KPC * cosL - root) / cosB;
-  const dFar = (GALACTIC_R0_KPC * cosL + root) / cosB;
+  const dNear = (REID_2019_R0_KPC * cosL - root) / cosB;
+  const dFar = (REID_2019_R0_KPC * cosL + root) / cosB;
 
   const nearValid = dNear > MIN_KINEMATIC_DISTANCE_KPC && dNear <= MAX_KINEMATIC_DISTANCE_KPC;
   const farValid = dFar > MIN_KINEMATIC_DISTANCE_KPC && dFar <= MAX_KINEMATIC_DISTANCE_KPC;
