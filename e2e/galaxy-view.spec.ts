@@ -448,4 +448,30 @@ test.describe('Galaxy View E2E Contracts (Track 06)', () => {
       .toBeCloseTo(28.0, 1);
     expect(new URL(page.url()).pathname).toBe('/galaxy');
   });
+
+  test('9. auto-navigates settled /galaxy search for a local star to /neighbourhood and returns to /galaxy on clear', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/galaxy', { waitUntil: 'networkidle' });
+    await waitForGalaxyCanvasReady(page);
+
+    const searchInput = page.locator('#starmap-search-input');
+    await expect(searchInput).toBeVisible();
+    await searchInput.click();
+    await page.keyboard.type('tau ceti');
+
+    await expect(page).toHaveURL(/\/neighbourhood\?.*q=tau/i, { timeout: 15_000 });
+    await expect(page.getByTestId('neighbourhood-view-root')).toBeVisible({ timeout: 15_000 });
+
+    const clearBtn = page.getByTestId('search-clear-button');
+    if (await clearBtn.isVisible()) {
+      await clearBtn.click();
+    } else {
+      await searchInput.fill('');
+    }
+
+    await expect(page).toHaveURL(/\/galaxy(\?|$)/, { timeout: 15_000 });
+    await expect(page.getByTestId('galaxy-view-root')).toBeVisible({ timeout: 15_000 });
+  });
 });

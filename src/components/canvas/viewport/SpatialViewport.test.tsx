@@ -1,11 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import ReactThreeTest from '@react-three/test-renderer';
 import { SpatialViewport } from './SpatialViewport';
+import * as THREE from 'three';
 import {
   GALACTIC_FRAME,
+  MACRO_GALAXY_FRAME,
   SYSTEM_FRAME,
   PLANETARY_FRAME,
 } from '../../../config/referenceFrames';
+import { CartographicHullMaterial } from '../materials/CartographicHullMaterial';
+import { CARTOGRAPHIC_HULL_FRAGMENT_SHADER } from '../materials/cartographicHullShaders';
+import { useCanvasStageStore } from '../../../stores/useCanvasStageStore';
 import type { SpatialEntityDefinition } from '../../../types/spatial';
 import { useUIStore } from '../../../stores/useUIStore';
 
@@ -204,6 +209,49 @@ describe('SpatialViewport Composition Root (Phase 4)', () => {
 
     expect(renderer.scene.findAll((node) => node.props.name === 'spatial-viewport')).toHaveLength(1);
 
+    await renderer.unmount();
+  });
+
+  it('scales data-space entities into world kpc under MACRO_GALAXY_FRAME and preserves vModelScale culling on scaled hull children', async () => {
+    const hullMat = new CartographicHullMaterial();
+    const sgrA: SpatialEntityDefinition[] = [
+      {
+        id: 'sagittarius-a-star',
+        name: 'Sagittarius A*',
+        classification: 'black-hole',
+        position: [8_178, 0, 0],
+      },
+    ];
+
+    const renderer = await ReactThreeTest.create(
+      <SpatialViewport frame={MACRO_GALAXY_FRAME} entities={sgrA}>
+        <group name="scaled-hull-group" scale={MACRO_GALAXY_FRAME.worldUnitsPerPc}>
+          <mesh name="scaled-hull-mesh" material={hullMat}>
+            <boxGeometry args={[1, 1, 1]} />
+          </mesh>
+        </group>
+      </SpatialViewport>,
+    );
+
+    const activeStore = useCanvasStageStore.getState().activeSceneStore;
+    const sgrPos = activeStore?.getState().entities['sagittarius-a-star']?.position;
+    expect(sgrPos).toBeInstanceOf(THREE.Vector3);
+    if (sgrPos instanceof THREE.Vector3) {
+      expect(sgrPos.x).toBeCloseTo(8.178, 6);
+      expect(sgrPos.y).toBeCloseTo(0, 6);
+      expect(sgrPos.z).toBeCloseTo(0, 6);
+    }
+
+    const mesh = renderer.scene.find((node) => node.props.name === 'scaled-hull-mesh')
+      .instance as THREE.Mesh;
+    mesh.updateWorldMatrix(true, false);
+    const scaleVec = new THREE.Vector3().setFromMatrixScale(mesh.matrixWorld);
+    expect(scaleVec.x).toBeCloseTo(MACRO_GALAXY_FRAME.worldUnitsPerPc, 6);
+    expect(scaleVec.y).toBeCloseTo(MACRO_GALAXY_FRAME.worldUnitsPerPc, 6);
+    expect(scaleVec.z).toBeCloseTo(MACRO_GALAXY_FRAME.worldUnitsPerPc, 6);
+    expect(CARTOGRAPHIC_HULL_FRAGMENT_SHADER).toContain('/ max(1e-6, vModelScale)');
+
+    hullMat.dispose();
     await renderer.unmount();
   });
 });

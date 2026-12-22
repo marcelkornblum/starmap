@@ -10,7 +10,8 @@ import {
   GALAXY_CONFIDENCE_CANDIDATE,
   GALAXY_CONFIDENCE_SOLID_THRESHOLD,
 } from '../../../config/galacticConstants';
-import { GALACTIC_FRAME } from '../../../config/referenceFrames';
+import { GALACTIC_FRAME, MACRO_GALAXY_FRAME } from '../../../config/referenceFrames';
+import { extractMidplaneSlice } from '../../../utils/galaxyFieldCodec';
 import {
   registerWebGLGpuTelemetry,
   resetDeviceTierRuntimeState,
@@ -383,6 +384,72 @@ describe('OuterGalaxyContourLayer', () => {
     expect(mesh.position.y).toBeCloseTo(0);
     expect(mesh.scale.x).toBeCloseTo(35_700);
     expect(mesh.scale.y).toBeCloseTo(35_700);
+
+    await renderer.unmount();
+  });
+
+  it('inverts parent worldUnitsPerPc scale under MACRO_GALAXY_FRAME and syncs/clears midplaneSlice uniforms', async () => {
+    const macro = createMacroField(
+      { xMin: -10_000, xMax: 26_000, yMin: -18_000, yMax: 18_000, zMin: -1_500, zMax: 1_500 },
+      { nx: 4, ny: 4, nz: 3 },
+      [140, 80, 120, GALAXY_CONFIDENCE_SOLID_THRESHOLD],
+    );
+    const slice = extractMidplaneSlice(macro);
+    const SyncMacroCamera: React.FC = () => {
+      const camera = useThree((s) => s.camera);
+      useLayoutEffect(() => {
+        camera.position.set(...MACRO_GALAXY_FRAME.camera.defaultPosition);
+      }, [camera]);
+      return null;
+    };
+
+    const renderer = await ReactThreeTest.create(
+      <SpatialFrameProvider
+        frame={MACRO_GALAXY_FRAME}
+        focusPoint={MACRO_GALAXY_FRAME.camera.defaultTarget}
+        lockToFocusPoint={false}
+      >
+        <SyncMacroCamera />
+        <group scale={MACRO_GALAXY_FRAME.worldUnitsPerPc}>
+          <OuterGalaxyContourLayer midplaneSlice={slice} />
+        </group>
+      </SpatialFrameProvider>,
+    );
+
+    const mesh = renderer.scene.find((node) => node.props.name === 'galaxy-outer-contour-layer')
+      .instance as THREE.Mesh;
+    const mat = mesh.material as THREE.ShaderMaterial;
+
+    await renderer.advanceFrames(1, 0.016);
+
+    const inv = (mat.uniforms.uInvModelMatrix.value as THREE.Matrix4).elements;
+    expect(inv[0]).toBeCloseTo(1 / MACRO_GALAXY_FRAME.worldUnitsPerPc, 3);
+    expect(inv[5]).toBeCloseTo(1 / MACRO_GALAXY_FRAME.worldUnitsPerPc, 3);
+    expect(inv[10]).toBeCloseTo(1 / MACRO_GALAXY_FRAME.worldUnitsPerPc, 3);
+    expect(mat.uniforms.uHasSlice.value).toBe(1);
+    expect(mat.uniforms.uApertureRadius.value).toBeGreaterThan(0);
+    expect((mat.uniforms.uFocusTarget.value as THREE.Vector3).x).toBeCloseTo(
+      MACRO_GALAXY_FRAME.camera.defaultTarget[0] / MACRO_GALAXY_FRAME.worldUnitsPerPc,
+      1,
+    );
+
+    await ReactThreeTest.act(async () => {
+      await renderer.update(
+        <SpatialFrameProvider
+          frame={MACRO_GALAXY_FRAME}
+          focusPoint={MACRO_GALAXY_FRAME.camera.defaultTarget}
+          lockToFocusPoint={false}
+        >
+          <SyncMacroCamera />
+          <group scale={MACRO_GALAXY_FRAME.worldUnitsPerPc}>
+            <OuterGalaxyContourLayer midplaneSlice={undefined} macroField={undefined} />
+          </group>
+        </SpatialFrameProvider>,
+      );
+    });
+
+    expect(mat.uniforms.uHasSlice.value).toBe(0);
+    expect(mesh.visible).toBe(false);
 
     await renderer.unmount();
   });

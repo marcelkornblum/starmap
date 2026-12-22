@@ -215,10 +215,10 @@ Addressing all 18 findings (`F1–F18`) from the PR #187 pre-merge review brief.
 ### Batch 5 — Shared Fetch Core, Guards & Test Coverage
 - [x] **F7**: Extract manifest-free `deduplicatedFetchCore.ts` and migrate `dataManifestRepository`, `detailsRouting`, `searchRepository`, `galacticCatalogSearchRepository`, and `layerRepository` onto ref-counted abort core with partial/full abort tests. (`deduplicatedFetchCore.ts`, `sharedFetchCore.ts`, 14/14 `src/data/*.test.ts`, 117/117 passed)
 - [x] **F12**: Tighten `no-fetch-in-canvas`, `no-router-in-canvas`, and `single-aperture-writer` in `scripts/audit-guards.ts` with bypass and allowance fixture tests. (`scripts/audit-guards.ts`, 43/43 `scripts/audit-guards.test.ts` passed)
-- [~] **F11**: Add scaled `MACRO_GALAXY_FRAME` R3F tests (`RelativeVolumetricLayer`, `OuterGalaxyContourLayer`, `SpatialViewport`), port all 12 `galaxyAreaIntersection.test.ts` cases into `apertureGeometry.test.ts`, add `galaxyTileHullsController.test.ts` and `tileHullsConfig.test.ts`, and fix mixed kpc/pc fixtures in `GalaxyScene.test.tsx` and `Minimap.test.tsx`.
+- [x] **F11**: Add scaled `MACRO_GALAXY_FRAME` R3F tests (`RelativeVolumetricLayer`, `OuterGalaxyContourLayer`, `SpatialViewport`), port all 12 `galaxyAreaIntersection.test.ts` cases into `apertureGeometry.test.ts`, add `galaxyTileHullsController.test.ts` and `tileHullsConfig.test.ts`, and fix mixed kpc/pc fixtures in `GalaxyScene.test.tsx` and `Minimap.test.tsx`. (8/8 test files, 57/57 passed)
 
 ### Delivery & Verification
-- [ ] Update docs (`3d-canvas-management.md`, `routing-and-state.md`, `3d-spatial-architecture.md`, `data-formats.md`) and `CHANGELOG.md`.
+- [~] Update docs (`3d-canvas-management.md`, `routing-and-state.md`, `3d-spatial-architecture.md`, `data-formats.md`) and `CHANGELOG.md`.
 - [ ] Rebuild real `public/data/` (`npm run data:build`) and verify F1 seeds and Redfield CLIC tiles.
 - [ ] Run `npm run check`, `npm run test:coverage`, `npm run build`, `npm run audit:bundle`, real-data `frame-time-baseline.spec.ts`, fixture-data `npm run test:e2e`, and restore real data + `npm run audit:budgets`.
 - [ ] Capture and inspect 5-viewport screenshots (`/galaxy`, `/galaxy?pose=solar-quadrant`, `/neighbourhood`).

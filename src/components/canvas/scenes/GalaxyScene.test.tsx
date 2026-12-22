@@ -228,7 +228,7 @@ describe('GalaxyScene', () => {
     const extraLandmark: SpatialEntityDefinition = {
       id: 'extra-landmark',
       name: 'Carina Nebula',
-      position: [0.5, -2.3, 0],
+      position: [500, -2_300, 0],
       classification: 'stellar-cluster',
     };
 
@@ -280,7 +280,7 @@ describe('GalaxyScene', () => {
       {
         id: 'co-miville-12',
         name: 'Cloud 12',
-        position: [1.2, 0.3, -0.1],
+        position: [1_200, 300, -100],
         classification: 'stellar-cluster',
       },
     ];
@@ -320,7 +320,7 @@ describe('GalaxyScene', () => {
       {
         id: 'co-miville-12',
         name: 'Cloud 12',
-        position: [1.2, 0.3, -0.1],
+        position: [1_200, 300, -100],
         classification: 'stellar-cluster',
       },
     ];
@@ -335,17 +335,17 @@ describe('GalaxyScene', () => {
               id: 'co-miville-12',
               name: 'Cloud 12',
               sourceKind: 'structure',
-              position: [1.2, 0.3, -0.1],
-              characteristicRadius: 0.25,
-              aabb: [0.95, 0.05, -0.35, 1.45, 0.55, 0.15],
-              geometry: { kind: 'sphere', radius: 0.25 },
+              position: [1_200, 300, -100],
+              characteristicRadius: 250,
+              aabb: [950, 50, -350, 1_450, 550, 150],
+              geometry: { kind: 'sphere', radius: 250 },
               isLandmark: false,
               confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
             },
             distanceSq: 1,
             centerDistanceSq: 1,
             distanceToFocus: 1,
-            anchorPosition: [1.2, 0.3, -0.1],
+            anchorPosition: [1_200, 300, -100],
             isAnchorClamped: false,
             score: 1,
           },
@@ -358,7 +358,7 @@ describe('GalaxyScene', () => {
         effectiveCutoff: 96,
         viewportWidthPx: 1440,
         focusPoint: [0, 0, 0],
-        apertureRadius: 4,
+        apertureRadius: 4_000,
         revision: 1,
         isHydrated: true,
       });

@@ -3,6 +3,7 @@ import { render, screen, act } from '@testing-library/react';
 import { useCameraStore } from '../../../stores/useCameraStore';
 import type { MinimapOrientationSummary } from '../../../services/details/detailsNavigationTypes';
 import { Minimap } from './Minimap';
+import { computeZoomBarFillWidth } from './minimapHudHelpers';
 import styles from './Minimap.module.css';
 
 const mockGalaxyOrientation: MinimapOrientationSummary = {
@@ -12,7 +13,7 @@ const mockGalaxyOrientation: MinimapOrientationSummary = {
   systemId: 'milky-way',
   systemName: 'Milky Way',
   coordinatesPc: [4_200, 0, 0],
-  cameraDistance: 28_000,
+  cameraDistance: 28,
   focusedMarker: null,
   selectedMarkers: [],
   markers: [],
@@ -231,6 +232,14 @@ describe('<Minimap />', () => {
   it('uses spherical fallback pose when camera store is at initial untouched defaults', () => {
     render(<Minimap orientation={mockNeighbourhoodOrientation} />);
     expect(screen.getByTestId('minimap-focal-distance').textContent).toBe('42.0pc');
+  });
+
+  it('displays galaxy cameraDistance in kpc and computes matching zoom bar fill width when store is untouched', () => {
+    render(<Minimap orientation={mockGalaxyOrientation} />);
+    expect(screen.getByTestId('minimap-panel').getAttribute('data-scope')).toBe('galaxy');
+    expect(screen.getByTestId('minimap-focal-distance').textContent).toBe('28.0kpc');
+    const fillRect = screen.getByTestId('minimap-zoom-bar').querySelector(`.${styles.zoomFill}`);
+    expect(fillRect?.getAttribute('width')).toBe(String(computeZoomBarFillWidth('galaxy', 28)));
   });
 
   it('renders system and planet scopes with cumulative Galactic Frame tilt and scope focal distance units', () => {

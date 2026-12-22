@@ -11,7 +11,7 @@ import {
   GALAXY_CONFIDENCE_CANDIDATE,
   GALAXY_CONFIDENCE_CONFIRMED,
 } from '../../../config/galacticConstants';
-import { GALACTIC_FRAME } from '../../../config/referenceFrames';
+import { GALACTIC_FRAME, MACRO_GALAXY_FRAME } from '../../../config/referenceFrames';
 import { NOOP_RAYCAST } from '../engineConfig';
 import {
   classifyDeviceTier,
@@ -489,5 +489,51 @@ describe('RelativeVolumetricLayer', () => {
     expect(tier1Mat.uniforms.uWashRaymarchSteps.value).toBe(4);
 
     await tier1Renderer.unmount();
+  });
+
+  it('inverts parent worldUnitsPerPc scale into uInvModelMatrix and converts scope uniforms to data pc under MACRO_GALAXY_FRAME', async () => {
+    const SyncMacroCamera: React.FC = () => {
+      const camera = useThree((s) => s.camera);
+      useLayoutEffect(() => {
+        camera.position.set(...MACRO_GALAXY_FRAME.camera.defaultPosition);
+      }, [camera]);
+      return null;
+    };
+
+    const renderer = await ReactThreeTest.create(
+      <SpatialFrameProvider
+        frame={MACRO_GALAXY_FRAME}
+        focusPoint={MACRO_GALAXY_FRAME.camera.defaultTarget}
+        lockToFocusPoint={false}
+      >
+        <SyncMacroCamera />
+        <group scale={MACRO_GALAXY_FRAME.worldUnitsPerPc}>
+          <RelativeVolumetricLayer />
+        </group>
+      </SpatialFrameProvider>,
+    );
+
+    const mesh = renderer.scene.find((node) => node.props.name === 'galaxy-relative-volumetric-layer')
+      .instance as THREE.Mesh;
+    const mat = mesh.material as THREE.ShaderMaterial;
+
+    await renderer.advanceFrames(1, 0.016);
+
+    const inv = (mat.uniforms.uInvModelMatrix.value as THREE.Matrix4).elements;
+    expect(inv[0]).toBeCloseTo(1 / MACRO_GALAXY_FRAME.worldUnitsPerPc, 3);
+    expect(inv[5]).toBeCloseTo(1 / MACRO_GALAXY_FRAME.worldUnitsPerPc, 3);
+    expect(inv[10]).toBeCloseTo(1 / MACRO_GALAXY_FRAME.worldUnitsPerPc, 3);
+    const [px, py, pz] = MACRO_GALAXY_FRAME.camera.defaultPosition;
+    const [tx, ty, tz] = MACRO_GALAXY_FRAME.camera.defaultTarget;
+    const expectedCamDistPc =
+      Math.hypot(px - tx, py - ty, pz - tz) / MACRO_GALAXY_FRAME.worldUnitsPerPc;
+    expect(mat.uniforms.uCamDist.value).toBeCloseTo(expectedCamDistPc, 1);
+    expect(mat.uniforms.uApertureRadius.value).toBeGreaterThan(0);
+    const focus = mat.uniforms.uFocusTarget.value as THREE.Vector3;
+    expect(focus.x).toBeCloseTo(tx / MACRO_GALAXY_FRAME.worldUnitsPerPc, 1);
+    expect(focus.y).toBeCloseTo(ty / MACRO_GALAXY_FRAME.worldUnitsPerPc, 1);
+    expect(focus.z).toBeCloseTo(tz / MACRO_GALAXY_FRAME.worldUnitsPerPc, 1);
+
+    await renderer.unmount();
   });
 });
