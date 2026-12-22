@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import React, { useLayoutEffect } from 'react';
 import { useThree } from '@react-three/fiber';
 import ReactThreeTest from '@react-three/test-renderer';
+import { GALAXY_CONFIDENCE_CONFIRMED } from '../../../config/galacticConstants';
 import { MACRO_GALAXY_FRAME } from '../../../config/referenceFrames';
 import {
   DEFAULT_GUIDE_BENCHMARKS,
@@ -14,7 +15,6 @@ import {
   resetDeviceTierRuntimeState,
 } from '../../../services/deviceTierService';
 import { useGalaxyApertureStore } from '../../../stores/useGalaxyApertureStore';
-import { GALAXY_CONFIDENCE_CONFIRMED } from '../../../utils/galaxyFieldCodec';
 import {
   GalaxyHullKindCode,
   type GalaxyTileEllipsoidRecord,

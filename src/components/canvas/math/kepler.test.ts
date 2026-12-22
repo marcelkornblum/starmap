@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { DEG_TO_RADIANS } from '../../../utils/astroCoordinates';
+import { DEG_TO_RAD } from '../../../config/galacticConstants';
 import {
   J2000_UNIX_MS,
   calculateKeplerianPosition,
@@ -52,7 +52,7 @@ describe('kepler', () => {
     const mu = 2.5;
     const meanMotion = Math.sqrt(mu / (Math.abs(a) ** 3));
     const deltaDeg = 0.05;
-    const dt = (2 * deltaDeg * DEG_TO_RADIANS) / meanMotion;
+    const dt = (2 * deltaDeg * DEG_TO_RAD) / meanMotion;
 
     for (const meanAnomalyDeg of [-45, 0, 60]) {
       const pMinus = calculateKeplerianPosition(a, e, inc, node, peri, meanAnomalyDeg - deltaDeg);

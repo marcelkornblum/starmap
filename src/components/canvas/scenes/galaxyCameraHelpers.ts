@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import {
+  GALACTIC_UP,
+  isGalacticUpVector,
+} from '../../../config/galacticConstants';
 import type { AppRouterAdapter } from '../../../hooks/useSpaLocation';
 import {
   useCameraStore,
@@ -15,7 +19,6 @@ import type { CameraTransitionApi } from '../instrument/useCameraTransition';
 import { startCrossScaleArrivalGlide } from './crossScaleArrivalHelpers';
 import {
   type CameraPoseSnapshot,
-  DEFAULT_GALACTIC_UP,
   applyImmediateCameraPose,
   computeCameraPoseSnapshot,
   isCameraTiltedOffGalacticUp,
@@ -35,12 +38,6 @@ import {
 } from './galaxyLandingHelpers';
 
 const POSE_DIFF_EPSILON = 0.002;
-const GALACTIC_UP_DOT_THRESHOLD = 0.9999;
-
-function isGalacticUpVector(up: readonly [number, number, number]): boolean {
-  const len = Math.hypot(up[0], up[1], up[2]);
-  return len > 1e-6 && up[2] / len >= GALACTIC_UP_DOT_THRESHOLD;
-}
 
 /**
  * Persists the live `/galaxy` pose strictly to `savedGalaxyCamera` without touching `savedNeighbourhoodCamera`.
@@ -177,7 +174,7 @@ export function dispatchGalaxySearchFrame(params: {
   };
 
   if (request.direction || request.up) {
-    const resolvedUp = request.up ?? (isCameraTiltedOffGalacticUp(camera) ? DEFAULT_GALACTIC_UP : undefined);
+    const resolvedUp = request.up ?? (isCameraTiltedOffGalacticUp(camera) ? GALACTIC_UP : undefined);
     const restorePose =
       resolvedUp !== undefined && isGalacticUpVector(resolvedUp) && camera instanceof THREE.PerspectiveCamera
         ? resolveGalacticRestorePose(camera, frameTarget, request.direction)

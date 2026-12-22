@@ -1,4 +1,7 @@
-import { GALAXY_CONFIDENCE_CONFIRMED } from '../../../src/utils/galaxyFieldCodec';
+import {
+  GALAXY_CONFIDENCE_CONFIRMED,
+  KPC_PER_PC,
+} from '../../../src/config/galacticConstants';
 import {
   GalaxyHullKindCode,
   type GalaxyTileMeshBlock,
@@ -20,8 +23,6 @@ import {
   toCleanString,
   toFiniteNumber,
 } from './surveyParserUtils';
-
-const PC_TO_KPC = 0.001;
 
 export interface CahlonCloudRecord {
   readonly componentId: number;
@@ -427,12 +428,12 @@ export function buildCahlon3dCloudMeshes(
         nz,
         values: blurred,
         bounds: {
-          xMin: xMin * PC_TO_KPC,
-          xMax: xMax * PC_TO_KPC,
-          yMin: yMin * PC_TO_KPC,
-          yMax: yMax * PC_TO_KPC,
-          zMin: zMin * PC_TO_KPC,
-          zMax: zMax * PC_TO_KPC,
+          xMin: xMin * KPC_PER_PC,
+          xMax: xMax * KPC_PER_PC,
+          yMin: yMin * KPC_PER_PC,
+          yMax: yMax * KPC_PER_PC,
+          zMin: zMin * KPC_PER_PC,
+          zMax: zMax * KPC_PER_PC,
         },
       },
       isoFraction,
@@ -452,14 +453,14 @@ export function buildCahlon3dCloudMeshes(
       ? (cloudMeta.name.trim() || cloudMeta.complex.trim())
       : entityId;
     const cxKpc = cloudMeta && Number.isFinite(cloudMeta.xPc)
-      ? cloudMeta.xPc * PC_TO_KPC
-      : (sumX / pts.length) * PC_TO_KPC;
+      ? cloudMeta.xPc * KPC_PER_PC
+      : (sumX / pts.length) * KPC_PER_PC;
     const cyKpc = cloudMeta && Number.isFinite(cloudMeta.yPc)
-      ? cloudMeta.yPc * PC_TO_KPC
-      : (sumY / pts.length) * PC_TO_KPC;
+      ? cloudMeta.yPc * KPC_PER_PC
+      : (sumY / pts.length) * KPC_PER_PC;
     const czKpc = cloudMeta && Number.isFinite(cloudMeta.zPc)
-      ? cloudMeta.zPc * PC_TO_KPC
-      : (sumZ / pts.length) * PC_TO_KPC;
+      ? cloudMeta.zPc * KPC_PER_PC
+      : (sumZ / pts.length) * KPC_PER_PC;
     const characteristicRadiusPc =
       cloudMeta && Number.isFinite(cloudMeta.radiusPc) && cloudMeta.radiusPc > 0
         ? cloudMeta.radiusPc

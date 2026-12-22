@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as THREE from 'three';
+import { GALACTIC_UP } from '../../../config/galacticConstants';
 import { useCameraStore } from '../../../stores/useCameraStore';
 import { useUIStore } from '../../../stores/useUIStore';
 import {
@@ -10,7 +11,6 @@ import {
   applyImmediateCameraPose,
   bindGalacticControlsListeners,
   computeCameraPoseSnapshot,
-  DEFAULT_GALACTIC_UP,
   dispatchPendingSearchFrame,
   formatCenterCoordString,
   isCameraTiltedOffGalacticUp,
@@ -315,7 +315,7 @@ describe('galacticCameraHelpers', () => {
   });
 
   it('detects tilted perspective cameras while leaving orthographic cameras untouched', () => {
-    expect(DEFAULT_GALACTIC_UP).toEqual([0, 0, 1]);
+    expect(GALACTIC_UP).toEqual([0, 0, 1]);
 
     const persp = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 1000);
     persp.up.set(0, 0, 1);

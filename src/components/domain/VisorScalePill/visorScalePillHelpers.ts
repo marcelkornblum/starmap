@@ -1,3 +1,4 @@
+import { GALACTIC_UP } from '../../../config/galacticConstants';
 import { MACRO_GALAXY_FRAME } from '../../../config/referenceFrames';
 import type {
   MinimapOrientationSummary,
@@ -34,7 +35,7 @@ const GALAXY_STANDARD_DISTANCE_KPC = Math.hypot(
 const GALAXY_CANONICAL_BASIS = buildCameraBasis(
   GALAXY_CANONICAL_POSITION,
   GALAXY_STANDARD_TARGET,
-  [0, 0, 1],
+  GALACTIC_UP,
 );
 const CANONICAL_ELEVATION_DEG = 32;
 const CANONICAL_AZIMUTH_DEG = 14;

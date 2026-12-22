@@ -1,10 +1,11 @@
+import { DEG_TO_RAD } from '../config/galacticConstants';
 import {
   GALACTIC_FRAME,
   MACRO_GALAXY_FRAME,
   PLANETARY_FRAME,
   SYSTEM_FRAME,
 } from '../config/referenceFrames';
-import { DEG_TO_RADIANS, EARTH_OBLIQUITY_DEG } from './astroCoordinates';
+import { EARTH_OBLIQUITY_DEG } from './astroCoordinates';
 
 export {
   DEFAULT_CROSS_SCALE_CHOREOGRAPHY_CONFIG,
@@ -91,7 +92,7 @@ export function getCrossScaleTiltRad(
   if (fromScope === toScope) {
     return 0;
   }
-  return (CUMULATIVE_TILT_DEG[toScope] - CUMULATIVE_TILT_DEG[fromScope]) * DEG_TO_RADIANS;
+  return (CUMULATIVE_TILT_DEG[toScope] - CUMULATIVE_TILT_DEG[fromScope]) * DEG_TO_RAD;
 }
 
 function pickNonZeroOverrideDeg(targetMetadata?: TargetPlaneMetadata): number | undefined {
@@ -151,10 +152,10 @@ export function resolveTargetReferencePlane(
     Number.isFinite(targetMetadata.ascendingNodeDeg)
       ? targetMetadata.ascendingNodeDeg
       : defaultNodeDeg;
-  const ascendingNodeRad = nodeDeg * DEG_TO_RADIANS;
+  const ascendingNodeRad = nodeDeg * DEG_TO_RAD;
 
   return {
-    inclinationRad: (cumulativeDeg(toScope) - cumulativeDeg(fromScope)) * DEG_TO_RADIANS,
+    inclinationRad: (cumulativeDeg(toScope) - cumulativeDeg(fromScope)) * DEG_TO_RAD,
     ascendingNodeRad,
     tiltAxis: [Math.cos(ascendingNodeRad), Math.sin(ascendingNodeRad), 0],
   };

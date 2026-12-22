@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React from 'react';
 import { render, act, cleanup } from '@testing-library/react';
+import { GALAXY_CONFIDENCE_CONFIRMED } from '../../../config/galacticConstants';
 import { MACRO_GALAXY_FRAME } from '../../../config/referenceFrames';
 import {
   DEFAULT_GUIDE_BENCHMARKS,
@@ -15,7 +16,6 @@ import {
 import { GalaxySpatialHashGrid } from '../../../services/galaxy/galaxySpatialHash';
 import { useCameraStore } from '../../../stores/useCameraStore';
 import { useGalaxyApertureStore } from '../../../stores/useGalaxyApertureStore';
-import { GALAXY_CONFIDENCE_CONFIRMED } from '../../../utils/galaxyFieldCodec';
 import {
   GalaxyHullKindCode,
   type GalaxyTileEllipsoidRecord,

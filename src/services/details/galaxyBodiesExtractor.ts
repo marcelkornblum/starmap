@@ -1,13 +1,13 @@
-import { PC_PER_KPC } from '../../config/galaxyPoseConstants';
-import type { CelestialSymbolType, DataConfidence } from '../../types/astro';
-import { isBulkGalacticStructureId } from '../../types/galaxyShards';
-import type { InteractionTier } from '../../types/spatial';
-import { toUrlSlug } from '../../utils/datasetLayerSlugs';
 import {
   GALAXY_CONFIDENCE_CANDIDATE,
   GALAXY_CONFIDENCE_CONFIRMED,
   GALAXY_CONFIDENCE_PROJECTED,
-} from '../../utils/galaxyFieldCodec';
+  PC_PER_KPC,
+} from '../../config/galacticConstants';
+import type { CelestialSymbolType, DataConfidence } from '../../types/astro';
+import { isBulkGalacticStructureId } from '../../types/galaxyShards';
+import type { InteractionTier } from '../../types/spatial';
+import { toUrlSlug } from '../../utils/datasetLayerSlugs';
 import { GalaxyHullKindCode } from '../../utils/galaxyTileCodec';
 import { computeEuclideanDistance3D } from '../../utils/transitDynamics';
 import { resolveHullKindClassification } from '../galaxy/hullKindClassification';

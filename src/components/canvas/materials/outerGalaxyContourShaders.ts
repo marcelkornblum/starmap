@@ -1,9 +1,13 @@
 import * as THREE from 'three';
+import {
+  GALACTIC_CENTRE_DISTANCE_PC,
+  PC_PER_KPC,
+} from '../../../config/galacticConstants';
 import type { GalaxyMidplaneSlice } from '../../../utils/galaxyFieldCodec';
 import { DEFAULT_DARK_TOKEN_SNAPSHOT } from '../../../utils/threeTokenDefaults';
 import { CONTOUR_ISOLINE_GLSL } from './volumetricPatternGlsl';
 
-export const CONTOUR_GALACTIC_CENTER_X_KPC = 8.178;
+export const CONTOUR_GALACTIC_CENTER_X_KPC = GALACTIC_CENTRE_DISTANCE_PC / PC_PER_KPC;
 export const CONTOUR_GALACTIC_CENTER_Y_KPC = 0;
 export const CONTOUR_SLICE_WIDTH = 256;
 export const CONTOUR_SLICE_HEIGHT = 256;

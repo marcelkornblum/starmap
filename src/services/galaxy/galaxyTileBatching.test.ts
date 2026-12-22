@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   GALAXY_CONFIDENCE_CANDIDATE,
   GALAXY_CONFIDENCE_CONFIRMED,
+  GALAXY_CONFIDENCE_FLOAT_CANDIDATE,
+  GALAXY_CONFIDENCE_FLOAT_CONFIRMED,
+  GALAXY_CONFIDENCE_FLOAT_PROJECTED,
   GALAXY_CONFIDENCE_PROJECTED,
-  GALAXY_SOURCE_BIT_MIVILLE_2017_CO,
-} from '../../utils/galaxyFieldCodec';
+} from '../../config/galacticConstants';
+import { GALAXY_SOURCE_BIT_MIVILLE_2017_CO } from '../../utils/galaxyFieldCodec';
 import {
   GalaxyHullKindCode,
   type GalaxyTilePayload,
@@ -12,9 +15,6 @@ import {
 import {
   buildHullBatchSnapshot,
   classifyHullPatternMode,
-  GALAXY_CONFIDENCE_FLOAT_CANDIDATE,
-  GALAXY_CONFIDENCE_FLOAT_CONFIRMED,
-  GALAXY_CONFIDENCE_FLOAT_PROJECTED,
   mapConfidenceCodeToFloat,
   MAX_GALAXY_HULL_DRAW_CALLS,
   MIN_LOD0_ELLIPSOID_SEMI_AXIS_KPC,

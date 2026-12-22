@@ -1,3 +1,4 @@
+import { DEG_TO_RAD, RAD_TO_DEG } from '../../../src/config/galacticConstants';
 import fs from 'node:fs';
 import { equatorialToGalacticCartesian } from '../../../src/utils/astroCoordinates';
 import { galacticSphericalToCartesian } from '../astroTextParsers';
@@ -9,8 +10,6 @@ import {
 } from '../healpix';
 import { assertNonEmptyFile, toFiniteNumber } from './surveyParserUtils';
 
-const DEG_TO_RAD = Math.PI / 180;
-const RAD_TO_DEG = 180 / Math.PI;
 const GAIA_NSIDE_FINE = 32;
 const GAIA_NSIDE_COARSE = 16;
 const GAIA_NPIX_FINE = 12 * GAIA_NSIDE_FINE * GAIA_NSIDE_FINE;

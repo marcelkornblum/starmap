@@ -1,3 +1,4 @@
+import { DEG_TO_RAD } from '../../../src/config/galacticConstants';
 import fs from 'node:fs';
 import {
   galacticSphericalToCartesian,
@@ -8,8 +9,6 @@ import {
   toCleanString,
   toFiniteNumber,
 } from './surveyParserUtils';
-
-const DEG_TO_RAD = Math.PI / 180;
 
 export interface ZuckerSightlineRecord {
   readonly name: string;

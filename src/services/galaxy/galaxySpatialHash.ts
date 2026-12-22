@@ -1,4 +1,4 @@
-import { PC_PER_KPC } from '../../config/galaxyPoseConstants';
+import { PC_PER_KPC } from '../../config/galacticConstants';
 import { isBulkGalacticStructureId } from '../../types/galaxyShards';
 import { GalaxyHullKindCode, type GalaxyTileEllipsoidRecord, type GalaxyTileEntityMetadata, type GalaxyTileMeshBlock } from '../../utils/galaxyTileCodec';
 import { MAX_RENDERABLE_ELLIPSOID_SEMI_AXIS_KPC } from './galaxyTileMeshPacker';

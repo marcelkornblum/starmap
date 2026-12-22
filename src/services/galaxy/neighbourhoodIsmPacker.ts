@@ -1,4 +1,4 @@
-import { PC_PER_KPC } from '../../config/galaxyPoseConstants';
+import { PC_PER_KPC } from '../../config/galacticConstants';
 import { isBulkGalacticStructureId } from '../../types/galaxyShards';
 import type { GalaxyTileEllipsoidRecord, GalaxyTileMeshBlock, GalaxyTilePayload } from '../../utils/galaxyTileCodec';
 import { GalaxySpatialHashGrid, computeOrientedEllipsoidAabbKpc, type GalaxySpatialAabbKpc, type GalaxySpatialIndexItem } from './galaxySpatialHash';

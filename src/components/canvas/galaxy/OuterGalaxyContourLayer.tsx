@@ -1,6 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
+import {
+  GALACTIC_CONTOUR_QUAD_EXTENT_PC,
+  PC_PER_KPC,
+} from '../../../config/galacticConstants';
 import { useIsomorphicLayoutEffect } from '../../../hooks/useIsomorphicLayoutEffect';
 import { useThreeTokenStore } from '../../../stores/useThreeTokenStore';
 import {
@@ -53,7 +57,7 @@ interface ContourTokenColors {
 
 const MIN_POSITIVE_BOUND = 1e-4;
 const RENDER_ORDER_CONTOURS = -5;
-const CONSTRAINED_CONTOUR_DISC_MARGIN_KPC = 17.85;
+const CONSTRAINED_CONTOUR_DISC_MARGIN_KPC = GALACTIC_CONTOUR_QUAD_EXTENT_PC / PC_PER_KPC;
 
 function applyContourBounds(mesh: THREE.Mesh, bounds: ContourBoundsXy): void {
   const constrained = isRegisteredGpuConstrained();

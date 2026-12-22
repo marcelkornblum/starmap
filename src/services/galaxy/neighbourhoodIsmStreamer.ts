@@ -1,4 +1,5 @@
-import { NEIGHBOURHOOD_HORIZON_CEILING_PC, PC_PER_KPC } from '../../config/galaxyPoseConstants';
+import { PC_PER_KPC } from '../../config/galacticConstants';
+import { NEIGHBOURHOOD_HORIZON_CEILING_PC } from '../../config/galaxyPoseConstants';
 import {
   fetchGalaxyShardsIndex, fetchGalaxyTile, getCachedGalaxyShardsIndex, getCachedGalaxyTile,
 } from '../../data/galaxyTileRepository';

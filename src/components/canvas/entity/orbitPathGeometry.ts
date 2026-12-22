@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
-import { rotateToOrbitalPlane, DEG_TO_RADIANS } from '../../../utils/astroCoordinates';
+import { DEG_TO_RAD } from '../../../config/galacticConstants';
+import { rotateToOrbitalPlane } from '../../../utils/astroCoordinates';
 
 export interface OrbitGeometryOptions {
   semiMajorAxis: number;
@@ -143,7 +144,7 @@ export function buildOrbitGeometries(options: OrbitGeometryOptions): OrbitGeomet
 
   const a = Number.isFinite(semiMajorAxis) && semiMajorAxis > 0 ? semiMajorAxis : 0.001;
   const e = Number.isFinite(eccentricity) ? Math.max(0, Math.min(0.99, eccentricity)) : 0;
-  const omegaRad = argumentOfPeriapsis * DEG_TO_RADIANS;
+  const omegaRad = argumentOfPeriapsis * DEG_TO_RAD;
   const sampleCount = Math.max(16, segments);
 
   const orbitLineGeom = buildOrbitPathLineGeometry(a, e, omegaRad, sampleCount, inclination, ascendingNode);

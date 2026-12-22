@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GALAXY_CONFIDENCE_CONFIRMED } from '../../utils/galaxyFieldCodec';
+import { GALAXY_CONFIDENCE_CONFIRMED } from '../../config/galacticConstants';
 import {
   GalaxyHullKindCode,
   type GalaxyTileEllipsoidRecord,

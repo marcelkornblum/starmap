@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { computeCrc32, GALAXY_CONFIDENCE_CANDIDATE, GALAXY_CONFIDENCE_CONFIRMED, GALAXY_CONFIDENCE_PROJECTED } from './galaxyFieldCodec';
+import {
+  GALAXY_CONFIDENCE_CANDIDATE,
+  GALAXY_CONFIDENCE_CONFIRMED,
+  GALAXY_CONFIDENCE_PROJECTED,
+} from '../config/galacticConstants';
+import { computeCrc32 } from './galaxyFieldCodec';
 import {
   GALAXY_TILE_HEADER_BYTES,
   GALAXY_TILE_MAGIC,

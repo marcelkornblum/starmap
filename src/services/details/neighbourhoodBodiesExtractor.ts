@@ -1,3 +1,8 @@
+import {
+  GALAXY_CONFIDENCE_CANDIDATE,
+  GALAXY_CONFIDENCE_CONFIRMED,
+  GALAXY_CONFIDENCE_PROJECTED,
+} from '../../config/galacticConstants';
 import { deriveEntityTier } from '../../utils/spatialMath';
 import {
   PARSEC_TO_LY,
@@ -6,11 +11,6 @@ import {
 import type { CompactSearchEntry } from '../../utils/compactDataTypes';
 import type { DataConfidence } from '../../types/astro';
 import type { InteractionTier } from '../../types/spatial';
-import {
-  GALAXY_CONFIDENCE_CANDIDATE,
-  GALAXY_CONFIDENCE_CONFIRMED,
-  GALAXY_CONFIDENCE_PROJECTED,
-} from '../../utils/galaxyFieldCodec';
 import {
   DEFAULT_ISM_HULL_CLASSIFICATION,
   resolveHullKindClassification,

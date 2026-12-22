@@ -7,11 +7,13 @@ import {
   equatorialToGalacticCartesian,
 } from '../../src/utils/astroCoordinates';
 import {
-  ALL_EMPIRICAL_GALAXY_SOURCES_MASK,
   GALAXY_CONFIDENCE_CANDIDATE,
   GALAXY_CONFIDENCE_CONFIRMED,
   GALAXY_CONFIDENCE_EMPTY,
   GALAXY_CONFIDENCE_PROJECTED,
+} from '../../src/config/galacticConstants';
+import {
+  ALL_EMPIRICAL_GALAXY_SOURCES_MASK,
   GALAXY_FIELD_FLAG_EMPIRICAL_INNER,
   GALAXY_FIELD_FLAG_SYMMETRIC_MIDPLANE,
   decodeGalaxyField,

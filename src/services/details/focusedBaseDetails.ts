@@ -1,7 +1,5 @@
-import {
-  NEIGHBOURHOOD_HORIZON_CEILING_PC,
-  PC_PER_KPC,
-} from '../../config/galaxyPoseConstants';
+import { PC_PER_KPC } from '../../config/galacticConstants';
+import { NEIGHBOURHOOD_HORIZON_CEILING_PC } from '../../config/galaxyPoseConstants';
 import { SOL_REFERENCE_TARGET } from '../../config/referenceTargets';
 import { toUrlSlug } from '../../utils/datasetLayerSlugs';
 import { formatSectorId } from '../../utils/sectorMath';

@@ -1,7 +1,13 @@
+import {
+  GALACTIC_CENTRE_DISTANCE_PC,
+  GALAXY_CONFIDENCE_CONFIRMED,
+  GALAXY_CONFIDENCE_PROJECTED,
+  KPC_PER_PC,
+  PC_PER_KPC,
+} from '../../../src/config/galacticConstants';
 import type { GalacticStructureRecord } from '../../../src/types/astroStructures';
 import type { GalaxyShardsIndexManifest } from '../../../src/types/galaxyShards';
 import {
-  GALAXY_CONFIDENCE_CONFIRMED,
   GALAXY_FIELD_FLAG_EMPIRICAL_INNER,
   GALAXY_FIELD_FLAG_SYMMETRIC_MIDPLANE,
   GALAXY_SOURCE_BIT_ONEILL_LOCAL_BUBBLE,
@@ -19,8 +25,6 @@ import {
 } from '../galaxyShards';
 import { nsideToNpix } from '../healpix';
 import { buildLocalBubbleMeshFromHealpixShell } from '../surveys/oneill2024';
-
-const PC_TO_KPC = 0.001;
 
 /**
  * Generates deterministic small synthetic GALX v2 fields and LOD 0/1/2 GTIL shards
@@ -52,13 +56,13 @@ export function buildSyntheticFixtureGalaxyArtifacts(options: {
         const xKpc =
           MACRO_FIELD_BOUNDS_KPC.xMin +
           (ix / (macroDims.nx - 1)) * (MACRO_FIELD_BOUNDS_KPC.xMax - MACRO_FIELD_BOUNDS_KPC.xMin);
-        const rGal = Math.hypot(xKpc - 8.178, yKpc);
+        const rGal = Math.hypot(xKpc - GALACTIC_CENTRE_DISTANCE_PC / PC_PER_KPC, yKpc);
         const rSol = Math.hypot(xKpc, yKpc, zKpc);
         const disc = Math.exp(-rGal / 3.0) * Math.exp(-Math.abs(zKpc) / 0.35);
         const starVal = Math.min(255, Math.round(disc * 220));
         const gasVal = Math.min(255, Math.round(disc * 140));
         const cavVal = rSol <= 0.2 ? 200 : 0;
-        const confVal = rSol <= 3.5 ? GALAXY_CONFIDENCE_CONFIRMED : 85;
+        const confVal = rSol <= 3.5 ? GALAXY_CONFIDENCE_CONFIRMED : GALAXY_CONFIDENCE_PROJECTED;
         const outIdx = (ix + macroDims.nx * (iy + macroDims.ny * iz)) * 4;
         macroVoxels[outIdx] = starVal;
         macroVoxels[outIdx + 1] = gasVal;
@@ -124,9 +128,9 @@ export function buildSyntheticFixtureGalaxyArtifacts(options: {
     confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
   });
 
-  const bubbleOffsetX = (seedBubble?.x ?? 20) * PC_TO_KPC;
-  const bubbleOffsetY = (seedBubble?.y ?? 10) * PC_TO_KPC;
-  const bubbleOffsetZ = (seedBubble?.z ?? 20) * PC_TO_KPC;
+  const bubbleOffsetX = (seedBubble?.x ?? 20) * KPC_PER_PC;
+  const bubbleOffsetY = (seedBubble?.y ?? 10) * KPC_PER_PC;
+  const bubbleOffsetZ = (seedBubble?.z ?? 20) * KPC_PER_PC;
   for (let i = 0; i + 2 < localBubbleMesh.positionsKpc.length; i += 3) {
     localBubbleMesh.positionsKpc[i] = (localBubbleMesh.positionsKpc[i] ?? 0) + bubbleOffsetX;
     localBubbleMesh.positionsKpc[i + 1] = (localBubbleMesh.positionsKpc[i + 1] ?? 0) + bubbleOffsetY;
@@ -156,11 +160,11 @@ export function buildSyntheticFixtureGalaxyArtifacts(options: {
     if (struct.id === 'local-bubble') continue;
     const radiusPc = struct.radiusPc ?? 0;
     if (radiusPc <= 0) continue;
-    const radiusKpc = Math.max(radiusPc * PC_TO_KPC, GALAXY_TILE_MIN_SEMI_AXIS_KPC);
+    const radiusKpc = Math.max(radiusPc * KPC_PER_PC, GALAXY_TILE_MIN_SEMI_AXIS_KPC);
     const centerKpc = [
-      struct.x * PC_TO_KPC,
-      struct.y * PC_TO_KPC,
-      struct.z * PC_TO_KPC,
+      struct.x * KPC_PER_PC,
+      struct.y * KPC_PER_PC,
+      struct.z * KPC_PER_PC,
     ] as const;
 
     const treatAsCanonicalLod0 =
@@ -189,7 +193,7 @@ export function buildSyntheticFixtureGalaxyArtifacts(options: {
 
   const syntheticArmRegionCount = 96;
   const syntheticArmRadiusPc = 100;
-  const syntheticArmRadiusKpc = syntheticArmRadiusPc * PC_TO_KPC;
+  const syntheticArmRadiusKpc = syntheticArmRadiusPc * KPC_PER_PC;
   const quadrantCenterX = 0.4;
   const quadrantCenterY = 0.2;
   for (let i = 0; i < syntheticArmRegionCount; i++) {
@@ -223,7 +227,7 @@ export function buildSyntheticFixtureGalaxyArtifacts(options: {
 
   const lod1FixtureCount = 16;
   const lod1FixtureRadiusPc = 30;
-  const lod1FixtureRadiusKpc = lod1FixtureRadiusPc * PC_TO_KPC;
+  const lod1FixtureRadiusKpc = lod1FixtureRadiusPc * KPC_PER_PC;
   for (let i = 0; i < lod1FixtureCount; i++) {
     const seq = String(i + 1).padStart(3, '0');
     const entityId = `fixture-lod1-region-${seq}`;

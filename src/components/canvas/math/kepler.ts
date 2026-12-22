@@ -1,4 +1,5 @@
-import { DEG_TO_RADIANS, rotateToOrbitalPlane } from '../../../utils/astroCoordinates';
+import { DEG_TO_RAD } from '../../../config/galacticConstants';
+import { rotateToOrbitalPlane } from '../../../utils/astroCoordinates';
 import {
   J2000_UNIX_MS,
   computeHyperbolicRadiusAu,
@@ -26,7 +27,7 @@ export function calculateKeplerianPosition(
   periDeg: number,
   meanAnomalyDeg: number,
 ): [number, number, number] {
-  const M = meanAnomalyDeg * DEG_TO_RADIANS;
+  const M = meanAnomalyDeg * DEG_TO_RAD;
   let xOrb: number;
   let yOrb: number;
 
@@ -49,7 +50,7 @@ export function calculateKeplerianPosition(
     yOrb = b * Math.sin(E);
   }
 
-  const omegaRad = periDeg * DEG_TO_RADIANS;
+  const omegaRad = periDeg * DEG_TO_RAD;
   const xRot = xOrb * Math.cos(omegaRad) - yOrb * Math.sin(omegaRad);
   const yRot = xOrb * Math.sin(omegaRad) + yOrb * Math.cos(omegaRad);
 
@@ -83,7 +84,7 @@ export function calculateKeplerianVelocity(
   meanAnomalyDeg: number,
   mu = 1.0,
 ): [number, number, number] {
-  const M = meanAnomalyDeg * DEG_TO_RADIANS;
+  const M = meanAnomalyDeg * DEG_TO_RAD;
   const safeMu = Number.isFinite(mu) && mu > 0 ? mu : 1.0;
   let vxOrb: number;
   let vyOrb: number;
@@ -114,7 +115,7 @@ export function calculateKeplerianVelocity(
     vyOrb = b * Math.cos(E) * Edot;
   }
 
-  const omegaRad = periDeg * DEG_TO_RADIANS;
+  const omegaRad = periDeg * DEG_TO_RAD;
   const vxRot = vxOrb * Math.cos(omegaRad) - vyOrb * Math.sin(omegaRad);
   const vyRot = vxOrb * Math.sin(omegaRad) + vyOrb * Math.cos(omegaRad);
 

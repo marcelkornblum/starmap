@@ -1,9 +1,9 @@
+import { GALACTIC_UP, RAD_TO_DEG } from '../../../config/galacticConstants';
 import type {
   FocusedPreviewSummary,
   PreviewOrbitElement,
 } from '../../../services/details/detailsNavigationTypes';
 import type { CelestialSymbolType } from '../../../types/astro';
-import { RADIANS_TO_DEG } from '../../../utils/astroCoordinates';
 import {
   buildCameraBasis,
   buildProjectedRing,
@@ -27,7 +27,7 @@ export const DISC_SCALE = 62;
 export const OUTER_PREVIEW_BASIS: CameraBasis = buildCameraBasis(
   [-22, -14, 11],
   [0, 0, 0],
-  [0, 0, 1],
+  GALACTIC_UP,
 );
 
 const CONCENTRIC_RING_RADII = [0.35, 0.68] as const;
@@ -100,8 +100,8 @@ export function resolvePreviewPlane(preview: FocusedPreviewSummary): ResolvedPre
     return {
       parentLabel: 'Galactic Plane',
       targetLabel: 'System Plane',
-      tiltDeg: descriptor.inclinationRad * RADIANS_TO_DEG,
-      nodeDeg: descriptor.ascendingNodeRad * RADIANS_TO_DEG,
+      tiltDeg: descriptor.inclinationRad * RAD_TO_DEG,
+      nodeDeg: descriptor.ascendingNodeRad * RAD_TO_DEG,
     };
   }
 
@@ -121,8 +121,8 @@ export function resolvePreviewPlane(preview: FocusedPreviewSummary): ResolvedPre
     return {
       parentLabel: 'System Plane',
       targetLabel: 'Equatorial Plane',
-      tiltDeg: descriptor.inclinationRad * RADIANS_TO_DEG,
-      nodeDeg: descriptor.ascendingNodeRad * RADIANS_TO_DEG,
+      tiltDeg: descriptor.inclinationRad * RAD_TO_DEG,
+      nodeDeg: descriptor.ascendingNodeRad * RAD_TO_DEG,
     };
   }
 

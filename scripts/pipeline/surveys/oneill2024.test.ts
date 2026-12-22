@@ -1,7 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { GALAXY_CONFIDENCE_CONFIRMED } from '../../../src/utils/galaxyFieldCodec';
+import {
+  DEG_TO_RAD,
+  GALAXY_CONFIDENCE_CONFIRMED,
+} from '../../../src/config/galacticConstants';
 import {
   GalaxyHullKindCode,
   decodeGalaxyTile,
@@ -22,8 +25,6 @@ import {
   createSurveyTempDirTracker,
   padFitsData,
 } from './surveyTestHelpers';
-
-const DEG_TO_RAD = Math.PI / 180;
 
 describe('oneill2024', () => {
   const dirs = createSurveyTempDirTracker();

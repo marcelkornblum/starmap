@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GALACTIC_CENTRE_DISTANCE_PC, GALACTIC_VOLUMETRIC_CUTOFF_RADIUS_PC, PC_PER_KPC } from '../../../config/galacticConstants';
 import {
   sampleGalaxyFieldTrilinear,
   type GalaxyFieldBoundsKpc,
@@ -246,8 +247,8 @@ export function createRelativeVolumetricMaterial(
       uBaselineDensity: { value: 0 },
       uFocusTarget: { value: new THREE.Vector3(0, 0, 0) },
       uApertureRadius: { value: VOLUMETRIC_DEFAULT_APERTURE_RADIUS_KPC },
-      uGalacticCenterXY: { value: new THREE.Vector2(8.178, 0) },
-      uDiscCutoffRadiusSq: { value: 18.5 * 18.5 },
+      uGalacticCenterXY: { value: new THREE.Vector2(GALACTIC_CENTRE_DISTANCE_PC / PC_PER_KPC, 0) },
+      uDiscCutoffRadiusSq: { value: (GALACTIC_VOLUMETRIC_CUTOFF_RADIUS_PC / PC_PER_KPC) ** 2 },
       uCamDist: { value: VOLUMETRIC_DEFAULT_CAM_DIST_KPC },
       uPixelRatio: { value: 1 },
       uRaymarchSteps: { value: 26 },

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
+import { GALAXY_CONFIDENCE_CONFIRMED } from '../../../config/galacticConstants';
 import {
   clearGalaxyTileRepositoryCache,
   seedGalaxyShardsIndex,
@@ -13,7 +14,6 @@ import { useNeighbourhoodIsmStore } from '../../../stores/useNeighbourhoodIsmSto
 import { useUIStore } from '../../../stores/useUIStore';
 import type { GalaxyShardsIndexManifest } from '../../../types/galaxyShards';
 import {
-  GALAXY_CONFIDENCE_CONFIRMED,
   GALAXY_SOURCE_BIT_ONEILL_LOCAL_BUBBLE,
 } from '../../../utils/galaxyFieldCodec';
 import { GalaxyHullKindCode, type GalaxyTilePayload } from '../../../utils/galaxyTileCodec';

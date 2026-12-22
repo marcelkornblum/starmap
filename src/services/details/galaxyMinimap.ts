@@ -1,7 +1,7 @@
+import { PC_PER_KPC } from '../../config/galacticConstants';
 import {
   GALAXY_SOLAR_QUADRANT_DISTANCE_KPC,
   GALAXY_SOLAR_QUADRANT_TARGET_KPC,
-  PC_PER_KPC,
 } from '../../config/galaxyPoseConstants';
 import { MACRO_GALAXY_FRAME } from '../../config/referenceFrames';
 import { SOL_REFERENCE_TARGET } from '../../config/referenceTargets';

@@ -15,7 +15,7 @@ import type { SpatialScale } from '../../../utils/referenceFrameOrientation';
 import { extractUrlRouteStops } from '../../../services/journey/journeyProfilesAndUrls';
 import type { SpatialEntityStore } from '../../canvas/entity/SpatialEntityStore';
 import type { SpatialEntityDefinition } from '../../../types/spatial';
-import { PC_PER_KPC } from '../../../config/galaxyPoseConstants';
+import { PC_PER_KPC } from '../../../config/galacticConstants';
 import { SOL_REFERENCE_TARGET } from '../../../config/referenceTargets';
 
 const scaleEntityPositionToKpc = (

@@ -1,6 +1,7 @@
 import { useEffect, useCallback, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
+import { GALACTIC_UP } from '../../../config/galacticConstants';
 import { FRAME_PRIORITY } from '../engineConfig';
 import { useCameraStore } from '../../../stores/useCameraStore';
 import { useSettingsStore } from '../../../stores/useSettingsStore';
@@ -112,7 +113,7 @@ export function useCameraRigStoreSync({
     persistentTargetRef.current.set(plan.target[0], plan.target[1], plan.target[2]);
 
     transitionToPose(
-      { target: plan.target, position: plan.position, up: [0, 0, 1], fov: configuredBaseFov },
+      { target: plan.target, position: plan.position, up: [GALACTIC_UP[0], GALACTIC_UP[1], GALACTIC_UP[2]], fov: configuredBaseFov },
       {
         onComplete: () => {
           if (plan.resetZoom && perspCam.zoom !== 1.0) {

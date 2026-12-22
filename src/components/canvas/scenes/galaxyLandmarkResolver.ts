@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
-import { PC_PER_KPC } from '../../../config/galaxyPoseConstants';
+import {
+  GALAXY_CONFIDENCE_CANDIDATE,
+  GALAXY_CONFIDENCE_CONFIRMED,
+  GALAXY_CONFIDENCE_EMPTY,
+  GALAXY_CONFIDENCE_PROJECTED,
+  PC_PER_KPC,
+} from '../../../config/galacticConstants';
 import { GALACTIC_CENTRE_TARGET_ID, SOL_REFERENCE_TARGET } from '../../../config/referenceTargets';
 import {
   fetchDetailRecord,
@@ -20,12 +26,6 @@ import { useGalaxyApertureStore } from '../../../stores/useGalaxyApertureStore';
 import { isBulkGalacticStructureId } from '../../../types/galaxyShards';
 import type { SpatialEntityDefinition } from '../../../types/spatial';
 import { toUrlSlug } from '../../../utils/datasetLayerSlugs';
-import {
-  GALAXY_CONFIDENCE_CANDIDATE,
-  GALAXY_CONFIDENCE_CONFIRMED,
-  GALAXY_CONFIDENCE_EMPTY,
-  GALAXY_CONFIDENCE_PROJECTED,
-} from '../../../utils/galaxyFieldCodec';
 import type { GalaxyTileEntityMetadata } from '../../../utils/galaxyTileCodec';
 
 export const SUB_KPC_ORIGIN_OVERLAP_RADIUS_KPC = 0.25;

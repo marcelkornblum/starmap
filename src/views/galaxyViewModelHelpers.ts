@@ -1,5 +1,5 @@
+import { PC_PER_KPC } from '../config/galacticConstants';
 import { MACRO_GALAXY_FRAME } from '../config/referenceFrames';
-import { PC_PER_KPC } from '../config/galaxyPoseConstants';
 import { SOL_REFERENCE_TARGET } from '../config/referenceTargets';
 import { getCachedDetailRecord, getCachedSummaryNode } from '../data/detailsRepository';
 import type { useOptionalRouter, StarmapSearchParams } from '../hooks/useSpaLocation';

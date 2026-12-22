@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { DEFAULT_GALACTIC_UP } from '../components/canvas/scenes/galacticCameraHelpers';
+import { GALACTIC_UP, isGalacticUpVector } from '../config/galacticConstants';
 import {
   isAlreadyAtTarget,
   navigateWithPendingClear,
@@ -87,13 +87,13 @@ export function useLayerOverviewFraming({
           !cam.isLocked &&
           cam.mode === 'perspective' &&
           cam.pendingSearchFrame === null &&
-          cam.up[2] < 0.9999 &&
+          !isGalacticUpVector(cam.up) &&
           (hadCustomUp || !isInitialUntouchedPose(cam.position, cam.target, cam.up))
         ) {
           cam.requestSearchFrame(
             cam.target,
             Math.max(cam.focalDistance, MIN_SEARCH_FRAMING_DISTANCE_PC),
-            { up: DEFAULT_GALACTIC_UP },
+            { up: GALACTIC_UP },
           );
         }
       }
@@ -183,7 +183,7 @@ export function useLayerOverviewFraming({
     const applyNeighbourhoodFraming = (
       nextAction: Extract<SearchFramingAction, { kind: 'frame-neighbourhood' }>,
     ): void => {
-      const usedCustomUp = nextAction.up !== undefined && nextAction.up[2] < 0.9999;
+      const usedCustomUp = nextAction.up !== undefined && !isGalacticUpVector(nextAction.up);
       lastFramedRef.current = {
         key: overviewKey,
         kind: 'frame-neighbourhood',

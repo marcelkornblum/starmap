@@ -1,5 +1,8 @@
 import type { ReferenceFrame } from '../types/spatial';
 import { EARTH_OBLIQUITY_DEG } from '../utils/astroCoordinates';
+import { GALACTIC_CENTRE_DISTANCE_PC, PC_PER_KPC } from './galacticConstants';
+
+const GALACTIC_CENTRE_X_KPC = GALACTIC_CENTRE_DISTANCE_PC / PC_PER_KPC;
 
 export const MACRO_GALAXY_FRAME: ReferenceFrame = {
   id: 'galaxy',
@@ -48,7 +51,7 @@ export const MACRO_GALAXY_FRAME: ReferenceFrame = {
       showEdgeCue: true,
       cueLabel: 'CORE 000°',
       extent: 30,
-      target: [8.178, 0, 0],
+      target: [GALACTIC_CENTRE_X_KPC, 0, 0],
       style: 'solid',
     },
     {
@@ -67,7 +70,7 @@ export const MACRO_GALAXY_FRAME: ReferenceFrame = {
     minDecade: 0.1,
     maxDecade: 100,
   },
-  centerDistance: 8.178,
+  centerDistance: GALACTIC_CENTRE_X_KPC,
   extent: 30,
   planeInclinationDeg: 0,
   planeAscendingNodeDeg: 0,

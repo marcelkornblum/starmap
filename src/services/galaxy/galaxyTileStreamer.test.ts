@@ -1,4 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  GALAXY_CONFIDENCE_CANDIDATE,
+  GALAXY_CONFIDENCE_CONFIRMED,
+  GALAXY_CONFIDENCE_PROJECTED,
+} from '../../config/galacticConstants';
 import * as galaxyTileSelectionModule from './galaxyTileSelection';
 import {
   clearDataManifestCache,
@@ -15,9 +20,6 @@ import type {
   GalaxyTileLod,
 } from '../../types/galaxyShards';
 import {
-  GALAXY_CONFIDENCE_CANDIDATE,
-  GALAXY_CONFIDENCE_CONFIRMED,
-  GALAXY_CONFIDENCE_PROJECTED,
   GALAXY_SOURCE_BIT_MIVILLE_2017_CO,
 } from '../../utils/galaxyFieldCodec';
 import {

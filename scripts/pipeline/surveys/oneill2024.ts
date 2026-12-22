@@ -1,4 +1,8 @@
-import { GALAXY_CONFIDENCE_CONFIRMED } from '../../../src/utils/galaxyFieldCodec';
+import {
+  DEG_TO_RAD,
+  GALAXY_CONFIDENCE_CONFIRMED,
+  KPC_PER_PC,
+} from '../../../src/config/galacticConstants';
 import {
   GalaxyHullKindCode,
   type GalaxyTileMeshBlock,
@@ -26,9 +30,7 @@ import {
   toFiniteNumber,
 } from './surveyParserUtils';
 
-const DEG_TO_RAD = Math.PI / 180;
 const TWO_PI = 2 * Math.PI;
-const PC_TO_KPC = 0.001;
 
 export interface ONeillLocalBubbleShell {
   readonly nside: number;
@@ -421,7 +423,7 @@ export function buildLocalBubbleMeshFromHealpixShell(
       if (mapped === -1) {
         mapped = boundPositionsList.length / 3;
         remap[v] = mapped;
-        const rKpc = (vertexRadiusPc[v] ?? 0) * PC_TO_KPC;
+        const rKpc = (vertexRadiusPc[v] ?? 0) * KPC_PER_PC;
         boundPositionsList.push(
           (ico.directions[v * 3] ?? 0) * rKpc,
           (ico.directions[v * 3 + 1] ?? 0) * rKpc,

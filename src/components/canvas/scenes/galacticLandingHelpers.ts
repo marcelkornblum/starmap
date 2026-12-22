@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GALACTIC_UP } from '../../../config/galacticConstants';
 import { GALACTIC_FRAME } from '../../../config/referenceFrames';
 import { useCameraStore, type SavedNeighbourhoodCameraPose } from '../../../stores/useCameraStore';
 import { useSettingsStore } from '../../../stores/useSettingsStore';
@@ -34,7 +35,7 @@ function resolveUnitUpVector(
       return [upVec.x, upVec.y, upVec.z];
     }
   }
-  return [0, 0, 1];
+  return [GALACTIC_UP[0], GALACTIC_UP[1], GALACTIC_UP[2]];
 }
 
 /**

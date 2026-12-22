@@ -1,3 +1,5 @@
+import { DEG_TO_RAD } from '../../src/config/galacticConstants';
+
 export const GALACTIC_R0_KPC = 8.15;
 export const GALACTIC_THETA0_KMS = 236.0;
 export const GALACTIC_HI_SCALE_HEIGHT_KPC = 0.065;
@@ -9,7 +11,6 @@ const URC_A2 = 0.96;
 const URC_A3 = 1.62;
 const URC_LAMBDA = Math.pow(URC_A3 / 1.5, 5);
 const URC_BETA = 0.72 + 0.44 * Math.log10(URC_LAMBDA);
-const DEG_TO_RAD = Math.PI / 180;
 const SIN_8_DEG = Math.sin(8 * DEG_TO_RAD);
 const SIN_12_DEG = Math.sin(12 * DEG_TO_RAD);
 const SCALE_HEIGHT_THRESHOLD_KPC = 2.5 * GALACTIC_HI_SCALE_HEIGHT_KPC;

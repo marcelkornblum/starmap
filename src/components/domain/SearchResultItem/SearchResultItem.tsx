@@ -12,7 +12,7 @@ import {
 import { useSearchContext } from '../Search/SearchContext';
 import { useOptionalSpatialEntityStoreApi } from '../../canvas/entity/SpatialEntityContext';
 import { useCameraStore } from '../../../stores/useCameraStore';
-import { PC_PER_KPC } from '../../../config/galaxyPoseConstants';
+import { PC_PER_KPC } from '../../../config/galacticConstants';
 import type { SpatialEntityDefinition } from '../../../types/spatial';
 import { resolveAppHref } from '../../../utils/url';
 import { toUrlSlug } from '../../../utils/datasetLayerSlugs';

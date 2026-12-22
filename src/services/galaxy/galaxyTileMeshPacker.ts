@@ -1,7 +1,10 @@
 import {
   GALAXY_CONFIDENCE_CANDIDATE,
   GALAXY_CONFIDENCE_CONFIRMED,
-} from '../../utils/galaxyFieldCodec';
+  GALAXY_CONFIDENCE_FLOAT_CANDIDATE,
+  GALAXY_CONFIDENCE_FLOAT_CONFIRMED,
+  GALAXY_CONFIDENCE_FLOAT_PROJECTED,
+} from '../../config/galacticConstants';
 import {
   GALAXY_TILE_MAX_VERTICES,
   GalaxyHullKindCode,
@@ -9,9 +12,6 @@ import {
   type GalaxyTileMeshBlock,
 } from '../../utils/galaxyTileCodec';
 
-export const GALAXY_CONFIDENCE_FLOAT_CONFIRMED = 1.0;
-export const GALAXY_CONFIDENCE_FLOAT_CANDIDATE = 0.67;
-export const GALAXY_CONFIDENCE_FLOAT_PROJECTED = 0.33;
 export const MAX_RENDERABLE_ELLIPSOID_SEMI_AXIS_KPC = 0.45;
 const QUATERNION_EPSILON_SQ = 1e-12;
 

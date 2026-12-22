@@ -1,9 +1,12 @@
+import {
+  DEG_TO_RAD,
+  GALAXY_CONFIDENCE_CONFIRMED,
+} from '../../src/config/galacticConstants';
 import { describe, expect, it } from 'vitest';
 import type { GalacticStructureRecord } from '../../src/types/astroStructures';
 import { isBulkGalacticStructureId } from '../../src/types/galaxyShards';
 import {
   ALL_EMPIRICAL_GALAXY_SOURCES_MASK,
-  GALAXY_CONFIDENCE_CONFIRMED,
 } from '../../src/utils/galaxyFieldCodec';
 import {
   GalaxyHullKindCode,
@@ -25,8 +28,6 @@ import {
   type EmpiricalStructureDatasets,
 } from './galaxyShards';
 import { healpixNestToGalacticLb, nsideToNpix } from './healpix';
-
-const DEG_TO_RAD = Math.PI / 180;
 
 function makeSyntheticONeillShell(nside = 32): ONeillLocalBubbleShell {
   const npix = nsideToNpix(nside);

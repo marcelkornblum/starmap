@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  GALAXY_CONFIDENCE_CANDIDATE,
+  GALAXY_CONFIDENCE_CONFIRMED,
+} from '../../config/galacticConstants';
+import {
   clearDataManifestCache,
   seedDataManifest,
 } from '../../data/dataManifestRepository';
@@ -14,8 +18,6 @@ import type {
   GalaxyTileLod,
 } from '../../types/galaxyShards';
 import {
-  GALAXY_CONFIDENCE_CANDIDATE,
-  GALAXY_CONFIDENCE_CONFIRMED,
   GALAXY_SOURCE_BIT_ONEILL_LOCAL_BUBBLE,
 } from '../../utils/galaxyFieldCodec';
 import {

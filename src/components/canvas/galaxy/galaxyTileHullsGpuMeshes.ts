@@ -1,6 +1,6 @@
 import * as THREE from 'three';
+import { GALAXY_CONFIDENCE_FLOAT_CONFIRMED } from '../../../config/galacticConstants';
 import {
-  GALAXY_CONFIDENCE_FLOAT_CONFIRMED,
   type GalaxyEllipsoidInstanceBatch,
   type GalaxyHullPatternMode,
   type GalaxyMergedMeshChunk,

@@ -41,8 +41,8 @@ import {
 } from '../../../hooks/useSpaLocation';
 import { useCameraStore } from '../../../stores/useCameraStore';
 import { useUIStore } from '../../../stores/useUIStore';
+import { DEG_TO_RAD } from '../../../config/galacticConstants';
 import * as detailsRepo from '../../../data/detailsRepository';
-import { DEG_TO_RADIANS } from '../../../utils/astroCoordinates';
 import {
   DEFAULT_CROSS_SCALE_CHOREOGRAPHY_CONFIG,
   GALACTIC_TO_ECLIPTIC_TILT_DEG,
@@ -374,7 +374,7 @@ describe('CrossScaleStageHost', () => {
 
     // Orbital plane tilt applied (~60.19 deg)
     const upAfterTilt = mockCamera.up.clone().normalize();
-    const expectedAngle = GALACTIC_TO_ECLIPTIC_TILT_DEG * DEG_TO_RADIANS;
+    const expectedAngle = GALACTIC_TO_ECLIPTIC_TILT_DEG * DEG_TO_RAD;
     expect(
       Math.acos(Math.min(1, Math.max(-1, upAfterTilt.dot(new THREE.Vector3(0, 0, 1))))),
     ).toBeCloseTo(expectedAngle, 3);

@@ -1,3 +1,4 @@
+import { DEG_TO_RAD } from '../../../src/config/galacticConstants';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -55,9 +56,8 @@ export function writeAsciiFixed(buf: Buffer, offset: number, value: string, widt
 }
 
 export function galacticLbToIcrsHpx5(lDeg: number, bDeg: number): number {
-  const rad = Math.PI / 180;
-  const lRad = lDeg * rad;
-  const bRad = bDeg * rad;
+  const lRad = lDeg * DEG_TO_RAD;
+  const bRad = bDeg * DEG_TO_RAD;
   const gx = Math.cos(bRad) * Math.cos(lRad);
   const gy = Math.cos(bRad) * Math.sin(lRad);
   const gz = Math.sin(bRad);

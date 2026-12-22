@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DEG_TO_RAD } from '../../../src/config/galacticConstants';
 import {
   GALAXY_TILE_MIN_SEMI_AXIS_KPC,
   GalaxyHullKindCode,
@@ -7,8 +8,6 @@ import {
 } from '../../../src/utils/galaxyTileCodec';
 import { rotateVectorByQuaternion } from './geometryTestHelpers';
 import { buildGalacticOrientedEllipsoid } from './primitives';
-
-const DEG_TO_RAD = Math.PI / 180;
 
 describe('primitives', () => {
   it('computes exact Galactic J2000 oriented ellipsoids and quaternion rotations across l, b, and PA', () => {

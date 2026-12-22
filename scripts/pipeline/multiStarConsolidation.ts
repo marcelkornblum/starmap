@@ -1,3 +1,4 @@
+import { DEG_TO_RAD, RAD_TO_DEG } from '../../src/config/galacticConstants';
 import type {
   CircumstellarDiskRecord,
   ExoplanetRecord,
@@ -6,7 +7,6 @@ import type {
   SystemSummaryNode,
   SystemTag,
 } from '../../src/types/astro';
-import { DEG_TO_RADIANS, RADIANS_TO_DEG } from '../../src/utils/astroCoordinates';
 import { resolveStellarClassificationFromSpectrum, resolveStellarReticleType } from '../../src/utils/astroPrecalculation';
 import { formatSectorId } from '../../src/utils/sectorMath';
 import { addKeyVariants, getStrippedSystemBaseName, isDuplicateCatalogRecord, mergeSystemAliases, pruneAbsorbedCollections } from './systemNomenclature';
@@ -29,7 +29,7 @@ function getLatBin(latDeg: number): number {
 
 function getNumLonBinsForLatBin(latBin: number): number {
   const centerLat = latBin * ANGULAR_BIN_DEG - 90 + ANGULAR_BIN_DEG * 0.5;
-  const cosLat = Math.max(0.05, Math.cos(centerLat * DEG_TO_RADIANS));
+  const cosLat = Math.max(0.05, Math.cos(centerLat * DEG_TO_RAD));
   return Math.max(1, Math.round((360 * cosLat) / ANGULAR_BIN_DEG));
 }
 
@@ -84,8 +84,8 @@ export function consolidateMultiStarSystems(params: ConsolidateMultiStarSystemsP
     const dist = s.dist > 0 ? s.dist : Math.hypot(s.x, s.y, s.z);
     const inv = dist > 0 ? 1 / dist : 0;
     const [ux, uy, uz] = [s.x * inv, s.y * inv, s.z * inv];
-    const latDeg = Math.asin(Math.max(-1, Math.min(1, uz))) * RADIANS_TO_DEG;
-    const lonDeg = (Math.atan2(uy, ux) * RADIANS_TO_DEG + 360) % 360;
+    const latDeg = Math.asin(Math.max(-1, Math.min(1, uz))) * RAD_TO_DEG;
+    const lonDeg = (Math.atan2(uy, ux) * RAD_TO_DEG + 360) % 360;
 
     const keys = new Set<string>();
     addKeyVariants(keys, s.name);
@@ -165,7 +165,7 @@ export function consolidateMultiStarSystems(params: ConsolidateMultiStarSystemsP
     const d1 = starData[i];
     if (!d1) continue;
     const latBin = getLatBin(d1.latDeg);
-    const cosAtLat = Math.cos(Math.min(89.999, Math.abs(d1.latDeg)) * DEG_TO_RADIANS);
+    const cosAtLat = Math.cos(Math.min(89.999, Math.abs(d1.latDeg)) * DEG_TO_RAD);
     const lonHalfSpanDeg = cosAtLat > 1e-4 ? Math.min(180, MAX_ANGULAR_SEP_DEG / cosAtLat) : 180;
     for (let dLat = -1; dLat <= 1; dLat++) {
       const candLatBin = latBin + dLat;

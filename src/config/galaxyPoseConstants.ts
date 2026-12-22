@@ -1,6 +1,3 @@
-/** Number of parsecs per kiloparsec. */
-export const PC_PER_KPC = 1000;
-
 /** Maximum radial distance and characteristic radius in parsecs for `/neighbourhood` membership. */
 export const NEIGHBOURHOOD_HORIZON_CEILING_PC = 500;
 

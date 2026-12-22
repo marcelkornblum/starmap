@@ -1,3 +1,5 @@
+import { DEG_TO_RAD, GALACTIC_UP } from '../../../config/galacticConstants';
+
 export interface StandardCameraConfig {
   position: [number, number, number];
   target: [number, number, number];
@@ -24,7 +26,6 @@ export function getStandardInitialCamera(
   target: [number, number, number] = [0, 0, 0],
   fov = 45,
 ): StandardCameraConfig {
-  const DEG_TO_RAD = Math.PI / 180;
   const theta = 32 * DEG_TO_RAD;
   const phi = 14 * DEG_TO_RAD;
 
@@ -40,7 +41,7 @@ export function getStandardInitialCamera(
       target[2] + zOffset,
     ],
     target: [target[0], target[1], target[2]],
-    up: [0, 0, 1],
+    up: [GALACTIC_UP[0], GALACTIC_UP[1], GALACTIC_UP[2]],
     fov,
   };
 }

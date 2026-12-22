@@ -1,5 +1,5 @@
 import { memo, useCallback, useSyncExternalStore } from 'react';
-import { PC_PER_KPC } from '../../../config/galaxyPoseConstants';
+import { PC_PER_KPC } from '../../../config/galacticConstants';
 import { useCameraStore } from '../../../stores/useCameraStore';
 import { useCanvasStageStore } from '../../../stores/useCanvasStageStore';
 import type { SpatialEntityDefinition } from '../../../types/spatial';

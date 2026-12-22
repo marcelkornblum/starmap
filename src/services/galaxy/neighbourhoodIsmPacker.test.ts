@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { PC_PER_KPC } from '../../config/galaxyPoseConstants';
 import {
   GALAXY_CONFIDENCE_CANDIDATE,
   GALAXY_CONFIDENCE_CONFIRMED,
   GALAXY_CONFIDENCE_PROJECTED,
-  GALAXY_SOURCE_BIT_ONEILL_LOCAL_BUBBLE,
-} from '../../utils/galaxyFieldCodec';
+  PC_PER_KPC,
+} from '../../config/galacticConstants';
+import { GALAXY_SOURCE_BIT_ONEILL_LOCAL_BUBBLE } from '../../utils/galaxyFieldCodec';
 import {
   GalaxyHullKindCode,
   type GalaxyTileEllipsoidRecord,

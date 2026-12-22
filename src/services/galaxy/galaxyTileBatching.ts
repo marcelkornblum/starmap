@@ -7,9 +7,6 @@ import type {
 } from '../../utils/galaxyTileCodec';
 import {
   classifyHullPatternMode,
-  GALAXY_CONFIDENCE_FLOAT_CANDIDATE,
-  GALAXY_CONFIDENCE_FLOAT_CONFIRMED,
-  GALAXY_CONFIDENCE_FLOAT_PROJECTED,
   isRenderableVolumetricEllipsoid,
   isRenderableVolumetricHullKind,
   mapConfidenceCodeToFloat,
@@ -23,9 +20,6 @@ import {
 
 export {
   classifyHullPatternMode,
-  GALAXY_CONFIDENCE_FLOAT_CANDIDATE,
-  GALAXY_CONFIDENCE_FLOAT_CONFIRMED,
-  GALAXY_CONFIDENCE_FLOAT_PROJECTED,
   isRenderableVolumetricEllipsoid,
   isRenderableVolumetricHullKind,
   mapConfidenceCodeToFloat,

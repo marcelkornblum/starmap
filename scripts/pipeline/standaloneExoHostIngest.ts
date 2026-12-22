@@ -1,5 +1,6 @@
+import { DEG_TO_RAD, RAD_TO_DEG } from '../../src/config/galacticConstants';
 import type { ExoplanetRecord, SystemManifest, SystemSummaryNode, SystemTag } from '../../src/types/astro';
-import { DEG_TO_RADIANS, equatorialToGalacticCartesian, RADIANS_TO_DEG } from '../../src/utils/astroCoordinates';
+import { equatorialToGalacticCartesian } from '../../src/utils/astroCoordinates';
 import { computeSystemHazardMask } from '../../src/utils/astroHazards';
 import { resolveStellarClassificationFromSpectrum, resolveStellarReticleType } from '../../src/utils/astroPrecalculation';
 import { collectStarLookupKeys, normalizeCleanKey } from '../../src/utils/nomenclature';
@@ -20,7 +21,7 @@ const SPATIAL_MAX_DIST_SQ_PC2 = SPATIAL_CELL_SIZE_PC * SPATIAL_CELL_SIZE_PC;
 const ANGULAR_BIN_DEG = 0.5;
 const NUM_LAT_BINS = Math.round(180 / ANGULAR_BIN_DEG);
 const MAX_ANGULAR_SEP_DEG = 0.05;
-const MAX_CHORD_SQ = (2 * Math.sin(MAX_ANGULAR_SEP_DEG * 0.5 * DEG_TO_RADIANS)) ** 2;
+const MAX_CHORD_SQ = (2 * Math.sin(MAX_ANGULAR_SEP_DEG * 0.5 * DEG_TO_RAD)) ** 2;
 const MAX_RELATIVE_DIST_DIFF = 0.05;
 
 export interface ExoHostIngestOverride {
@@ -136,15 +137,15 @@ interface AngularBucketEntry {
 
 function getNumLonBinsForLatBin(latBin: number): number {
   const centerLat = latBin * ANGULAR_BIN_DEG - 90 + ANGULAR_BIN_DEG * 0.5;
-  const cosLat = Math.max(0.05, Math.cos(centerLat * DEG_TO_RADIANS));
+  const cosLat = Math.max(0.05, Math.cos(centerLat * DEG_TO_RAD));
   return Math.max(1, Math.round((360 * cosLat) / ANGULAR_BIN_DEG));
 }
 
 /** Projects a Cartesian vector into unit direction and Galactic angular bin coordinates. */
 function projectVectorToGalacticAngles(x: number, y: number, z: number, norm: number) {
   const [ux, uy, uz] = [x / norm, y / norm, z / norm];
-  const latDeg = Math.asin(Math.max(-1, Math.min(1, uz))) * RADIANS_TO_DEG;
-  const lonDeg = ((Math.atan2(uy, ux) * RADIANS_TO_DEG) + 360) % 360;
+  const latDeg = Math.asin(Math.max(-1, Math.min(1, uz))) * RAD_TO_DEG;
+  const lonDeg = ((Math.atan2(uy, ux) * RAD_TO_DEG) + 360) % 360;
   const latBin = Math.min(NUM_LAT_BINS - 1, Math.max(0, Math.floor((latDeg + 90) / ANGULAR_BIN_DEG)));
   return { ux, uy, uz, latDeg, lonDeg, latBin };
 }
@@ -213,7 +214,7 @@ function buildSpatialCatalogLookup(cataloguedSummaries: readonly SystemSummaryNo
     const norm = Math.hypot(x, y, z);
     if (norm <= 0) return undefined;
     const { ux, uy, uz, latDeg, lonDeg, latBin } = projectVectorToGalacticAngles(x, y, z, norm);
-    const cosAtLat = Math.cos(Math.min(89.999, Math.abs(latDeg)) * DEG_TO_RADIANS);
+    const cosAtLat = Math.cos(Math.min(89.999, Math.abs(latDeg)) * DEG_TO_RAD);
     const lonHalfSpanDeg = cosAtLat > 1e-4 ? Math.min(180, MAX_ANGULAR_SEP_DEG / cosAtLat) : 180;
 
     let best: SystemSummaryNode | undefined;

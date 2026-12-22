@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GALAXY_CONFIDENCE_CONFIRMED } from '../../utils/galaxyFieldCodec';
+import { GALAXY_CONFIDENCE_CONFIRMED } from '../../config/galacticConstants';
 import { GalaxyHullKindCode } from '../../utils/galaxyTileCodec';
 import {
   INNER_ANCHOR_RADIUS_RATIO,

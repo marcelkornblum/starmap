@@ -3,6 +3,11 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import ReactThreeTest from '@react-three/test-renderer';
 import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import {
+  GALAXY_CONFIDENCE_CANDIDATE,
+  GALAXY_CONFIDENCE_CONFIRMED,
+  GALAXY_CONFIDENCE_PROJECTED,
+} from '../../../config/galacticConstants';
 import { MACRO_GALAXY_FRAME } from '../../../config/referenceFrames';
 import { clearDataManifestCache } from '../../../data/dataManifestRepository';
 import {
@@ -24,9 +29,6 @@ import type {
   GalaxyTileLod,
 } from '../../../types/galaxyShards';
 import {
-  GALAXY_CONFIDENCE_CANDIDATE,
-  GALAXY_CONFIDENCE_CONFIRMED,
-  GALAXY_CONFIDENCE_PROJECTED,
   GALAXY_SOURCE_BIT_MIVILLE_2017_CO,
 } from '../../../utils/galaxyFieldCodec';
 import {

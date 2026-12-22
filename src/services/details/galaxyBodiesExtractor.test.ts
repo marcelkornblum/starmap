@@ -4,7 +4,7 @@ import {
   GALAXY_CONFIDENCE_CANDIDATE,
   GALAXY_CONFIDENCE_CONFIRMED,
   GALAXY_CONFIDENCE_PROJECTED,
-} from '../../utils/galaxyFieldCodec';
+} from '../../config/galacticConstants';
 import {
   extractGalaxyBodies,
   type GalaxyApertureBodyCandidate,

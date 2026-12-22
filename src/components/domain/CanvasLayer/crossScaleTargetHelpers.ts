@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PC_PER_KPC } from '../../../config/galaxyPoseConstants';
+import { PC_PER_KPC } from '../../../config/galacticConstants';
 import { MACRO_GALAXY_FRAME } from '../../../config/referenceFrames';
 import { SOL_REFERENCE_TARGET } from '../../../config/referenceTargets';
 import { useCameraStore } from '../../../stores/useCameraStore';

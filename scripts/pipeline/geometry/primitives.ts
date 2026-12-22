@@ -1,11 +1,12 @@
-import { GALAXY_CONFIDENCE_CONFIRMED } from '../../../src/utils/galaxyFieldCodec';
+import {
+  DEG_TO_RAD,
+  GALAXY_CONFIDENCE_CONFIRMED,
+} from '../../../src/config/galacticConstants';
 import {
   GALAXY_TILE_MIN_SEMI_AXIS_KPC,
   type GalaxyHullKindCode,
   type GalaxyTileEllipsoidRecord,
 } from '../../../src/utils/galaxyTileCodec';
-
-const DEG_TO_RAD = Math.PI / 180;
 
 export interface UnitIcosphere {
   readonly directions: Float64Array;

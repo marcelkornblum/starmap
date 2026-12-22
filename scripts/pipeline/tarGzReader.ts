@@ -1,7 +1,7 @@
 import zlib from 'node:zlib';
+import { DEG_TO_RAD } from '../../src/config/galacticConstants';
 
 const TAR_BLOCK_SIZE = 512;
-const DEG_TO_RAD = Math.PI / 180;
 
 export interface TarEntry {
   name: string;

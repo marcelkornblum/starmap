@@ -1,5 +1,10 @@
 import * as THREE from 'three';
 import {
+  GALACTIC_UP,
+  GALACTIC_UP_DOT_THRESHOLD,
+  isGalacticUpVector,
+} from '../../../config/galacticConstants';
+import {
   useCameraStore,
   type SavedNeighbourhoodCameraPose,
   type SearchFrameRequest,
@@ -15,8 +20,6 @@ import {
   getCameraZoom,
 } from './cameraControllerUtils';
 
-export const DEFAULT_GALACTIC_UP: readonly [number, number, number] = [0, 0, 1];
-const GALACTIC_UP_DOT_THRESHOLD = 0.9999;
 const POLAR_DIR_Z_THRESHOLD = 0.999;
 
 /**
@@ -27,11 +30,6 @@ export function isCameraTiltedOffGalacticUp(camera: THREE.Camera): boolean {
   if (!(camera instanceof THREE.PerspectiveCamera)) return false;
   const upLen = camera.up.length();
   return upLen <= 1e-6 || camera.up.z / upLen < GALACTIC_UP_DOT_THRESHOLD;
-}
-
-function isGalacticUpVector(up: readonly [number, number, number]): boolean {
-  const len = Math.hypot(up[0], up[1], up[2]);
-  return len > 1e-6 && up[2] / len >= GALACTIC_UP_DOT_THRESHOLD;
 }
 
 /**
@@ -55,7 +53,7 @@ export function resolveGalacticRestorePose(
       );
   const len = dirVec.length();
   if (Number.isFinite(len) && len > 1e-6 && Math.abs(dirVec.z / len) < POLAR_DIR_Z_THRESHOLD) {
-    return { up: DEFAULT_GALACTIC_UP };
+    return { up: GALACTIC_UP };
   }
 
   const tgt: [number, number, number] = [target[0], target[1], target[2]];
@@ -66,7 +64,7 @@ export function resolveGalacticRestorePose(
     initialCam.position[2] - tgt[2],
   ).normalize();
   return {
-    up: DEFAULT_GALACTIC_UP,
+    up: GALACTIC_UP,
     direction: [fallbackDir.x, fallbackDir.y, fallbackDir.z],
   };
 }
@@ -278,7 +276,7 @@ export function dispatchPendingSearchFrame(params: {
   };
 
   if (request.direction || request.up) {
-    const resolvedUp = request.up ?? (isCameraTiltedOffGalacticUp(camera) ? DEFAULT_GALACTIC_UP : undefined);
+    const resolvedUp = request.up ?? (isCameraTiltedOffGalacticUp(camera) ? GALACTIC_UP : undefined);
     const restorePose =
       resolvedUp !== undefined && isGalacticUpVector(resolvedUp) && camera instanceof THREE.PerspectiveCamera
         ? resolveGalacticRestorePose(camera, frameTarget, request.direction)

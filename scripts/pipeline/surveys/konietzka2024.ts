@@ -1,4 +1,7 @@
-import { GALAXY_CONFIDENCE_CONFIRMED } from '../../../src/utils/galaxyFieldCodec';
+import {
+  GALAXY_CONFIDENCE_CONFIRMED,
+  KPC_PER_PC,
+} from '../../../src/config/galacticConstants';
 import {
   GalaxyHullKindCode,
   type GalaxyTileMeshBlock,
@@ -18,7 +21,6 @@ import {
 } from './surveyParserUtils';
 
 const TWO_PI = 2 * Math.PI;
-const PC_TO_KPC = 0.001;
 
 export interface RadcliffeModelPoint {
   readonly xPc: number;
@@ -298,11 +300,11 @@ export function buildRadcliffeWaveSpineMesh(
     const u = s / (stations - 1);
     const edgeDist = Math.min(u, 1 - u);
     const taper = edgeDist >= 0.08 ? 1 : 0.35 + 0.65 * Math.sin((edgeDist / 0.08) * Math.PI * 0.5);
-    const rKpc = baseRadiusPc * taper * PC_TO_KPC;
+    const rKpc = baseRadiusPc * taper * KPC_PER_PC;
 
-    const cx = (resampled[s * 3] ?? 0) * PC_TO_KPC;
-    const cy = (resampled[s * 3 + 1] ?? 0) * PC_TO_KPC;
-    const cz = (resampled[s * 3 + 2] ?? 0) * PC_TO_KPC;
+    const cx = (resampled[s * 3] ?? 0) * KPC_PER_PC;
+    const cy = (resampled[s * 3 + 1] ?? 0) * KPC_PER_PC;
+    const cz = (resampled[s * 3 + 2] ?? 0) * KPC_PER_PC;
     const nx = normalsFrame[s * 3] ?? 1;
     const ny = normalsFrame[s * 3 + 1] ?? 0;
     const nz = normalsFrame[s * 3 + 2] ?? 0;
@@ -321,15 +323,15 @@ export function buildRadcliffeWaveSpineMesh(
     }
   }
 
-  const capOffsetKpc = baseRadiusPc * 0.35 * PC_TO_KPC;
-  positionsKpc[startPoleIdx * 3] = (resampled[0] ?? 0) * PC_TO_KPC - (tangents[0] ?? 0) * capOffsetKpc;
-  positionsKpc[startPoleIdx * 3 + 1] = (resampled[1] ?? 0) * PC_TO_KPC - (tangents[1] ?? 0) * capOffsetKpc;
-  positionsKpc[startPoleIdx * 3 + 2] = (resampled[2] ?? 0) * PC_TO_KPC - (tangents[2] ?? 0) * capOffsetKpc;
+  const capOffsetKpc = baseRadiusPc * 0.35 * KPC_PER_PC;
+  positionsKpc[startPoleIdx * 3] = (resampled[0] ?? 0) * KPC_PER_PC - (tangents[0] ?? 0) * capOffsetKpc;
+  positionsKpc[startPoleIdx * 3 + 1] = (resampled[1] ?? 0) * KPC_PER_PC - (tangents[1] ?? 0) * capOffsetKpc;
+  positionsKpc[startPoleIdx * 3 + 2] = (resampled[2] ?? 0) * KPC_PER_PC - (tangents[2] ?? 0) * capOffsetKpc;
 
   const lastOff = (stations - 1) * 3;
-  positionsKpc[endPoleIdx * 3] = (resampled[lastOff] ?? 0) * PC_TO_KPC + (tangents[lastOff] ?? 0) * capOffsetKpc;
-  positionsKpc[endPoleIdx * 3 + 1] = (resampled[lastOff + 1] ?? 0) * PC_TO_KPC + (tangents[lastOff + 1] ?? 0) * capOffsetKpc;
-  positionsKpc[endPoleIdx * 3 + 2] = (resampled[lastOff + 2] ?? 0) * PC_TO_KPC + (tangents[lastOff + 2] ?? 0) * capOffsetKpc;
+  positionsKpc[endPoleIdx * 3] = (resampled[lastOff] ?? 0) * KPC_PER_PC + (tangents[lastOff] ?? 0) * capOffsetKpc;
+  positionsKpc[endPoleIdx * 3 + 1] = (resampled[lastOff + 1] ?? 0) * KPC_PER_PC + (tangents[lastOff + 1] ?? 0) * capOffsetKpc;
+  positionsKpc[endPoleIdx * 3 + 2] = (resampled[lastOff + 2] ?? 0) * KPC_PER_PC + (tangents[lastOff + 2] ?? 0) * capOffsetKpc;
 
   const indicesList: number[] = [];
   for (let s = 0; s < stations - 1; s++) {

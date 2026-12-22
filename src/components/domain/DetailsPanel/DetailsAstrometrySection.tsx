@@ -1,8 +1,6 @@
 import { Fragment } from 'react';
-import {
-  NEIGHBOURHOOD_HORIZON_CEILING_PC,
-  PC_PER_KPC,
-} from '../../../config/galaxyPoseConstants';
+import { PC_PER_KPC } from '../../../config/galacticConstants';
+import { NEIGHBOURHOOD_HORIZON_CEILING_PC } from '../../../config/galaxyPoseConstants';
 import { buildMetricGuideHref } from '../../../content/guide';
 import type { FocusedEntityKind } from '../../../services/details/detailsEntityTypes';
 import { buildTagNeighbourhoodHref } from '../../../services/search/searchUrls';

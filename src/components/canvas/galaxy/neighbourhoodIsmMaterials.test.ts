@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { GALAXY_CONFIDENCE_FLOAT_CONFIRMED } from '../../../services/galaxy/galaxyTileMeshPacker';
+import { GALAXY_CONFIDENCE_FLOAT_CONFIRMED } from '../../../config/galacticConstants';
 import {
   NEIGHBOURHOOD_HULL_NEAR_FADE_PC,
   createNeighbourhoodHullMaterial,

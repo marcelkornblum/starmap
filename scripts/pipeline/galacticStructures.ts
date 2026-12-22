@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { DEG_TO_RAD } from '../../src/config/galacticConstants';
 import type { GalacticStructureRecord } from '../../src/types/astroStructures';
 import { equatorialToGalacticCartesian } from '../../src/utils/astroCoordinates';
 import {
@@ -14,8 +15,6 @@ import {
 } from './astroTextParsers';
 import { parseCsvRowsSync } from './csvParser';
 import { FULL_GALACTIC_STRUCTURES } from './seedCatalogs';
-
-const DEG_TO_RAD = Math.PI / 180;
 
 export interface GalacticStructureSourcePaths {
   cantatGaudinPath?: string;

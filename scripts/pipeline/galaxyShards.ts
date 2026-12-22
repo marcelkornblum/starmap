@@ -1,3 +1,10 @@
+import {
+  DEG_TO_RAD,
+  GALAXY_CONFIDENCE_CANDIDATE,
+  GALAXY_CONFIDENCE_CONFIRMED,
+  KPC_PER_PC,
+  PC_PER_KPC,
+} from '../../src/config/galacticConstants';
 import type { GalacticStructureRecord } from '../../src/types/astroStructures';
 import {
   type GalaxyShardTileDescriptor,
@@ -10,10 +17,6 @@ import {
   resolveStructureReticleType,
 } from '../../src/utils/astroPrecalculation';
 import { COMPACT_SCHEMA_VERSION } from '../../src/utils/compactDataConstants';
-import {
-  GALAXY_CONFIDENCE_CANDIDATE,
-  GALAXY_CONFIDENCE_CONFIRMED,
-} from '../../src/utils/galaxyFieldCodec';
 import {
   GALAXY_TILE_MIN_SEMI_AXIS_KPC,
   GalaxyHullKindCode,
@@ -72,9 +75,6 @@ import {
 } from './surveys/zucker2020';
 import { buildGalacticOrientedEllipsoid } from './geometry/primitives';
 
-const DEG_TO_RAD = Math.PI / 180;
-const PC_TO_KPC = 0.001;
-const KPC_TO_PC = 1000;
 const DEDUP_CELL_SIZE_PC = 100;
 const DEDUP_DISTANCE_FACTOR = 0.35;
 const MIN_DEDUP_RADIUS_PC = 5.0;
@@ -163,9 +163,9 @@ function ellipsoidToSemiAxesPc(
   ellipsoid: GalaxyTileEllipsoidRecord,
 ): [number, number, number] {
   return [
-    round2(ellipsoid.semiAxesKpc[0] * KPC_TO_PC),
-    round2(ellipsoid.semiAxesKpc[1] * KPC_TO_PC),
-    round2(ellipsoid.semiAxesKpc[2] * KPC_TO_PC),
+    round2(ellipsoid.semiAxesKpc[0] * PC_PER_KPC),
+    round2(ellipsoid.semiAxesKpc[1] * PC_PER_KPC),
+    round2(ellipsoid.semiAxesKpc[2] * PC_PER_KPC),
   ];
 }
 
@@ -379,9 +379,9 @@ export function deduplicateGalacticAndIsmCatalog(
     targetTriangles: 2400,
   });
   const localBubbleTriangles = Math.floor(localBubbleMesh.indices.length / 3);
-  const lbX = round2(localBubbleMesh.centerKpc[0] * KPC_TO_PC);
-  const lbY = round2(localBubbleMesh.centerKpc[1] * KPC_TO_PC);
-  const lbZ = round2(localBubbleMesh.centerKpc[2] * KPC_TO_PC);
+  const lbX = round2(localBubbleMesh.centerKpc[0] * PC_PER_KPC);
+  const lbY = round2(localBubbleMesh.centerKpc[1] * PC_PER_KPC);
+  const lbZ = round2(localBubbleMesh.centerKpc[2] * PC_PER_KPC);
   const lbDist = round2(Math.hypot(lbX, lbY, lbZ));
   usedIds.add('local-bubble');
   candidates.push({
@@ -435,10 +435,10 @@ export function deduplicateGalacticAndIsmCatalog(
       characteristicRadiusPc: maxAxisPc,
       lDeg: clic.centerLDeg,
       bDeg: clic.centerBDeg,
-      distKpc: clic.distancePc * PC_TO_KPC,
-      radialSemiAxisKpc: clic.semiAxesPc[0] * PC_TO_KPC,
-      majorTransverseSemiAxisKpc: clic.semiAxesPc[1] * PC_TO_KPC,
-      minorTransverseSemiAxisKpc: clic.semiAxesPc[2] * PC_TO_KPC,
+      distKpc: clic.distancePc * KPC_PER_PC,
+      radialSemiAxisKpc: clic.semiAxesPc[0] * KPC_PER_PC,
+      majorTransverseSemiAxisKpc: clic.semiAxesPc[1] * KPC_PER_PC,
+      minorTransverseSemiAxisKpc: clic.semiAxesPc[2] * KPC_PER_PC,
     });
 
     candidates.push({
@@ -497,11 +497,11 @@ export function deduplicateGalacticAndIsmCatalog(
             kindCode: resolveStructureHullKindCode(base.type),
             confidenceCode,
             characteristicRadiusPc: charRadiusPc,
-            centerKpc: [base.x * PC_TO_KPC, base.y * PC_TO_KPC, base.z * PC_TO_KPC] as const,
+            centerKpc: [base.x * KPC_PER_PC, base.y * KPC_PER_PC, base.z * KPC_PER_PC] as const,
             semiAxesKpc: [
-              Math.max(charRadiusPc * PC_TO_KPC, GALAXY_TILE_MIN_SEMI_AXIS_KPC),
-              Math.max(charRadiusPc * PC_TO_KPC, GALAXY_TILE_MIN_SEMI_AXIS_KPC),
-              Math.max(charRadiusPc * PC_TO_KPC, GALAXY_TILE_MIN_SEMI_AXIS_KPC),
+              Math.max(charRadiusPc * KPC_PER_PC, GALAXY_TILE_MIN_SEMI_AXIS_KPC),
+              Math.max(charRadiusPc * KPC_PER_PC, GALAXY_TILE_MIN_SEMI_AXIS_KPC),
+              Math.max(charRadiusPc * KPC_PER_PC, GALAXY_TILE_MIN_SEMI_AXIS_KPC),
             ] as const,
             quaternion: [0, 0, 0, 1] as const,
           }
@@ -559,9 +559,9 @@ export function deduplicateGalacticAndIsmCatalog(
   });
   for (const mesh of cahlonMeshes) {
     const meta = cahlonMetaById.get(mesh.entityId);
-    const xPc = round2(mesh.centerKpc[0] * KPC_TO_PC);
-    const yPc = round2(mesh.centerKpc[1] * KPC_TO_PC);
-    const zPc = round2(mesh.centerKpc[2] * KPC_TO_PC);
+    const xPc = round2(mesh.centerKpc[0] * PC_PER_KPC);
+    const yPc = round2(mesh.centerKpc[1] * PC_PER_KPC);
+    const zPc = round2(mesh.centerKpc[2] * PC_PER_KPC);
     const distPc = round2(Math.hypot(xPc, yPc, zPc));
     candidates.push({
       id: mesh.entityId,
@@ -609,9 +609,9 @@ export function deduplicateGalacticAndIsmCatalog(
     confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
   });
   usedIds.add('radcliffe-wave');
-  const rwX = round2(radcliffeMesh.centerKpc[0] * KPC_TO_PC);
-  const rwY = round2(radcliffeMesh.centerKpc[1] * KPC_TO_PC);
-  const rwZ = round2(radcliffeMesh.centerKpc[2] * KPC_TO_PC);
+  const rwX = round2(radcliffeMesh.centerKpc[0] * PC_PER_KPC);
+  const rwY = round2(radcliffeMesh.centerKpc[1] * PC_PER_KPC);
+  const rwZ = round2(radcliffeMesh.centerKpc[2] * PC_PER_KPC);
   candidates.push({
     id: 'radcliffe-wave',
     record: {
@@ -641,9 +641,9 @@ export function deduplicateGalacticAndIsmCatalog(
 
   for (const co of datasets.konietzka.coClouds) {
     const entityId = allocateUniqueId(`radcliffe-${slugifyId(co.name)}`, usedIds);
-    const radialSemiKpc = Math.max(co.xSpreadPc, 5) * PC_TO_KPC;
-    const majorSemiKpc = Math.max(co.ySpreadPc, 5) * PC_TO_KPC;
-    const minorSemiKpc = Math.max(co.zSpreadPc, 5) * PC_TO_KPC;
+    const radialSemiKpc = Math.max(co.xSpreadPc, 5) * KPC_PER_PC;
+    const majorSemiKpc = Math.max(co.ySpreadPc, 5) * KPC_PER_PC;
+    const minorSemiKpc = Math.max(co.zSpreadPc, 5) * KPC_PER_PC;
     const charRadiusPc = round2(Math.max(co.xSpreadPc, co.ySpreadPc, co.zSpreadPc, 5));
     const oriented = buildGalacticOrientedEllipsoid({
       entityId,
@@ -653,14 +653,14 @@ export function deduplicateGalacticAndIsmCatalog(
       characteristicRadiusPc: charRadiusPc,
       lDeg: co.lDeg,
       bDeg: co.bDeg,
-      distKpc: co.distancePc * PC_TO_KPC,
+      distKpc: co.distancePc * KPC_PER_PC,
       radialSemiAxisKpc: radialSemiKpc,
       majorTransverseSemiAxisKpc: majorSemiKpc,
       minorTransverseSemiAxisKpc: minorSemiKpc,
     });
     const ellipsoid: GalaxyTileEllipsoidRecord = {
       ...oriented,
-      centerKpc: [co.xPc * PC_TO_KPC, co.yPc * PC_TO_KPC, co.zPc * PC_TO_KPC],
+      centerKpc: [co.xPc * KPC_PER_PC, co.yPc * KPC_PER_PC, co.zPc * KPC_PER_PC],
     };
 
     candidates.push({
@@ -730,14 +730,14 @@ export function deduplicateGalacticAndIsmCatalog(
       characteristicRadiusPc: charRadiusPc,
       lDeg: complex.lDeg,
       bDeg: complex.bDeg,
-      distKpc: complex.distancePc * PC_TO_KPC,
-      radialSemiAxisKpc: radialSpreadPc * PC_TO_KPC,
-      majorTransverseSemiAxisKpc: complex.radiusPc * PC_TO_KPC,
-      minorTransverseSemiAxisKpc: Math.max(5, complex.radiusPc * 0.75) * PC_TO_KPC,
+      distKpc: complex.distancePc * KPC_PER_PC,
+      radialSemiAxisKpc: radialSpreadPc * KPC_PER_PC,
+      majorTransverseSemiAxisKpc: complex.radiusPc * KPC_PER_PC,
+      minorTransverseSemiAxisKpc: Math.max(5, complex.radiusPc * 0.75) * KPC_PER_PC,
     });
     const ellipsoid: GalaxyTileEllipsoidRecord = {
       ...oriented,
-      centerKpc: [complex.xPc * PC_TO_KPC, complex.yPc * PC_TO_KPC, complex.zPc * PC_TO_KPC],
+      centerKpc: [complex.xPc * KPC_PER_PC, complex.yPc * KPC_PER_PC, complex.zPc * KPC_PER_PC],
     };
 
     candidates.push({
@@ -786,10 +786,10 @@ export function deduplicateGalacticAndIsmCatalog(
       characteristicRadiusPc: charRadiusPc,
       lDeg: cloud.lDeg,
       bDeg: cloud.bDeg,
-      distKpc: cloud.distancePc * PC_TO_KPC,
-      radialSemiAxisKpc: radialSemiPc * PC_TO_KPC,
-      majorTransverseSemiAxisKpc: cloud.radiusPc * PC_TO_KPC,
-      minorTransverseSemiAxisKpc: cloud.radiusPc * PC_TO_KPC,
+      distKpc: cloud.distancePc * KPC_PER_PC,
+      radialSemiAxisKpc: radialSemiPc * KPC_PER_PC,
+      majorTransverseSemiAxisKpc: cloud.radiusPc * KPC_PER_PC,
+      minorTransverseSemiAxisKpc: cloud.radiusPc * KPC_PER_PC,
     });
 
     candidates.push({
@@ -798,9 +798,9 @@ export function deduplicateGalacticAndIsmCatalog(
         id: entityId,
         name: `Chen Cloud #${cloud.id}`,
         type: 'InterstellarMedium',
-        x: round2(cloud.xKpc * KPC_TO_PC),
-        y: round2(cloud.yKpc * KPC_TO_PC),
-        z: round2(cloud.zKpc * KPC_TO_PC),
+        x: round2(cloud.xKpc * PC_PER_KPC),
+        y: round2(cloud.yKpc * PC_PER_KPC),
+        z: round2(cloud.zKpc * PC_PER_KPC),
         dist: round2(cloud.distancePc),
         radiusPc: round2(cloud.radiusPc),
         semiAxesPc: ellipsoidToSemiAxesPc(ellipsoid),
@@ -846,10 +846,10 @@ export function deduplicateGalacticAndIsmCatalog(
         id: entityId,
         name: displayName,
         type: 'EmissionNebula',
-        x: round2(maser.xKpc * KPC_TO_PC),
-        y: round2(maser.yKpc * KPC_TO_PC),
-        z: round2(maser.zKpc * KPC_TO_PC),
-        dist: round2(maser.distanceKpc * KPC_TO_PC),
+        x: round2(maser.xKpc * PC_PER_KPC),
+        y: round2(maser.yKpc * PC_PER_KPC),
+        z: round2(maser.zKpc * PC_PER_KPC),
+        dist: round2(maser.distanceKpc * PC_PER_KPC),
         ...(maser.parallaxErrMas !== null &&
         Number.isFinite(maser.parallaxErrMas) &&
         maser.parallaxErrMas > 0 &&
@@ -857,7 +857,7 @@ export function deduplicateGalacticAndIsmCatalog(
         maser.parallaxMas > 0
           ? {
               distanceSigmaPc: round2(
-                maser.distanceKpc * KPC_TO_PC * (maser.parallaxErrMas / maser.parallaxMas),
+                maser.distanceKpc * PC_PER_KPC * (maser.parallaxErrMas / maser.parallaxMas),
               ),
             }
           : {}),
@@ -889,14 +889,14 @@ export function deduplicateGalacticAndIsmCatalog(
       cloud.distanceKpc * Math.tan(Math.min(45, Math.max(0, cloud.rMaxDeg)) * DEG_TO_RAD);
     const rawMinorKpc =
       cloud.distanceKpc * Math.tan(Math.min(45, Math.max(0, cloud.rMinDeg)) * DEG_TO_RAD);
-    const fallbackRadiusKpc = cloud.radiusPc * PC_TO_KPC;
+    const fallbackRadiusKpc = cloud.radiusPc * KPC_PER_PC;
     const majorSemiKpc = rawMajorKpc > 0 ? rawMajorKpc : fallbackRadiusKpc;
     const minorSemiKpc =
       rawMinorKpc > 0
         ? Math.min(rawMinorKpc, majorSemiKpc)
         : Math.min(fallbackRadiusKpc, majorSemiKpc);
     const radialSemiKpc = Math.max(fallbackRadiusKpc, Math.sqrt(majorSemiKpc * minorSemiKpc));
-    const charRadiusPc = round2(Math.max(cloud.radiusPc, majorSemiKpc * KPC_TO_PC));
+    const charRadiusPc = round2(Math.max(cloud.radiusPc, majorSemiKpc * PC_PER_KPC));
 
     const ellipsoid = buildGalacticOrientedEllipsoid({
       entityId,
@@ -919,10 +919,10 @@ export function deduplicateGalacticAndIsmCatalog(
         id: entityId,
         name: displayName,
         type: 'InterstellarMedium',
-        x: round2(cloud.xKpc * KPC_TO_PC),
-        y: round2(cloud.yKpc * KPC_TO_PC),
-        z: round2(cloud.zKpc * KPC_TO_PC),
-        dist: round2(cloud.distanceKpc * KPC_TO_PC),
+        x: round2(cloud.xKpc * PC_PER_KPC),
+        y: round2(cloud.yKpc * PC_PER_KPC),
+        z: round2(cloud.zKpc * PC_PER_KPC),
+        dist: round2(cloud.distanceKpc * PC_PER_KPC),
         radiusPc: round2(cloud.radiusPc),
         semiAxesPc: ellipsoidToSemiAxesPc(ellipsoid),
         ...(cloud.vCentKms !== null && Number.isFinite(cloud.vCentKms)
@@ -969,7 +969,7 @@ export function deduplicateGalacticAndIsmCatalog(
     );
     const confidenceCode =
       hii.confidence === 'confirmed' ? GALAXY_CONFIDENCE_CONFIRMED : GALAXY_CONFIDENCE_CANDIDATE;
-    const radiusKpc = hii.radiusPc * PC_TO_KPC;
+    const radiusKpc = hii.radiusPc * KPC_PER_PC;
     const ellipsoid = buildGalacticOrientedEllipsoid({
       entityId,
       name: displayName,
@@ -990,16 +990,16 @@ export function deduplicateGalacticAndIsmCatalog(
         id: entityId,
         name: displayName,
         type: 'EmissionNebula',
-        x: round2(hii.xKpc * KPC_TO_PC),
-        y: round2(hii.yKpc * KPC_TO_PC),
-        z: round2(hii.zKpc * KPC_TO_PC),
-        dist: round2(hii.distanceKpc * KPC_TO_PC),
+        x: round2(hii.xKpc * PC_PER_KPC),
+        y: round2(hii.yKpc * PC_PER_KPC),
+        z: round2(hii.zKpc * PC_PER_KPC),
+        dist: round2(hii.distanceKpc * PC_PER_KPC),
         radiusPc: round2(hii.radiusPc),
         semiAxesPc: ellipsoidToSemiAxesPc(ellipsoid),
         ...(hii.distanceErrKpc !== null &&
         Number.isFinite(hii.distanceErrKpc) &&
         hii.distanceErrKpc > 0
-          ? { distanceSigmaPc: round2(hii.distanceErrKpc * KPC_TO_PC) }
+          ? { distanceSigmaPc: round2(hii.distanceErrKpc * PC_PER_KPC) }
           : {}),
         ...(hii.vlsrKms !== null && Number.isFinite(hii.vlsrKms)
           ? { vlsrKms: round2(hii.vlsrKms) }

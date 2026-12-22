@@ -16,7 +16,7 @@ import { GalaxyHullKindCode } from '../utils/galaxyTileCodec';
 import {
   GALAXY_CONFIDENCE_CANDIDATE,
   GALAXY_CONFIDENCE_CONFIRMED,
-} from '../utils/galaxyFieldCodec';
+} from '../config/galacticConstants';
 import {
   clearDetailsRepositoryCache,
   seedDetailRecord,

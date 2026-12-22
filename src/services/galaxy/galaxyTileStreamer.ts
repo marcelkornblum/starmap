@@ -7,7 +7,6 @@ import { distanceToAabbKpc, selectActiveTileIds, type GalaxyLodBandState } from 
 
 export {
   MAX_GALAXY_HULL_DRAW_CALLS, MAX_DRAW_CALLS_PER_LOD, MAX_RENDERABLE_ELLIPSOID_SEMI_AXIS_KPC,
-  GALAXY_CONFIDENCE_FLOAT_CONFIRMED, GALAXY_CONFIDENCE_FLOAT_CANDIDATE, GALAXY_CONFIDENCE_FLOAT_PROJECTED,
   classifyHullPatternMode, isRenderableVolumetricEllipsoid, isRenderableVolumetricHullKind,
   mapConfidenceCodeToFloat, buildHullBatchSnapshot, type GalaxyConfidenceTier,
   type GalaxyEllipsoidInstanceBatch, type GalaxyHullBatchBuildOptions, type GalaxyHullBatchSnapshot,

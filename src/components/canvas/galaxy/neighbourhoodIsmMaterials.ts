@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { GALAXY_CONFIDENCE_FLOAT_CONFIRMED, type GalaxyHullPatternMode } from '../../../services/galaxy/galaxyTileMeshPacker';
+import { GALAXY_CONFIDENCE_FLOAT_CONFIRMED } from '../../../config/galacticConstants';
+import type { GalaxyHullPatternMode } from '../../../services/galaxy/galaxyTileMeshPacker';
 import { CartographicHullMaterial } from '../materials/CartographicHullMaterial';
 import { CARTOGRAPHIC_HULL_DEFAULT_OUTSIDE_ALPHA_SCALE } from '../materials/cartographicHullShaders';
 

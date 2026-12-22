@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { GALAXY_CONFIDENCE_CONFIRMED } from '../config/galacticConstants';
 import {
   clearDataManifestCache,
   seedDataManifest,
@@ -18,7 +19,6 @@ import {
   setGalaxyTileCacheCapacity,
 } from './galaxyTileRepository';
 import {
-  GALAXY_CONFIDENCE_CONFIRMED,
   GALAXY_SOURCE_BIT_MIVILLE_2017_CO,
 } from '../utils/galaxyFieldCodec';
 import {

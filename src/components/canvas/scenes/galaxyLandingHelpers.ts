@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DEG_TO_RAD, GALACTIC_UP } from '../../../config/galacticConstants';
 import {
   GALAXY_SOLAR_QUADRANT_AZIMUTH_FROM_NEG_Y_DEG,
   GALAXY_SOLAR_QUADRANT_DISTANCE_KPC,
@@ -28,10 +29,8 @@ export interface ResolveGalaxyLandingPoseOptions {
   readonly distance?: number;
 }
 
-const DEG_TO_RAD = Math.PI / 180;
 const ZERO_AXIS_LENGTH_SQ_EPSILON = 1e-6;
 const TARGET_MATCH_EPSILON = 0.05;
-const DEFAULT_GALAXY_UP: readonly [number, number, number] = [0, 0, 1];
 
 const DEFAULT_LANDING_TARGET: readonly [number, number, number] = [
   MACRO_GALAXY_FRAME.camera.defaultTarget[0],
@@ -77,7 +76,7 @@ export function computeGalaxyPoseFromSpherical(
   return {
     position: [target[0] + dx, target[1] + dy, target[2] + dz],
     target: [target[0], target[1], target[2]],
-    up: DEFAULT_GALAXY_UP,
+    up: GALACTIC_UP,
     zoom: 1,
     fov,
     distance: safeDistance,
@@ -90,7 +89,7 @@ export function computeGalaxyPoseFromSpherical(
 export const GALAXY_LANDING_POSE: GalaxyLandingPose = {
   position: DEFAULT_LANDING_POSITION,
   target: DEFAULT_LANDING_TARGET,
-  up: DEFAULT_GALAXY_UP,
+  up: GALACTIC_UP,
   zoom: 1,
   fov: MACRO_GALAXY_FRAME.camera.baseFov,
   distance: DEFAULT_LANDING_DISTANCE_KPC,
@@ -110,10 +109,10 @@ export const GALAXY_SOLAR_QUADRANT_POSE: GalaxyLandingPose = computeGalaxyPoseFr
 function resolveUnitUpVector(
   up: readonly [number, number, number] | undefined,
 ): readonly [number, number, number] {
-  if (!up) return DEFAULT_GALAXY_UP;
+  if (!up) return GALACTIC_UP;
   const upVec = new THREE.Vector3(up[0], up[1], up[2]);
   if (upVec.lengthSq() < ZERO_AXIS_LENGTH_SQ_EPSILON) {
-    return DEFAULT_GALAXY_UP;
+    return GALACTIC_UP;
   }
   upVec.normalize();
   return [upVec.x, upVec.y, upVec.z];

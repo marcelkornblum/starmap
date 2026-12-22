@@ -25,7 +25,7 @@ import { useGalaxyApertureStore } from '../stores/useGalaxyApertureStore';
 import { useUIStore } from '../stores/useUIStore';
 import type { CompactSearchEntry } from '../utils/compactDataTypes';
 import { getShardKey } from '../utils/compactDataCodec';
-import { GALAXY_CONFIDENCE_CANDIDATE, GALAXY_CONFIDENCE_CONFIRMED } from '../utils/galaxyFieldCodec';
+import { GALAXY_CONFIDENCE_CANDIDATE, GALAXY_CONFIDENCE_CONFIRMED } from '../config/galacticConstants';
 import { GalaxyHullKindCode } from '../utils/galaxyTileCodec';
 import { GalaxyView } from './GalaxyView';
 

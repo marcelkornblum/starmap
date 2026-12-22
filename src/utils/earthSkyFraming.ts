@@ -1,3 +1,4 @@
+import { GALACTIC_UP } from '../config/galacticConstants';
 import { GALACTIC_FRAME } from '../config/referenceFrames';
 import { NCP_GALACTIC_UNIT } from './astroCoordinates';
 import {
@@ -160,7 +161,7 @@ export function computeEarthSkyFraming(
   const polarDot = Math.abs(dot(lookDir, NCP_GALACTIC_UNIT));
   const worldUp: [number, number, number] =
     polarDot > POLAR_DOT_THRESHOLD
-      ? [0, 0, 1]
+      ? [GALACTIC_UP[0], GALACTIC_UP[1], GALACTIC_UP[2]]
       : [NCP_GALACTIC_UNIT[0], NCP_GALACTIC_UNIT[1], NCP_GALACTIC_UNIT[2]];
   const right = normalizeVec3(cross(lookDir, worldUp));
   const camUp = normalizeVec3(cross(right, lookDir));

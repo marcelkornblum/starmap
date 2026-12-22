@@ -5,6 +5,7 @@ import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { OuterGalaxyContourLayer } from './OuterGalaxyContourLayer';
 import { SpatialFrameProvider } from '../instrument/SpatialFrameProvider';
+import { GALAXY_CONFIDENCE_CANDIDATE } from '../../../config/galacticConstants';
 import { GALACTIC_FRAME } from '../../../config/referenceFrames';
 import {
   registerWebGLGpuTelemetry,
@@ -23,7 +24,6 @@ import {
 } from '../../../data/galaxyRepository';
 import {
   encodeGalaxyField,
-  GALAXY_CONFIDENCE_CANDIDATE,
   GALAXY_FIELD_FLAG_SYMMETRIC_MIDPLANE,
   GALAXY_SOURCE_BIT_GAIA_DR3_STAR_GRID,
   type GalaxyFieldPayload,
