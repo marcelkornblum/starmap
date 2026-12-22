@@ -114,8 +114,7 @@ export function useGalaxyViewModel({ initialCorpus, locationPathname, locationSe
         storeState.resolveEntityId(effectiveCenterId) ?? canonicalCenterId ?? effectiveCenterId;
       const ent = storeState.entities[resolvedId];
       if (!ent || ent.data?.isPlaceholder === true) return undefined;
-      const tp = ent.data?.truePosition;
-      const pos = Array.isArray(tp) && tp.length >= 3 && typeof tp[0] === 'number' && typeof tp[1] === 'number' && typeof tp[2] === 'number' ? tp : ent.position;
+      const pos = ent.position;
       const tuple: readonly [number, number, number] = Array.isArray(pos) ? [pos[0], pos[1], pos[2]] : [pos.x, pos.y, pos.z];
       const isNonZero = tuple[0] !== 0 || tuple[1] !== 0 || tuple[2] !== 0;
       return resolvedId !== SOL_REFERENCE_TARGET.id && !isNonZero ? undefined : internGalaxyCoords(tuple);

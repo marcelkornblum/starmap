@@ -174,14 +174,13 @@ describe('<DetailsActionControls />', () => {
     expect(screen.getByTestId('details-button-center')).toHaveAttribute('aria-disabled', 'true');
   });
 
-  it('uses entity.data.truePosition instead of clamped anchor position when checking centred state', () => {
+  it('uses entity.position directly in data-space pc scaled by scope frame when checking centred state', () => {
     const store = createSpatialEntityStore();
     store.getState().registerEntity({
       id: 'local-bubble',
       name: 'Local Bubble',
       classification: 'ism',
-      position: [300, 150, 0],
-      data: { truePosition: [20, 10, 20], isAnchorClamped: true },
+      position: [20, 10, 20],
     });
     useCameraStore.getState().setCameraPose({
       position: [0.3, -1, 0.5],

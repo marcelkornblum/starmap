@@ -8,6 +8,7 @@ import type {
   ApertureCandidate,
   ApertureCandidateSource,
   ApertureEvaluationResult,
+  ApertureLabelAnchor,
   PinnedEntityIds,
 } from './apertureTypes';
 
@@ -23,14 +24,9 @@ function resolveEntityClassification(item: ApertureCandidate): CelestialClassifi
   return item.sourceKind === 'star' ? 'star' : 'stellar-cluster';
 }
 
-/** Projects a candidate into a scene `SpatialEntityDefinition` using a clamped anchor when supplied. */
-export function toApertureSceneEntity(
-  item: ApertureCandidate,
-  positionOverride?: readonly [number, number, number],
-  isAnchorClamped?: boolean,
-): SpatialEntityDefinition {
+/** Projects a candidate into a scene `SpatialEntityDefinition` always preserving true position. */
+export function toApertureSceneEntity(item: ApertureCandidate): SpatialEntityDefinition {
   const base = item.entity;
-  const pos = positionOverride ?? item.position;
   const classification = resolveEntityClassification(item);
   const baseData = base?.data;
   const ismData =
@@ -41,21 +37,12 @@ export function toApertureSceneEntity(
           radiusPc: item.characteristicRadius,
         }
       : undefined;
-  const clampedData = isAnchorClamped
-    ? {
-        truePosition: [item.position[0], item.position[1], item.position[2]],
-        isAnchorClamped: true,
-      }
-    : undefined;
-  const mergedData =
-    baseData || ismData || clampedData
-      ? { ...baseData, ...ismData, ...clampedData }
-      : undefined;
+  const mergedData = baseData || ismData ? { ...baseData, ...ismData } : undefined;
 
   return {
     id: item.id,
     name: base?.name ?? item.name,
-    position: [pos[0], pos[1], pos[2]],
+    position: [item.position[0], item.position[1], item.position[2]],
     classification,
     ...(base?.spectralType ? { spectralType: base.spectralType } : {}),
     ...(base?.multiplicity !== undefined ? { multiplicity: base.multiplicity } : {}),
@@ -88,7 +75,7 @@ export function resolveAnchoredPositionForCandidate(
   return { position: [scratchAnchor[0], scratchAnchor[1], scratchAnchor[2]], isAnchorClamped };
 }
 
-/** Builds active, pinned, and merged scene entities from a ranked aperture evaluation. */
+/** Builds active, pinned, and merged scene entities plus separate clamped label anchors. */
 export function buildApertureCommitOutputs(
   evaluation: ApertureEvaluationResult,
   source: ApertureCandidateSource,
@@ -99,16 +86,20 @@ export function buildApertureCommitOutputs(
   readonly activeSpatialEntities: SpatialEntityDefinition[];
   readonly pinnedSpatialEntities: SpatialEntityDefinition[];
   readonly sceneSpatialEntities: SpatialEntityDefinition[];
+  readonly labelAnchorsById: Record<string, ApertureLabelAnchor>;
 } {
   const activeSpatialEntities: SpatialEntityDefinition[] = [];
+  const labelAnchorsById: Record<string, ApertureLabelAnchor> = {};
   const activeIds = new Set<string>();
   for (let i = 0; i < evaluation.rankedItems.length; i++) {
     const ranked = evaluation.rankedItems[i];
     if (!ranked) continue;
     activeIds.add(ranked.item.id);
-    activeSpatialEntities.push(
-      toApertureSceneEntity(ranked.item, ranked.anchorPosition, ranked.isAnchorClamped),
-    );
+    activeSpatialEntities.push(toApertureSceneEntity(ranked.item));
+    labelAnchorsById[ranked.item.id] = {
+      labelAnchor: [ranked.anchorPosition[0], ranked.anchorPosition[1], ranked.anchorPosition[2]],
+      isAnchorClamped: ranked.isAnchorClamped,
+    };
   }
 
   const pinnedSpatialEntities: SpatialEntityDefinition[] = [];
@@ -120,9 +111,18 @@ export function buildApertureCommitOutputs(
     if (!item || seenPinned.has(item.id)) return;
     seenPinned.add(item.id);
     const anchored = resolveAnchoredPositionForCandidate(item, focus, apertureRadius);
-    const entity = anchored
-      ? toApertureSceneEntity(item, anchored.position, anchored.isAnchorClamped)
-      : toApertureSceneEntity(item);
+    const entity = toApertureSceneEntity(item);
+    if (anchored) {
+      labelAnchorsById[item.id] = {
+        labelAnchor: anchored.position,
+        isAnchorClamped: anchored.isAnchorClamped,
+      };
+    } else if (!activeIds.has(item.id)) {
+      labelAnchorsById[item.id] = {
+        labelAnchor: [item.position[0], item.position[1], item.position[2]],
+        isAnchorClamped: false,
+      };
+    }
     pinnedSpatialEntities.push(entity);
     if (!activeIds.has(item.id)) {
       sceneSpatialEntities.push(entity);
@@ -133,7 +133,7 @@ export function buildApertureCommitOutputs(
   for (const selectedId of pinned.selectedIds) pushPinned(selectedId);
   pushPinned(pinned.hoveredId);
 
-  return { activeSpatialEntities, pinnedSpatialEntities, sceneSpatialEntities };
+  return { activeSpatialEntities, pinnedSpatialEntities, sceneSpatialEntities, labelAnchorsById };
 }
 
 /** Returns `true` when any clamped active or overlapping pinned anchor drifted beyond `0.06 * apertureRadius`. */

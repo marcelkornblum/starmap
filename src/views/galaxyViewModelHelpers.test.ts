@@ -67,17 +67,13 @@ describe('galaxyViewModelHelpers', () => {
     expect(getPendingSpatialNavigationTarget()).toBeNull();
   });
 
-  it('preserves clamped anchor position, truePosition, and isAnchorClamped across classification hydration in syncSpatialStoreFocus', () => {
+  it('updates classification and position cleanly in syncSpatialStoreFocus', () => {
     const outerStore = createSpatialEntityStore();
     outerStore.getState().registerEntity({
       id: 'cloud-clamped',
       name: 'Cloud Clamped',
       classification: 'nebula',
       position: [0.68, 0, 0],
-      data: {
-        isAnchorClamped: true,
-        truePosition: [1.4, 0, 0],
-      },
     });
 
     syncSpatialStoreFocus(
@@ -94,9 +90,7 @@ describe('galaxyViewModelHelpers', () => {
 
     const updated = outerStore.getState().entities['cloud-clamped'];
     expect(updated?.classification).toBe('ism');
-    expect(updated?.position).toEqual([0.68, 0, 0]);
-    expect(updated?.data?.truePosition).toEqual([1.4, 0, 0]);
-    expect(updated?.data?.isAnchorClamped).toBe(true);
+    expect(updated?.position).toEqual([1.4, 0, 0]);
     expect(updated?.data?.radiusPc).toBe(800);
     expect(outerStore.getState().focusedId).toBe('cloud-clamped');
 

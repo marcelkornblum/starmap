@@ -4,6 +4,7 @@ import { areOrderedIdsEqual } from '../../../services/aperture/apertureThrottle'
 import type {
   ApertureCandidateSource,
   ApertureEvaluationResult,
+  ApertureLabelAnchor,
   PinnedEntityIds,
   RankedApertureItem,
 } from '../../../services/aperture/apertureTypes';
@@ -110,6 +111,7 @@ export interface PendingMicrotaskCommit {
   activeSpatialEntities: SpatialEntityDefinition[];
   pinnedSpatialEntities: SpatialEntityDefinition[];
   sceneSpatialEntities: SpatialEntityDefinition[];
+  labelAnchorsById: Readonly<Record<string, ApertureLabelAnchor>>;
 }
 
 export interface CommitTriggerResult {
@@ -163,18 +165,27 @@ export function areEntityIdListsEqual(
 export function recordCommittedEntityPositions(
   activeEntities: readonly SpatialEntityDefinition[],
   pinnedEntities: readonly SpatialEntityDefinition[],
+  labelAnchorsById: Readonly<Record<string, ApertureLabelAnchor>>,
   outMap: Map<string, readonly [number, number, number]>,
 ): void {
   outMap.clear();
   for (let i = 0; i < activeEntities.length; i++) {
     const e = activeEntities[i];
-    if (e && Array.isArray(e.position)) {
+    if (!e) continue;
+    const anchor = labelAnchorsById[e.id]?.labelAnchor;
+    if (anchor) {
+      outMap.set(e.id, [anchor[0], anchor[1], anchor[2]]);
+    } else if (Array.isArray(e.position)) {
       outMap.set(e.id, [e.position[0], e.position[1], e.position[2]]);
     }
   }
   for (let i = 0; i < pinnedEntities.length; i++) {
     const e = pinnedEntities[i];
-    if (e && Array.isArray(e.position)) {
+    if (!e) continue;
+    const anchor = labelAnchorsById[e.id]?.labelAnchor;
+    if (anchor) {
+      outMap.set(e.id, [anchor[0], anchor[1], anchor[2]]);
+    } else if (Array.isArray(e.position)) {
       outMap.set(e.id, [e.position[0], e.position[1], e.position[2]]);
     }
   }
@@ -237,7 +248,7 @@ export function createCommitSnapshot(
 }
 
 export function createResyncMicrotask(): PendingMicrotaskCommit {
-  return { snapshot: null, resyncOnly: true, activeSpatialEntities: [], pinnedSpatialEntities: [], sceneSpatialEntities: [] };
+  return { snapshot: null, resyncOnly: true, activeSpatialEntities: [], pinnedSpatialEntities: [], sceneSpatialEntities: [], labelAnchorsById: {} };
 }
 
 export function buildAndTrackCommitOutputs(
@@ -249,11 +260,12 @@ export function buildAndTrackCommitOutputs(
   readonly activeSpatialEntities: SpatialEntityDefinition[];
   readonly pinnedSpatialEntities: SpatialEntityDefinition[];
   readonly sceneSpatialEntities: SpatialEntityDefinition[];
+  readonly labelAnchorsById: Readonly<Record<string, ApertureLabelAnchor>>;
   readonly activeIds: string[];
   readonly pinnedIds: string[];
 } {
   const outputs = buildApertureCommitOutputs(snapshot.evaluation, source, pinned, snapshot.focusPoint, snapshot.apertureRadius);
-  recordCommittedEntityPositions(outputs.activeSpatialEntities, outputs.pinnedSpatialEntities, lastPositions);
+  recordCommittedEntityPositions(outputs.activeSpatialEntities, outputs.pinnedSpatialEntities, outputs.labelAnchorsById, lastPositions);
   return {
     ...outputs,
     activeIds: outputs.activeSpatialEntities.map((e) => e.id),
@@ -267,12 +279,13 @@ export function publishApertureProjection(
   activeSpatialEntities: readonly SpatialEntityDefinition[],
   pinnedSpatialEntities: readonly SpatialEntityDefinition[],
   sceneSpatialEntities: SpatialEntityDefinition[],
+  labelAnchorsById: Readonly<Record<string, ApertureLabelAnchor>>,
   onCommittedActiveEntities: ((entities: SpatialEntityDefinition[]) => void) | undefined,
   onInvalidate: (() => void) | undefined,
 ): void {
   onCommittedActiveEntities?.(sceneSpatialEntities);
   useApertureStore.getState().commitApertureSnapshot(
-    toApertureStorePayload(scope, snapshot, activeSpatialEntities, pinnedSpatialEntities),
+    toApertureStorePayload(scope, snapshot, activeSpatialEntities, pinnedSpatialEntities, labelAnchorsById),
   );
   onInvalidate?.();
 }
@@ -282,6 +295,7 @@ export function toApertureStorePayload(
   snapshot: ApertureCommitSnapshot,
   activeSpatialEntities: readonly SpatialEntityDefinition[],
   pinnedSpatialEntities: readonly SpatialEntityDefinition[],
+  labelAnchorsById: Readonly<Record<string, ApertureLabelAnchor>>,
 ): ApertureSnapshotPayload {
   const rankedItems: readonly RankedApertureItem[] = snapshot.evaluation.rankedItems;
   return {
@@ -290,6 +304,7 @@ export function toApertureStorePayload(
     activeOrderedIds: snapshot.orderedIds,
     activeSpatialEntities,
     pinnedSpatialEntities,
+    labelAnchorsById,
     totalInApertureCount: snapshot.evaluation.totalInApertureCount,
     effectiveCutoff: snapshot.evaluation.effectiveCutoff,
     viewportWidthPx: snapshot.viewportWidthPx,

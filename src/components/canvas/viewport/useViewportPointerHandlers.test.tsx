@@ -463,16 +463,12 @@ describe('useViewportPointerHandlers hook', () => {
     nowSpy.mockRestore();
   });
 
-  it('transitions to data.truePosition when double-clicking a clamped in-aperture entity', () => {
+  it('transitions directly to true entity.position when double-clicking an entity', () => {
     mockStore.getState().registerEntity({
       id: 'clamped-cloud',
       name: 'Clamped Cloud',
       classification: 'nebula',
-      position: [0.68, 0, 0],
-      data: {
-        isAnchorClamped: true,
-        truePosition: [1.4, -0.5, 0.2],
-      },
+      position: [1.4, -0.5, 0.2],
     });
     const { result } = renderHook(() =>
       useViewportPointerHandlers({

@@ -55,23 +55,6 @@ function extractTuple(
   return [pos[0], pos[1], pos[2]];
 }
 
-function extractTrueTupleFromEntity(
-  entity: SpatialEntityDefinition | undefined,
-): readonly [number, number, number] | undefined {
-  if (!entity) return undefined;
-  const tp = entity.data?.truePosition;
-  if (
-    Array.isArray(tp) &&
-    tp.length >= 3 &&
-    typeof tp[0] === 'number' &&
-    typeof tp[1] === 'number' &&
-    typeof tp[2] === 'number'
-  ) {
-    return [tp[0], tp[1], tp[2]];
-  }
-  return extractTuple(entity.position);
-}
-
 function resolveFallbackEntityCoordinates(
   id: string,
   centerHref: string | undefined,
@@ -147,7 +130,7 @@ export const DetailsActionControls = memo(function DetailsActionControls({
     EMPTY_ENTITY_SNAPSHOT,
   );
 
-  const rawStorePosition = extractTrueTupleFromEntity(storeEntity);
+  const rawStorePosition = extractTuple(storeEntity?.position);
   const parsedTarget = centerHref ? parseSpatialRouteTarget(centerHref) : undefined;
   const scopeFrame = parsedTarget ? resolveFrameForScope(parsedTarget.scope) : undefined;
   const entityPosition =

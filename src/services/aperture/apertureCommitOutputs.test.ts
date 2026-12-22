@@ -6,7 +6,7 @@ import { ApertureSpatialIndex } from './apertureSpatialIndex';
 import type { ApertureCandidate } from './apertureTypes';
 
 describe('apertureCommitOutputs', () => {
-  it('projects active clamped ISM entities preserving truePosition and resolves pinned entities by slug', () => {
+  it('keeps true position on active ISM entities, emits clamped labelAnchorsById separately, and resolves pinned entities by slug', () => {
     const cloud: ApertureCandidate = {
       id: 'local-bubble',
       name: 'Local Bubble',
@@ -38,8 +38,9 @@ describe('apertureCommitOutputs', () => {
     expect(outputs.activeSpatialEntities).toHaveLength(1);
     const active = outputs.activeSpatialEntities[0];
     expect(active?.data?.isIsmStructure).toBe(true);
-    expect(active?.data?.isAnchorClamped).toBe(true);
-    expect(active?.data?.truePosition).toEqual([15, 0, 0]);
+    expect(active?.position).toEqual([15, 0, 0]);
+    expect(outputs.labelAnchorsById['local-bubble']?.isAnchorClamped).toBe(true);
+    expect(outputs.labelAnchorsById['local-bubble']?.labelAnchor).not.toEqual([15, 0, 0]);
     expect(outputs.pinnedSpatialEntities.map((e) => e.id)).toEqual(['local-bubble']);
     expect(outputs.sceneSpatialEntities.map((e) => e.id)).toEqual(['local-bubble']);
 
@@ -59,6 +60,7 @@ describe('apertureCommitOutputs', () => {
     expect(overCutoffOutputs.activeSpatialEntities).toHaveLength(0);
     expect(overCutoffOutputs.pinnedSpatialEntities.map((e) => e.id)).toEqual(['local-bubble']);
     expect(overCutoffOutputs.sceneSpatialEntities.map((e) => e.id)).toEqual(['local-bubble']);
+    expect(overCutoffOutputs.labelAnchorsById['local-bubble']?.isAnchorClamped).toBe(true);
 
     const lastPositions = new Map<string, readonly [number, number, number]>([
       ['local-bubble', [0, 0, 0]],
@@ -73,5 +75,19 @@ describe('apertureCommitOutputs', () => {
         lastPositions,
       ),
     ).toBe(true);
+
+    const sameAnchor = new Map<string, readonly [number, number, number]>([
+      ['local-bubble', outputs.labelAnchorsById['local-bubble']!.labelAnchor],
+    ]);
+    expect(
+      hasClampedAnchorDrifted(
+        evaluation,
+        index,
+        { focusedId: null, selectedIds: new Set(), hoveredId: null },
+        [0, 0, 0],
+        10,
+        sameAnchor,
+      ),
+    ).toBe(false);
   });
 });

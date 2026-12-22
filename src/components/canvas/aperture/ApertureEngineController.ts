@@ -1,6 +1,6 @@
 import { createApertureRankingScratch, rankApertureCandidates } from '../../../services/aperture/apertureRanking';
 import { ApertureThrottleController, THROTTLE_INTERVAL_MS } from '../../../services/aperture/apertureThrottle';
-import type { ApertureCandidateSource, ApertureEvaluationResult, ApertureRankingScratchBuffer, PinnedEntityIds } from '../../../services/aperture/apertureTypes';
+import type { ApertureCandidateSource, ApertureEvaluationResult, ApertureLabelAnchor, ApertureRankingScratchBuffer, PinnedEntityIds } from '../../../services/aperture/apertureTypes';
 import { getApertureActiveCutoff } from '../../../services/deviceTierService';
 import { useApertureStore } from '../../../stores/useApertureStore';
 import { useUIStore } from '../../../stores/useUIStore';
@@ -77,7 +77,7 @@ export class ApertureEngineController {
       const pending = this.pendingMicrotask;
       this.pendingMicrotask = null;
       if (pending.snapshot) {
-        this.commitToStores(pending.snapshot, pending.activeSpatialEntities, pending.pinnedSpatialEntities, pending.sceneSpatialEntities);
+        this.commitToStores(pending.snapshot, pending.activeSpatialEntities, pending.pinnedSpatialEntities, pending.sceneSpatialEntities, pending.labelAnchorsById);
         return;
       }
       if (pending.resyncOnly) {
@@ -88,7 +88,7 @@ export class ApertureEngineController {
       if (this.lastCommittedSnapshot) {
         publishApertureProjection(
           this.scope, this.lastCommittedSnapshot, pending.activeSpatialEntities,
-          pending.pinnedSpatialEntities, pending.sceneSpatialEntities, this.onCommittedActiveEntities, this.onInvalidate,
+          pending.pinnedSpatialEntities, pending.sceneSpatialEntities, pending.labelAnchorsById, this.onCommittedActiveEntities, this.onInvalidate,
         );
       } else {
         this.onCommittedActiveEntities?.(pending.sceneSpatialEntities);
@@ -216,6 +216,7 @@ export class ApertureEngineController {
         this.pendingMicrotask.activeSpatialEntities = out.activeSpatialEntities;
         this.pendingMicrotask.pinnedSpatialEntities = out.pinnedSpatialEntities;
         this.pendingMicrotask.sceneSpatialEntities = out.sceneSpatialEntities;
+        this.pendingMicrotask.labelAnchorsById = out.labelAnchorsById;
         this.pendingMicrotask.resyncOnly = false;
         this.scheduleMicrotask();
         return;
@@ -226,14 +227,14 @@ export class ApertureEngineController {
     } else if (this.inFrameTick) {
       this.pendingMicrotask = {
         snapshot: null, resyncOnly: false, activeSpatialEntities: out.activeSpatialEntities,
-        pinnedSpatialEntities: out.pinnedSpatialEntities, sceneSpatialEntities: out.sceneSpatialEntities,
+        pinnedSpatialEntities: out.pinnedSpatialEntities, sceneSpatialEntities: out.sceneSpatialEntities, labelAnchorsById: out.labelAnchorsById,
       };
       this.scheduleMicrotask();
       return;
     }
     publishApertureProjection(
       this.scope, snapshot, out.activeSpatialEntities, out.pinnedSpatialEntities,
-      out.sceneSpatialEntities, this.onCommittedActiveEntities, this.onInvalidate,
+      out.sceneSpatialEntities, out.labelAnchorsById, this.onCommittedActiveEntities, this.onInvalidate,
     );
   }
 
@@ -248,13 +249,13 @@ export class ApertureEngineController {
     if (this.inFrameTick) {
       this.pendingMicrotask = {
         snapshot, resyncOnly: false, activeSpatialEntities: out.activeSpatialEntities,
-        pinnedSpatialEntities: out.pinnedSpatialEntities, sceneSpatialEntities: out.sceneSpatialEntities,
+        pinnedSpatialEntities: out.pinnedSpatialEntities, sceneSpatialEntities: out.sceneSpatialEntities, labelAnchorsById: out.labelAnchorsById,
       };
       this.scheduleMicrotask();
       return;
     }
     this.pendingMicrotask = null;
-    this.commitToStores(snapshot, out.activeSpatialEntities, out.pinnedSpatialEntities, out.sceneSpatialEntities);
+    this.commitToStores(snapshot, out.activeSpatialEntities, out.pinnedSpatialEntities, out.sceneSpatialEntities, out.labelAnchorsById);
   }
 
   private scheduleMicrotask(): void {
@@ -277,12 +278,13 @@ export class ApertureEngineController {
     activeSpatialEntities: SpatialEntityDefinition[],
     pinnedSpatialEntities: SpatialEntityDefinition[],
     sceneSpatialEntities: SpatialEntityDefinition[],
+    labelAnchorsById: Readonly<Record<string, ApertureLabelAnchor>>,
   ): void {
     this.lastCommittedApertureSet = new Set(snapshot.orderedIds);
     this.writeApertureIds();
     publishApertureProjection(
       this.scope, snapshot, activeSpatialEntities, pinnedSpatialEntities,
-      sceneSpatialEntities, this.onCommittedActiveEntities, this.onInvalidate,
+      sceneSpatialEntities, labelAnchorsById, this.onCommittedActiveEntities, this.onInvalidate,
     );
   }
 

@@ -70,19 +70,17 @@ describe('frameScale', () => {
     expect(dataTuple[1]).toBeCloseTo(-1500, 4);
     expect(dataTuple[2]).toBeCloseTo(250, 4);
 
-    const clampedEntity: SpatialEntityDefinition = {
+    const secondEntity: SpatialEntityDefinition = {
       id: 'local-bubble',
       name: 'Local Bubble',
-      position: [500, 0, 0],
-      data: { truePosition: [1000, -250, 50], isAnchorClamped: true },
+      position: [1000, -250, 50],
     };
-    const scaledClamped = scaleEntityDataToWorld(clampedEntity, MACRO_GALAXY_FRAME);
-    expect(scaledClamped.position).toEqual([0.5, 0, 0]);
-    expect(scaledClamped.data?.truePosition).toEqual([1, -0.25, 0.05]);
-    const restoredClamped = scaleEntityWorldToData(scaledClamped, MACRO_GALAXY_FRAME);
-    const restoredTp = restoredClamped.data?.truePosition as [number, number, number];
-    expect(restoredTp[0]).toBeCloseTo(1000, 4);
-    expect(restoredTp[1]).toBeCloseTo(-250, 4);
-    expect(restoredTp[2]).toBeCloseTo(50, 4);
+    const scaledSecond = scaleEntityDataToWorld(secondEntity, MACRO_GALAXY_FRAME);
+    expect(scaledSecond.position).toEqual([1, -0.25, 0.05]);
+    const restoredSecond = scaleEntityWorldToData(scaledSecond, MACRO_GALAXY_FRAME);
+    const restoredPos = restoredSecond.position as [number, number, number];
+    expect(restoredPos[0]).toBeCloseTo(1000, 4);
+    expect(restoredPos[1]).toBeCloseTo(-250, 4);
+    expect(restoredPos[2]).toBeCloseTo(50, 4);
   });
 });

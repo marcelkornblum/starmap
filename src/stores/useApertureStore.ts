@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { areOrderedIdsEqual } from '../services/aperture/apertureThrottle';
-import type { RankedApertureItem } from '../services/aperture/apertureTypes';
+import type { ApertureLabelAnchor, RankedApertureItem } from '../services/aperture/apertureTypes';
 import type { SpatialEntityDefinition } from '../types/spatial';
 
 /** Snapshot payload committed exclusively by `ApertureEngineController`. */
@@ -10,6 +10,7 @@ export interface ApertureSnapshotPayload {
   readonly activeOrderedIds: readonly string[];
   readonly activeSpatialEntities: readonly SpatialEntityDefinition[];
   readonly pinnedSpatialEntities: readonly SpatialEntityDefinition[];
+  readonly labelAnchorsById: Readonly<Record<string, ApertureLabelAnchor>>;
   readonly totalInApertureCount: number;
   readonly effectiveCutoff: number;
   readonly viewportWidthPx: number;
@@ -37,6 +38,7 @@ export type ApertureStore = ApertureStoreState & ApertureStoreActions;
 const EMPTY_RANKED_ITEMS: readonly RankedApertureItem[] = [];
 const EMPTY_IDS: readonly string[] = [];
 const EMPTY_ENTITIES: readonly SpatialEntityDefinition[] = [];
+const EMPTY_LABEL_ANCHORS: Readonly<Record<string, ApertureLabelAnchor>> = Object.freeze({});
 const DEFAULT_FOCUS_POINT: readonly [number, number, number] = [0, 0, 0];
 
 export const INITIAL_APERTURE_STORE_STATE: ApertureStoreState = {
@@ -45,6 +47,7 @@ export const INITIAL_APERTURE_STORE_STATE: ApertureStoreState = {
   activeOrderedIds: EMPTY_IDS,
   activeSpatialEntities: EMPTY_ENTITIES,
   pinnedSpatialEntities: EMPTY_ENTITIES,
+  labelAnchorsById: EMPTY_LABEL_ANCHORS,
   totalInApertureCount: 0,
   effectiveCutoff: 0,
   viewportWidthPx: 0,
@@ -115,8 +118,32 @@ function areEntitiesEqual(
       entA.data?.reticleType !== entB.data?.reticleType ||
       entA.data?.radiusPc !== entB.data?.radiusPc ||
       entA.data?.isIsmStructure !== entB.data?.isIsmStructure ||
-      entA.data?.isAnchorClamped !== entB.data?.isAnchorClamped ||
       !areTuplesEqual3(extractPosTuple(entA.position), extractPosTuple(entB.position))
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function areLabelAnchorsEqual(
+  a: Readonly<Record<string, ApertureLabelAnchor>>,
+  b: Readonly<Record<string, ApertureLabelAnchor>>,
+): boolean {
+  if (a === b) return true;
+  const keysA = Object.keys(a);
+  const keysB = Object.keys(b);
+  if (keysA.length !== keysB.length) return false;
+  for (let i = 0; i < keysA.length; i++) {
+    const key = keysA[i];
+    if (!key) continue;
+    const entryA = a[key];
+    const entryB = b[key];
+    if (
+      !entryA ||
+      !entryB ||
+      entryA.isAnchorClamped !== entryB.isAnchorClamped ||
+      !areTuplesEqual3(entryA.labelAnchor, entryB.labelAnchor)
     ) {
       return false;
     }
@@ -161,6 +188,7 @@ export const useApertureStore = create<ApertureStore>()((set) => ({
       const rankedUnchanged = areRankedItemsEqual(state.rankedItems, snapshot.rankedItems);
       const activeUnchanged = areEntitiesEqual(state.activeSpatialEntities, snapshot.activeSpatialEntities);
       const pinnedUnchanged = areEntitiesEqual(state.pinnedSpatialEntities, snapshot.pinnedSpatialEntities);
+      const anchorsUnchanged = areLabelAnchorsEqual(state.labelAnchorsById, snapshot.labelAnchorsById);
 
       if (
         scopeUnchanged &&
@@ -174,7 +202,8 @@ export const useApertureStore = create<ApertureStore>()((set) => ({
         hydratedUnchanged &&
         rankedUnchanged &&
         activeUnchanged &&
-        pinnedUnchanged
+        pinnedUnchanged &&
+        anchorsUnchanged
       ) {
         return state;
       }
@@ -185,6 +214,7 @@ export const useApertureStore = create<ApertureStore>()((set) => ({
         activeOrderedIds: idsUnchanged ? state.activeOrderedIds : snapshot.activeOrderedIds,
         activeSpatialEntities: activeUnchanged ? state.activeSpatialEntities : snapshot.activeSpatialEntities,
         pinnedSpatialEntities: pinnedUnchanged ? state.pinnedSpatialEntities : snapshot.pinnedSpatialEntities,
+        labelAnchorsById: anchorsUnchanged ? state.labelAnchorsById : snapshot.labelAnchorsById,
         totalInApertureCount: snapshot.totalInApertureCount,
         effectiveCutoff: snapshot.effectiveCutoff,
         viewportWidthPx: snapshot.viewportWidthPx,

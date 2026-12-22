@@ -7,6 +7,9 @@ import { areCelestialEntityPropsEqual } from './celestialEntityHelpers';
 import { SpatialEntityProvider } from './SpatialEntityProvider';
 import { createSpatialEntityStore } from './SpatialEntityStore';
 import { CelestialOcclusionManager } from '../cartography/celestialOcclusionRegistry';
+import { SpatialFrameProvider } from '../instrument/SpatialFrameProvider';
+import { MACRO_GALAXY_FRAME } from '../../../config/referenceFrames';
+import { useApertureStore } from '../../../stores/useApertureStore';
 import { SafeHtmlPortalOutlet } from '../SafeHtml';
 import {
   setCrossScaleSceneScale,
@@ -261,6 +264,68 @@ describe('CelestialEntity - Active Label Density Suppression Rule', () => {
 
     setApertureIdsSpy.mockRestore();
     await renderer.unmount();
+  });
+
+  it('offsets EntityLabel, occlusion footprint, and DropStalk to labelAnchorsById while keeping store entity at true position', async () => {
+    useApertureStore.getState().resetApertureStore();
+    const store = createSpatialEntityStore();
+    const manager = new CelestialOcclusionManager();
+    store.getState().setFocused('clamped-cloud');
+    useApertureStore.getState().commitApertureSnapshot({
+      scope: 'galaxy',
+      rankedItems: [],
+      activeOrderedIds: ['clamped-cloud'],
+      activeSpatialEntities: [],
+      pinnedSpatialEntities: [],
+      labelAnchorsById: {
+        'clamped-cloud': {
+          labelAnchor: [680, 0, 200],
+          isAnchorClamped: true,
+        },
+      },
+      totalInApertureCount: 1,
+      effectiveCutoff: 96,
+      viewportWidthPx: 1440,
+      focusPoint: [0, 0, 0],
+      apertureRadius: 1_000,
+      revision: 1,
+      isHydrated: true,
+    });
+    const { unmount: unmountOutlet } = render(<SafeHtmlPortalOutlet />);
+
+    const renderer = await ReactThreeTest.create(
+      <SpatialFrameProvider frame={MACRO_GALAXY_FRAME} lockToFocusPoint={false}>
+        <SpatialEntityProvider store={store} occlusionManager={manager}>
+          <CelestialEntity
+            id="clamped-cloud"
+            name="Clamped Cloud"
+            position={[1.4, 0, 0]}
+            classification="nebula"
+          />
+        </SpatialEntityProvider>
+      </SpatialFrameProvider>,
+    );
+
+    // Entity group and store stay at true position (1.4 kpc, 0, 0)
+    expect(store.getState().entities['clamped-cloud']?.position).toEqual(new THREE.Vector3(1.4, 0, 0));
+    const entityGroup = renderer.scene.find((n) => n.props.name === 'celestial-entity-clamped-cloud');
+    expect((entityGroup.instance as THREE.Group).position.toArray()).toEqual([1.4, 0, 0]);
+
+    // Label, occlusion footprint, and drop stalk anchor shift to scaled anchor [0.68, 0, 0.2]
+    const fp = manager.getFootprint('clamped-cloud');
+    expect(fp?.worldPos?.[0]).toBeCloseTo(0.68, 5);
+    expect(fp?.worldPos?.[1]).toBeCloseTo(0, 5);
+    expect(fp?.worldPos?.[2]).toBeCloseTo(0.2, 5);
+
+    const stalkAnchor = renderer.scene.find((n) => n.props.name === 'drop-stalk-anchor-clamped-cloud');
+    const stalkPos = (stalkAnchor.instance as THREE.Group).position;
+    expect(stalkPos.x).toBeCloseTo(0.68 - 1.4, 5);
+    expect(stalkPos.y).toBeCloseTo(0, 5);
+    expect(stalkPos.z).toBeCloseTo(0.2, 5);
+
+    await renderer.unmount();
+    unmountOutlet();
+    useApertureStore.getState().resetApertureStore();
   });
 });
 

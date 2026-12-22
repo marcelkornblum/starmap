@@ -63,28 +63,6 @@ export function scaleTupleWorldToData(
   return [tuple[0] * inv, tuple[1] * inv, tuple[2] * inv];
 }
 
-function isNumericTuple3(value: unknown): value is readonly [number, number, number] {
-  return (
-    Array.isArray(value) &&
-    value.length >= 3 &&
-    typeof value[0] === 'number' &&
-    typeof value[1] === 'number' &&
-    typeof value[2] === 'number'
-  );
-}
-
-function scaleEntityData(
-  entity: SpatialEntityDefinition,
-  factor: number,
-): SpatialEntityDefinition['data'] {
-  const tp = entity.data?.truePosition;
-  if (!entity.data || !isNumericTuple3(tp)) return entity.data;
-  return {
-    ...entity.data,
-    truePosition: [tp[0] * factor, tp[1] * factor, tp[2] * factor],
-  };
-}
-
 function scalePosition(
   position: [number, number, number] | THREE.Vector3,
   factor: number,
@@ -95,22 +73,20 @@ function scalePosition(
   return new THREE.Vector3(position.x * factor, position.y * factor, position.z * factor);
 }
 
-/** Scales an entity's position (and `data.truePosition` when present) from data-space parsecs to scene world units. */
+/** Scales an entity's position from data-space parsecs to scene world units. */
 export function scaleEntityDataToWorld(
   entity: SpatialEntityDefinition,
   frame: Pick<ReferenceFrame, 'worldUnitsPerPc'> | undefined,
 ): SpatialEntityDefinition {
   const ratio = getWorldUnitsPerPc(frame);
   if (ratio === 1) return entity;
-  const scaledData = scaleEntityData(entity, ratio);
   return {
     ...entity,
     position: scalePosition(entity.position, ratio),
-    ...(scaledData !== undefined ? { data: scaledData } : {}),
   };
 }
 
-/** Scales an entity's position (and `data.truePosition` when present) from scene world units to data-space parsecs. */
+/** Scales an entity's position from scene world units to data-space parsecs. */
 export function scaleEntityWorldToData(
   entity: SpatialEntityDefinition,
   frame: Pick<ReferenceFrame, 'worldUnitsPerPc'> | undefined,
@@ -118,10 +94,8 @@ export function scaleEntityWorldToData(
   const ratio = getWorldUnitsPerPc(frame);
   if (ratio === 1) return entity;
   const inv = 1 / ratio;
-  const scaledData = scaleEntityData(entity, inv);
   return {
     ...entity,
     position: scalePosition(entity.position, inv),
-    ...(scaledData !== undefined ? { data: scaledData } : {}),
   };
 }

@@ -107,15 +107,7 @@ export function useViewportPointerHandlers({
     (id: string, e: ThreeEvent<MouseEvent>) => {
       useUIStore.getState().clearCanvasEntityClick();
       const entity = storeApi.getState().entities[id];
-      const tp = entity?.data?.truePosition;
-      const focusTarget: [number, number, number] | THREE.Vector3 | undefined =
-        Array.isArray(tp) &&
-        tp.length >= 3 &&
-        typeof tp[0] === 'number' &&
-        typeof tp[1] === 'number' &&
-        typeof tp[2] === 'number'
-          ? [tp[0], tp[1], tp[2]]
-          : entity?.position;
+      const focusTarget = entity?.position;
       if (focusTarget && enableFocusTransition) {
         transitionTo(
           focusTarget,

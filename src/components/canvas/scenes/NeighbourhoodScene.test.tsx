@@ -242,6 +242,7 @@ describe('NeighbourhoodScene - Unified Aperture Source', () => {
         activeOrderedIds: ['sol'],
         activeSpatialEntities: [],
         pinnedSpatialEntities: [],
+        labelAnchorsById: {},
         totalInApertureCount: 1,
         effectiveCutoff: 96,
         viewportWidthPx: 1440,

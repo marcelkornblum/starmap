@@ -303,16 +303,14 @@ describe('useNeighbourhoodFocusAndSelection', () => {
     expect(result.current.selectedEntities[1]).toBe(staleStoreSelected[1]);
   });
 
-  it('unwraps data.truePosition when returning storeFocusedEntity with null urlFocusSlug or missing realEntry', () => {
+  it('returns true storeFocusedEntity.position with null urlFocusSlug or missing realEntry', () => {
     const clampedIsm: SpatialEntityDefinition = {
       id: 'ism-clamped-cloud',
       name: 'Clamped Cloud',
       classification: 'nebula',
-      position: [6.8, 0, 0],
+      position: [14.5, -2.0, 1.0],
       data: {
         isIsmStructure: true,
-        isAnchorClamped: true,
-        truePosition: [14.5, -2.0, 1.0],
       },
     };
 

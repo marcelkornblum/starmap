@@ -47,6 +47,9 @@ describe('useApertureStore', () => {
         { id: 'bubble', name: 'bubble', position: [1, 0, 0], classification: 'ism' },
       ],
       pinnedSpatialEntities: [],
+      labelAnchorsById: {
+        bubble: { labelAnchor: [1, 0, 0], isAnchorClamped: false },
+      },
       totalInApertureCount: 1,
       effectiveCutoff: 96,
       viewportWidthPx: 1440,

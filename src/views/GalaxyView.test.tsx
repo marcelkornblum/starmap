@@ -632,6 +632,7 @@ describe('<GalaxyView />', () => {
         activeOrderedIds: ['radcliffe-wave', 'co-miville-12'],
         activeSpatialEntities: [],
         pinnedSpatialEntities: [],
+        labelAnchorsById: {},
         totalInApertureCount: 2,
         effectiveCutoff: 96,
         viewportWidthPx: 1440,

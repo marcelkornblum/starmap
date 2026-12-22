@@ -44,17 +44,13 @@ describe('useGalaxyViewModel', () => {
     useUIStore.getState().resetUI();
   });
 
-  it('resolves poseMode, center coordinates unwrapping truePosition, and focused details across URL focus hydration', () => {
+  it('resolves poseMode, center coordinates from true entity.position, and focused details across URL focus hydration', () => {
     const store = createSpatialEntityStore();
     store.getState().registerEntity({
       id: 'co-miville-99',
       name: 'Cloud 99',
       classification: 'nebula',
-      position: [0.68, 0, 0],
-      data: {
-        isAnchorClamped: true,
-        truePosition: [1.4, 0, 0],
-      },
+      position: [1.4, 0, 0],
     });
     seedDetailRecord('co-miville-99', {
       kind: 'structure',

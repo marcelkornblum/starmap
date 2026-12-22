@@ -353,6 +353,7 @@ describe('GalaxyScene', () => {
         activeOrderedIds: ['co-miville-12'],
         activeSpatialEntities: committed,
         pinnedSpatialEntities: [],
+        labelAnchorsById: {},
         totalInApertureCount: 1,
         effectiveCutoff: 96,
         viewportWidthPx: 1440,

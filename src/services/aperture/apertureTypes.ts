@@ -76,6 +76,12 @@ export interface RankedApertureItem {
   readonly score: number;
 }
 
+/** Label/drop-stalk anchor in data-space units kept separate from `entity.position`. */
+export interface ApertureLabelAnchor {
+  readonly labelAnchor: readonly [number, number, number];
+  readonly isAnchorClamped: boolean;
+}
+
 /** Result returned by `rankApertureCandidates`. */
 export interface ApertureEvaluationResult {
   readonly rankedItems: readonly RankedApertureItem[];

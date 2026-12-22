@@ -10,10 +10,13 @@ import { KinematicVector } from './KinematicVector';
 import { OrbitPath } from './OrbitPath';
 import { EntityLabel } from './EntityLabel';
 import { getCrossScaleSceneScale } from '../instrument/crossScaleVisualState';
+import { useSpatialFrameSafe } from '../instrument/spatialFrameContext';
 import { DEFAULT_RETICLE_SIZE } from '../engineConfig';
 import {
   projectedPixelDiameter, nodeVisibility, DEFAULT_BODY_MIN_PIXEL_SIZE, DEFAULT_BODY_FADE_RANGE, CROSSFADE_VISIBILITY_EPSILON,
 } from '../math/bodyCrossfade';
+import { useApertureStore } from '../../../stores/useApertureStore';
+import { scaleTupleDataToWorld } from '../../../utils/frameScale';
 import type { SpatialEntityDefinition, CelestialInteractionState } from '../../../types/spatial';
 import {
   areCelestialEntityPropsEqual, resolvePrimaryEntityPosition,
@@ -87,11 +90,13 @@ const CelestialEntityComponent: React.FC<CelestialEntityProps> = ({
   children,
 }) => {
   const storeApi = useSpatialEntityStoreApi();
+  const frameCtx = useSpatialFrameSafe();
   const occlusionManager = useOcclusionManager();
   const invalidate = useThree((s) => s.invalidate);
   const nodeGroupRef = useRef<THREE.Group>(null);
   const nodeAlphaRef = useRef(1);
   const hasBodyCrossfade = bodyRadius !== undefined && bodyRadius > 0;
+  const labelAnchorEntry = useApertureStore((s) => s.labelAnchorsById[id]);
 
   const primaryEntityPos = useSpatialEntityStore((s) => {
     if (!orbit?.primaryEntityId) return null;
@@ -106,6 +111,20 @@ const CelestialEntityComponent: React.FC<CelestialEntityProps> = ({
   const resolvedPos = useMemo(
     () => resolveKeplerianEntityPosition(position, orbit, resolvedPrimaryPos),
     [position, orbit, resolvedPrimaryPos],
+  );
+
+  const labelWorldPos = useMemo(() => {
+    if (!labelAnchorEntry?.isAnchorClamped) return resolvedPos;
+    const [ax, ay, az] = scaleTupleDataToWorld(labelAnchorEntry.labelAnchor, frameCtx?.frame);
+    return new THREE.Vector3(ax, ay, az);
+  }, [labelAnchorEntry, frameCtx?.frame, resolvedPos]);
+
+  const labelLocalOffset = useMemo<[number, number, number]>(
+    () =>
+      labelAnchorEntry?.isAnchorClamped
+        ? [labelWorldPos.x - resolvedPos.x, labelWorldPos.y - resolvedPos.y, labelWorldPos.z - resolvedPos.z]
+        : ZERO_POS,
+    [labelAnchorEntry?.isAnchorClamped, labelWorldPos, resolvedPos],
   );
 
   const storeTier = useEntityTier(id);
@@ -131,10 +150,10 @@ const CelestialEntityComponent: React.FC<CelestialEntityProps> = ({
   }, [id, name, resolvedPos, classification, spectralType, multiplicity, planets, resolvedVelocity, orbit, bodyRadius, bodyMinPixelSize, bodyFadeRange, data, storeApi]);
 
   const { footprintRef } = useCelestialEntityOcclusion({
-    id, name, activeState, classification, multiplicity, planets, resolvedPos, occlusionManager,
+    id, name, activeState, classification, multiplicity, planets, resolvedPos: labelWorldPos, occlusionManager,
   });
 
-  const isStalkTier = (activeState === 'selected' || activeState === 'focused') && Math.abs(resolvedPos.z) > 1e-4;
+  const isStalkTier = (activeState === 'selected' || activeState === 'focused') && Math.abs(labelWorldPos.z) > 1e-4;
   const [isRetracting, setIsRetracting] = useState(false);
   const [prevIsStalkTier, setPrevIsStalkTier] = useState(isStalkTier);
 
@@ -194,16 +213,18 @@ const CelestialEntityComponent: React.FC<CelestialEntityProps> = ({
 
       {(activeState === 'focused' || activeState === 'selected' || (activeState === 'active' && !suppressActiveLabels)) && (
         <EntityLabel
-          id={id} name={name} position={ZERO_POS} worldPosition={resolvedPos}
+          id={id} name={name} position={labelLocalOffset} worldPosition={labelWorldPos}
           spectralType={spectralType} state={activeState} reticleSize={DEFAULT_RETICLE_SIZE} footprintRef={footprintRef}
         />
       )}
 
       {stalkMounted && (
-        <DropStalk
-          id={id} position={ZERO_POS} entityZ={resolvedPos.z} state={activeState}
-          classification={classification} footprintSize={DEFAULT_RETICLE_SIZE}
-        />
+        <group position={labelLocalOffset} name={`drop-stalk-anchor-${id}`}>
+          <DropStalk
+            id={id} position={ZERO_POS} entityZ={labelWorldPos.z} state={activeState}
+            classification={classification} footprintSize={DEFAULT_RETICLE_SIZE}
+          />
+        </group>
       )}
 
       {resolvedVelocity && (

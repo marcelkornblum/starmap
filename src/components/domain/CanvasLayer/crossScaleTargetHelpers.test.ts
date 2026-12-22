@@ -21,17 +21,13 @@ describe('crossScaleTargetHelpers', () => {
     useCameraStore.getState().reset();
   });
 
-  it('resolves entity position unwrapping truePosition over clamped anchor and handles Vector3 positions', () => {
+  it('resolves true entity position and handles Vector3 positions', () => {
     const store = createSpatialEntityStore();
     store.getState().registerEntity({
       id: 'clamped-cloud',
       name: 'Clamped Cloud',
       classification: 'nebula',
-      position: [0.68, 0, 0],
-      data: {
-        isAnchorClamped: true,
-        truePosition: [1.4, -0.5, 0.2],
-      },
+      position: [1.4, -0.5, 0.2],
     });
     store.getState().registerEntity({
       id: 'vec-star',
