@@ -76,8 +76,36 @@ Phases marked **[visual]** also need `npm run capture:views -- --routes=/galaxy,
 ## Phase 5: Data contracts, unit cutover and unified streaming (C1, M1, M3, M9, H1, M4, L1, L2) [visual]
 Use expand → switch → contract. The old codecs, streamers and controllers are gone by the checkpoint.
 
-- [ ] **Rename list.** Record the exact GTIL, GALX and shards-index field rename list in this plan, under this task, before coding (AC-2).
-- [ ] **Classification.** Complete `resolveStructureReticleType` (every `StructureSymbolType`). Precalculate `reticleType`, `isLandmark` and render eligibility on structure and details records.
+- [x] **Rename list.** Record the exact GTIL, GALX and shards-index field rename list in this plan, under this task, before coding (AC-2).
+  - **GTIL (`src/utils/galaxyTileCodec.ts`, v1 → v2, stored values in pc):**
+    - `GALAXY_TILE_MIN_SEMI_AXIS_KPC` → `GALAXY_TILE_MIN_SEMI_AXIS_PC` (`0.1`)
+    - `GalaxyTileEntityMetadata.centerKpc` → `center`
+    - `GalaxyTileMeshBlock.positionsKpc` → `positions`
+    - `GalaxyTileEllipsoidRecord.semiAxesKpc` → `semiAxes`
+  - **GALX (`src/utils/galaxyFieldCodec.ts`, v2 → v3, stored values in pc):**
+    - `GalaxyFieldBoundsKpc` → `GalaxyFieldBounds`
+    - `GalaxyFieldEncodeInput.boundsKpc` → `bounds`
+    - `GalaxyFieldPayload.boundsKpc` → `bounds`
+  - **Shards Index (`src/types/galaxyShards.ts` + `src/data/galaxyTileRepository.ts`, v1 → v2, stored values in pc):**
+    - `GalaxyTileAabbKpc` → `GalaxyTileAabb`
+    - `GalaxyShardTileDescriptor.boundsKpc` → `bounds`
+    - Add `GALAXY_SHARDS_INDEX_VERSION = 2` (replacing `COMPACT_SCHEMA_VERSION = 1` check in `parseGalaxyShardsIndex`).
+  - **Derived runtime data-space fields & constants:**
+    - `GalaxyMergedMeshChunk.positionsKpc` → `positions`
+    - `GalaxySpatialAabbKpc` → `GalaxySpatialAabb`, `GalaxyEllipsoidBounds.semiAxesKpc` → `semiAxes`
+    - `GalaxySpatialIndexItem.{centerKpc, characteristicRadiusKpc, aabbKpc}` → `{center, characteristicRadius, aabb}`
+    - `distanceToAabbKpc` → `distanceToAabb`, `computeOrientedEllipsoidAabbKpc` → `computeOrientedEllipsoidAabb`, `intersectsSphereAabbKpc` → `intersectsSphereAabb`, `intersectsSphereOrientedEllipsoidKpc` → `intersectsSphereOrientedEllipsoid`
+    - `DEFAULT_GALAXY_HASH_CELL_SIZE_KPC` → `DEFAULT_GALAXY_HASH_CELL_SIZE_PC` (`2_000`)
+    - `MAX_BULK_CLUSTER_RADIUS_KPC` → `MAX_BULK_CLUSTER_RADIUS_PC` (`50`)
+    - `MAX_RENDERABLE_ELLIPSOID_SEMI_AXIS_KPC` → `MAX_RENDERABLE_ELLIPSOID_SEMI_AXIS_PC` (`450`)
+    - `MIN_LOD0_ELLIPSOID_SEMI_AXIS_KPC` → `MIN_LOD0_ELLIPSOID_SEMI_AXIS_PC` (`100`)
+    - `MIN_LOD1_ELLIPSOID_SEMI_AXIS_KPC` → `MIN_LOD1_ELLIPSOID_SEMI_AXIS_PC` (`20`)
+    - `MIN_LOD1_BULK_ELLIPSOID_AXIS_KPC` → `MIN_LOD1_BULK_ELLIPSOID_AXIS_PC` (`25`)
+    - `SELECTION_EPSILON_KPC` → `SELECTION_EPSILON_PC` (`20`)
+    - `SUB_KPC_ORIGIN_OVERLAP_RADIUS_KPC` → `SUB_KPC_ORIGIN_OVERLAP_RADIUS_PC` (`250`)
+    - `DISTANCE_KPC_THRESHOLD` → moved into `src/utils/unitsFormatter.ts` (`DISTANCE_KPC_DISPLAY_THRESHOLD_PC = 500`)
+    - `DEFAULT_MACRO_BOUNDS_KPC`, `DEFAULT_LOCAL_BOUNDS_KPC`, `DEFAULT_CONTOUR_BOUNDS_XY` → deleted.
+- [~] **Classification.** Complete `resolveStructureReticleType` (every `StructureSymbolType`). Precalculate `reticleType`, `isLandmark` and render eligibility on structure and details records.
 - [ ] **New formats.** Encoders and decoders for GTIL v2, GALX vN+1 and the shards index vN+1:
   - all values in pc;
   - unit-neutral names;
