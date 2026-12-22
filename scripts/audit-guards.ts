@@ -1048,6 +1048,131 @@ export function auditNoFetchInCanvasContent(filePath: string, content: string): 
   return violations;
 }
 
+const SINGLE_APERTURE_WRITER_ALLOWLIST = [
+  /(?:^|\/)src\/components\/canvas\/aperture\/ApertureEngineController\.ts$/,
+  /(?:^|\/)src\/components\/canvas\/entity\/SpatialEntityStore\.ts$/,
+];
+
+const APERTURE_MUTATOR_NAMES = new Set(['setApertureIds', 'setEntityInAperture']);
+const APERTURE_STORE_WRITE_CALLEES = new Set(['createSpatialEntityStore', 'createStore', 'set', 'setState']);
+
+function extractCalleeName(callee: ASTNode | undefined): string | null {
+  const unwrapped = unwrapTsExpression(callee);
+  if (!unwrapped) return null;
+  if (unwrapped.type === 'Identifier' && typeof unwrapped.name === 'string') {
+    return unwrapped.name;
+  }
+  if (
+    (unwrapped.type === 'MemberExpression' || unwrapped.type === 'OptionalMemberExpression') &&
+    !unwrapped.computed
+  ) {
+    const prop = unwrapped.property as ASTNode | undefined;
+    if (prop?.type === 'Identifier' && typeof prop.name === 'string') {
+      return prop.name;
+    }
+  }
+  return null;
+}
+
+function getObjectPropertyKeyName(node: ASTNode): string | null {
+  if (node.computed) return null;
+  const key = node.key as ASTNode | undefined;
+  if (key?.type === 'Identifier' && typeof key.name === 'string') return key.name;
+  if (key?.type === 'StringLiteral' && typeof key.value === 'string') return key.value;
+  return null;
+}
+
+/**
+ * single-aperture-writer: Ensures only `ApertureEngineController` (and `SpatialEntityStore` itself)
+ * mutates `apertureIds` or initialises `apertureIds:` in store creators/setters.
+ */
+export function auditSingleApertureWriterContent(filePath: string, content: string): GuardViolation[] {
+  const normalizedPath = filePath.replace(/\\/g, '/');
+  if (
+    !/(?:^|\/)src\//.test(normalizedPath) ||
+    normalizedPath.includes('.test.') ||
+    normalizedPath.includes('.stories.') ||
+    SINGLE_APERTURE_WRITER_ALLOWLIST.some((re) => re.test(normalizedPath))
+  ) {
+    return [];
+  }
+
+  const violations: GuardViolation[] = [];
+  let ast: ReturnType<typeof parse>;
+  try {
+    ast = parseSourceAst(filePath, content);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    const loc =
+      err && typeof err === 'object' && 'loc' in err
+        ? (err as { loc?: { line?: number; column?: number } }).loc
+        : undefined;
+    violations.push({
+      filePath,
+      line: loc?.line ?? 1,
+      column: (loc?.column ?? 0) + 1,
+      ruleId: 'parse-error',
+      message: `Failed to parse file for single-aperture-writer check: ${message}`,
+    });
+    return violations;
+  }
+
+  const lines = content.split('\n');
+  const ancestors: ASTNode[] = [];
+  const walk = (node: unknown): void => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      for (const item of node) walk(item);
+      return;
+    }
+    const astNode = node as ASTNode;
+    if (typeof astNode.type === 'string') {
+      if (astNode.type === 'CallExpression' || astNode.type === 'OptionalCallExpression') {
+        const calleeName = extractCalleeName(astNode.callee as ASTNode | undefined);
+        if (calleeName && APERTURE_MUTATOR_NAMES.has(calleeName)) {
+          pushGuardedViolation(
+            violations,
+            filePath,
+            lines,
+            astNode.loc?.start,
+            `Only \`ApertureEngineController\` may call \`${calleeName}(...)\`. Route aperture evaluation through the unified aperture engine.`,
+            'single-aperture-writer',
+          );
+        }
+      } else if (astNode.type === 'ObjectProperty' && getObjectPropertyKeyName(astNode) === 'apertureIds') {
+        const parentObj = ancestors[ancestors.length - 1];
+        const grandParent = ancestors[ancestors.length - 2];
+        if (
+          parentObj?.type === 'ObjectExpression' &&
+          (grandParent?.type === 'CallExpression' || grandParent?.type === 'OptionalCallExpression')
+        ) {
+          const grandArgs = Array.isArray(grandParent.arguments) ? (grandParent.arguments as unknown[]) : [];
+          const calleeName = extractCalleeName(grandParent.callee as ASTNode | undefined);
+          if (calleeName && APERTURE_STORE_WRITE_CALLEES.has(calleeName) && grandArgs.includes(parentObj)) {
+            pushGuardedViolation(
+              violations,
+              filePath,
+              lines,
+              astNode.loc?.start,
+              `Only \`ApertureEngineController\` may initialise or write \`apertureIds\` via \`${calleeName}(...)\`.`,
+              'single-aperture-writer',
+            );
+          }
+        }
+      }
+      ancestors.push(astNode);
+      for (const key of Object.keys(astNode)) {
+        if (key === 'loc' || key === 'start' || key === 'end' || key === 'leadingComments' || key === 'trailingComments') continue;
+        walk((astNode as Record<string, unknown>)[key]);
+      }
+      ancestors.pop();
+    }
+  };
+  walk(ast);
+
+  return violations;
+}
+
 /**
  * Collects all source files in directory matching extensions.
  */
@@ -1089,6 +1214,7 @@ export function runAllGuards(projectRoot = process.cwd()): GuardViolation[] {
     allViolations.push(...auditDirectHistoryMutationContent(file, content));
     allViolations.push(...auditDeprecatedShimsContent(file, content));
     allViolations.push(...auditNoFetchInCanvasContent(file, content));
+    allViolations.push(...auditSingleApertureWriterContent(file, content));
   }
 
   const pipelineDir = path.join(projectRoot, 'scripts', 'pipeline');

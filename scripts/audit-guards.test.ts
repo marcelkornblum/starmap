@@ -8,6 +8,7 @@ import {
   auditGlobalThisMutationContent,
   auditLiteralsContent,
   auditNoFetchInCanvasContent,
+  auditSingleApertureWriterContent,
   auditVitestEnvironmentPragmaContent,
   auditWallClockInPipelineContent,
   isTelemetryIdentifier,
@@ -748,6 +749,39 @@ describe('test', () => { it('works', () => expect(true).toBe(true)); });
       const outside = `import { fetchMacroGalaxyField } from '../data/galaxyRepository';\nexport const x = fetchMacroGalaxyField;\n`;
       expect(auditNoFetchInCanvasContent('src/views/useGalaxyFieldData.ts', outside)).toEqual([]);
       expect(auditNoFetchInCanvasContent('src/components/canvas/galaxy/Layer.test.tsx', outside)).toEqual([]);
+    });
+  });
+
+  describe('single-aperture-writer (H2)', () => {
+    it('flags setApertureIds, setEntityInAperture, and apertureIds writes in store creators/setters outside the engine', () => {
+      const mutators = `
+        export const mutate = (store: { setApertureIds: (s: Set<string>) => void; setEntityInAperture: (id: string, v: boolean) => void }) => {
+          store.setApertureIds(new Set());
+          store.setEntityInAperture('a', true);
+        };
+      `;
+      const mutatorDiags = auditSingleApertureWriterContent('src/components/canvas/entity/BadGate.tsx', mutators);
+      expect(mutatorDiags).toHaveLength(2);
+      expect(mutatorDiags.every((d) => d.ruleId === 'single-aperture-writer')).toBe(true);
+
+      const storeInit = `
+        export const make = () => createSpatialEntityStore({ apertureIds: new Set<string>() });
+        export const patch = (store: { setState: (v: { apertureIds: Set<string> }) => void }) => store.setState({ apertureIds: new Set() });
+        export const update = (set: (v: { apertureIds: Set<string> }) => void) => set({ apertureIds: new Set() });
+      `;
+      const initDiags = auditSingleApertureWriterContent('src/components/canvas/viewport/BadViewport.tsx', storeInit);
+      expect(initDiags).toHaveLength(3);
+      expect(initDiags.every((d) => d.ruleId === 'single-aperture-writer')).toBe(true);
+    });
+
+    it('allows ApertureEngineController, SpatialEntityStore, read-only deriveEntityTier inputs, and tests', () => {
+      const writerCode = `store.setApertureIds(new Set()); createSpatialEntityStore({ apertureIds: new Set() });`;
+      expect(auditSingleApertureWriterContent('src/components/canvas/aperture/ApertureEngineController.ts', writerCode)).toEqual([]);
+      expect(auditSingleApertureWriterContent('src/components/canvas/entity/SpatialEntityStore.ts', writerCode)).toEqual([]);
+      expect(auditSingleApertureWriterContent('src/components/canvas/entity/SomeComponent.test.tsx', writerCode)).toEqual([]);
+
+      const tierRead = `export const t = (id: string, apertureIds: Set<string>) => deriveEntityTier(id, { focusedId: null, selectedIds: new Set(), apertureIds });`;
+      expect(auditSingleApertureWriterContent('src/services/details/neighbourhoodBodiesExtractor.ts', tierRead)).toEqual([]);
     });
   });
 });
