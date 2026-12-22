@@ -45,15 +45,15 @@ Phases marked **[visual]** also need `npm run capture:views -- --routes=/galaxy,
 - [x] Phase checkpoint, including visual review (disc-edge shift ≤ 0.7 kpc accepted; all 7 gates green, 495 test files passing with coverage, 15 screenshots verified with zero unintended visual differences).
 
 ## Phase 3: Fetch core and fetch ownership (M8, M2)
-- [ ] Write the fetch core in `src/data/` (deduplication, manifest resolution, reference-counted abort) with tests for concurrent subscribers, partial abort, full abort and manifest absence.
-- [ ] Migrate `galaxyRepository`, `galaxyTileRepository` and `shardFetchHelper`, keeping only the parse/decode step in each.
-- [ ] Add view-model hooks for the GALX fields, the midplane slice and the landmark details.
-- [ ] Make `RelativeVolumetricLayer`, `OuterGalaxyContourLayer` and `galaxyLandmarkResolver` take data as props. Keep error behaviour unchanged.
-- [ ] Add the `no-fetch-in-canvas` rule to `scripts/audit-guards.ts`, with fixture tests, and document its import-based limitation in `layering-and-guardrails.md`.
-- [ ] Phase checkpoint.
+- [x] Write the fetch core in `src/data/` (deduplication, manifest resolution, reference-counted abort) with tests for concurrent subscribers, partial abort, full abort and manifest absence (`src/data/sharedFetchCore.ts`, `sharedFetchCore.test.ts`).
+- [x] Migrate `galaxyRepository`, `galaxyTileRepository` and `shardFetchHelper`, keeping only the parse/decode step in each (`src/data/{galaxyRepository,galaxyTileRepository,shardFetchHelper,detailsRepository,detailsSummaryCache}.ts`, `shardFetchHelper.test.ts`).
+- [x] Add view-model hooks for the GALX fields, the midplane slice and the landmark details (`src/views/{useGalaxyFieldData,useGalaxyLandmarkDetails}.ts`, `src/data/galaxySceneDataTypes.ts`).
+- [x] Make `RelativeVolumetricLayer`, `OuterGalaxyContourLayer` and `galaxyLandmarkResolver` take data as props. Keep error behaviour unchanged (`src/components/canvas/{galaxy/RelativeVolumetricLayer,galaxy/OuterGalaxyContourLayer,scenes/galaxyLandmarkResolver,scenes/GalaxyScene,scenes/GalaxySceneEntry}.tsx`, `src/components/domain/CanvasLayer/`).
+- [x] Add the `no-fetch-in-canvas` rule to `scripts/audit-guards.ts`, with fixture tests, and document its import-based limitation in `layering-and-guardrails.md` (`scripts/audit-guards.ts`, `audit-guards.test.ts`, `docs/architecture/layering-and-guardrails.md`).
+- [x] Phase checkpoint (all 7 gates green: `lint`, `typecheck`, `audit:guards`, `audit:ui`, `audit:r3f`, `audit:budgets`, `test:coverage` 499/499 test files).
 
 ## Phase 4: Unified aperture engine (H2) [visual]
-- [ ] Write a pure, unit-agnostic `rankApertureCandidates`, adapted from `galaxyApertureRanking`:
+- [~] Write a pure, unit-agnostic `rankApertureCandidates`, adapted from `galaxyApertureRanking`:
   - points and volumes;
   - closest-point overlap;
   - all-or-nothing cutoff with required `widthPx`;
