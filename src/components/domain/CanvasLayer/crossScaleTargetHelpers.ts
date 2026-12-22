@@ -9,8 +9,7 @@ import {
   type TargetPlaneMetadata,
 } from '../../../utils/referenceFrameOrientation';
 import type { SpatialEntityStore } from '../../canvas/entity/SpatialEntityStore';
-import type { OrbitControlsLike } from '../../canvas/scenes/cameraControllerUtils';
-import { computeCameraPoseSnapshot } from '../../canvas/scenes/galacticCameraHelpers';
+import { type OrbitControlsLike, computeCameraPoseSnapshot } from '../../canvas/scenes/cameraControllerUtils';
 
 function toFiniteNumber(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined;

@@ -13,7 +13,7 @@ import {
 } from '../../../data/detailsRepository';
 import { useCameraStore } from '../../../stores/useCameraStore';
 import { SafeHtmlPortalOutlet } from '../SafeHtml';
-import { GALAXY_LANDING_POSE, GALAXY_SOLAR_QUADRANT_POSE } from './galaxyLandingHelpers';
+import { GALAXY_LANDING_POSE, GALAXY_SOLAR_QUADRANT_POSE } from './mapLandingPoses';
 import GalaxySceneEntryDefault, {
   GalaxySceneContent,
   GalaxyViewScene,

@@ -3,7 +3,7 @@ import { OrbitControls } from '@react-three/drei';
 import { MACRO_GALAXY_FRAME } from '../../../config/referenceFrames';
 import { useCameraStore } from '../../../stores/useCameraStore';
 import { CONTROLS_DAMPING_FACTOR } from '../engineConfig';
-import { GalaxyCameraController } from './GalaxyCameraController';
+import { MapCameraController } from './MapCameraController';
 import { GalaxyScene } from './GalaxyScene';
 import { StandaloneSceneShell } from './StandaloneSceneShell';
 import { resolveCenterCoords } from './cameraControllerUtils';
@@ -13,7 +13,7 @@ import {
   GALAXY_SOLAR_QUADRANT_POSE,
   type GalaxyLandingPose,
   type GalaxyPoseMode,
-} from './galaxyLandingHelpers';
+} from './mapLandingPoses';
 import type {
   MacroGalaxySceneContentProps,
   MacroGalaxyViewSceneProps,
@@ -69,6 +69,8 @@ export const GalaxySceneContent: React.FC<MacroGalaxySceneContentProps> = React.
   onInspectEntity,
   onSelectEntity,
   onFocusChange,
+  onPanCommit,
+  suppressCenterTransition,
   centerCoordinates,
   centerId,
   cameraDistance,
@@ -93,11 +95,14 @@ export const GalaxySceneContent: React.FC<MacroGalaxySceneContentProps> = React.
         maxDistance={MACRO_GALAXY_FRAME.camera.maxDistance}
       />
 
-      <GalaxyCameraController
+      <MapCameraController
+        scale="galaxy"
         poseMode={poseMode}
         target={targetCoords}
         distance={cameraDistance}
         hasExplicitCenter={hasExplicitCenter}
+        suppressCenterTransition={suppressCenterTransition}
+        onPanCommit={onPanCommit}
       />
 
       <GalaxyScene

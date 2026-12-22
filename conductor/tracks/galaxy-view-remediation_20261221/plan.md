@@ -133,9 +133,9 @@ Use expand → switch → contract. The old codecs, streamers and controllers ar
 - [x] Phase checkpoint, including visual review, `e2e/url-contracts.spec.ts` and cold deep links (structure slug, minor-body slug) — all 7 gates green (`lint` 0/0, `typecheck`, `audit:guards`, `audit:ui` 0, `audit:r3f` 0, `audit:budgets`, `test:coverage` 497/497 files / 3,467 tests / 94.47% lines); E2E real data (`neighbourhood-ui-sync` 3/3, `url-contracts` 16/16, `frame-time-baseline` 4/4) & CI fixture (`galaxy-view` 8/8, `url-contracts` 16/16); 15 screenshots verified with ≤ 0.72% delta and zero unintended visual differences.
 
 ## Phase 6: Camera consolidation and router ownership (M6) [visual]
-- [ ] Merge `GalaxyCameraController`, `GalacticCameraController` and their helpers into one map camera controller with per-scale config. Delete `OrbitControlsLike.enableDamping`.
-- [ ] Have controllers emit pan commits. Move URL writes and echo suppression (`pendingPanTargetRef`, the `search.center` check) into the views. Move `StandaloneSceneShell`'s router use to its host.
-- [ ] Add the `no-router-in-canvas` guard rule with fixture tests.
+- [x] Merge `GalaxyCameraController`, `GalacticCameraController` and their helpers into one map camera controller with per-scale config. Delete `OrbitControlsLike.enableDamping` (`src/components/canvas/scenes/{MapCameraController.tsx,mapCameraConfig.ts,mapCameraHelpers.ts,mapLandingPoses.ts,cameraControllerUtils.ts}`).
+- [x] Have controllers emit pan commits. Move URL writes and echo suppression (`pendingPanTargetRef`, the `search.center` check) into the views. Move `StandaloneSceneShell`'s router use to its host (`src/views/useMapPanUrlSync.ts`, `src/utils/url.ts`, `src/views/{Galaxy,Neighbourhood}View.tsx`, `src/components/canvas/scenes/StandaloneSceneShell.tsx`).
+- [~] Add the `no-router-in-canvas` guard rule with fixture tests.
 - [ ] Phase checkpoint, including visual review, `e2e/url-contracts.spec.ts` and the pan/search-framing journeys.
 
 ## Phase 7: GPU probe, docs and backlog (H3, L4)

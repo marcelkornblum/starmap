@@ -16,7 +16,7 @@ import PlanetarySceneEntryDefault, {
 import { InteractiveNavigator } from './InteractiveNavigator';
 import { NEIGHBOURHOOD_SCENE_MAX_STREAMED_ENTITIES } from './NeighbourhoodScene';
 import { SYSTEM_FRAME, PLANETARY_FRAME } from '../../../config/referenceFrames';
-import * as galacticCameraHelpers from './galacticCameraHelpers';
+import * as cameraControllerUtils from './cameraControllerUtils';
 import * as planetaryEntityResolver from './planetaryEntityResolver';
 import * as planetPalettes from '../../../data/planetPalettes';
 import type { SpatialEntityDefinition } from '../entity';
@@ -237,7 +237,7 @@ describe('SpatialScenes Storybook Suite', () => {
 
     it('aligns PlanetarySceneContent fov to PLANETARY_FRAME.camera.baseFov (30) and resolves planetary entities once', async () => {
       const { unmount: unmountOutlet } = render(<SafeHtmlPortalOutlet />);
-      const applyPoseSpy = vi.spyOn(galacticCameraHelpers, 'applyImmediateCameraPose');
+      const applyPoseSpy = vi.spyOn(cameraControllerUtils, 'applyImmediateCameraPose');
       const resolveSpy = vi.spyOn(planetaryEntityResolver, 'resolvePlanetaryEntitiesAndTarget');
 
       const renderer = await ReactThreeTest.create(
