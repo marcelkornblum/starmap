@@ -36,25 +36,47 @@ function summaryToEntity(summary: SystemSummaryNode): SpatialEntityDefinition {
   return entity;
 }
 
-function addEntityKeys(seen: Set<string>, id: string, name?: string): void {
-  seen.add(id);
+function recordCandidateKeys(
+  indexById: Map<string, number>,
+  indexBySlug: Map<string, number>,
+  index: number,
+  id: string,
+  name?: string,
+): void {
+  if (!indexById.has(id)) indexById.set(id, index);
   const idSlug = toUrlSlug(id);
-  if (idSlug) seen.add(idSlug);
+  if (idSlug && !indexBySlug.has(idSlug)) indexBySlug.set(idSlug, index);
   if (name) {
     const nameSlug = toUrlSlug(name);
-    if (nameSlug) seen.add(nameSlug);
+    if (nameSlug && !indexBySlug.has(nameSlug)) indexBySlug.set(nameSlug, index);
   }
 }
 
-function isSeen(seen: ReadonlySet<string>, id: string, name?: string): boolean {
-  if (seen.has(id)) return true;
+function findCandidateIndex(
+  indexById: ReadonlyMap<string, number>,
+  indexBySlug: ReadonlyMap<string, number>,
+  id: string,
+  name?: string,
+): number | undefined {
+  const direct = indexById.get(id);
+  if (direct !== undefined) return direct;
   const idSlug = toUrlSlug(id);
-  if (idSlug && seen.has(idSlug)) return true;
+  if (idSlug) {
+    const byIdSlug = indexBySlug.get(idSlug);
+    if (byIdSlug !== undefined) return byIdSlug;
+  }
   if (name) {
     const nameSlug = toUrlSlug(name);
-    if (nameSlug && seen.has(nameSlug)) return true;
+    if (nameSlug) {
+      const byNameSlug = indexBySlug.get(nameSlug);
+      if (byNameSlug !== undefined) return byNameSlug;
+    }
   }
-  return false;
+  return undefined;
+}
+
+function isPlaceholderName(name: string, id: string): boolean {
+  return !name || !name.trim() || name === id;
 }
 
 export interface BuildNeighbourhoodApertureSourceParams {
@@ -66,7 +88,9 @@ export interface BuildNeighbourhoodApertureSourceParams {
 
 /**
  * Builds the unified `/neighbourhood` `ApertureSpatialIndex` combining streamed stars
- * and additional entities (0D points) with current ISM batch items (volumes).
+ * (0D points), ISM batch items (volumes), and unmatched additional entities.
+ * Overlapping `additionalEntities` may only fill non-placeholder metadata without
+ * overriding geometry, `sourceKind`, or `classification`.
  */
 export function buildNeighbourhoodApertureSource({
   streamedSummaries,
@@ -75,13 +99,15 @@ export function buildNeighbourhoodApertureSource({
   cellSizePc = DEFAULT_NEIGHBOURHOOD_CELL_SIZE_PC,
 }: BuildNeighbourhoodApertureSourceParams): ApertureSpatialIndex {
   const candidates: ApertureCandidate[] = [];
-  const seen = new Set<string>();
+  const indexById = new Map<string, number>();
+  const indexBySlug = new Map<string, number>();
 
   for (let i = 0; i < streamedSummaries.length; i++) {
     const summary = streamedSummaries[i];
-    if (!summary || seen.has(summary.id)) continue;
-    addEntityKeys(seen, summary.id, summary.name);
+    if (!summary || indexById.has(summary.id)) continue;
     const entity = summaryToEntity(summary);
+    const idx = candidates.length;
+    recordCandidateKeys(indexById, indexBySlug, idx, summary.id, summary.name);
     candidates.push({
       id: summary.id,
       name: summary.name,
@@ -97,11 +123,48 @@ export function buildNeighbourhoodApertureSource({
     });
   }
 
+  if (ismItems) {
+    for (let i = 0; i < ismItems.length; i++) {
+      const item = ismItems[i];
+      if (!item || findCandidateIndex(indexById, indexBySlug, item.entityId, item.name) !== undefined) continue;
+      const idx = candidates.length;
+      recordCandidateKeys(indexById, indexBySlug, idx, item.entityId, item.name);
+      candidates.push(galaxyIndexItemToApertureCandidate(item, 'ism'));
+    }
+  }
+
   if (additionalEntities) {
     for (let i = 0; i < additionalEntities.length; i++) {
       const entity = additionalEntities[i];
-      if (!entity || isSeen(seen, entity.id, entity.name)) continue;
-      addEntityKeys(seen, entity.id, entity.name);
+      if (!entity) continue;
+      const existingIdx = findCandidateIndex(indexById, indexBySlug, entity.id, entity.name);
+      if (existingIdx !== undefined) {
+        const existing = candidates[existingIdx];
+        if (!existing) continue;
+        const resolvedName =
+          isPlaceholderName(existing.name, existing.id) && !isPlaceholderName(entity.name, entity.id)
+            ? entity.name
+            : existing.name;
+        if (!existing.entity) {
+          candidates[existingIdx] = {
+            ...existing,
+            name: resolvedName,
+            entity: {
+              ...entity,
+              id: existing.id,
+              name: resolvedName,
+              position: [existing.position[0], existing.position[1], existing.position[2]],
+              ...(existing.classification ? { classification: existing.classification } : {}),
+            },
+          };
+        } else if (resolvedName !== existing.name) {
+          candidates[existingIdx] = { ...existing, name: resolvedName };
+        }
+        recordCandidateKeys(indexById, indexBySlug, existingIdx, entity.id, entity.name);
+        continue;
+      }
+      const idx = candidates.length;
+      recordCandidateKeys(indexById, indexBySlug, idx, entity.id, entity.name);
       const pos = entity.position;
       const x = Array.isArray(pos) ? pos[0] : pos.x;
       const y = Array.isArray(pos) ? pos[1] : pos.y;
@@ -124,15 +187,6 @@ export function buildNeighbourhoodApertureSource({
         classification: entity.classification,
         entity,
       });
-    }
-  }
-
-  if (ismItems) {
-    for (let i = 0; i < ismItems.length; i++) {
-      const item = ismItems[i];
-      if (!item || seen.has(item.entityId)) continue;
-      seen.add(item.entityId);
-      candidates.push(galaxyIndexItemToApertureCandidate(item, 'ism'));
     }
   }
 

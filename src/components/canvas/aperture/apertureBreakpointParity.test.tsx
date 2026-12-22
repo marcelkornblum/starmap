@@ -194,4 +194,54 @@ describe('apertureBreakpointParity', () => {
       await overRenderer.unmount();
     });
   }
+
+  it('keeps overlapping ISM volume geometry and reticleType intact when additionalEntities contains a placeholder', async () => {
+    const source = buildNeighbourhoodApertureSource({
+      streamedSummaries: [],
+      additionalEntities: [
+        {
+          id: 'orion-nebula',
+          name: 'Orion Nebula (M42)',
+          position: [500, 500, 500],
+          classification: 'stellar-cluster',
+          data: { isIsmStructure: true },
+        },
+      ],
+      ismItems: [
+        {
+          entityId: 'orion-nebula',
+          name: 'orion-nebula',
+          kindCode: GalaxyHullKindCode.HiiRegion,
+          confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+          reticleType: 'nebula',
+          center: [0.5, 0, 0],
+          characteristicRadius: 0.4,
+          aabb: [0.1, -0.4, -0.4, 0.9, 0.4, 0.4],
+          ellipsoid: { semiAxes: [0.4, 0.3, 0.2], quaternion: [0, 0, 0, 1] },
+          isLandmark: false,
+        },
+      ],
+    });
+    const store = createSpatialEntityStore();
+    const renderer = await ReactThreeTest.create(
+      <SpatialFrameProvider frame={GALACTIC_FRAME}>
+        <SpatialEntityProvider store={store}>
+          <ApertureEvaluator candidateSource={source} isHydrated={true} />
+        </SpatialEntityProvider>
+      </SpatialFrameProvider>,
+      { width: 1440, height: 800 },
+    );
+    await renderer.advanceFrames(1, 0.016);
+
+    const bodies = extractNeighbourhoodBodies({
+      rankedItems: useApertureStore.getState().rankedItems,
+      focusPointPc: useApertureStore.getState().focusPoint,
+      apertureRadiusPc: useApertureStore.getState().apertureRadius,
+    });
+    expect(store.getState().apertureIds.has('orion-nebula')).toBe(true);
+    expect(bodies.ismRegions?.[0]?.id).toBe('orion-nebula');
+    expect(bodies.ismRegions?.[0]?.reticleType).toBe('nebula');
+    expect(bodies.ismRegions?.[0]?.name).toBe('Orion Nebula (M42)');
+    await renderer.unmount();
+  });
 });
