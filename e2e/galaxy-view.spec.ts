@@ -394,7 +394,20 @@ test.describe('Galaxy View E2E Contracts (Track 06)', () => {
     await expect(rootHost).not.toHaveAttribute('data-camera-target', '4.20,0.00,0.00', {
       timeout: 10_000,
     });
-    await page.waitForTimeout(1_200);
+    let previousPose = '';
+    await expect
+      .poll(
+        async () => {
+          const target = await rootHost.getAttribute('data-camera-target');
+          const dist = await rootHost.getAttribute('data-camera-dist');
+          const pose = `${target}|${dist}`;
+          const stable = pose === previousPose && target !== '4.20,0.00,0.00';
+          previousPose = pose;
+          return stable;
+        },
+        { timeout: 10_000, intervals: [250, 250, 300] },
+      )
+      .toBe(true);
 
     const disconnected = await page.evaluate(() => {
       const w = window as unknown as {

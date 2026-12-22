@@ -155,7 +155,7 @@ Use expand → switch → contract. The old codecs, streamers and controllers ar
 - [x] Run `npm run test:e2e` — CI fixtures: `58` passed / `2` skipped / `1` pre-existing random-layer flake (`e2e/journey-3-explorer-flow.spec.ts` randomly selected `weir-solar` overview framing during `All Tours` click; passed `2/2` on immediate rerun). Real `public/data/` `e2e/frame-time-baseline.spec.ts`: passed (`/galaxy` `51.2` FPS / `19.53ms` / `30` draw calls / `0` geo delta, `/neighbourhood` `60.0` FPS / `16.66ms` / `39` draw calls / `2` geo delta, `/system/sol` `59.6` FPS / `82` draw calls / `7` geo delta, `/planet/earth` `61.9` FPS / `30` draw calls / `0` geo delta, `0` long tasks). `npm run build` + `npm run audit:bundle` passed (`js=28,237 B` gzip, `css=11,661 B` gzip); `npm run build-storybook` succeeded.
 - [x] Verify every Acceptance Criterion in `spec.md` §6 and record the evidence in this plan.
 - [x] Add the `CHANGELOG.md` entry. Mark the track `[x]` in `conductor/tracks.md` and archive it to `conductor/archive/tracks/` (standalone track).
-- [~] Push, then open a PR with base `feat/galaxy-view-06-e2e-frame-baselines-and-docs` (`gh pr create`). Pass CI, then run the Gemini review loop: fix, resolve threads, `/review`, until clean. Then hand over for human review.
+- [x] Push, then open a PR with base `feat/galaxy-view-06-e2e-frame-baselines-and-docs` (`gh pr create`). Pass CI, then run the Gemini review loop: fix, resolve threads, `/review`, until clean. Then hand over for human review — PR #187 (`https://github.com/marcelkornblum/starmap/pull/187`).
 
 ### Review Fixes
 - [x] View fetch hook sibling-abort races (`useGalaxyFieldData.ts`, `useGalaxyLandmarkDetails.ts`)
