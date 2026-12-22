@@ -210,10 +210,10 @@ Addressing all 18 findings (`F1–F18`) from the PR #187 pre-merge review brief.
 ### Batch 4 — Galaxy Min Zoom, Camera Leftovers & Search Framing
 - [x] **F6**: Restore `MACRO_GALAXY_FRAME` `minDistance` and `minApertureClampDistance` to `0.55 kpc`, remove `near: 0.01` and unused `CameraRigConfig.near` / `StandaloneSceneShell` `near` plumbing, update comments/docs/tests.
 - [x] **F16**: Remove `GalaxyLandingPose` and `GalaxyControlsLike` aliases, read `GALACTIC_FRAME.camera.baseFov` in `useNeighbourhoodViewCamera`, add `onPanCommit` assertions in `GalaxyView.test.tsx` and `NeighbourhoodView.test.tsx`.
-- [~] **F5**: Replace `currentScope === 'galaxy'` early return and `resolveHierarchicalScaleAction` with unified 4-scale outermost-natural-scale policy (`planet < system < neighbourhood < galaxy`) using synchronous data only; update unit and E2E tests.
+- [x] **F5**: Replace `currentScope === 'galaxy'` early return and `resolveHierarchicalScaleAction` with unified 4-scale outermost-natural-scale policy (`planet < system < neighbourhood < galaxy`) using synchronous data only; update unit and E2E tests. (`searchFramingPolicy.ts`, `useSearchFraming.ts`, 50/50 tests green)
 
 ### Batch 5 — Shared Fetch Core, Guards & Test Coverage
-- [ ] **F7**: Extract manifest-free `deduplicatedFetchCore.ts` and migrate `dataManifestRepository`, `detailsRouting`, `searchRepository`, `galacticCatalogSearchRepository`, and `layerRepository` onto ref-counted abort core with partial/full abort tests.
+- [~] **F7**: Extract manifest-free `deduplicatedFetchCore.ts` and migrate `dataManifestRepository`, `detailsRouting`, `searchRepository`, `galacticCatalogSearchRepository`, and `layerRepository` onto ref-counted abort core with partial/full abort tests.
 - [ ] **F12**: Tighten `no-fetch-in-canvas`, `no-router-in-canvas`, and `single-aperture-writer` in `scripts/audit-guards.ts` with bypass and allowance fixture tests.
 - [ ] **F11**: Add scaled `MACRO_GALAXY_FRAME` R3F tests (`RelativeVolumetricLayer`, `OuterGalaxyContourLayer`, `SpatialViewport`), port all 12 `galaxyAreaIntersection.test.ts` cases into `apertureGeometry.test.ts`, add `galaxyTileHullsController.test.ts` and `tileHullsConfig.test.ts`, and fix mixed kpc/pc fixtures in `GalaxyScene.test.tsx` and `Minimap.test.tsx`.
 

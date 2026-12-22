@@ -1486,7 +1486,7 @@ describe('useSearchFraming', () => {
     });
   });
 
-  it('keeps local stars and Solar System planets on /galaxy and frames them in kpc without navigating', () => {
+  it('navigates from /galaxy to outermost natural scale for planets (/system) and local stars (/neighbourhood)', () => {
     const { router, navigate } = createMockRouter('/galaxy', '');
     const earthResults = searchCatalog(FRAMING_CORPUS, { query: 'Earth', filter: 'all' });
 
@@ -1526,12 +1526,11 @@ describe('useSearchFraming', () => {
       vi.advanceTimersByTime(SEARCH_FRAMING_SETTLE_MS);
     });
 
-    expect(navigate).not.toHaveBeenCalled();
-    expect(useCameraStore.getState().pendingSearchFrame).toMatchObject({
-      target: [0, 0, 0],
-      distance: 4,
+    expect(navigate).toHaveBeenCalledWith({
+      href: `${SOL_REFERENCE_TARGET.href}?focus=earth&q=Earth`,
     });
 
+    navigate.mockClear();
     act(() => {
       useCameraStore.getState().clearSearchFrame();
       result.current.cancelSearchFraming();
@@ -1563,10 +1562,12 @@ describe('useSearchFraming', () => {
       vi.advanceTimersByTime(SEARCH_FRAMING_SETTLE_MS);
     });
 
-    expect(navigate).not.toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith({
+      href: '/neighbourhood?q=local',
+    });
     expect(useCameraStore.getState().pendingSearchFrame).toMatchObject({
-      target: [0.05, 0, 0],
-      distance: 4,
+      target: [50, 0, 0],
+      distance: DEFAULT_SINGLE_RESULT_DISTANCE_PC,
     });
   });
 

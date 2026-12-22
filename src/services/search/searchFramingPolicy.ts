@@ -1,3 +1,4 @@
+import { NEIGHBOURHOOD_HORIZON_CEILING_PC } from '../../config/galaxyPoseConstants';
 import { MACRO_GALAXY_FRAME } from '../../config/referenceFrames';
 import { SOL_REFERENCE_TARGET } from '../../config/referenceTargets';
 import type { SearchCategoryKey } from '../../types/search';
@@ -56,6 +57,21 @@ export interface SearchFramingItem {
   readonly parentBodyId?: string;
 }
 
+type ClassifiedItemScale =
+  | { readonly kind: 'unresolved' }
+  | {
+      readonly kind: 'resolved';
+      readonly scale: 'planet';
+      readonly parentPlanetSlug: string;
+      readonly hostSystemSlug: string;
+    }
+  | {
+      readonly kind: 'resolved';
+      readonly scale: 'system';
+      readonly hostSystemSlug: string;
+    }
+  | { readonly kind: 'resolved'; readonly scale: 'neighbourhood' | 'galaxy' };
+
 function isFinitePosition(
   pos: readonly [number, number, number] | undefined,
 ): pos is readonly [number, number, number] {
@@ -67,88 +83,88 @@ function isFinitePosition(
   );
 }
 
-function resolveHierarchicalScaleAction(
-  spatialMatches: readonly SearchFramingItem[],
-  currentScope?: SpatialScale,
-): SearchFramingAction | null {
-  const firstSpatialMatch = spatialMatches[0];
-  if (!firstSpatialMatch) {
-    return null;
-  }
+function resolveHostSystemSlug(item: SearchFramingItem, solSlug: string): string {
+  if (item.systemId) return toUrlSlug(item.systemId);
+  return item.isSolarSystem === true ? solSlug : '';
+}
 
-  const allSolarSystem = spatialMatches.every((item) => item.isSolarSystem === true);
-  const parentPlanetSlugs = spatialMatches.map((item) =>
-    item.parentBodyId ? toUrlSlug(item.parentBodyId) : '',
-  );
-  const firstParentPlanet = parentPlanetSlugs[0];
-  const sharesPlanet =
-    Boolean(firstParentPlanet) &&
-    parentPlanetSlugs.every((slug) => slug === firstParentPlanet);
-
-  if (
-    sharesPlanet &&
-    firstParentPlanet &&
-    (allSolarSystem || currentScope === 'system' || currentScope === 'planet')
-  ) {
-    if (spatialMatches.length === 1) {
-      return {
-        kind: 'enter-scale',
-        targetScope: 'planet',
-        targetId: firstSpatialMatch.id,
-        href: firstSpatialMatch.href,
-      };
-    }
+function classifyNaturalScale(item: SearchFramingItem, solSlug: string): ClassifiedItemScale {
+  if (item.category === 'structures') {
+    if (!isFinitePosition(item.position)) return { kind: 'unresolved' };
+    const distPc = Math.hypot(item.position[0], item.position[1], item.position[2]);
     return {
-      kind: 'enter-scale',
-      targetScope: 'planet',
-      targetId: firstParentPlanet,
-      href: `/planet/${encodeURIComponent(firstParentPlanet)}`,
+      kind: 'resolved',
+      scale: distPc <= NEIGHBOURHOOD_HORIZON_CEILING_PC ? 'neighbourhood' : 'galaxy',
     };
   }
 
-  const allNonStarBodies = spatialMatches.every(
-    (item) => item.entityKind !== 'star-system',
-  );
-  const defaultSolSlug = toUrlSlug(SOL_REFERENCE_TARGET.id);
-  const systemSlugs = spatialMatches.map((item) => {
-    if (item.systemId) {
-      return toUrlSlug(item.systemId);
-    }
-    return item.isSolarSystem === true ? defaultSolSlug : '';
+  if (item.entityKind === 'star-system' || item.category === 'stars') {
+    const pos = isFinitePosition(item.position)
+      ? item.position
+      : item.isSolarSystem === true
+        ? SOL_REFERENCE_TARGET.coordinatesPc
+        : undefined;
+    return pos ? { kind: 'resolved', scale: 'neighbourhood' } : { kind: 'unresolved' };
+  }
+
+  const isPlanetarySatellite =
+    (item.entityKind === 'moon' || item.entityKind === 'ring' || item.href.startsWith('/planet/')) &&
+    Boolean(item.parentBodyId);
+  if (isPlanetarySatellite && item.parentBodyId) {
+    const parentPlanetSlug = toUrlSlug(item.parentBodyId);
+    if (!parentPlanetSlug) return { kind: 'unresolved' };
+    return {
+      kind: 'resolved',
+      scale: 'planet',
+      parentPlanetSlug,
+      hostSystemSlug: resolveHostSystemSlug(item, solSlug),
+    };
+  }
+
+  if (item.entityKind !== 'star-system' && item.category !== 'layers') {
+    const hostSystemSlug = resolveHostSystemSlug(item, solSlug);
+    if (!hostSystemSlug) return { kind: 'unresolved' };
+    return { kind: 'resolved', scale: 'system', hostSystemSlug };
+  }
+
+  return { kind: 'unresolved' };
+}
+
+function frameInGalaxy(
+  items: readonly SearchFramingItem[],
+  options?: SearchFramingPolicyOptions,
+): SearchFramingAction {
+  const uniquePositions = extractUniqueSpatialPositions(items);
+  const bounds = computeBoundingSphereFraming(uniquePositions, {
+    ...options,
+    fovDeg: options?.fovDeg ?? MACRO_GALAXY_FRAME.camera.baseFov,
+    minDistance: options?.minDistance ?? MIN_GALAXY_SEARCH_FRAMING_DISTANCE_PC,
+    singleResultDistance:
+      options?.singleResultDistance ?? DEFAULT_GALAXY_SINGLE_RESULT_DISTANCE_PC,
+    maxDistance: scaleScalarWorldToData(MACRO_GALAXY_FRAME.camera.maxDistance, MACRO_GALAXY_FRAME),
   });
-  const firstSystemSlug = systemSlugs[0];
-  const sharesSystem =
-    Boolean(firstSystemSlug) &&
-    systemSlugs.every((slug) => slug === firstSystemSlug);
+  if (!bounds) return { kind: 'none' };
+  return {
+    kind: 'frame-galaxy',
+    target: scaleTupleDataToWorld(bounds.target, MACRO_GALAXY_FRAME),
+    distance: scaleScalarDataToWorld(bounds.distance, MACRO_GALAXY_FRAME),
+    matchCount: uniquePositions.length,
+  };
+}
 
-  if (
-    allNonStarBodies &&
-    sharesSystem &&
-    firstSystemSlug &&
-    (allSolarSystem || currentScope === 'planet')
-  ) {
-    if (spatialMatches.length === 1) {
-      const targetScope: 'system' | 'planet' =
-        firstSpatialMatch.href.startsWith('/planet/') ||
-        firstSpatialMatch.entityKind === 'moon'
-          ? 'planet'
-          : 'system';
-      return {
-        kind: 'enter-scale',
-        targetScope,
-        targetId: firstSpatialMatch.id,
-        href: firstSpatialMatch.href,
-      };
-    }
-    return {
-      kind: 'enter-scale',
-      targetScope: 'system',
-      targetId: firstSystemSlug,
-      href: `/system/${encodeURIComponent(firstSystemSlug)}`,
-    };
-  }
-
-  return null;
+function frameInNeighbourhood(
+  items: readonly SearchFramingItem[],
+  options?: SearchFramingPolicyOptions,
+): SearchFramingAction {
+  const uniquePositions = extractUniqueSpatialPositions(items);
+  const bounds = computeBoundingSphereFraming(uniquePositions, options);
+  if (!bounds) return { kind: 'none' };
+  return {
+    kind: 'frame-neighbourhood',
+    target: bounds.target,
+    distance: bounds.distance,
+    matchCount: uniquePositions.length,
+  };
 }
 
 /**
@@ -189,56 +205,87 @@ export function extractUniqueSpatialPositions(
 }
 
 /**
- * Resolves the settled-typing camera/navigation framing action for an untruncated search
- * match list, using Lowest-Common-Container scale resolution or galactic bounding sphere (`FS-003`).
+ * Unified 4-scale outermost-natural-scale search framing policy (`planet < system < neighbourhood < galaxy`).
+ * Uses synchronous fields already in hand; if any result is unresolved, frames resolvable positions
+ * at `currentScope` without navigating.
  */
 export function resolveSearchFramingAction(
   fullMatches: readonly SearchFramingItem[],
   options?: SearchFramingPolicyOptions,
 ): SearchFramingAction {
-  if (options?.currentScope === 'galaxy') {
-    const uniquePositions = extractUniqueSpatialPositions(fullMatches);
-    const bounds = computeBoundingSphereFraming(uniquePositions, {
-      ...options,
-      fovDeg: options.fovDeg ?? MACRO_GALAXY_FRAME.camera.baseFov,
-      minDistance: options.minDistance ?? MIN_GALAXY_SEARCH_FRAMING_DISTANCE_PC,
-      singleResultDistance:
-        options.singleResultDistance ?? DEFAULT_GALAXY_SINGLE_RESULT_DISTANCE_PC,
-      maxDistance:
-        options.maxDistance ??
-        scaleScalarWorldToData(MACRO_GALAXY_FRAME.camera.maxDistance, MACRO_GALAXY_FRAME),
-    });
-    if (!bounds) {
-      return { kind: 'none' };
-    }
-    return {
-      kind: 'frame-galaxy',
-      target: scaleTupleDataToWorld(bounds.target, MACRO_GALAXY_FRAME),
-      distance: scaleScalarDataToWorld(bounds.distance, MACRO_GALAXY_FRAME),
-      matchCount: uniquePositions.length,
-    };
-  }
-
   const spatialMatches = fullMatches.filter((item) => item.category !== 'layers');
-  const hierarchicalAction = resolveHierarchicalScaleAction(
-    spatialMatches,
-    options?.currentScope,
-  );
-  if (hierarchicalAction) {
-    return hierarchicalAction;
-  }
-
-  const uniquePositions = extractUniqueSpatialPositions(fullMatches);
-
-  const bounds = computeBoundingSphereFraming(uniquePositions, options);
-  if (!bounds) {
+  const firstMatch = spatialMatches[0];
+  if (!firstMatch) {
     return { kind: 'none' };
   }
 
-  return {
-    kind: 'frame-neighbourhood',
-    target: bounds.target,
-    distance: bounds.distance,
-    matchCount: uniquePositions.length,
-  };
+  const solSlug = toUrlSlug(SOL_REFERENCE_TARGET.id);
+  const classified = spatialMatches.map((item) => classifyNaturalScale(item, solSlug));
+
+  if (classified.some((entry) => entry.kind === 'unresolved')) {
+    if (options?.currentScope === 'galaxy') return frameInGalaxy(fullMatches, options);
+    if (options?.currentScope === 'system' || options?.currentScope === 'planet') {
+      return { kind: 'none' };
+    }
+    return frameInNeighbourhood(fullMatches, options);
+  }
+
+  const resolved = classified as readonly Exclude<ClassifiedItemScale, { kind: 'unresolved' }>[];
+  if (resolved.some((entry) => entry.scale === 'galaxy')) {
+    return frameInGalaxy(fullMatches, options);
+  }
+  if (resolved.some((entry) => entry.scale === 'neighbourhood')) {
+    return frameInNeighbourhood(fullMatches, options);
+  }
+
+  const allPlanet = resolved.every(
+    (entry): entry is Extract<ClassifiedItemScale, { scale: 'planet' }> => entry.scale === 'planet',
+  );
+  if (allPlanet) {
+    const firstParentSlug = resolved[0]?.parentPlanetSlug ?? '';
+    if (firstParentSlug && resolved.every((entry) => entry.parentPlanetSlug === firstParentSlug)) {
+      if (spatialMatches.length === 1) {
+        return {
+          kind: 'enter-scale',
+          targetScope: 'planet',
+          targetId: firstMatch.id,
+          href: firstMatch.href,
+        };
+      }
+      return {
+        kind: 'enter-scale',
+        targetScope: 'planet',
+        targetId: firstParentSlug,
+        href: `/planet/${encodeURIComponent(firstParentSlug)}`,
+      };
+    }
+  }
+
+  const firstSystemSlug =
+    resolved[0] && 'hostSystemSlug' in resolved[0] ? resolved[0].hostSystemSlug : '';
+  const allShareSystem =
+    Boolean(firstSystemSlug) &&
+    resolved.every(
+      (entry) => 'hostSystemSlug' in entry && entry.hostSystemSlug === firstSystemSlug,
+    );
+  if (allShareSystem) {
+    if (spatialMatches.length === 1) {
+      const targetScope: 'system' | 'planet' =
+        resolved[0]?.scale === 'planet' ? 'planet' : 'system';
+      return {
+        kind: 'enter-scale',
+        targetScope,
+        targetId: firstMatch.id,
+        href: firstMatch.href,
+      };
+    }
+    return {
+      kind: 'enter-scale',
+      targetScope: 'system',
+      targetId: firstSystemSlug,
+      href: `/system/${encodeURIComponent(firstSystemSlug)}`,
+    };
+  }
+
+  return frameInNeighbourhood(fullMatches, options);
 }

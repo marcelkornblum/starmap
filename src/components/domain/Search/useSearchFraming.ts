@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { MACRO_GALAXY_FRAME } from '../../../config/referenceFrames';
-import { scaleScalarWorldToData } from '../../../utils/frameScale';
 import {
   getCachedCorpusForFilter,
   mergeSearchShards,
@@ -187,10 +186,7 @@ export const useSearchFraming = ({
         router: currentRouter,
       } = locationRef.current;
       const currentScope = parseSpatialRouteTarget(currentPathname)?.scope;
-      const maxDistance =
-        currentScope === 'galaxy'
-          ? scaleScalarWorldToData(MACRO_GALAXY_FRAME.camera.maxDistance, MACRO_GALAXY_FRAME)
-          : computeCeilingMaxCameraDistancePc(getDeviceTierBudget());
+      const maxDistance = computeCeilingMaxCameraDistancePc(getDeviceTierBudget());
 
       const action = resolveSearchFramingAction(framedItems, {
         viewportWidth,

@@ -144,6 +144,7 @@ describe('searchFramingPolicy', () => {
           category: 'planets',
           entityKind: 'planet',
           href: '/system/star-c?focus=planet-c1',
+          systemId: 'star-c',
           position: [5 + 5e-5, 5, 5],
         },
       ];
@@ -207,15 +208,40 @@ describe('searchFramingPolicy', () => {
         },
       ];
 
-      expect(resolveSearchFramingAction(galileanMatches, { currentScope: 'neighbourhood' })).toEqual({
-        kind: 'enter-scale',
-        targetScope: 'planet',
-        targetId: 'jupiter',
-        href: '/planet/jupiter',
-      });
+      for (const scope of ['planet', 'system', 'neighbourhood', 'galaxy'] as const) {
+        expect(resolveSearchFramingAction(galileanMatches, { currentScope: scope })).toEqual({
+          kind: 'enter-scale',
+          targetScope: 'planet',
+          targetId: 'jupiter',
+          href: '/planet/jupiter',
+        });
+      }
     });
 
-    it('enters shared exoplanet or system based on currentScope for non-Solar-System matches', () => {
+    it('resolves outermost natural scale consistently across all 4 starting scopes (planet < system < neighbourhood < galaxy)', () => {
+      const scopes = ['planet', 'system', 'neighbourhood', 'galaxy'] as const;
+
+      const singlePlanet: readonly SearchFramingItem[] = [
+        {
+          id: 'mars',
+          category: 'planets',
+          entityKind: 'planet',
+          href: '/system/sol?focus=mars',
+          isSolarSystem: true,
+          systemId: 'sol',
+        },
+      ];
+      const singleMoon: readonly SearchFramingItem[] = [
+        {
+          id: 'europa',
+          category: 'planets',
+          entityKind: 'moon',
+          href: '/planet/jupiter?focus=europa',
+          isSolarSystem: true,
+          systemId: 'sol',
+          parentBodyId: 'jupiter',
+        },
+      ];
       const exoMoons: readonly SearchFramingItem[] = [
         {
           id: 'exo-moon-1',
@@ -236,45 +262,120 @@ describe('searchFramingPolicy', () => {
           position: [15, 0, 0],
         },
       ];
-
-      expect(resolveSearchFramingAction(exoMoons, { currentScope: 'neighbourhood' })).toEqual({
-        kind: 'frame-neighbourhood',
-        target: [15, 0, 0],
-        distance: DEFAULT_SINGLE_RESULT_DISTANCE_PC,
-        matchCount: 1,
-      });
-
-      expect(resolveSearchFramingAction(exoMoons, { currentScope: 'system' })).toEqual({
-        kind: 'enter-scale',
-        targetScope: 'planet',
-        targetId: 'exo-planet-a',
-        href: '/planet/exo-planet-a',
-      });
-
-      const exoPlanets: readonly SearchFramingItem[] = [
+      const marsPlusSirius: readonly SearchFramingItem[] = [
+        singlePlanet[0]!,
         {
-          id: 'exo-planet-a',
-          category: 'planets',
-          entityKind: 'planet',
-          href: '/system/exo-sys-1?focus=exo-planet-a',
-          systemId: 'exo-sys-1',
-          position: [15, 0, 0],
-        },
-        {
-          id: 'exo-planet-b',
-          category: 'planets',
-          entityKind: 'planet',
-          href: '/system/exo-sys-1?focus=exo-planet-b',
-          systemId: 'exo-sys-1',
-          position: [15, 0, 0],
+          id: 'sirius',
+          category: 'stars',
+          entityKind: 'star-system',
+          href: '/neighbourhood?focus=sirius',
+          position: [2.6, 0, 0],
         },
       ];
-      expect(resolveSearchFramingAction(exoPlanets, { currentScope: 'planet' })).toEqual({
-        kind: 'enter-scale',
-        targetScope: 'system',
-        targetId: 'exo-sys-1',
-        href: '/system/exo-sys-1',
-      });
+      const twoSystemsPlanets: readonly SearchFramingItem[] = [
+        singlePlanet[0]!,
+        {
+          id: 'kepler-22-b',
+          category: 'planets',
+          entityKind: 'planet',
+          href: '/system/kepler-22?focus=kepler-22-b',
+          systemId: 'kepler-22',
+          position: [190, 0, 0],
+        },
+      ];
+      const farStructurePlusStar: readonly SearchFramingItem[] = [
+        {
+          id: 'sagittarius-a-star',
+          category: 'structures',
+          entityKind: 'galactic-structure',
+          href: '/galaxy?focus=sagittarius-a-star',
+          position: [8178, 0, 0],
+        },
+        {
+          id: 'sirius',
+          category: 'stars',
+          entityKind: 'star-system',
+          href: '/neighbourhood?focus=sirius',
+          position: [2.6, 0, 0],
+        },
+      ];
+      const nearStructurePlusStar: readonly SearchFramingItem[] = [
+        {
+          id: 'orion-nebula',
+          category: 'structures',
+          entityKind: 'galactic-structure',
+          href: '/neighbourhood?focus=orion-nebula',
+          position: [400, 0, 0],
+        },
+        {
+          id: 'sirius',
+          category: 'stars',
+          entityKind: 'star-system',
+          href: '/neighbourhood?focus=sirius',
+          position: [2.6, 0, 0],
+        },
+      ];
+
+      for (const scope of scopes) {
+        expect(resolveSearchFramingAction(singlePlanet, { currentScope: scope })).toEqual({
+          kind: 'enter-scale',
+          targetScope: 'system',
+          targetId: 'mars',
+          href: '/system/sol?focus=mars',
+        });
+        expect(resolveSearchFramingAction(singleMoon, { currentScope: scope })).toEqual({
+          kind: 'enter-scale',
+          targetScope: 'planet',
+          targetId: 'europa',
+          href: '/planet/jupiter?focus=europa',
+        });
+        expect(resolveSearchFramingAction(exoMoons, { currentScope: scope })).toEqual({
+          kind: 'enter-scale',
+          targetScope: 'planet',
+          targetId: 'exo-planet-a',
+          href: '/planet/exo-planet-a',
+        });
+        expect(resolveSearchFramingAction(marsPlusSirius, { currentScope: scope }).kind).toBe(
+          'frame-neighbourhood',
+        );
+        expect(resolveSearchFramingAction(twoSystemsPlanets, { currentScope: scope }).kind).toBe(
+          'frame-neighbourhood',
+        );
+        const gal = resolveSearchFramingAction(farStructurePlusStar, {
+          currentScope: scope,
+          maxDistance: 250,
+        });
+        expect(gal.kind).toBe('frame-galaxy');
+        if (gal.kind === 'frame-galaxy') {
+          expect(gal.distance).toBeLessThanOrEqual(95);
+          expect(gal.distance).toBeGreaterThan(4);
+        }
+        expect(resolveSearchFramingAction(nearStructurePlusStar, { currentScope: scope }).kind).toBe(
+          'frame-neighbourhood',
+        );
+      }
+    });
+
+    it('stays at currentScope without navigating when any result is unresolved synchronously', () => {
+      const mixedWithUnresolved: readonly SearchFramingItem[] = [
+        {
+          id: 'sirius',
+          category: 'stars',
+          entityKind: 'star-system',
+          href: '/neighbourhood?focus=sirius',
+          position: [2.6, 0, 0],
+        },
+        {
+          id: 'unknown-cloud',
+          category: 'structures',
+          entityKind: 'galactic-structure',
+          href: '/galaxy?focus=unknown-cloud',
+        },
+      ];
+      expect(resolveSearchFramingAction(mixedWithUnresolved, { currentScope: 'galaxy' }).kind).toBe('frame-galaxy');
+      expect(resolveSearchFramingAction(mixedWithUnresolved, { currentScope: 'neighbourhood' }).kind).toBe('frame-neighbourhood');
+      expect(resolveSearchFramingAction(mixedWithUnresolved, { currentScope: 'system' })).toEqual({ kind: 'none' });
+      expect(resolveSearchFramingAction(mixedWithUnresolved, { currentScope: 'planet' })).toEqual({ kind: 'none' });
     });
 
     it('anchors on highest-ranked Sol match when distant outlier exceeds mobile maxDistance', () => {
@@ -310,7 +411,7 @@ describe('searchFramingPolicy', () => {
       });
     });
 
-    it('frames a single galactic structure in kpc when currentScope is galaxy', () => {
+    it('frames far galactic structures (>500 pc) in kpc without navigating from /galaxy', () => {
       const structure: SearchFramingItem = {
         id: 'sagittarius-a-star',
         category: 'structures',
@@ -326,7 +427,7 @@ describe('searchFramingPolicy', () => {
       });
     });
 
-    it('frames multi-match kpc galactic structures without collapsing onto anchor', () => {
+    it('frames multi-match kpc galactic structures when at least one lies beyond 500 pc', () => {
       const structures: readonly SearchFramingItem[] = [
         {
           id: 'local-bubble',
@@ -353,64 +454,6 @@ describe('searchFramingPolicy', () => {
         expect(action.distance).toBeLessThanOrEqual(95);
         expect(action.matchCount).toBe(2);
       }
-    });
-
-    it('clamps close neighbourhood stars to galaxy minimum framing distance (1.5 kpc)', () => {
-      const stars: readonly SearchFramingItem[] = [
-        {
-          id: 'star-1',
-          category: 'stars',
-          entityKind: 'star-system',
-          href: '/neighbourhood?focus=star-1',
-          position: [3, -2, 1],
-        },
-        {
-          id: 'star-2',
-          category: 'stars',
-          entityKind: 'star-system',
-          href: '/neighbourhood?focus=star-2',
-          position: [10, 0, 0],
-        },
-      ];
-      const action = resolveSearchFramingAction(stars, { currentScope: 'galaxy' });
-      expect(action.kind).toBe('frame-galaxy');
-      if (action.kind === 'frame-galaxy') {
-        expect(action.distance).toBe(1.5);
-        expect(action.matchCount).toBe(2);
-      }
-    });
-
-    it('keeps Solar System planets and moons in galaxy framing instead of jumping with enter-scale', () => {
-      const solPlanet: SearchFramingItem = {
-        id: 'earth',
-        category: 'planets',
-        entityKind: 'planet',
-        href: `${SOL_REFERENCE_TARGET.href}?focus=earth`,
-        isSolarSystem: true,
-        systemId: SOL_REFERENCE_TARGET.id,
-      };
-      expect(resolveSearchFramingAction([solPlanet], { currentScope: 'galaxy' })).toEqual({
-        kind: 'frame-galaxy',
-        target: [0, 0, 0],
-        distance: 4,
-        matchCount: 1,
-      });
-
-      const solMoon: SearchFramingItem = {
-        id: 'europa',
-        category: 'planets',
-        entityKind: 'moon',
-        href: '/planet/jupiter?focus=europa',
-        isSolarSystem: true,
-        systemId: SOL_REFERENCE_TARGET.id,
-        parentBodyId: 'jupiter',
-      };
-      expect(resolveSearchFramingAction([solMoon], { currentScope: 'galaxy' })).toEqual({
-        kind: 'frame-galaxy',
-        target: [0, 0, 0],
-        distance: 4,
-        matchCount: 1,
-      });
     });
 
     it('returns none on galaxy scope for empty or non-spatial matches', () => {
