@@ -3,10 +3,8 @@ import { getDeviceTierBudget } from '../../../services/deviceTierService';
 import {
   DEFAULT_GALAXY_HASH_CELL_SIZE_PC,
   type GalaxySpatialHashGrid,
-  type GalaxySpatialIndexItem,
 } from '../../../services/galaxy/galaxySpatialHash';
 import { MAX_GALAXY_HULL_DRAW_CALLS } from '../../../services/galaxy/galaxyTileBatching';
-import { toUrlSlug } from '../../../utils/datasetLayerSlugs';
 
 export const MAX_NEIGHBOURHOOD_HULL_DRAW_CALLS = 4;
 export const NEIGHBOURHOOD_ISM_CELL_SIZE_PC = 80;
@@ -48,34 +46,16 @@ export interface TileHullsSceneConfig {
   ) => boolean;
 }
 
-function findGridItemByIdOrSlug(
-  grid: GalaxySpatialHashGrid,
-  idOrSlug: string,
-): GalaxySpatialIndexItem | undefined {
-  const directIdx = grid.getItemIndexById(idOrSlug);
-  if (directIdx !== undefined) return grid.items[directIdx];
-  const targetSlug = toUrlSlug(idOrSlug);
-  if (!targetSlug) return undefined;
-  for (let i = 0; i < grid.items.length; i++) {
-    const item = grid.items[i];
-    if (!item) continue;
-    if (toUrlSlug(item.entityId) === targetSlug || toUrlSlug(item.name) === targetSlug) {
-      return item;
-    }
-  }
-  return undefined;
-}
-
 function isAnyPinnedIdInGrid(
   grid: GalaxySpatialHashGrid,
   pinned: PinnedEntitySnapshot,
 ): boolean {
-  if (pinned.focusedId && findGridItemByIdOrSlug(grid, pinned.focusedId) !== undefined) return true;
-  if (pinned.selectedId && findGridItemByIdOrSlug(grid, pinned.selectedId) !== undefined) return true;
-  if (pinned.hoveredId && findGridItemByIdOrSlug(grid, pinned.hoveredId) !== undefined) return true;
+  if (pinned.focusedId && grid.getItemIndexByIdOrSlug(pinned.focusedId) !== undefined) return true;
+  if (pinned.selectedId && grid.getItemIndexByIdOrSlug(pinned.selectedId) !== undefined) return true;
+  if (pinned.hoveredId && grid.getItemIndexByIdOrSlug(pinned.hoveredId) !== undefined) return true;
   if (pinned.selectedIds) {
     for (const sid of pinned.selectedIds) {
-      if (findGridItemByIdOrSlug(grid, sid) !== undefined) return true;
+      if (grid.getItemIndexByIdOrSlug(sid) !== undefined) return true;
     }
   }
   return false;

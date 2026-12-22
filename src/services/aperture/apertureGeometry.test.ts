@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { computeOrientedEllipsoidAabb, intersectsSphereAabb } from '../../utils/spatialHash';
 import {
   INNER_ANCHOR_RADIUS_RATIO,
   RIM_ENTRY_RADIUS_RATIO,
   computeCandidateClosestPoint,
   computeInApertureAnchorPosition,
-  computeOrientedEllipsoidAabb,
-  intersectsSphereAabb,
 } from './apertureGeometry';
 import type { ApertureCandidate } from './apertureTypes';
 

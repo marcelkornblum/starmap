@@ -1,5 +1,5 @@
+import { QUATERNION_NORM_EPSILON_SQ, sanitizeSemiAxis } from '../../utils/spatialHash';
 import type {
-  ApertureAxisBounds,
   ApertureCandidate,
   ApertureEllipsoidGeometry,
   ApertureMeshGeometry,
@@ -8,8 +8,6 @@ import type {
 export const INNER_ANCHOR_RADIUS_RATIO = 0.68;
 export const RIM_ENTRY_RADIUS_RATIO = 0.88;
 
-const MIN_ELLIPSOID_SEMI_AXIS = 1e-4;
-const QUATERNION_NORM_EPSILON_SQ = 1e-12;
 const QUATERNION_CROSS_SCALE = 2;
 const ELLIPSOID_SOLVER_TOLERANCE = 1e-9;
 const MAX_ELLIPSOID_NEWTON_ITERATIONS = 24;
@@ -19,64 +17,7 @@ const VERTEX_STRIDE = 3;
 const DIST_EPSILON = 1e-9;
 const ANCHOR_CENTER_EPSILON_SQ = 1e-12;
 
-type RotationMatrix3Tuple = readonly [
-  number, number, number,
-  number, number, number,
-  number, number, number,
-];
-
 const scratchTriPoint: [number, number, number] = [0, 0, 0];
-
-function sanitizeSemiAxis(value: number): number {
-  return Number.isFinite(value)
-    ? Math.max(Math.abs(value), MIN_ELLIPSOID_SEMI_AXIS)
-    : MIN_ELLIPSOID_SEMI_AXIS;
-}
-
-function computeRotationMatrixFromQuaternion(
-  q: readonly [number, number, number, number],
-): RotationMatrix3Tuple {
-  const normSq = q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3];
-  if (!Number.isFinite(normSq) || normSq < QUATERNION_NORM_EPSILON_SQ) {
-    return [1, 0, 0, 0, 1, 0, 0, 0, 1];
-  }
-  const inv = 1 / Math.sqrt(normSq);
-  const qx = q[0] * inv, qy = q[1] * inv, qz = q[2] * inv, qw = q[3] * inv;
-  const x2 = qx + qx, y2 = qy + qy, z2 = qz + qz;
-  const xx = qx * x2, xy = qx * y2, xz = qx * z2, yy = qy * y2, yz = qy * z2, zz = qz * z2;
-  const wx = qw * x2, wy = qw * y2, wz = qw * z2;
-  return [
-    1 - (yy + zz), xy - wz, xz + wy,
-    xy + wz, 1 - (xx + zz), yz - wx,
-    xz - wy, yz + wx, 1 - (xx + yy),
-  ];
-}
-
-/** Computes the exact axis-aligned bounding box enclosing an oriented 3D ellipsoid. */
-export function computeOrientedEllipsoidAabb(
-  center: readonly [number, number, number],
-  semiAxes: readonly [number, number, number],
-  quaternion: readonly [number, number, number, number],
-): ApertureAxisBounds {
-  const r = computeRotationMatrixFromQuaternion(quaternion);
-  const sx = sanitizeSemiAxis(semiAxes[0]);
-  const sy = sanitizeSemiAxis(semiAxes[1]);
-  const sz = sanitizeSemiAxis(semiAxes[2]);
-  const hx = Math.hypot(r[0] * sx, r[1] * sy, r[2] * sz);
-  const hy = Math.hypot(r[3] * sx, r[4] * sy, r[5] * sz);
-  const hz = Math.hypot(r[6] * sx, r[7] * sy, r[8] * sz);
-  return [center[0] - hx, center[1] - hy, center[2] - hz, center[0] + hx, center[1] + hy, center[2] + hz];
-}
-
-/** Tests exact sphere-AABB intersection using squared Euclidean distance to the nearest box point. */
-export function intersectsSphereAabb(
-  fx: number, fy: number, fz: number, radiusSq: number, aabb: ApertureAxisBounds,
-): boolean {
-  const dx = fx - Math.min(Math.max(fx, aabb[0]), aabb[3]);
-  const dy = fy - Math.min(Math.max(fy, aabb[1]), aabb[4]);
-  const dz = fz - Math.min(Math.max(fz, aabb[2]), aabb[5]);
-  return dx * dx + dy * dy + dz * dz <= radiusSq;
-}
 
 function closestPointOnTriangle(
   px: number, py: number, pz: number,

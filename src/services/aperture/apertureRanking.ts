@@ -1,8 +1,8 @@
+import { intersectsSphereAabb } from '../../utils/spatialHash';
 import { getApertureActiveCutoff } from '../deviceTierService';
 import {
   computeCandidateClosestPoint,
   computeInApertureAnchorPosition,
-  intersectsSphereAabb,
 } from './apertureGeometry';
 import { getCandidateItems, isApertureSpatialIndex } from './apertureSpatialIndex';
 import type {
