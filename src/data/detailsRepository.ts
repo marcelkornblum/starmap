@@ -7,7 +7,7 @@ import {
 } from '../config/cacheConfig';
 import { clearDetailsRoutingCache, fetchDetailsRoutingTable } from './detailsRouting';
 import { loadShardedEnvelopeData } from './shardFetchHelper';
-import type { InFlightFetchEntry } from './sharedFetchCore';
+import type { InFlightFetchEntry } from './deduplicatedFetchCore';
 import {
   clearSummaryCache,
   fetchSummaryNode as fetchSummaryNodeImpl,

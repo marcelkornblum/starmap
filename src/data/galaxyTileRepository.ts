@@ -12,12 +12,12 @@ import {
 } from '../utils/galaxyTileCodec';
 import { BoundedLruCache } from '../utils/lruCache';
 import {
-  fetchDeduplicatedResource,
   fetchResourceResponse,
   type InFlightFetchEntry,
   type SharedPendingStore,
   type SharedResolvedStore,
-} from './sharedFetchCore';
+} from './deduplicatedFetchCore';
+import { fetchDeduplicatedResource } from './sharedFetchCore';
 
 export const GALAXY_SHARDS_INDEX_LOGICAL_PATH = 'galaxy/shards/index.json';
 export const DEFAULT_GALAXY_TILE_CACHE_LIMIT = 64;

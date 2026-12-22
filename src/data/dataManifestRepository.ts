@@ -1,6 +1,12 @@
 import { assertSchemaVersion } from '../utils/compactDataCodec';
 import { COMPACT_SCHEMA_VERSION } from '../utils/compactDataConstants';
 import { resolveDataUrl } from '../utils/url';
+import {
+  abortAndClearPendingStore,
+  fetchDeduplicatedWithLoader,
+  type InFlightFetchEntry,
+  type SharedResolvedStore,
+} from './deduplicatedFetchCore';
 
 export interface DataManifest {
   readonly v: number;
@@ -8,8 +14,18 @@ export interface DataManifest {
   readonly files: Readonly<Record<string, string>>;
 }
 
+const MANIFEST_CACHE_KEY = 'manifest';
+
 let cachedManifest: DataManifest | undefined;
-let pendingManifest: Promise<DataManifest | null> | undefined;
+const pendingManifestStore = new Map<string, InFlightFetchEntry<DataManifest | null>>();
+const resolvedManifestStore: SharedResolvedStore<DataManifest | null> = {
+  get: () => cachedManifest,
+  set: (_key, value) => {
+    if (value !== null) {
+      cachedManifest = value;
+    }
+  },
+};
 const validationErrors = new WeakSet<Error>();
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -36,12 +52,12 @@ export const hasManifestDataPath = (logicalPath: string): boolean | undefined =>
 
 export const seedDataManifest = (manifest: DataManifest): void => {
   cachedManifest = manifest;
-  pendingManifest = undefined;
+  abortAndClearPendingStore(pendingManifestStore);
 };
 
 export const clearDataManifestCache = (): void => {
   cachedManifest = undefined;
-  pendingManifest = undefined;
+  abortAndClearPendingStore(pendingManifestStore);
 };
 
 /**
@@ -49,79 +65,41 @@ export const clearDataManifestCache = (): void => {
  * Returns `null` if the manifest returns HTTP non-OK (e.g. isolated test environments).
  * Throws an explicit error if the manifest is returned with an invalid schema version.
  */
-export const fetchDataManifest = async (
+export const fetchDataManifest = (
   fetchImpl: typeof fetch = fetch,
   signal?: AbortSignal,
-): Promise<DataManifest | null> => {
-  if (cachedManifest) {
-    return cachedManifest;
-  }
-  if (signal?.aborted) {
-    throw new DOMException('The operation was aborted.', 'AbortError');
-  }
-
-  let currentPending = pendingManifest;
-  if (!currentPending) {
-    let onAbort: (() => void) | undefined;
-    if (signal) {
-      const handleAbort = () => {
-        signal.removeEventListener('abort', handleAbort);
-        if (pendingManifest === currentPending) {
-          pendingManifest = undefined;
-        }
-      };
-      onAbort = handleAbort;
-      signal.addEventListener('abort', handleAbort);
-    }
-
-    currentPending = (async () => {
-      try {
-        const url = resolveDataUrl('/data/manifest.json');
-        const response = signal
-          ? await fetchImpl(url, { signal })
-          : await fetchImpl(url);
-        if (!response.ok) {
-          return null;
-        }
-        const payload: unknown = await response.json();
-        try {
-          assertSchemaVersion(payload, COMPACT_SCHEMA_VERSION, 'data manifest');
-          if (!isRecord(payload) || !isRecord(payload.files)) {
-            throw new Error('Invalid data manifest envelope: missing "files" map');
-          }
-        } catch (validationErr: unknown) {
-          if (validationErr instanceof Error) {
-            validationErrors.add(validationErr);
-          }
-          throw validationErr;
-        }
-        const manifest: DataManifest = {
-          v: COMPACT_SCHEMA_VERSION,
-          generatedAt: typeof payload.generatedAt === 'string' ? payload.generatedAt : '',
-          files: payload.files as Record<string, string>,
-        };
-        cachedManifest = manifest;
-        return manifest;
-      } finally {
-        if (pendingManifest === currentPending) {
-          pendingManifest = undefined;
-        }
-        if (signal && onAbort) {
-          signal.removeEventListener('abort', onAbort);
-        }
+): Promise<DataManifest | null> =>
+  fetchDeduplicatedWithLoader({
+    cacheKey: MANIFEST_CACHE_KEY,
+    pendingStore: pendingManifestStore,
+    resolvedStore: resolvedManifestStore,
+    signal,
+    shouldCache: (manifest) => manifest !== null,
+    load: async (sharedSignal) => {
+      const url = resolveDataUrl('/data/manifest.json');
+      const response = await fetchImpl(url, { signal: sharedSignal });
+      if (!response.ok) {
+        return null;
       }
-    })();
-
-    pendingManifest = currentPending;
-  }
-
-  return currentPending.catch((err: unknown) => {
-    if (err instanceof Error && err.name === 'AbortError' && !signal?.aborted) {
-      return fetchDataManifest(fetchImpl, signal);
-    }
-    throw err;
+      const payload: unknown = await response.json();
+      try {
+        assertSchemaVersion(payload, COMPACT_SCHEMA_VERSION, 'data manifest');
+        if (!isRecord(payload) || !isRecord(payload.files)) {
+          throw new Error('Invalid data manifest envelope: missing "files" map');
+        }
+      } catch (validationErr: unknown) {
+        if (validationErr instanceof Error) {
+          validationErrors.add(validationErr);
+        }
+        throw validationErr;
+      }
+      return {
+        v: COMPACT_SCHEMA_VERSION,
+        generatedAt: typeof payload.generatedAt === 'string' ? payload.generatedAt : '',
+        files: payload.files as Record<string, string>,
+      };
+    },
   });
-};
 
 /**
  * Resolves a logical `/data/<logicalPath>` path to its content-hashed filename via

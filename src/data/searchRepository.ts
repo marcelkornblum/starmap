@@ -15,10 +15,15 @@ import {
   type SearchShardName,
 } from './searchFilterCorpusLoader';
 import {
+  abortAndClearPendingStore,
+  type InFlightFetchEntry,
+} from './deduplicatedFetchCore';
+import { fetchDeduplicatedResource } from './sharedFetchCore';
+import {
   clearRegisteredSearchCacheListeners,
-  fetchValidatedSearchEnvelope,
   getSearchRepositoryVersion,
   notifySearchListeners,
+  parseValidatedSearchEnvelope,
   registerSearchCacheClearListener,
   subscribeSearchRepository,
 } from './searchShardEvents';
@@ -45,9 +50,10 @@ const SHARD_LOGICAL_PATHS: Record<SearchShardName, string> = {
   layers: 'search/layers.json',
 };
 
-const shardCache = new BoundedLruCache<SearchShardName, Promise<readonly CompactSearchEntry[]>>(
-  SEARCH_SHARD_CACHE_LIMIT,
-);
+const shardCache = new BoundedLruCache<
+  string,
+  InFlightFetchEntry<readonly CompactSearchEntry[]>
+>(SEARCH_SHARD_CACHE_LIMIT);
 const resolvedShardCache = new BoundedLruCache<SearchShardName, readonly CompactSearchEntry[]>(
   SEARCH_SHARD_CACHE_LIMIT,
 );
@@ -94,7 +100,7 @@ export const getCachedSearchEntryById = (
  * Clears the in-memory search shard cache (primarily for unit test isolation).
  */
 export const clearSearchRepositoryCache = (): void => {
-  shardCache.clear();
+  abortAndClearPendingStore(shardCache);
   resolvedShardCache.clear();
   resolvedFilterCache.clear();
   clearRegisteredSearchCacheListeners();
@@ -105,69 +111,37 @@ export const clearSearchRepositoryCache = (): void => {
  * Fetches, validates, and caches a single search index shard (`public/data/search/<shard>.json`)
  * using the background Web Worker JSON parser when available.
  */
-export const fetchSearchShard = async (
+export const fetchSearchShard = (
   shard: SearchShardName,
   fetcher: typeof fetch = fetch,
   signal?: AbortSignal,
-): Promise<readonly CompactSearchEntry[]> => {
-  const cached = shardCache.get(shard);
-  if (cached) {
-    return cached.catch((err: unknown) => {
-      if (err instanceof Error && err.name === 'AbortError' && !signal?.aborted) {
-        return fetchSearchShard(shard, fetcher, signal);
+): Promise<readonly CompactSearchEntry[]> =>
+  fetchDeduplicatedResource({
+    cacheKey: shard,
+    logicalPath: SHARD_LOGICAL_PATHS[shard],
+    label: `search shard "${shard}"`,
+    pendingStore: shardCache,
+    resolvedStore: resolvedShardCache,
+    fetchImpl: fetcher,
+    signal,
+    parse: async (url, sharedSignal) => {
+      const payload = await parseValidatedSearchEnvelope(
+        url,
+        `search shard "${shard}"`,
+        fetcher,
+        sharedSignal,
+      );
+      return payload.d;
+    },
+    onLoaded: () => {
+      resolvedFilterCache.delete('startup');
+      resolvedFilterCache.delete('all');
+      if (shard !== 'core') {
+        resolvedFilterCache.delete(shard);
       }
-      throw err;
-    });
-  }
-
-  let abortCleanup: (() => void) | undefined;
-  const loadPromise: Promise<readonly CompactSearchEntry[]> = (async (): Promise<
-    readonly CompactSearchEntry[]
-  > => {
-    const payload = await fetchValidatedSearchEnvelope(
-      SHARD_LOGICAL_PATHS[shard],
-      `search shard "${shard}"`,
-      fetcher,
-      signal,
-    );
-    resolvedShardCache.set(shard, payload.d);
-    resolvedFilterCache.delete('startup');
-    resolvedFilterCache.delete('all');
-    if (shard !== 'core') {
-      resolvedFilterCache.delete(shard);
-    }
-    notifySearchListeners();
-    return payload.d;
-  })()
-    .catch((err: unknown) => {
-      shardCache.delete(shard);
-      throw err;
-    })
-    .finally(() => {
-      abortCleanup?.();
-    });
-
-  if (signal) {
-    const onAbort = () => {
-      if (shardCache.get(shard) === loadPromise) {
-        shardCache.delete(shard);
-      }
-    };
-    signal.addEventListener('abort', onAbort, { once: true });
-    abortCleanup = () => {
-      signal.removeEventListener('abort', onAbort);
-    };
-  }
-
-  shardCache.set(shard, loadPromise);
-
-  return loadPromise.catch((err: unknown) => {
-    if (err instanceof Error && err.name === 'AbortError' && !signal?.aborted) {
-      return fetchSearchShard(shard, fetcher, signal);
-    }
-    throw err;
+      notifySearchListeners();
+    },
   });
-};
 
 /**
  * Synchronously returns the already-loaded search corpus for a filter if cached in memory.

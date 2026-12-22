@@ -2,10 +2,8 @@ import { assertSchemaVersion } from '../utils/compactDataCodec';
 import { COMPACT_SCHEMA_VERSION } from '../utils/compactDataConstants';
 import type { ShardedBucketEnvelope } from '../utils/compactDataTypes';
 import type { BoundedLruCache } from '../utils/lruCache';
-import {
-  fetchDeduplicatedResource,
-  type SharedPendingStore,
-} from './sharedFetchCore';
+import type { SharedPendingStore } from './deduplicatedFetchCore';
+import { fetchDeduplicatedResource } from './sharedFetchCore';
 import { fetchAndParseJson, JsonHttpError } from './workerJsonParser';
 
 export interface LoadShardedEnvelopeParams<T> {

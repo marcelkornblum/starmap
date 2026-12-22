@@ -13,7 +13,7 @@ import { hasManifestDataPath } from './dataManifestRepository';
 import { fetchDetailsRoutingTable } from './detailsRouting';
 import { getCachedSearchEntryById } from './searchRepository';
 import { loadShardedEnvelopeData } from './shardFetchHelper';
-import type { InFlightFetchEntry } from './sharedFetchCore';
+import type { InFlightFetchEntry } from './deduplicatedFetchCore';
 
 const SUMMARY_SECTOR_CACHE = new Map<
   string,

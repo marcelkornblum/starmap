@@ -12,29 +12,49 @@ import type {
   DecodedEntityAnnotation,
 } from '../utils/datasetLayerTypes';
 import { BoundedLruCache } from '../utils/lruCache';
-import { resolveManifestDataUrl } from './dataManifestRepository';
 import {
   LAYER_ENTITY_BUCKET_CACHE_LIMIT,
   LAYER_MANIFEST_CACHE_LIMIT,
 } from '../config/cacheConfig';
+import {
+  abortAndClearPendingStore,
+  fetchResourceResponse,
+  type InFlightFetchEntry,
+  type SharedResolvedStore,
+} from './deduplicatedFetchCore';
+import { fetchDeduplicatedResource } from './sharedFetchCore';
 
 interface LayerIndexEnvelope {
   readonly v?: number;
   readonly d: readonly DatasetLayerIndexEntry[];
 }
 
-let layerIndexPromise: Promise<readonly DatasetLayerIndexEntry[]> | undefined;
+const LAYER_INDEX_KEY = 'index';
+const LAYER_INDEX_LOGICAL_PATH = 'overlays/layers/index.json';
 
-const MANIFEST_CACHE = new BoundedLruCache<string, Promise<DatasetLayerManifest>>(
-  LAYER_MANIFEST_CACHE_LIMIT,
-);
+let resolvedLayerIndex: readonly DatasetLayerIndexEntry[] | undefined;
+const LAYER_INDEX_PENDING = new Map<
+  string,
+  InFlightFetchEntry<readonly DatasetLayerIndexEntry[]>
+>();
+const LAYER_INDEX_RESOLVED: SharedResolvedStore<readonly DatasetLayerIndexEntry[]> = {
+  get: () => resolvedLayerIndex,
+  set: (_key, value) => {
+    resolvedLayerIndex = value;
+  },
+};
+
+const MANIFEST_PENDING = new BoundedLruCache<
+  string,
+  InFlightFetchEntry<DatasetLayerManifest>
+>(LAYER_MANIFEST_CACHE_LIMIT);
 const RESOLVED_MANIFEST_CACHE = new BoundedLruCache<string, DatasetLayerManifest>(
   LAYER_MANIFEST_CACHE_LIMIT,
 );
 
-const ENTITY_BUCKET_CACHE = new BoundedLruCache<
+const ENTITY_BUCKET_PENDING = new BoundedLruCache<
   string,
-  Promise<Record<string, CompactEntityAnnotation[]>>
+  InFlightFetchEntry<Record<string, CompactEntityAnnotation[]>>
 >(LAYER_ENTITY_BUCKET_CACHE_LIMIT);
 const RESOLVED_ENTITY_BUCKET_CACHE = new BoundedLruCache<
   string,
@@ -101,49 +121,22 @@ export const getCachedEntityAnnotations = (
 export const fetchLayerIndex = (
   fetchImpl: typeof fetch = fetch,
   signal?: AbortSignal,
-): Promise<readonly DatasetLayerIndexEntry[]> => {
-  if (!layerIndexPromise) {
-    let onAbort: (() => void) | undefined;
-    if (signal) {
-      const handleAbort = () => {
-        signal.removeEventListener('abort', handleAbort);
-        layerIndexPromise = undefined;
-      };
-      onAbort = handleAbort;
-      signal.addEventListener('abort', handleAbort);
-    }
-
-    layerIndexPromise = (async () => {
-      try {
-        const url = await resolveManifestDataUrl(
-          'overlays/layers/index.json',
-          fetchImpl,
-          signal,
-        );
-        const response = signal
-          ? await fetchImpl(url, { signal })
-          : await fetchImpl(url);
-        if (!response.ok) {
-          throw new Error(
-            `Failed to load layer index: ${response.status} ${response.statusText}`,
-          );
-        }
-        const envelope = (await response.json()) as LayerIndexEnvelope;
-        assertSchemaVersion(envelope, COMPACT_SCHEMA_VERSION, 'layer index');
-        return envelope.d ?? [];
-      } finally {
-        if (signal && onAbort) {
-          signal.removeEventListener('abort', onAbort);
-        }
-      }
-    })().catch((err: unknown) => {
-      layerIndexPromise = undefined;
-      throw err;
-    });
-  }
-
-  return layerIndexPromise;
-};
+): Promise<readonly DatasetLayerIndexEntry[]> =>
+  fetchDeduplicatedResource({
+    cacheKey: LAYER_INDEX_KEY,
+    logicalPath: LAYER_INDEX_LOGICAL_PATH,
+    label: 'layer index',
+    pendingStore: LAYER_INDEX_PENDING,
+    resolvedStore: LAYER_INDEX_RESOLVED,
+    fetchImpl,
+    signal,
+    parse: async (url, sharedSignal) => {
+      const response = await fetchResourceResponse(url, 'layer index', fetchImpl, sharedSignal);
+      const envelope = (await response.json()) as LayerIndexEnvelope;
+      assertSchemaVersion(envelope, COMPACT_SCHEMA_VERSION, 'layer index');
+      return envelope.d ?? [];
+    },
+  });
 
 /**
  * Fetches, decodes and caches a single layer manifest (`public/data/overlays/layers/<layerId>.json`).
@@ -152,115 +145,57 @@ export const fetchLayerManifest = (
   layerId: string,
   fetchImpl: typeof fetch = fetch,
   signal?: AbortSignal,
-): Promise<DatasetLayerManifest> => {
-  let pending = MANIFEST_CACHE.get(layerId);
-  if (!pending) {
-    let onAbort: (() => void) | undefined;
-    if (signal) {
-      const handleAbort = () => {
-        signal.removeEventListener('abort', handleAbort);
-        if (MANIFEST_CACHE.get(layerId) === pending) {
-          MANIFEST_CACHE.delete(layerId);
-        }
-      };
-      onAbort = handleAbort;
-      signal.addEventListener('abort', handleAbort);
-    }
-
-    pending = (async () => {
-      try {
-        const url = await resolveManifestDataUrl(
-          `overlays/layers/${layerId}.json`,
-          fetchImpl,
-          signal,
-        );
-        const response = signal
-          ? await fetchImpl(url, { signal })
-          : await fetchImpl(url);
-        if (!response.ok) {
-          throw new Error(
-            `Failed to load layer manifest "${layerId}": ${response.status} ${response.statusText}`,
-          );
-        }
-        const manifest = decodeLayerManifest((await response.json()) as CompactLayerManifest);
-        RESOLVED_MANIFEST_CACHE.set(layerId, manifest);
-        return manifest;
-      } finally {
-        if (signal && onAbort) {
-          signal.removeEventListener('abort', onAbort);
-        }
-      }
-    })().catch((err: unknown) => {
-      MANIFEST_CACHE.delete(layerId);
-      throw err;
-    });
-
-    MANIFEST_CACHE.set(layerId, pending);
-  }
-
-  return pending;
-};
+): Promise<DatasetLayerManifest> =>
+  fetchDeduplicatedResource({
+    cacheKey: layerId,
+    logicalPath: `overlays/layers/${layerId}.json`,
+    label: `layer manifest "${layerId}"`,
+    pendingStore: MANIFEST_PENDING,
+    resolvedStore: RESOLVED_MANIFEST_CACHE,
+    fetchImpl,
+    signal,
+    parse: async (url, sharedSignal) => {
+      const response = await fetchResourceResponse(
+        url,
+        `layer manifest "${layerId}"`,
+        fetchImpl,
+        sharedSignal,
+      );
+      return decodeLayerManifest((await response.json()) as CompactLayerManifest);
+    },
+  });
 
 const fetchEntityBucket = (
   bucketKey: string,
   fetchImpl: typeof fetch,
   signal?: AbortSignal,
-): Promise<Record<string, CompactEntityAnnotation[]>> => {
-  let pending = ENTITY_BUCKET_CACHE.get(bucketKey);
-  if (!pending) {
-    let onAbort: (() => void) | undefined;
-    if (signal) {
-      const handleAbort = () => {
-        signal.removeEventListener('abort', handleAbort);
-        if (ENTITY_BUCKET_CACHE.get(bucketKey) === pending) {
-          ENTITY_BUCKET_CACHE.delete(bucketKey);
-        }
-      };
-      onAbort = handleAbort;
-      signal.addEventListener('abort', handleAbort);
-    }
-
-    pending = (async () => {
-      try {
-        const url = await resolveManifestDataUrl(
-          `overlays/layers/by-entity/${bucketKey}.json`,
-          fetchImpl,
-          signal,
-        );
-        const response = signal
-          ? await fetchImpl(url, { signal })
-          : await fetchImpl(url);
-        if (!response.ok) {
-          throw new Error(
-            `Failed to load by-entity layer shard "${bucketKey}": ${response.status} ${response.statusText}`,
-          );
-        }
-        const envelope = (await response.json()) as ShardedBucketEnvelope<
-          CompactEntityAnnotation[]
-        >;
-        assertSchemaVersion(
-          envelope,
-          COMPACT_SCHEMA_VERSION,
-          `by-entity layer shard "${bucketKey}"`,
-        );
-        const data = envelope.d ?? {};
-        RESOLVED_ENTITY_BUCKET_CACHE.set(bucketKey, data);
-        return data;
-      } finally {
-        if (signal && onAbort) {
-          signal.removeEventListener('abort', onAbort);
-        }
-      }
-    })().catch((err: unknown) => {
-      ENTITY_BUCKET_CACHE.delete(bucketKey);
-      throw err;
-    });
-
-    ENTITY_BUCKET_CACHE.set(bucketKey, pending);
-  }
-
-  return pending;
-};
+): Promise<Record<string, CompactEntityAnnotation[]>> =>
+  fetchDeduplicatedResource({
+    cacheKey: bucketKey,
+    logicalPath: `overlays/layers/by-entity/${bucketKey}.json`,
+    label: `by-entity layer shard "${bucketKey}"`,
+    pendingStore: ENTITY_BUCKET_PENDING,
+    resolvedStore: RESOLVED_ENTITY_BUCKET_CACHE,
+    fetchImpl,
+    signal,
+    parse: async (url, sharedSignal) => {
+      const response = await fetchResourceResponse(
+        url,
+        `by-entity layer shard "${bucketKey}"`,
+        fetchImpl,
+        sharedSignal,
+      );
+      const envelope = (await response.json()) as ShardedBucketEnvelope<
+        CompactEntityAnnotation[]
+      >;
+      assertSchemaVersion(
+        envelope,
+        COMPACT_SCHEMA_VERSION,
+        `by-entity layer shard "${bucketKey}"`,
+      );
+      return envelope.d ?? {};
+    },
+  });
 
 /**
  * Fetches the by-entity annotation buckets covering the given entity IDs (cached per bucket)
@@ -282,12 +217,13 @@ export const fetchEntityAnnotations = async (
 };
 
 /**
- * Clears all in-memory layer caches (used in tests).
+ * Clears all in-memory layer caches and aborts pending requests (used in tests).
  */
 export const clearLayerRepositoryCache = (): void => {
-  layerIndexPromise = undefined;
-  MANIFEST_CACHE.clear();
+  resolvedLayerIndex = undefined;
+  abortAndClearPendingStore(LAYER_INDEX_PENDING);
+  abortAndClearPendingStore(MANIFEST_PENDING);
   RESOLVED_MANIFEST_CACHE.clear();
-  ENTITY_BUCKET_CACHE.clear();
+  abortAndClearPendingStore(ENTITY_BUCKET_PENDING);
   RESOLVED_ENTITY_BUCKET_CACHE.clear();
 };

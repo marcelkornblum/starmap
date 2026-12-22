@@ -5,10 +5,10 @@ import {
 } from './dataManifestRepository';
 import {
   createAbortError,
-  fetchDeduplicatedResource,
   fetchResourceResponse,
   type InFlightFetchEntry,
-} from './sharedFetchCore';
+} from './deduplicatedFetchCore';
+import { fetchDeduplicatedResource } from './sharedFetchCore';
 
 function makeMapStores<T>() {
   const pendingMap = new Map<string, InFlightFetchEntry<T>>();

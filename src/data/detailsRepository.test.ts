@@ -193,6 +193,64 @@ describe('detailsRepository (hybrid spatial + domain sharding)', () => {
       await expect(pending).rejects.toThrow(/aborted/);
       expect(seenSignal?.aborted).toBe(true);
     });
+
+    it('keeps shared routing fetch alive on partial abort and aborts only when all subscribers abort', async () => {
+      const c1 = new AbortController();
+      const c2 = new AbortController();
+      let resolveFirst: ((value: Response) => void) | undefined;
+      let firstSignal: AbortSignal | undefined;
+
+      const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
+        firstSignal = init?.signal ?? undefined;
+        return new Promise<Response>((resolve, reject) => {
+          resolveFirst = resolve;
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('The operation was aborted.', 'AbortError'));
+          });
+        });
+      });
+
+      const p1 = fetchDetailsRoutingTable(fetchMock as unknown as typeof fetch, c1.signal);
+      const p2 = fetchDetailsRoutingTable(fetchMock as unknown as typeof fetch, c2.signal);
+      await vi.waitFor(() => {
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+      });
+
+      c1.abort();
+      await expect(p1).rejects.toMatchObject({ name: 'AbortError' });
+      expect(firstSignal?.aborted).toBe(false);
+
+      resolveFirst?.(
+        makeRoutingResponse(['sector_+000_+000_+000'], { sol: 0 }, {}) as unknown as Response,
+      );
+      await expect(p2).resolves.toMatchObject({ k: ['sector_+000_+000_+000'] });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      clearDetailsRepositoryCache();
+      const c3 = new AbortController();
+      const c4 = new AbortController();
+      let secondSignal: AbortSignal | undefined;
+      const abortMock = vi.fn((_url: string, init?: RequestInit) => {
+        secondSignal = init?.signal ?? undefined;
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('The operation was aborted.', 'AbortError'));
+          });
+        });
+      });
+
+      const p3 = fetchDetailsRoutingTable(abortMock as unknown as typeof fetch, c3.signal);
+      const p4 = fetchDetailsRoutingTable(abortMock as unknown as typeof fetch, c4.signal);
+      await vi.waitFor(() => {
+        expect(abortMock).toHaveBeenCalledTimes(1);
+      });
+      c3.abort();
+      expect(secondSignal?.aborted).toBe(false);
+      c4.abort();
+      await expect(p3).rejects.toMatchObject({ name: 'AbortError' });
+      await expect(p4).rejects.toMatchObject({ name: 'AbortError' });
+      expect(secondSignal?.aborted).toBe(true);
+    });
   });
 
   describe('Bounded LRU cache eviction', () => {

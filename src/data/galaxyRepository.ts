@@ -6,12 +6,12 @@ import {
 } from '../utils/galaxyFieldCodec';
 import { BoundedLruCache } from '../utils/lruCache';
 import {
-  fetchDeduplicatedResource,
   fetchResourceResponse,
   type InFlightFetchEntry,
   type SharedPendingStore,
   type SharedResolvedStore,
-} from './sharedFetchCore';
+} from './deduplicatedFetchCore';
+import { fetchDeduplicatedResource } from './sharedFetchCore';
 
 export const MACRO_GALAXY_FIELD_LOGICAL_PATH = 'galaxy/macro-disc-density.bin';
 export const LOCAL_GALAXY_FIELD_LOGICAL_PATH = 'galaxy/local-tomography-density.bin';

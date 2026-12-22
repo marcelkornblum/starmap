@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BoundedLruCache } from '../utils/lruCache';
 import { clearDataManifestCache, seedDataManifest } from './dataManifestRepository';
-import type { InFlightFetchEntry } from './sharedFetchCore';
+import type { InFlightFetchEntry } from './deduplicatedFetchCore';
 import { loadShardedEnvelopeData } from './shardFetchHelper';
 
 function createDeferred<T>() {
