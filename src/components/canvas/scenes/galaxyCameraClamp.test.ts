@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { MACRO_GALAXY_FRAME } from '../../../config/referenceFrames';
 import { useCameraStore } from '../../../stores/useCameraStore';
+import type { MapControlsLike } from './cameraControllerUtils';
 import {
   clampGalaxyCameraDistance,
   clampGalaxyPanAndDistance,
@@ -10,7 +11,6 @@ import {
   GALAXY_MAX_DISTANCE_KPC,
   GALAXY_MIN_DISTANCE_KPC,
   syncGalaxyControlsConstraints,
-  type GalaxyControlsLike,
 } from './galaxyCameraClamp';
 
 describe('galaxyCameraClamp', () => {
@@ -38,7 +38,7 @@ describe('galaxyCameraClamp', () => {
   });
 
   it('synchronises OrbitControls minDistance and maxDistance', () => {
-    const controls: GalaxyControlsLike = {
+    const controls: MapControlsLike = {
       target: new THREE.Vector3(0, 0, 0),
       minDistance: 0.2,
       maxDistance: 50,
@@ -52,7 +52,7 @@ describe('galaxyCameraClamp', () => {
   it('clamps pan target beyond maxPanRadiusKpc while translating camera and emitting pan bump', () => {
     const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 400);
     const [cx, cy, cz] = DEFAULT_GALAXY_PAN_CENTER_KPC;
-    const controls: GalaxyControlsLike = {
+    const controls: MapControlsLike = {
       target: new THREE.Vector3(cx + 35, cy, cz),
     };
     camera.position.set(cx + 35, cy - 10, cz + 5);
@@ -71,7 +71,7 @@ describe('galaxyCameraClamp', () => {
   it('clamps zoom-out beyond 95 kpc and zoom-in below 0.55 kpc including zero-vector fallback', () => {
     const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 400);
     const [cx, cy, cz] = DEFAULT_GALAXY_PAN_CENTER_KPC;
-    const controls: GalaxyControlsLike = {
+    const controls: MapControlsLike = {
       target: new THREE.Vector3(cx, cy, cz),
     };
 

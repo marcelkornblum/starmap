@@ -7,7 +7,7 @@ import {
 } from '../../../stores/useCameraStore';
 import {
   type CameraPoseSnapshot,
-  type OrbitControlsLike,
+  type MapControlsLike,
   resolvePositiveFiniteDistance,
 } from './cameraControllerUtils';
 import {
@@ -25,13 +25,6 @@ import {
 } from './mapLandingPoses';
 
 export type MapCameraScale = 'galaxy' | 'neighbourhood';
-
-export interface MapControlsLike extends OrbitControlsLike {
-  minDistance?: number;
-  maxDistance?: number;
-  saveState?: () => void;
-  reset?: () => void;
-}
 
 export interface ResolveMapLandingPoseParams {
   readonly saved: SavedGalaxyCameraPose | SavedNeighbourhoodCameraPose | null;

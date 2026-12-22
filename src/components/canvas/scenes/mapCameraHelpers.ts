@@ -13,14 +13,9 @@ import {
   hasPendingCrossScaleArrival,
 } from '../instrument/crossScaleArrivalState';
 import type { CameraTransitionApi } from '../instrument/useCameraTransition';
-import {
-  type CameraPoseSnapshot,
-  type OrbitControlsLike,
-  applyImmediateCameraPose,
-  computeCameraPoseSnapshot,
-} from './cameraControllerUtils';
+import { type CameraPoseSnapshot, type MapControlsLike, type OrbitControlsLike, applyImmediateCameraPose, computeCameraPoseSnapshot } from './cameraControllerUtils';
 import { startCrossScaleArrivalGlide } from './crossScaleArrivalHelpers';
-import type { MapCameraScaleConfig, MapControlsLike } from './mapCameraConfig';
+import type { MapCameraScaleConfig } from './mapCameraConfig';
 import type { GalaxyPoseMode } from './mapLandingPoses';
 
 const POLAR_DIR_Z_THRESHOLD = 0.999;

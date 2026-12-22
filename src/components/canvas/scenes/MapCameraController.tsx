@@ -9,7 +9,8 @@ import { useUIStore } from '../../../stores/useUIStore';
 import { useOptionalSpatialEntityStoreApi } from '../entity/SpatialEntityContext';
 import { useCameraTransition } from '../instrument/useCameraTransition';
 import { computeCameraPoseSnapshot, isControlsTargetWithinEpsilon, isOrbitControlsLike } from './cameraControllerUtils';
-import { type MapCameraScale, type MapControlsLike, getMapCameraScaleConfig } from './mapCameraConfig';
+import type { MapControlsLike } from './cameraControllerUtils';
+import { type MapCameraScale, getMapCameraScaleConfig } from './mapCameraConfig';
 import {
   applyMapInitialMountPose, bindMapControlsListeners, dispatchMapSearchFrame, isCameraTiltedOffGalacticUp,
   persistMapPoseToStore, resolveGalacticRestorePose, syncAndPersistMapPose, syncCameraPoseSnapshotToStore,

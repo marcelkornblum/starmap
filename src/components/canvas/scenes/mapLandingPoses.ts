@@ -29,8 +29,6 @@ export interface MapLandingPose {
   readonly isTransientZero?: boolean;
 }
 
-export type GalaxyLandingPose = MapLandingPose;
-
 export interface ResolveGalaxyLandingPoseOptions {
   readonly saved?: SavedGalaxyCameraPose | null;
   readonly pendingSearchFrame?: SearchFrameRequest | null;

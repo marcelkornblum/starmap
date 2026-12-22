@@ -7,6 +7,13 @@ export interface OrbitControlsLike {
   removeEventListener?: (type: string, listener: (event: unknown) => void) => void;
 }
 
+export interface MapControlsLike extends OrbitControlsLike {
+  minDistance?: number;
+  maxDistance?: number;
+  saveState?: () => void;
+  reset?: () => void;
+}
+
 export function isOrbitControlsLike(value: unknown): value is OrbitControlsLike {
   if (typeof value !== 'object' || value === null || !('target' in value)) {
     return false;

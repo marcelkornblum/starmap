@@ -716,4 +716,52 @@ describe('<GalaxyView />', () => {
     expect(useUIStore.getState().isDetailsOpen).toBe(true);
     expect(useUIStore.getState().detailsDetent).toBe('peek');
   });
+
+  it('forwards onPanCommit to stageProps which replaces ?center in the URL and toggles suppressCenterTransition on matching echo', async () => {
+    const navigateSpy = vi.fn().mockResolvedValue(undefined);
+    vi.mocked(useRouter).mockReturnValue({ navigate: navigateSpy } as never);
+
+    let rerenderFn!: (ui: React.ReactElement) => void;
+    await act(async () => {
+      const rendered = render(
+        <SpatialEntityProvider>
+          <RootCanvasStageContext.Provider value={true}>
+            <GalaxyView initialCorpus={corpus} locationPathname="/galaxy" locationSearch="" />
+          </RootCanvasStageContext.Provider>
+        </SpatialEntityProvider>,
+      );
+      rerenderFn = rendered.rerender;
+    });
+
+    const onPanCommit = getStageCallbacks().onPanCommit;
+    expect(onPanCommit).toBeTypeOf('function');
+
+    await act(async () => {
+      onPanCommit?.([1.24, -0.51, 0.12]);
+    });
+    expect(navigateSpy).toHaveBeenCalledWith({
+      to: '.',
+      replace: true,
+      search: expect.any(Function),
+    });
+    const searchUpdater = navigateSpy.mock.calls[0]?.[0]?.search as (
+      prev: Record<string, unknown>,
+    ) => Record<string, unknown>;
+    expect(searchUpdater({})).toEqual({ center: '1.2,-0.5,0.1' });
+
+    await act(async () => {
+      rerenderFn(
+        <SpatialEntityProvider>
+          <RootCanvasStageContext.Provider value={true}>
+            <GalaxyView
+              initialCorpus={corpus}
+              locationPathname="/galaxy"
+              locationSearch="?center=1.2,-0.5,0.1"
+            />
+          </RootCanvasStageContext.Provider>
+        </SpatialEntityProvider>,
+      );
+    });
+    expect(useCanvasStageStore.getState().stageProps?.suppressCenterTransition).toBe(true);
+  });
 });

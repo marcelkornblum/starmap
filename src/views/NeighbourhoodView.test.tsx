@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, act, fireEvent, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
+import { useRouter } from '@tanstack/react-router';
 import { NeighbourhoodView } from './NeighbourhoodView';
 
 vi.mock('@tanstack/react-router', () => ({
@@ -11,6 +12,7 @@ vi.mock('@tanstack/react-router', () => ({
 import { SpatialEntityProvider } from '../components/canvas/entity/SpatialEntityProvider';
 import { createSpatialEntityStore } from '../components/canvas/entity/SpatialEntityStore';
 import { useApertureStore } from '../stores/useApertureStore';
+import { getStageCallbacks } from '../stores/canvasStageCallbacks';
 import { useCanvasStageStore } from '../stores/useCanvasStageStore';
 import { GalaxyHullKindCode } from '../utils/galaxyTileCodec';
 import {
@@ -557,5 +559,56 @@ describe('<NeighbourhoodView />', () => {
         (e) => e.id === 'local-bubble',
       )?.position,
     ).toEqual([12, -5, 4]);
+  });
+
+  it('forwards onPanCommit to stageProps which replaces ?center in the URL and toggles suppressCenterTransition on matching echo', async () => {
+    const navigateSpy = vi.fn().mockResolvedValue(undefined);
+    vi.mocked(useRouter).mockReturnValue({ navigate: navigateSpy } as never);
+
+    let rerenderFn!: (ui: React.ReactElement) => void;
+    await act(async () => {
+      const rendered = render(
+        <SpatialEntityProvider>
+          <NeighbourhoodView
+            initialCorpus={corpus}
+            locationPathname="/neighbourhood"
+            locationSearch="?focus=tau-ceti"
+          />
+        </SpatialEntityProvider>,
+      );
+      rerenderFn = rendered.rerender;
+    });
+
+    const onPanCommit = getStageCallbacks().onPanCommit;
+    expect(onPanCommit).toBeTypeOf('function');
+
+    await act(async () => {
+      onPanCommit?.([5.24, 1.51, -1.03]);
+    });
+    expect(navigateSpy).toHaveBeenCalledWith({
+      to: '.',
+      replace: true,
+      search: expect.any(Function),
+    });
+    const searchUpdater = navigateSpy.mock.calls[0]?.[0]?.search as (
+      prev: Record<string, unknown>,
+    ) => Record<string, unknown>;
+    expect(searchUpdater({ focus: 'tau-ceti' })).toEqual({
+      focus: 'tau-ceti',
+      center: '5.2,1.5,-1.0',
+    });
+
+    await act(async () => {
+      rerenderFn(
+        <SpatialEntityProvider>
+          <NeighbourhoodView
+            initialCorpus={corpus}
+            locationPathname="/neighbourhood"
+            locationSearch="?focus=tau-ceti&center=5.2,1.5,-1.0"
+          />
+        </SpatialEntityProvider>,
+      );
+    });
+    expect(useCanvasStageStore.getState().stageProps?.suppressCenterTransition).toBe(true);
   });
 });

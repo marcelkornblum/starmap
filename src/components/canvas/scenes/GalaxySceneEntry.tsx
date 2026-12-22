@@ -11,8 +11,8 @@ import { clampGalaxyCameraDistance } from './galaxyCameraClamp';
 import {
   GALAXY_LANDING_POSE,
   GALAXY_SOLAR_QUADRANT_POSE,
-  type GalaxyLandingPose,
   type GalaxyPoseMode,
+  type MapLandingPose,
 } from './mapLandingPoses';
 import type {
   MacroGalaxySceneContentProps,
@@ -23,7 +23,7 @@ function resolveReadonlyGalaxyViewCamera(
   poseMode: GalaxyPoseMode = 'landing',
   centerCoordinates?: MacroGalaxyViewSceneProps['centerCoordinates'],
   cameraDistance?: number,
-): GalaxyLandingPose {
+): MapLandingPose {
   const basePose =
     poseMode === 'solar-quadrant' ? GALAXY_SOLAR_QUADRANT_POSE : GALAXY_LANDING_POSE;
   const saved = useCameraStore.getState().savedGalaxyCamera;
