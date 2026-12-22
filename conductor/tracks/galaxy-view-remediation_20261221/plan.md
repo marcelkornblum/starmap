@@ -53,15 +53,15 @@ Phases marked **[visual]** also need `npm run capture:views -- --routes=/galaxy,
 - [x] Phase checkpoint (all 7 gates green: `lint`, `typecheck`, `audit:guards`, `audit:ui`, `audit:r3f`, `audit:budgets`, `test:coverage` 499/499 test files).
 
 ## Phase 4: Unified aperture engine (H2) [visual]
-- [~] Write a pure, unit-agnostic `rankApertureCandidates`, adapted from `galaxyApertureRanking`:
+- [x] Write a pure, unit-agnostic `rankApertureCandidates`, adapted from `galaxyApertureRanking` (`src/services/aperture/`, `getApertureActiveCutoff(widthPx)` required):
   - points and volumes;
   - closest-point overlap;
   - all-or-nothing cutoff with required `widthPx`;
   - landmark and confidence tie-breaks.
   
   Test that points behave identically to centre-in-sphere.
-- [ ] Write the aperture controller (pinning, throttle, anchor drift, microtask commit, `setApertureFrame` ownership) as the only writer of `apertureIds`, including the initial seed. Add one aperture snapshot store to replace `useGalaxyApertureStore` and `useNeighbourhoodIsmStore`.
-- [ ] Add candidate suppliers for:
+- [x] Write the aperture controller (pinning, throttle, anchor drift, microtask commit, `setApertureFrame` ownership) as the only writer of `apertureIds`, including the initial seed. Add one aperture snapshot store to replace `useGalaxyApertureStore` and `useNeighbourhoodIsmStore` (`src/stores/useApertureStore.ts`, `src/components/canvas/aperture/ApertureEngineController.ts`, `apertureEngineHelpers.ts`, `src/services/aperture/apertureCommitOutputs.ts`).
+- [x] Add candidate suppliers for (`src/services/aperture/suppliers/{galaxy,neighbourhood,body}ApertureSupplier.ts`):
   - galaxy: structures and landmarks;
   - neighbourhood: stars plus ISM from the current ISM batch;
   - system and planet: bodies.

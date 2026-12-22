@@ -97,7 +97,7 @@ export function resolveAnchoredPositionForCandidate(
   return { position: [scratchAnchor[0], scratchAnchor[1], scratchAnchor[2]], isAnchorClamped };
 }
 
-/** Builds active and pinned scene entities from a ranked aperture evaluation. */
+/** Builds active, pinned, and merged scene entities from a ranked aperture evaluation. */
 export function buildApertureCommitOutputs(
   evaluation: ApertureEvaluationResult,
   source: ApertureCandidateSource,
@@ -107,6 +107,7 @@ export function buildApertureCommitOutputs(
 ): {
   readonly activeSpatialEntities: SpatialEntityDefinition[];
   readonly pinnedSpatialEntities: SpatialEntityDefinition[];
+  readonly sceneSpatialEntities: SpatialEntityDefinition[];
 } {
   const activeSpatialEntities: SpatialEntityDefinition[] = [];
   const activeIds = new Set<string>();
@@ -120,6 +121,7 @@ export function buildApertureCommitOutputs(
   }
 
   const pinnedSpatialEntities: SpatialEntityDefinition[] = [];
+  const sceneSpatialEntities: SpatialEntityDefinition[] = [...activeSpatialEntities];
   const seenPinned = new Set<string>();
   const pushPinned = (rawId: string | null) => {
     if (!rawId) return;
@@ -127,18 +129,20 @@ export function buildApertureCommitOutputs(
     if (!item || seenPinned.has(item.id)) return;
     seenPinned.add(item.id);
     const anchored = resolveAnchoredPositionForCandidate(item, focus, apertureRadius);
-    pinnedSpatialEntities.push(
-      anchored
-        ? toApertureSceneEntity(item, anchored.position, anchored.isAnchorClamped)
-        : toApertureSceneEntity(item),
-    );
+    const entity = anchored
+      ? toApertureSceneEntity(item, anchored.position, anchored.isAnchorClamped)
+      : toApertureSceneEntity(item);
+    pinnedSpatialEntities.push(entity);
+    if (!activeIds.has(item.id)) {
+      sceneSpatialEntities.push(entity);
+    }
   };
 
   pushPinned(pinned.focusedId);
   for (const selectedId of pinned.selectedIds) pushPinned(selectedId);
   pushPinned(pinned.hoveredId);
 
-  return { activeSpatialEntities, pinnedSpatialEntities };
+  return { activeSpatialEntities, pinnedSpatialEntities, sceneSpatialEntities };
 }
 
 /** Returns `true` when any clamped active or overlapping pinned anchor drifted beyond `0.06 * apertureRadius`. */

@@ -41,6 +41,24 @@ describe('apertureCommitOutputs', () => {
     expect(active?.data?.isAnchorClamped).toBe(true);
     expect(active?.data?.truePosition).toEqual([15, 0, 0]);
     expect(outputs.pinnedSpatialEntities.map((e) => e.id)).toEqual(['local-bubble']);
+    expect(outputs.sceneSpatialEntities.map((e) => e.id)).toEqual(['local-bubble']);
+
+    const emptyOverCutoffEval = {
+      rankedItems: [],
+      orderedIds: [],
+      totalInApertureCount: 120,
+      effectiveCutoff: 96,
+    };
+    const overCutoffOutputs = buildApertureCommitOutputs(
+      emptyOverCutoffEval,
+      index,
+      { focusedId: 'Local Bubble', selectedIds: new Set(), hoveredId: null },
+      [0, 0, 0],
+      10,
+    );
+    expect(overCutoffOutputs.activeSpatialEntities).toHaveLength(0);
+    expect(overCutoffOutputs.pinnedSpatialEntities.map((e) => e.id)).toEqual(['local-bubble']);
+    expect(overCutoffOutputs.sceneSpatialEntities.map((e) => e.id)).toEqual(['local-bubble']);
 
     const lastPositions = new Map<string, readonly [number, number, number]>([
       ['local-bubble', [0, 0, 0]],
