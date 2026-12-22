@@ -253,6 +253,7 @@ describe('useRoutingSummaryFallback', () => {
       id: 'local-bubble',
       name: 'Local Bubble',
       type: 'InterstellarMedium',
+      reticleType: 'ism',
       x: -14.2,
       y: 22.8,
       z: 3.1,
@@ -268,6 +269,7 @@ describe('useRoutingSummaryFallback', () => {
       c: 'structures',
       p: [-14.2, 22.8, 3.1],
       r: 145,
+      u: 'ism',
     });
 
     const withoutRadius: GalacticStructureRecord = {
@@ -275,6 +277,7 @@ describe('useRoutingSummaryFallback', () => {
       id: 'radcliffe-wave',
       name: 'Radcliffe Wave',
       radiusPc: 0,
+      reticleType: undefined,
     };
     expect(structureRecordToCompactSearchEntry(withoutRadius)).toEqual({
       i: 'radcliffe-wave',
@@ -323,6 +326,7 @@ describe('useRoutingSummaryFallback', () => {
                 k: 6,
                 p: [-15.5, 24.0, 2.5],
                 r: 145,
+                rt: 'ism',
               },
             },
           }),
@@ -345,6 +349,7 @@ describe('useRoutingSummaryFallback', () => {
       c: 'structures',
       p: [-15.5, 24.0, 2.5],
       r: 145,
+      u: 'ism',
     });
   });
 
@@ -397,6 +402,7 @@ describe('useRoutingSummaryFallback', () => {
                 k: 6,
                 p: [2.1, -3.4, 1.8],
                 r: 4.5,
+                rt: 'ism',
               },
             },
           }),
@@ -419,6 +425,7 @@ describe('useRoutingSummaryFallback', () => {
       c: 'structures',
       p: [2.1, -3.4, 1.8],
       r: 4.5,
+      u: 'ism',
     });
     expect(fetchSpy).toHaveBeenCalledTimes(3);
 
@@ -443,6 +450,7 @@ describe('useRoutingSummaryFallback', () => {
         z: 3.1,
         dist: 27.04,
         radiusPc: 145,
+        reticleType: 'ism',
         designations: ['Local Cavity'],
         description: 'Local superbubble cavity.',
       },
@@ -463,6 +471,7 @@ describe('useRoutingSummaryFallback', () => {
         c: 'structures',
         p: [-14.2, 22.8, 3.1],
         r: 145,
+        u: 'ism',
       },
     ]);
     expect(customFetch).not.toHaveBeenCalled();
@@ -501,6 +510,7 @@ describe('useRoutingSummaryFallback', () => {
                 k: 6,
                 p: [100, -200, 15],
                 r: 120,
+                rt: 'nebula',
               },
             },
           }),
@@ -525,6 +535,7 @@ describe('useRoutingSummaryFallback', () => {
       c: 'structures',
       p: [100, -200, 15],
       r: 120,
+      u: 'nebula',
     });
     expect(customFetch).toHaveBeenCalledTimes(2);
     expect(globalFetchSpy).not.toHaveBeenCalled();

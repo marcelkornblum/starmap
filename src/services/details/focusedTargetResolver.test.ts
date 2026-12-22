@@ -167,4 +167,43 @@ describe('focusedTargetResolver', () => {
     expect(target.focusedKind).toBe('structure');
     expect(target.reticleType).toBe('pulsar');
   });
+
+  it.each([
+    { id: 'local-bubble', type: 'InterstellarMedium' as const, reticleType: 'ism' as const },
+    { id: 'orion-nebula', type: 'EmissionNebula' as const, reticleType: 'nebula' as const },
+    { id: 'vela-snr', type: 'SupernovaRemnant' as const, reticleType: 'supernova-remnant' as const },
+    { id: 'crab-pulsar', type: 'Pulsar' as const, reticleType: 'pulsar' as const },
+  ])(
+    'prefers structureRecord.reticleType over fallback focusedEntity and corpus entries without u on cold /neighbourhood?focus=$id',
+    ({ id, type, reticleType }) => {
+      const target = resolveFocusedTarget({
+        focusedEntity: {
+          id,
+          name: id,
+          position: [100, 0, 0],
+          classification: 'stellar-cluster',
+        },
+        corpus: [{ i: id, k: 5, n: id, p: [100, 0, 0] }],
+        entityDetail: {
+          kind: 'structure',
+          record: {
+            id,
+            name: id,
+            type,
+            reticleType,
+            x: 100,
+            y: 0,
+            z: 0,
+            dist: 100,
+            designations: [],
+            description: 'Cold deep-linked structure.',
+          },
+        },
+        urlFocusSlug: id,
+        viewScope: 'neighbourhood',
+      });
+      expect(target.focusedKind).toBe('structure');
+      expect(target.reticleType).toBe(reticleType);
+    },
+  );
 });

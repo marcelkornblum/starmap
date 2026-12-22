@@ -193,11 +193,11 @@ Addressing all 18 findings (`F1–F18`) from the PR #187 pre-merge review brief.
 - [x] **F1**: Remove `isCanonicalSeed` LOD 0 override in `scripts/pipeline/galaxyShards.ts` and fix `\multicolumn` header parsing in `scripts/pipeline/tarGzReader.ts` for Redfield & Linsky (2008) `tab:sumprop` (keep survey IDs `clic-lic`, `clic-g`, `zucker-ophiuchus-l1688`).
 - [x] **F17**: Remove unused `'neutron-star'` slot from GTIL structure symbol table (bump `GALAXY_TILE_VERSION` to 3), simplify `resolveStructureSearchClassification`, add optional `kind` to `useEntityDetails`/`useSystemData`/`prefetchEntitySelection`, and add cold-link tests in `detailsRepository.test.ts`.
 - [x] **F2**: Delete `reticleType` from `hullKindClassification.ts` (sublabel-only when `reticleType === 'ism'`), read stored per-entity `reticleType` everywhere, and add cross-surface icon parity test.
-- [~] **F3**: Copy `u: rec.reticleType` in `structureRecordToCompactSearchEntry`, prefer `structureReticleType` first when `focusedKind === 'structure'` in `focusedTargetResolver.ts`, and add cold deep-link tests.
+- [x] **F3**: Copy `u: rec.reticleType` in `structureRecordToCompactSearchEntry`, prefer `structureReticleType` first when `focusedKind === 'structure'` in `focusedTargetResolver.ts`, and add cold deep-link tests.
 
 ### Batch 2 — Spatial Hash, Streamer, Batching & Slugs
-- [ ] **F13**: Consolidate shared spatial-hash and ellipsoid geometry core into `src/utils/spatialHash.ts`; delete unused `querySphere`, `queryAabbOverlappingSphereIndices` (on `GalaxySpatialHashGrid`), `queryCenterIndicesInSphere`, `queryCentersInSphere`, `intersectsSphereOrientedEllipsoid`.
-- [ ] **F18**: Index normalised slugs once in `UniformSpatialHashGrid` and replace linear scan in `tileHullsConfig.findGridItemByIdOrSlug` with O(1) lookup.
+- [~] **F13**: Consolidate shared spatial-hash and ellipsoid geometry core into `src/utils/spatialHash.ts`; delete unused `querySphere`, `queryAabbOverlappingSphereIndices` (on `GalaxySpatialHashGrid`), `queryCenterIndicesInSphere`, `queryCentersInSphere`, `intersectsSphereOrientedEllipsoid`.
+- [~] **F18**: Index normalised slugs once in `UniformSpatialHashGrid` and replace linear scan in `tileHullsConfig.findGridItemByIdOrSlug` with O(1) lookup.
 - [ ] **F14**: Replace `volumetricOnly` flag with injected entity filter predicate; delete unused `MAX_DRAW_CALLS_PER_LOD` and duplicate `MAX_RENDERABLE_ELLIPSOID_SEMI_AXIS_PC` re-exports.
 - [ ] **F8**: Seed `drainUploadQueue` allowed LODs from `scratchDirtyLods`; pack single bucket directly when `maxDrawCalls < 12` with stable caching.
 

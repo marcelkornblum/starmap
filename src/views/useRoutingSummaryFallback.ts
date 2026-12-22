@@ -8,6 +8,7 @@ import {
   getCachedSummaryNode,
 } from '../data/detailsRepository';
 import { appendExtraEntriesToCorpus } from '../services/details/activeStarsCorpus';
+import { isCelestialClassification } from '../services/galaxy/hullKindClassification';
 import { findFocusedEntryInCorpus } from '../services/search/searchCorpusHelpers';
 import { extractUrlSelectSlugs } from '../services/search/searchUrlSelection';
 import type { SystemSummaryNode } from '../types/astro';
@@ -140,6 +141,9 @@ export function structureRecordToCompactSearchEntry(
     p: [rec.x, rec.y, rec.z],
     ...(rec.radiusPc !== undefined && rec.radiusPc > 0
       ? { r: rec.radiusPc }
+      : {}),
+    ...(isCelestialClassification(rec.reticleType)
+      ? { u: rec.reticleType }
       : {}),
   };
 }

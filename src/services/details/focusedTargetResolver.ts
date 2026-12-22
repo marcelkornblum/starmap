@@ -218,14 +218,15 @@ export function resolveFocusedTarget(
       ? 'terrestrial'
       : focusedKind === 'planet'
         ? planetComposition
-        : (focusedEntity?.classification ??
-          dataReticleType ??
-          (matchedCorpusEntry
-            ? resolveReticleType(matchedCorpusEntry)
-            : focusedKind === 'structure'
-              ? (structureReticleType ??
-                (focusedEntity?.data?.isIsmStructure === true ? 'ism' : 'stellar-cluster'))
-              : 'stellar-system'));
+        : focusedKind === 'structure'
+          ? (structureReticleType ??
+            dataReticleType ??
+            (matchedCorpusEntry ? resolveReticleType(matchedCorpusEntry) : undefined) ??
+            focusedEntity?.classification ??
+            (focusedEntity?.data?.isIsmStructure === true ? 'ism' : 'stellar-cluster'))
+          : (focusedEntity?.classification ??
+            dataReticleType ??
+            (matchedCorpusEntry ? resolveReticleType(matchedCorpusEntry) : 'stellar-system'));
 
   return {
     matchedCorpusEntry,
