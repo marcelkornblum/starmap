@@ -42,7 +42,7 @@ Phases marked **[visual]** also need `npm run capture:views -- --routes=/galaxy,
 - [x] Make `REID_2019_R0_KPC = 8.15` local to `galacticKinematics.ts`.
 - [x] Inject the shader constants as defines or uniforms. Derive the GLSL `confidence >= 0.85` thresholds from the shared constants (`GALAXY_CONFIDENCE_SOLID_THRESHOLD`, `CONTOUR_DISC_CUTOFF_RADIUS_SQ`).
   - Runtime is still kpc in this phase, so galaxy consumers derive kpc values from the pc constants. Phase 5 removes those derivations.
-- [ ] Phase checkpoint, including visual review (disc-edge shift ≤ 0.7 kpc accepted).
+- [x] Phase checkpoint, including visual review (disc-edge shift ≤ 0.7 kpc accepted; all 7 gates green, 495 test files passing with coverage, 15 screenshots verified with zero unintended visual differences).
 
 ## Phase 3: Fetch core and fetch ownership (M8, M2)
 - [ ] Write the fetch core in `src/data/` (deduplication, manifest resolution, reference-counted abort) with tests for concurrent subscribers, partial abort, full abort and manifest absence.
