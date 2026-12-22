@@ -1,3 +1,4 @@
+import type { GalaxySceneData } from '../../../data/galaxySceneDataTypes';
 import type { SpatialEntityDefinition } from '../entity';
 import type { StarDossierData } from './SystemScene';
 import type { ExoplanetRecord } from '../../../types/astro';
@@ -15,6 +16,7 @@ export interface MacroGalaxySceneContentProps {
   centerId?: string;
   cameraDistance?: number;
   additionalEntities?: readonly SpatialEntityDefinition[];
+  galaxySceneData?: GalaxySceneData;
 }
 
 export interface MacroGalaxyViewSceneProps extends MacroGalaxySceneContentProps {

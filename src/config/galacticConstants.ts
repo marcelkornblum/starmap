@@ -66,3 +66,9 @@ export const GALAXY_CONFIDENCE_FLOAT_PROJECTED = 0.33;
 /** Midpoint threshold separating broken (candidate) and solid (confirmed) cartographic strokes. */
 export const GALAXY_CONFIDENCE_SOLID_THRESHOLD =
   (GALAXY_CONFIDENCE_FLOAT_CANDIDATE + GALAXY_CONFIDENCE_FLOAT_CONFIRMED) * 0.5;
+
+/** Default width in texels for the extracted Z=0 Galactic midplane contour slice. */
+export const GALAXY_CONTOUR_SLICE_WIDTH = 256;
+
+/** Default height in texels for the extracted Z=0 Galactic midplane contour slice. */
+export const GALAXY_CONTOUR_SLICE_HEIGHT = 256;

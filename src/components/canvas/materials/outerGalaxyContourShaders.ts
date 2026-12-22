@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import {
   GALACTIC_CENTRE_DISTANCE_PC,
   GALACTIC_DISC_RADIUS_PC,
+  GALAXY_CONTOUR_SLICE_HEIGHT,
+  GALAXY_CONTOUR_SLICE_WIDTH,
   PC_PER_KPC,
 } from '../../../config/galacticConstants';
 import type { GalaxyMidplaneSlice } from '../../../utils/galaxyFieldCodec';
@@ -11,8 +13,8 @@ import { CONTOUR_ISOLINE_GLSL } from './volumetricPatternGlsl';
 export const CONTOUR_GALACTIC_CENTER_X_KPC = GALACTIC_CENTRE_DISTANCE_PC / PC_PER_KPC;
 const CONTOUR_DISC_CUTOFF_RADIUS_SQ = (GALACTIC_DISC_RADIUS_PC / PC_PER_KPC) ** 2;
 export const CONTOUR_GALACTIC_CENTER_Y_KPC = 0;
-export const CONTOUR_SLICE_WIDTH = 256;
-export const CONTOUR_SLICE_HEIGHT = 256;
+export const CONTOUR_SLICE_WIDTH = GALAXY_CONTOUR_SLICE_WIDTH;
+export const CONTOUR_SLICE_HEIGHT = GALAXY_CONTOUR_SLICE_HEIGHT;
 export const CONTOUR_DEFAULT_APERTURE_RADIUS_KPC = 3.0;
 const CONTOUR_DASH_CYCLE_PX = 12.0;
 const CONTOUR_MAX_DASH_HALF_WIDTH_WITH_AA_PX = 5.48;

@@ -1,6 +1,7 @@
 import React, { Suspense, useEffect, useLayoutEffect } from 'react';
 import type { JourneyChordLeg } from '../../canvas/cartography/journeyChordGeometry';
 import type { SpatialEntityDefinition } from '../../canvas/entity/types';
+import type { GalaxySceneData } from '../../../data/galaxySceneDataTypes';
 import { useCanvasStageStore } from '../../../stores/useCanvasStageStore';
 import { setStageCallbacks } from '../../../stores/canvasStageCallbacks';
 import { useOptionalRouter, useSpaLocation } from '../../../hooks/useSpaLocation';
@@ -27,6 +28,7 @@ export interface CanvasLayerProps {
   readonly activeSystemName?: string;
   readonly focusedTargetName?: string;
   readonly routeWaypoints?: readonly string[];
+  readonly galaxySceneData?: GalaxySceneData;
   readonly testId?: string;
   readonly isRootHost?: boolean;
   readonly onInspect?: (id: string) => void;
@@ -54,6 +56,7 @@ export const CanvasLayer: React.FC<CanvasLayerProps> = React.memo((props) => {
     activeSystemName,
     focusedTargetName,
     routeWaypoints,
+    galaxySceneData,
     testId,
     isRootHost = false,
     onInspect,
@@ -110,6 +113,7 @@ export const CanvasLayer: React.FC<CanvasLayerProps> = React.memo((props) => {
         activeSystemName,
         focusedTargetName,
         routeWaypoints,
+        galaxySceneData,
       });
     }
   }, [
@@ -128,6 +132,7 @@ export const CanvasLayer: React.FC<CanvasLayerProps> = React.memo((props) => {
     activeSystemName,
     focusedTargetName,
     routeWaypoints,
+    galaxySceneData,
     onInspect,
     onSelect,
     onFocusChange,
@@ -201,6 +206,7 @@ export const CanvasLayer: React.FC<CanvasLayerProps> = React.memo((props) => {
             centerCoordinates={centerCoordinates}
             selectedEntities={selectedEntities}
             cameraDistance={cameraDistance}
+            galaxySceneData={galaxySceneData}
             frameloop={frameloop}
             isSpatialSceneMounted={isSpatialSceneMounted}
             onInspect={onInspect}

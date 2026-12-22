@@ -6,6 +6,7 @@ import {
   STANDARD_CAMERA_DISTANCES,
 } from '../../canvas/cartography';
 import type { SpatialEntityDefinition } from '../../canvas/entity/types';
+import type { GalaxySceneData } from '../../../data/galaxySceneDataTypes';
 import { AdaptiveQualityMonitor } from '../../canvas/AdaptiveQualityMonitor';
 import { SceneTokenBridge } from '../../canvas/SceneTokenBridge';
 import { SafeHtmlPortalOutlet } from '../../canvas/SafeHtml';
@@ -37,6 +38,7 @@ export interface CanvasWebGLHostProps {
   readonly centerCoordinates?: readonly [number, number, number];
   readonly selectedEntities?: readonly SpatialEntityDefinition[];
   readonly cameraDistance?: number;
+  readonly galaxySceneData?: GalaxySceneData;
   readonly frameloop: 'demand' | 'never';
   readonly isSpatialSceneMounted: boolean;
   readonly onInspect?: (id: string) => void;
@@ -76,6 +78,7 @@ export const CanvasWebGLHost: React.FC<CanvasWebGLHostProps> = React.memo(({
   centerCoordinates,
   selectedEntities,
   cameraDistance,
+  galaxySceneData,
   frameloop,
   isSpatialSceneMounted,
   onInspect,
@@ -120,6 +123,7 @@ export const CanvasWebGLHost: React.FC<CanvasWebGLHostProps> = React.memo(({
                   centerCoordinates={centerCoordinates}
                   selectedEntities={selectedEntities}
                   cameraDistance={cameraDistance}
+                  galaxySceneData={galaxySceneData}
                   isSpatialSceneMounted={isSpatialSceneMounted}
                   onInspect={onInspect}
                   onSelect={onSelect}

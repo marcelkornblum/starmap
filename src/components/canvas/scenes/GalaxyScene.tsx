@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { MACRO_GALAXY_FRAME } from '../../../config/referenceFrames';
 import { SOL_REFERENCE_TARGET } from '../../../config/referenceTargets';
+import type { GalaxySceneData } from '../../../data/galaxySceneDataTypes';
 import { useGalaxyApertureStore } from '../../../stores/useGalaxyApertureStore';
 import type { GalaxyTileEntityMetadata } from '../../../utils/galaxyTileCodec';
 import type { SpatialEntityDefinition } from '../entity';
@@ -27,6 +28,7 @@ export interface GalaxySceneProps {
   readonly minCameraDistance?: number;
   readonly maxCameraDistance?: number;
   readonly onActiveTileEntitiesChange?: (entities: readonly GalaxyTileEntityMetadata[]) => void;
+  readonly galaxySceneData?: GalaxySceneData;
 }
 
 /**
@@ -43,8 +45,12 @@ export const GalaxyScene: React.FC<GalaxySceneProps> = React.memo(({
   minCameraDistance = MACRO_GALAXY_FRAME.camera.minDistance,
   maxCameraDistance = MACRO_GALAXY_FRAME.camera.maxDistance,
   onActiveTileEntitiesChange,
+  galaxySceneData,
 }) => {
-  const landmarkEntities = useResolvedGalaxyLandmarks(additionalEntities);
+  const landmarkEntities = useResolvedGalaxyLandmarks(
+    additionalEntities,
+    galaxySceneData?.landmarkDetails,
+  );
   const focusedOverrideEntity = useGalaxyApertureStore((s) => s.focusedOverrideEntity);
   const [tileEntities, setTileEntities] =
     useState<readonly GalaxyTileEntityMetadata[]>(EMPTY_TILE_ENTITIES);
@@ -105,9 +111,15 @@ export const GalaxyScene: React.FC<GalaxySceneProps> = React.memo(({
       onFocusChange={onFocusChange}
       debugHitarea={debugHitarea}
     >
-      <RelativeVolumetricLayer />
+      <RelativeVolumetricLayer
+        macroField={galaxySceneData?.macroField}
+        localField={galaxySceneData?.localField}
+      />
       <GalaxyTileHullsLayer onActiveEntitiesChange={handleActiveTileEntitiesChange} />
-      <OuterGalaxyContourLayer />
+      <OuterGalaxyContourLayer
+        macroField={galaxySceneData?.macroField}
+        midplaneSlice={galaxySceneData?.midplaneSlice}
+      />
       <GalaxyApertureSync
         grid={grid}
         landmarkById={landmarkById}

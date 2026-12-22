@@ -4,14 +4,17 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useIsomorphicLayoutEffect } from '../../../hooks/useIsomorphicLayoutEffect';
 import { useLazyRef } from '../../../hooks/useLazyRef';
 import { useThreeTokenStore } from '../../../stores/useThreeTokenStore';
-import { fetchLocalGalaxyField, fetchMacroGalaxyField, getCachedLocalGalaxyField, getCachedMacroGalaxyField } from '../../../data/galaxyRepository';
 import type { GalaxyFieldBoundsKpc, GalaxyFieldPayload } from '../../../utils/galaxyFieldCodec';
 import { classifyDeviceTier, isRegisteredGpuConstrained, subscribeDeviceTier } from '../../../services/deviceTierService';
 import { NOOP_RAYCAST } from '../engineConfig';
 import { useSpatialFrameSafe } from '../instrument/spatialFrameContext';
 import { DEFAULT_MACRO_BOUNDS_KPC, VOLUMETRIC_DEFAULT_APERTURE_RADIUS_KPC, VOLUMETRIC_DEFAULT_CAM_DIST_KPC, VOLUMETRIC_LOCKED_Z_EXAG, computeFocalBaselineDensity, createEmptyData3DTexture, createGalaxyData3DTexture, createRelativeVolumetricMaterial } from '../materials/relativeVolumetricShaders';
 
-export interface RelativeVolumetricLayerProps { readonly opacity?: number; }
+export interface RelativeVolumetricLayerProps {
+  readonly opacity?: number;
+  readonly macroField?: GalaxyFieldPayload;
+  readonly localField?: GalaxyFieldPayload;
+}
 interface VolumetricGpuResources {
   readonly placeholderMacro: THREE.Data3DTexture; readonly placeholderLocal: THREE.Data3DTexture;
   readonly geometry: THREE.BoxGeometry; readonly material: THREE.ShaderMaterial;
@@ -88,7 +91,7 @@ function applyVolumetricOpacity(mat: THREE.ShaderMaterial, opacity: number): voi
 }
 
 export const RelativeVolumetricLayer: React.FC<RelativeVolumetricLayerProps> = React.memo(
-  ({ opacity = 1 }) => {
+  ({ opacity = 1, macroField, localField }) => {
     const frameCtx = useSpatialFrameSafe();
     const invalidate = useThree((s) => s.invalidate);
 
@@ -106,6 +109,8 @@ export const RelativeVolumetricLayer: React.FC<RelativeVolumetricLayerProps> = R
     const [resources, setResources] = useState<VolumetricGpuResources | null>(null);
     const meshRef = useRef<THREE.Mesh>(null);
     const materialRef = useRef<THREE.ShaderMaterial | null>(null);
+    const placeholderMacroRef = useRef<THREE.Data3DTexture | null>(null);
+    const placeholderLocalRef = useRef<THREE.Data3DTexture | null>(null);
     const macroFieldRef = useRef<GalaxyFieldPayload | undefined>(undefined);
     const localFieldRef = useRef<GalaxyFieldPayload | undefined>(undefined);
     const macroBoundsRef = useRef<GalaxyFieldBoundsKpc>(DEFAULT_MACRO_BOUNDS_KPC);
@@ -130,8 +135,6 @@ export const RelativeVolumetricLayer: React.FC<RelativeVolumetricLayerProps> = R
     });
 
     useIsomorphicLayoutEffect(() => {
-      let active = true;
-      const controller = new AbortController();
       const placeholderMacro = createEmptyData3DTexture();
       const placeholderLocal = createEmptyData3DTexture();
       const geometry = new THREE.BoxGeometry(1, 1, 1);
@@ -141,53 +144,15 @@ export const RelativeVolumetricLayer: React.FC<RelativeVolumetricLayerProps> = R
       applyVolumetricOpacity(material, opacityRef.current);
       applyVolumetricStepBudget(material);
       materialRef.current = material;
+      placeholderMacroRef.current = placeholderMacro;
+      placeholderLocalRef.current = placeholderLocal;
       macroBoundsRef.current = DEFAULT_MACRO_BOUNDS_KPC;
       setResources({ placeholderMacro, placeholderLocal, geometry, material });
 
-      const applyMacroField = (field: GalaxyFieldPayload) => {
-        if (!active) return;
-        macroFieldRef.current = field;
-        macroBoundsRef.current = field.boundsKpc;
-        const nextTex = createGalaxyData3DTexture(field, !isRegisteredGpuConstrained());
-        const prevTex = macroTexRef.current;
-        macroTexRef.current = nextTex;
-        material.uniforms.uMacroField.value = nextTex;
-        material.uniforms.uHasMacroField.value = 1;
-        const { xMin, xMax, yMin, yMax, zMin, zMax } = field.boundsKpc;
-        (material.uniforms.uMacroMin.value as THREE.Vector3).set(xMin, yMin, zMin);
-        (material.uniforms.uMacroMax.value as THREE.Vector3).set(xMax, yMax, zMax);
-        if (meshRef.current) applyVolumetricBounds(meshRef.current, field.boundsKpc);
-        prevTex?.dispose();
-        invalidateRef.current();
-      };
-
-      const applyLocalField = (field: GalaxyFieldPayload) => {
-        if (!active) return;
-        localFieldRef.current = field;
-        const nextTex = createGalaxyData3DTexture(field, !isRegisteredGpuConstrained());
-        const prevTex = localTexRef.current;
-        localTexRef.current = nextTex;
-        material.uniforms.uLocalField.value = nextTex;
-        material.uniforms.uHasLocalField.value = 1;
-        const { xMin, xMax, yMin, yMax, zMin, zMax } = field.boundsKpc;
-        (material.uniforms.uLocalMin.value as THREE.Vector3).set(xMin, yMin, zMin);
-        (material.uniforms.uLocalMax.value as THREE.Vector3).set(xMax, yMax, zMax);
-        prevTex?.dispose();
-        invalidateRef.current();
-      };
-
-      const cachedMacro = getCachedMacroGalaxyField();
-      if (cachedMacro) applyMacroField(cachedMacro);
-      else void fetchMacroGalaxyField(undefined, controller.signal).then(applyMacroField, () => {});
-
-      const cachedLocal = getCachedLocalGalaxyField();
-      if (cachedLocal) applyLocalField(cachedLocal);
-      else void fetchLocalGalaxyField(undefined, controller.signal).then(applyLocalField, () => {});
-
       return () => {
-        active = false;
-        controller.abort();
         materialRef.current = null;
+        placeholderMacroRef.current = null;
+        placeholderLocalRef.current = null;
         macroFieldRef.current = undefined;
         localFieldRef.current = undefined;
         macroBoundsRef.current = DEFAULT_MACRO_BOUNDS_KPC;
@@ -197,6 +162,62 @@ export const RelativeVolumetricLayer: React.FC<RelativeVolumetricLayerProps> = R
         geometry.dispose(); material.dispose();
       };
     }, []);
+
+    useIsomorphicLayoutEffect(() => {
+      const mat = materialRef.current;
+      const placeholderMacro = placeholderMacroRef.current;
+      if (!mat || !placeholderMacro) return;
+      const prevTex = macroTexRef.current;
+      if (!macroField) {
+        macroFieldRef.current = undefined;
+        macroBoundsRef.current = DEFAULT_MACRO_BOUNDS_KPC;
+        macroTexRef.current = null;
+        mat.uniforms.uMacroField.value = placeholderMacro;
+        mat.uniforms.uHasMacroField.value = 0;
+        if (meshRef.current) applyVolumetricBounds(meshRef.current, macroBoundsRef.current);
+        prevTex?.dispose();
+        invalidateRef.current();
+        return;
+      }
+      macroFieldRef.current = macroField;
+      macroBoundsRef.current = macroField.boundsKpc;
+      const nextTex = createGalaxyData3DTexture(macroField, !isRegisteredGpuConstrained());
+      macroTexRef.current = nextTex;
+      mat.uniforms.uMacroField.value = nextTex;
+      mat.uniforms.uHasMacroField.value = 1;
+      const { xMin, xMax, yMin, yMax, zMin, zMax } = macroField.boundsKpc;
+      (mat.uniforms.uMacroMin.value as THREE.Vector3).set(xMin, yMin, zMin);
+      (mat.uniforms.uMacroMax.value as THREE.Vector3).set(xMax, yMax, zMax);
+      if (meshRef.current) applyVolumetricBounds(meshRef.current, macroField.boundsKpc);
+      prevTex?.dispose();
+      invalidateRef.current();
+    }, [resources, macroField]);
+
+    useIsomorphicLayoutEffect(() => {
+      const mat = materialRef.current;
+      const placeholderLocal = placeholderLocalRef.current;
+      if (!mat || !placeholderLocal) return;
+      const prevTex = localTexRef.current;
+      if (!localField) {
+        localFieldRef.current = undefined;
+        localTexRef.current = null;
+        mat.uniforms.uLocalField.value = placeholderLocal;
+        mat.uniforms.uHasLocalField.value = 0;
+        prevTex?.dispose();
+        invalidateRef.current();
+        return;
+      }
+      localFieldRef.current = localField;
+      const nextTex = createGalaxyData3DTexture(localField, !isRegisteredGpuConstrained());
+      localTexRef.current = nextTex;
+      mat.uniforms.uLocalField.value = nextTex;
+      mat.uniforms.uHasLocalField.value = 1;
+      const { xMin, xMax, yMin, yMax, zMin, zMax } = localField.boundsKpc;
+      (mat.uniforms.uLocalMin.value as THREE.Vector3).set(xMin, yMin, zMin);
+      (mat.uniforms.uLocalMax.value as THREE.Vector3).set(xMax, yMax, zMax);
+      prevTex?.dispose();
+      invalidateRef.current();
+    }, [resources, localField]);
 
     useIsomorphicLayoutEffect(() => {
       if (meshRef.current) applyVolumetricBounds(meshRef.current, macroBoundsRef.current);
@@ -236,7 +257,6 @@ export const RelativeVolumetricLayer: React.FC<RelativeVolumetricLayerProps> = R
       const uniforms = mat.uniforms;
       const pixelRatio = typeof gl.getPixelRatio === 'function' ? gl.getPixelRatio() : 1;
       uniforms.uPixelRatio.value = Math.max(1, Number.isFinite(pixelRatio) ? pixelRatio : 1);
-
       const frameState = frameCtx?.frameRef.current;
       const focusVec = uniforms.uFocusTarget.value as THREE.Vector3;
       if (frameState) {
@@ -253,16 +273,14 @@ export const RelativeVolumetricLayer: React.FC<RelativeVolumetricLayerProps> = R
           ? Math.min(1, Math.max(0, frameState.instrumentFade))
           : 1;
       }
-      const macroField = macroFieldRef.current;
-      const localField = localFieldRef.current;
+      const curMacro = macroFieldRef.current;
+      const curLocal = localFieldRef.current;
       const cache = baselineCacheRef.current;
-      const dx = focusVec.x - cache.x;
-      const dy = focusVec.y - cache.y;
-      const dz = focusVec.z - cache.z;
-      if (!cache.hasValue || cache.macroField !== macroField || cache.localField !== localField || dx * dx + dy * dy + dz * dz > BASELINE_MOVE_EPSILON_SQ) {
-        cache.macroField = macroField; cache.localField = localField;
+      const dx = focusVec.x - cache.x, dy = focusVec.y - cache.y, dz = focusVec.z - cache.z;
+      if (!cache.hasValue || cache.macroField !== curMacro || cache.localField !== curLocal || dx * dx + dy * dy + dz * dz > BASELINE_MOVE_EPSILON_SQ) {
+        cache.macroField = curMacro; cache.localField = curLocal;
         cache.x = focusVec.x; cache.y = focusVec.y; cache.z = focusVec.z;
-        cache.value = computeFocalBaselineDensity(macroField, localField, focusVec.x, focusVec.y, focusVec.z, scratchRgbaRef.current);
+        cache.value = computeFocalBaselineDensity(curMacro, curLocal, focusVec.x, focusVec.y, focusVec.z, scratchRgbaRef.current);
         cache.hasValue = true;
       }
       const isConstrained = isRegisteredGpuConstrained();

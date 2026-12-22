@@ -73,6 +73,7 @@ export const GalaxySceneContent: React.FC<MacroGalaxySceneContentProps> = React.
   centerId,
   cameraDistance,
   additionalEntities,
+  galaxySceneData,
 }) => {
   const targetCoords = useMemo(
     () => (centerCoordinates ? resolveCenterCoords(centerCoordinates) : undefined),
@@ -105,6 +106,7 @@ export const GalaxySceneContent: React.FC<MacroGalaxySceneContentProps> = React.
         onSelectEntity={onSelectEntity}
         onFocusChange={onFocusChange}
         additionalEntities={additionalEntities}
+        galaxySceneData={galaxySceneData}
         minCameraDistance={MACRO_GALAXY_FRAME.camera.minDistance}
         maxCameraDistance={MACRO_GALAXY_FRAME.camera.maxDistance}
       />

@@ -8,7 +8,10 @@ import {
   getDetailsRepositoryVersion, subscribeDetailsRepository,
 } from '../data/detailsRepository';
 import { getCachedCorpusForFilter, subscribeSearchRepository } from '../data/searchRepository';
+import type { GalaxySceneData } from '../data/galaxySceneDataTypes';
 import { useSearchCorpus } from '../hooks/useSearchCorpus';
+import { useGalaxyFieldData } from './useGalaxyFieldData';
+import { useGalaxyLandmarkDetails } from './useGalaxyLandmarkDetails';
 import { useOptionalRouter, useSpaLocation, type StarmapSearchParams } from '../hooks/useSpaLocation';
 import { extractUrlSceneCameraState } from '../services/details/detailsCamera';
 import { buildGalaxyMinimapOrientation } from '../services/details/galaxyMinimap';
@@ -229,6 +232,13 @@ export function useGalaxyViewModel({ initialCorpus, locationPathname, locationSe
     ],
   );
 
+  const { macroField, localField, midplaneSlice } = useGalaxyFieldData();
+  const landmarkDetails = useGalaxyLandmarkDetails();
+  const galaxySceneData = useMemo<GalaxySceneData>(
+    () => ({ macroField, localField, midplaneSlice, landmarkDetails }),
+    [macroField, localField, midplaneSlice, landmarkDetails],
+  );
+
   const minimapOrientation = useMemo(
     () => buildGalaxyMinimapOrientation({ poseMode, effectiveCenterId, resolvedCenterCoordinates, cameraState }),
     [poseMode, effectiveCenterId, resolvedCenterCoordinates, cameraState],
@@ -288,7 +298,7 @@ export function useGalaxyViewModel({ initialCorpus, locationPathname, locationSe
   return {
     pathname, search, poseMode, effectiveCenterId, resolvedCenterCoordinates, cameraState,
     canvasEntities: storeSelected.length > 0 ? storeSelected : undefined,
-    focusedDetails, focusedPreview, galaxyBodies, minimapOrientation,
+    focusedDetails, focusedPreview, galaxyBodies, minimapOrientation, galaxySceneData,
     handleHoverEntity, handleInspectEntity, handleSelectEntity: handleFocusOrSelect, handleFocusChange: handleFocusOrSelect,
   };
 }

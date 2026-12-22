@@ -8,7 +8,7 @@ import {
   GALACTIC_CENTRE_TARGET_ID,
   SOL_REFERENCE_TARGET,
 } from '../../../config/referenceTargets';
-import { clearDataManifestCache, seedDataManifest } from '../../../data/dataManifestRepository';
+import { clearDataManifestCache } from '../../../data/dataManifestRepository';
 import {
   clearDetailsRepositoryCache,
   seedDetailRecord,
@@ -173,105 +173,62 @@ describe('GalaxyScene', () => {
     expect(queryByRole('switch')).toBeNull();
   });
 
-  it('hydrates Sol and Galactic Centre landmarks strictly from detailsRepository without hardcoded display strings', async () => {
-    seedDataManifest({
-      v: 1,
-      generatedAt: '2026-01-01T00:00:00.000Z',
-      files: {
-        'details/routing.json': 'details/routing.test.json',
-        'details/sol-primary.json': 'details/sol-primary.test.json',
-        'details/sectors/sector_+000_+000_+000.json': 'details/sectors/sector_+000_+000_+000.test.json',
-        'details/structures/y.json': 'details/structures/y.test.json',
-      },
-    });
-
-    const fetchMock = vi.fn<typeof fetch>(async (url) => {
-      const u = String(url);
-      if (u.includes('routing.test.json')) {
-        return new Response(
-          JSON.stringify({
-            v: 1,
-            k: ['sector_+000_+000_+000'],
-            s: {},
-            d: {
-              [SOL_REFERENCE_TARGET.id]: 0,
-              [GALACTIC_CENTRE_TARGET_ID]: -2,
-            },
-          }),
-          { status: 200 },
-        );
-      }
-      if (u.includes('sector_+000_+000_+000')) {
-        return new Response(
-          JSON.stringify({
-            v: 1,
-            i: 'sector_+000_+000_+000',
-            c: 1,
-            d: {
-              [SOL_REFERENCE_TARGET.id]: {
-                t: 'sys',
-                n: 'Sol',
-                p: [0, 0, 0],
-                S: [{ i: 'sol-A', n: 'Sol', s: 'G2V', m: -26.74, M: 4.83, rt: 'stellar-system' }],
-                E: [],
-              },
-            },
-          }),
-          { status: 200 },
-        );
-      }
-      if (u.includes('sol-primary')) {
-        return new Response(
-          JSON.stringify({
-            v: 1,
-            i: 'sol-primary',
-            c: 1,
-            d: {
-              [`${SOL_REFERENCE_TARGET.id}-A`]: { t: 'sol', n: 'Sol (Sun)', k: 1, r: 696340, rt: 'star' },
-            },
-          }),
-          { status: 200 },
-        );
-      }
-      if (u.includes('details/structures/y')) {
-        return new Response(
-          JSON.stringify({
-            v: 1,
-            i: 'y',
-            c: 1,
-            d: {
-              [GALACTIC_CENTRE_TARGET_ID]: {
-                t: 'str',
-                n: 'Sagittarius A* (Galactic Center)',
-                k: 10,
-                p: [8178, 0, 0],
-                rt: 'stellar-cluster',
-              },
-            },
-          }),
-          { status: 200 },
-        );
-      }
-      return new Response('Not Found', { status: 404 });
-    });
+  it('resolves Sol and Galactic Centre landmarks from landmarkDetails prop without hardcoded display strings or canvas fetches', () => {
+    const fetchMock = vi.fn<typeof fetch>();
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<GalaxyScene />);
+    const { rerender } = render(<GalaxyScene />);
 
-    // Structural uppercase fallback prior to async shard hydration
+    // Structural uppercase fallback prior to landmarkDetails hydration
     expect(capturedEntities.find((e) => e.id === SOL_REFERENCE_TARGET.id)?.name).toBe('SOL');
     expect(capturedEntities.find((e) => e.id === SOL_REFERENCE_TARGET.id)?.position).toEqual([0, 0, 0]);
+    expect(fetchMock).not.toHaveBeenCalled();
 
-    await act(async () => {
-      await vi.waitFor(() => {
-        const sol = capturedEntities.find((e) => e.id === SOL_REFERENCE_TARGET.id);
-        const sgrA = capturedEntities.find((e) => e.id === GALACTIC_CENTRE_TARGET_ID);
-        expect(sol?.name).toBe('Sol');
-        expect(sgrA?.name).toBe('Sagittarius A* (Galactic Center)');
-        expect(sgrA?.position).toEqual([8.178, 0, 0]);
-        expect(sgrA?.classification).toBe('stellar-cluster');
-      });
-    });
+    rerender(
+      <GalaxyScene
+        galaxySceneData={{
+          landmarkDetails: {
+            solDetail: {
+              kind: 'system',
+              record: {
+                id: SOL_REFERENCE_TARGET.id,
+                name: 'Sol',
+                x: 0,
+                y: 0,
+                z: 0,
+                dist: 0,
+                sectorId: 'sector_+000_+000_+000',
+                stars: [{ id: 'sol-A', name: 'Sol', componentDesignation: 'A', spectralType: 'G2V', mag: -26.74, absmag: 4.83, reticleType: 'stellar-system' }],
+                planets: [],
+              },
+            },
+            galacticCentreDetail: {
+              kind: 'structure',
+              record: {
+                id: GALACTIC_CENTRE_TARGET_ID,
+                name: 'Sagittarius A* (Galactic Center)',
+                type: 'DeepSkyLandmark',
+                x: 8178,
+                y: 0,
+                z: 0,
+                dist: 8178,
+                designations: ['Sagittarius A*'],
+                description: 'Galactic center',
+                reticleType: 'stellar-cluster',
+              },
+            },
+          },
+        }}
+      />,
+    );
+
+    const sol = capturedEntities.find((e) => e.id === SOL_REFERENCE_TARGET.id);
+    const sgrA = capturedEntities.find((e) => e.id === GALACTIC_CENTRE_TARGET_ID);
+    expect(sol?.name).toBe('Sol');
+    expect(sgrA?.name).toBe('Sagittarius A* (Galactic Center)');
+    expect(sgrA?.position).toEqual([8.178, 0, 0]);
+    expect(sgrA?.classification).toBe('stellar-cluster');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('delegates inspect callbacks cleanly without mutating savedNeighbourhoodCamera directly in GalaxyScene', () => {

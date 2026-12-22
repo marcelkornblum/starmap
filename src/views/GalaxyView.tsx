@@ -45,6 +45,7 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
     focusedPreview,
     galaxyBodies,
     minimapOrientation,
+    galaxySceneData,
     handleHoverEntity,
     handleInspectEntity,
     handleSelectEntity,
@@ -82,6 +83,7 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
         cameraAzimuthDeg={cameraState.az}
         cameraElevationDeg={cameraState.el}
         cameraDistance={cameraState.dist}
+        galaxySceneData={galaxySceneData}
         onInspect={handleInspectEntity}
         onSelect={handleSelectEntity}
         onFocusChange={handleFocusChange}
@@ -96,6 +98,7 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       cameraState.az,
       cameraState.el,
       cameraState.dist,
+      galaxySceneData,
       handleInspectEntity,
       handleSelectEntity,
       handleFocusChange,

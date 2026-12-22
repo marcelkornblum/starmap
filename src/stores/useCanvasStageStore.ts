@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { GalaxySceneData } from '../data/galaxySceneDataTypes';
 import type {
   JourneyChordLeg,
   SpatialEntityDefinition,
@@ -24,6 +25,7 @@ export interface CanvasStageData<
   readonly activeSystemName?: string;
   readonly focusedTargetName?: string;
   readonly routeWaypoints?: readonly string[];
+  readonly galaxySceneData?: GalaxySceneData;
 }
 
 export interface ActiveSceneEntityStoreReader {
@@ -76,6 +78,7 @@ function sanitizeStageProps(props: CanvasStageData | (CanvasStageData & Record<s
     activeSystemName,
     focusedTargetName,
     routeWaypoints,
+    galaxySceneData,
   } = props;
 
   return {
@@ -93,6 +96,7 @@ function sanitizeStageProps(props: CanvasStageData | (CanvasStageData & Record<s
     ...(activeSystemName !== undefined ? { activeSystemName } : {}),
     ...(focusedTargetName !== undefined ? { focusedTargetName } : {}),
     ...(routeWaypoints !== undefined ? { routeWaypoints } : {}),
+    ...(galaxySceneData !== undefined ? { galaxySceneData } : {}),
   };
 }
 
@@ -188,6 +192,32 @@ export const areStagePropsEqual = (
         legA.id !== legB.id ||
         legA.fromId !== legB.fromId ||
         legA.toId !== legB.toId
+      ) {
+        return false;
+      }
+    }
+  }
+
+  if (a.galaxySceneData !== b.galaxySceneData) {
+    const ga = a.galaxySceneData;
+    const gb = b.galaxySceneData;
+    if (!ga || !gb) return false;
+    if (
+      ga.macroField !== gb.macroField ||
+      ga.localField !== gb.localField ||
+      ga.midplaneSlice !== gb.midplaneSlice
+    ) {
+      return false;
+    }
+    if (ga.landmarkDetails !== gb.landmarkDetails) {
+      const la = ga.landmarkDetails;
+      const lb = gb.landmarkDetails;
+      if (!la || !lb) return false;
+      if (
+        la.solDetail !== lb.solDetail ||
+        la.solSummary !== lb.solSummary ||
+        la.solPrimaryBodyDetail !== lb.solPrimaryBodyDetail ||
+        la.galacticCentreDetail !== lb.galacticCentreDetail
       ) {
         return false;
       }

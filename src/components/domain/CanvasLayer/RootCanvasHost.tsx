@@ -203,6 +203,7 @@ export const RootCanvasHost: React.FC = () => {
         activeSystemName={stageProps?.activeSystemName}
         focusedTargetName={stageProps?.focusedTargetName}
         routeWaypoints={stageProps?.routeWaypoints}
+        galaxySceneData={stageProps?.galaxySceneData}
         onInspect={onInspect}
         onSelect={onSelect}
         onFocusChange={onFocusChange}
@@ -223,6 +224,7 @@ export const RootCanvasHost: React.FC = () => {
       stageProps?.activeSystemName,
       stageProps?.focusedTargetName,
       stageProps?.routeWaypoints,
+      stageProps?.galaxySceneData,
       onInspect,
       onSelect,
       onFocusChange,

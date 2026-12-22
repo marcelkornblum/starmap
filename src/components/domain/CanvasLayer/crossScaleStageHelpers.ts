@@ -1,5 +1,6 @@
 import { createElement, type ReactNode } from 'react';
 import { SOL_REFERENCE_TARGET } from '../../../config/referenceTargets';
+import type { GalaxySceneData } from '../../../data/galaxySceneDataTypes';
 import { useCameraStore } from '../../../stores/useCameraStore';
 import { useUIStore } from '../../../stores/useUIStore';
 import { toUrlSlug } from '../../../utils/datasetLayerSlugs';
@@ -40,6 +41,7 @@ export interface SpatialStageSceneProps {
   readonly centerCoordinates?: readonly [number, number, number];
   readonly selectedEntities?: readonly SpatialEntityDefinition[];
   readonly cameraDistance?: number;
+  readonly galaxySceneData?: GalaxySceneData;
   readonly isSpatialSceneMounted: boolean;
   readonly onInspect?: (id: string) => void;
   readonly onSelect?: (id: string | null) => void;
@@ -176,6 +178,7 @@ export function renderCommittedSpatialScene(committedProps: SpatialStageScenePro
       centerId: committedProps.centerId,
       cameraDistance: committedProps.cameraDistance,
       additionalEntities: committedProps.selectedEntities,
+      galaxySceneData: committedProps.galaxySceneData,
       onInspectEntity: committedProps.onInspect,
       onSelectEntity: committedProps.onSelect,
       onFocusChange: committedProps.onFocusChange,

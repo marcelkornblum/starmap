@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import {
   GALAXY_CONFIDENCE_CANDIDATE,
   GALAXY_CONFIDENCE_CONFIRMED,
@@ -8,14 +8,12 @@ import {
 } from '../../../config/galacticConstants';
 import { GALACTIC_CENTRE_TARGET_ID, SOL_REFERENCE_TARGET } from '../../../config/referenceTargets';
 import {
-  fetchDetailRecord,
-  fetchSolPrimaryShard,
   getCachedDetailRecord,
   getCachedSummaryNode,
   getDetailsRepositoryVersion,
-  isSolPrimaryShardCached,
   subscribeDetailsRepository,
 } from '../../../data/detailsRepository';
+import type { GalaxyLandmarkDetailsData } from '../../../data/galaxySceneDataTypes';
 import {
   GalaxySpatialHashGrid,
   buildSpatialIndexItemsFromTileEntities,
@@ -36,14 +34,16 @@ export interface GalaxySpatialIndexData {
   readonly landmarkById: ReadonlyMap<string, SpatialEntityDefinition>;
 }
 
-/** Resolves the Sol origin landmark from cached detail or summary records without hardcoded display literals. */
-export function resolveSolLandmarkEntity(): SpatialEntityDefinition {
+/** Resolves the Sol origin landmark from pre-fetched detail or summary records without hardcoded display literals. */
+export function resolveSolLandmarkEntity(
+  landmarkDetails?: GalaxyLandmarkDetailsData,
+): SpatialEntityDefinition {
   const position: [number, number, number] = [
     SOL_REFERENCE_TARGET.coordinatesPc[0] / PC_PER_KPC,
     SOL_REFERENCE_TARGET.coordinatesPc[1] / PC_PER_KPC,
     SOL_REFERENCE_TARGET.coordinatesPc[2] / PC_PER_KPC,
   ];
-  const systemDetail = getCachedDetailRecord(SOL_REFERENCE_TARGET.id);
+  const systemDetail = landmarkDetails?.solDetail ?? getCachedDetailRecord(SOL_REFERENCE_TARGET.id);
   if (systemDetail?.kind === 'system') {
     const primaryStar = systemDetail.record.stars[0];
     return {
@@ -55,7 +55,7 @@ export function resolveSolLandmarkEntity(): SpatialEntityDefinition {
       ...(systemDetail.record.stars.length > 0 ? { multiplicity: systemDetail.record.stars.length } : {}),
     };
   }
-  const summary = getCachedSummaryNode(SOL_REFERENCE_TARGET.id);
+  const summary = landmarkDetails?.solSummary ?? getCachedSummaryNode(SOL_REFERENCE_TARGET.id);
   if (summary) {
     return {
       id: SOL_REFERENCE_TARGET.id,
@@ -66,7 +66,8 @@ export function resolveSolLandmarkEntity(): SpatialEntityDefinition {
       ...(summary.starCount > 0 ? { multiplicity: summary.starCount } : {}),
     };
   }
-  const primaryBodyDetail = getCachedDetailRecord(`${SOL_REFERENCE_TARGET.id}-A`);
+  const primaryBodyDetail =
+    landmarkDetails?.solPrimaryBodyDetail ?? getCachedDetailRecord(`${SOL_REFERENCE_TARGET.id}-A`);
   if (primaryBodyDetail?.kind === 'solar-body') {
     return {
       id: SOL_REFERENCE_TARGET.id,
@@ -83,9 +84,11 @@ export function resolveSolLandmarkEntity(): SpatialEntityDefinition {
   };
 }
 
-/** Resolves the Galactic Centre landmark strictly from hydrated detailsRepository telemetry in kiloparsecs. */
-export function resolveGalacticCentreLandmarkEntity(): SpatialEntityDefinition | null {
-  const detail = getCachedDetailRecord(GALACTIC_CENTRE_TARGET_ID);
+/** Resolves the Galactic Centre landmark strictly from pre-fetched or cached detailsRepository telemetry in kiloparsecs. */
+export function resolveGalacticCentreLandmarkEntity(
+  landmarkDetails?: GalaxyLandmarkDetailsData,
+): SpatialEntityDefinition | null {
+  const detail = landmarkDetails?.galacticCentreDetail ?? getCachedDetailRecord(GALACTIC_CENTRE_TARGET_ID);
   if (!detail) return null;
   if (detail.kind === 'structure') {
     const rec = detail.record;
@@ -233,9 +236,10 @@ export function buildGalaxySpatialIndexData(
   return { grid: new GalaxySpatialHashGrid(items), landmarkById };
 }
 
-/** Subscribes to detailsRepository and `useGalaxyApertureStore` to hydrate `/galaxy` landmark anchors. */
+/** Resolves `/galaxy` landmark anchors synchronously from pre-fetched details or cache without issuing network fetches. */
 export function useResolvedGalaxyLandmarks(
   additionalEntities?: readonly SpatialEntityDefinition[],
+  landmarkDetails?: GalaxyLandmarkDetailsData,
 ): SpatialEntityDefinition[] {
   const focusedOverrideEntity = useGalaxyApertureStore((s) => s.focusedOverrideEntity);
   const detailsVersion = useSyncExternalStore(
@@ -243,25 +247,14 @@ export function useResolvedGalaxyLandmarks(
     getDetailsRepositoryVersion,
     getDetailsRepositoryVersion,
   );
-  useEffect(() => {
-    const needSolDetail = !getCachedDetailRecord(SOL_REFERENCE_TARGET.id);
-    const needSolPrimary = needSolDetail && !isSolPrimaryShardCached();
-    const needGalacticCentre = !getCachedDetailRecord(GALACTIC_CENTRE_TARGET_ID);
-    if (!needSolDetail && !needSolPrimary && !needGalacticCentre) return undefined;
-    const controller = new AbortController();
-    if (needSolDetail) void fetchDetailRecord(SOL_REFERENCE_TARGET.id, fetch, controller.signal).catch(() => undefined);
-    if (needSolPrimary) void fetchSolPrimaryShard(fetch, controller.signal).catch(() => false);
-    if (needGalacticCentre) void fetchDetailRecord(GALACTIC_CENTRE_TARGET_ID, fetch, controller.signal).catch(() => undefined);
-    return () => { controller.abort(); };
-  }, [detailsVersion]);
 
   return useMemo(() => {
     void detailsVersion;
     return mergeGalaxyLandmarkEntities(
-      resolveSolLandmarkEntity(),
-      resolveGalacticCentreLandmarkEntity(),
+      resolveSolLandmarkEntity(landmarkDetails),
+      resolveGalacticCentreLandmarkEntity(landmarkDetails),
       additionalEntities,
       focusedOverrideEntity,
     );
-  }, [detailsVersion, additionalEntities, focusedOverrideEntity]);
+  }, [detailsVersion, landmarkDetails, additionalEntities, focusedOverrideEntity]);
 }

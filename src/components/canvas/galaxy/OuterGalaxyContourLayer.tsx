@@ -8,13 +8,9 @@ import {
 import { useIsomorphicLayoutEffect } from '../../../hooks/useIsomorphicLayoutEffect';
 import { useThreeTokenStore } from '../../../stores/useThreeTokenStore';
 import {
-  fetchMacroGalaxyField,
-  getCachedMacroGalaxyField,
-  getMacroGalaxyMidplaneSlice,
-} from '../../../data/galaxyRepository';
-import {
   extractMidplaneSlice,
   type GalaxyFieldPayload,
+  type GalaxyMidplaneSlice,
 } from '../../../utils/galaxyFieldCodec';
 import { isRegisteredGpuConstrained, subscribeDeviceTier } from '../../../services/deviceTierService';
 import { NOOP_RAYCAST } from '../engineConfig';
@@ -33,6 +29,8 @@ import {
 
 export interface OuterGalaxyContourLayerProps {
   readonly opacity?: number;
+  readonly macroField?: GalaxyFieldPayload;
+  readonly midplaneSlice?: GalaxyMidplaneSlice;
 }
 
 interface ContourGpuResources {
@@ -109,7 +107,7 @@ function syncConstrainedDefine(mat: THREE.ShaderMaterial): boolean {
 }
 
 export const OuterGalaxyContourLayer: React.FC<OuterGalaxyContourLayerProps> = React.memo(
-  ({ opacity = 1 }) => {
+  ({ opacity = 1, macroField, midplaneSlice }) => {
     const frameCtx = useSpatialFrameSafe();
     const invalidate = useThree((s) => s.invalidate);
 
@@ -121,6 +119,7 @@ export const OuterGalaxyContourLayer: React.FC<OuterGalaxyContourLayerProps> = R
     const [resources, setResources] = useState<ContourGpuResources | null>(null);
     const meshRef = useRef<THREE.Mesh>(null);
     const materialRef = useRef<THREE.ShaderMaterial | null>(null);
+    const placeholderTexRef = useRef<THREE.DataTexture | null>(null);
     const sliceTexRef = useRef<THREE.DataTexture | null>(null);
     const contourBoundsRef = useRef<ContourBoundsXy>(DEFAULT_CONTOUR_BOUNDS_XY);
     const invalidateRef = useRef(invalidate);
@@ -144,8 +143,6 @@ export const OuterGalaxyContourLayer: React.FC<OuterGalaxyContourLayerProps> = R
     });
 
     useIsomorphicLayoutEffect(() => {
-      let active = true;
-      const controller = new AbortController();
       const placeholderTex = createEmptyDataTexture();
       const geometry = new THREE.PlaneGeometry(1, 1);
       const material = createOuterGalaxyContourMaterial(placeholderTex);
@@ -154,50 +151,13 @@ export const OuterGalaxyContourLayer: React.FC<OuterGalaxyContourLayerProps> = R
       applyContourOpacity(material, opacityRef.current);
       syncConstrainedDefine(material);
       materialRef.current = material;
+      placeholderTexRef.current = placeholderTex;
       contourBoundsRef.current = DEFAULT_CONTOUR_BOUNDS_XY;
-
       setResources({ placeholderTex, geometry, material });
 
-      const applyMacroSlice = (field: GalaxyFieldPayload) => {
-        if (!active) return;
-        const slice =
-          getMacroGalaxyMidplaneSlice(CONTOUR_SLICE_WIDTH, CONTOUR_SLICE_HEIGHT) ??
-          extractMidplaneSlice(field, CONTOUR_SLICE_WIDTH, CONTOUR_SLICE_HEIGHT);
-
-        const nextTex = createMidplaneDataTexture(slice, !isRegisteredGpuConstrained());
-        const prevTex = sliceTexRef.current;
-        sliceTexRef.current = nextTex;
-
-        const uniforms = material.uniforms;
-        uniforms.uMidplaneTex.value = nextTex;
-        uniforms.uHasSlice.value = 1;
-
-        const { xMin, xMax, yMin, yMax } = field.boundsKpc;
-        contourBoundsRef.current = { xMin, xMax, yMin, yMax };
-        (uniforms.uBoundsMin.value as THREE.Vector2).set(xMin, yMin);
-        (uniforms.uBoundsMax.value as THREE.Vector2).set(xMax, yMax);
-
-        if (meshRef.current) {
-          applyContourBounds(meshRef.current, contourBoundsRef.current);
-        }
-
-        prevTex?.dispose();
-        invalidateRef.current();
-      };
-
-      const cachedMacro = getCachedMacroGalaxyField();
-      if (cachedMacro) {
-        applyMacroSlice(cachedMacro);
-      } else {
-        void fetchMacroGalaxyField(undefined, controller.signal).then(applyMacroSlice, () => {
-          // Aborted or failed loads keep uHasSlice = 0 until retried.
-        });
-      }
-
       return () => {
-        active = false;
-        controller.abort();
         materialRef.current = null;
+        placeholderTexRef.current = null;
         contourBoundsRef.current = DEFAULT_CONTOUR_BOUNDS_XY;
         sliceTexRef.current?.dispose();
         sliceTexRef.current = null;
@@ -206,6 +166,53 @@ export const OuterGalaxyContourLayer: React.FC<OuterGalaxyContourLayerProps> = R
         material.dispose();
       };
     }, []);
+
+    useIsomorphicLayoutEffect(() => {
+      const mat = materialRef.current;
+      const placeholderTex = placeholderTexRef.current;
+      if (!mat || !placeholderTex) return;
+      const uniforms = mat.uniforms;
+      const prevTex = sliceTexRef.current;
+
+      const resolvedSlice =
+        midplaneSlice ??
+        (macroField ? extractMidplaneSlice(macroField, CONTOUR_SLICE_WIDTH, CONTOUR_SLICE_HEIGHT) : undefined);
+
+      if (!resolvedSlice) {
+        sliceTexRef.current = null;
+        contourBoundsRef.current = DEFAULT_CONTOUR_BOUNDS_XY;
+        uniforms.uMidplaneTex.value = placeholderTex;
+        uniforms.uHasSlice.value = 0;
+        if (meshRef.current) {
+          applyContourBounds(meshRef.current, contourBoundsRef.current);
+        }
+        prevTex?.dispose();
+        invalidateRef.current();
+        return;
+      }
+
+      const nextTex = createMidplaneDataTexture(resolvedSlice, !isRegisteredGpuConstrained());
+      sliceTexRef.current = nextTex;
+      uniforms.uMidplaneTex.value = nextTex;
+      uniforms.uHasSlice.value = 1;
+
+      const bounds = macroField?.boundsKpc ?? DEFAULT_CONTOUR_BOUNDS_XY;
+      contourBoundsRef.current = {
+        xMin: bounds.xMin,
+        xMax: bounds.xMax,
+        yMin: bounds.yMin,
+        yMax: bounds.yMax,
+      };
+      (uniforms.uBoundsMin.value as THREE.Vector2).set(bounds.xMin, bounds.yMin);
+      (uniforms.uBoundsMax.value as THREE.Vector2).set(bounds.xMax, bounds.yMax);
+
+      if (meshRef.current) {
+        applyContourBounds(meshRef.current, contourBoundsRef.current);
+      }
+
+      prevTex?.dispose();
+      invalidateRef.current();
+    }, [resources, macroField, midplaneSlice]);
 
     useIsomorphicLayoutEffect(() => {
       if (meshRef.current) {
