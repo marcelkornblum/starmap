@@ -69,7 +69,7 @@ Phases marked **[visual]** also need `npm run capture:views -- --routes=/galaxy,
 - [x] Make `neighbourhoodBodiesExtractor` and `galaxyBodiesExtractor` read the engine snapshot (`rankedItems` directly; `resolveGalacticApertureCenterMetadata` retains center display metadata only).
 - [x] Remove the `frame.id` checks and scene-store imports from shared primitives. Make `getApertureActiveCutoff(widthPx)` require its argument (zero `frame.id` branches in `entity/` or `viewport/`).
 - [x] Add the `single-aperture-writer` guard rule with fixture tests (`scripts/audit-guards.ts`, `audit-guards.test.ts`, `docs/architecture/layering-and-guardrails.md`).
-- [ ] Add tests showing panel and reticle sets are identical at 390, 768 and 1440 px.
+- [x] Add tests showing panel and reticle sets are identical at 390, 768 and 1440 px (`src/components/canvas/aperture/apertureBreakpointParity.test.tsx`).
 - [ ] Amend GV-008 in `conductor/archive/initiatives/galaxy-view/decision-log.md` and in `docs/`.
 - [ ] Phase checkpoint, including visual review and the existing aperture/label E2E journeys.
 
