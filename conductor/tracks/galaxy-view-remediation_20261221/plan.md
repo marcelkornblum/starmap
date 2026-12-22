@@ -140,7 +140,7 @@ Use expand → switch → contract. The old codecs, streamers and controllers ar
 
 ## Phase 7: GPU probe, docs and backlog (H3, L4)
 - [x] Write one services-layer probe that runs once and calls `loseContext()`, used by `canMountWebGLCanvas`, `getRegisteredWebGLGpuTelemetry` and `probeBrowserDeviceCapabilities`. Update `resetDeviceTierRuntimeState`. Delete `webglTelemetryProbe.ts`, `hasRetainedBrowserWebGLProbeContext` and the `sessionStorage` cache (`src/services/webglCapabilityProbe.ts`, `src/services/deviceTierService.ts`, `src/components/domain/CanvasLayer/webglSupport.ts`).
-- [ ] Docs:
+- [x] Docs:
   - `data-formats.md`: new formats, code table, pc;
   - `data-pipeline.md`;
   - `3d-canvas-management.md`: frame scale, aperture engine;

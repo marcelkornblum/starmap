@@ -45,8 +45,8 @@ flowchart TD
     subgraph DataRepositories["Reactive Repositories & Caches (Bounded LRU)"]
         DetailsRepo["detailsRepository\n(DETAIL_RECORD_CACHE_LIMIT = 500)"]
         SummaryCache["detailsSummaryCache\n(SUMMARY_NODE_CACHE_LIMIT = 2000)"]
-        GalaxyRepo["galaxyRepository\n(GALX v2 fields & Z=0 slice cache)"]
-        GalaxyTileRepo["galaxyTileRepository\n(DEFAULT_GALAXY_TILE_CACHE_LIMIT = 64)"]
+        GalaxyRepo["galaxyRepository\n(GALX v3 fields & Z=0 slice cache, pc)"]
+        GalaxyTileRepo["galaxyTileRepository\n(GTIL v2 & shards index v2, LRU 64)"]
         LayerRepo["layerRepository\n(LAYER_MANIFEST_CACHE_LIMIT = 200)"]
         SearchRepo["searchRepository\n(SEARCH_SHARD_CACHE_LIMIT = 50)"]
     end
@@ -139,8 +139,8 @@ Ephemeral stores hold high-frequency, transient, or hardware-specific state that
    - Drawer open/closed state (`activeDrawer`), active camera-flight status (`isCameraTransitioning`), and measured viewport safe rectangle (`viewportSafeRect`).
    - Workspace return memory (`lastMapHref` and `lastDiscoverHref`), sanitised on workspace switches so Map search parameters (`?q=`, `?searchCategory=`, `select=search`) and Discover layer parameters (`?layer=`, `select=layer:*`) stay separated.
 3. **`useCanvasStageStore` (`src/stores/useCanvasStageStore.ts`):**
-   - Active stage slot count and stage properties.
-   - Imperative stage event callbacks (`onInspect`, `onSelect`, `onFocusChange`).
+   - Active stage slot count and stage properties (including `suppressCenterTransition` for pan echo suppression).
+   - Imperative stage event callbacks (`onInspect`, `onSelect`, `onFocusChange`, `onPanCommit`). Map views (`GalaxyView`, `NeighbourhoodView`) handle `onPanCommit` via `useMapPanUrlSync` (`src/views/useMapPanUrlSync.ts`) so URL writes and echo suppression remain view-owned.
 4. **`useSettingsStore` (`src/stores/useSettingsStore.ts`):**
    - Client-side preferences persisted to `localStorage` (preferred units, reduced motion overrides, debug overlays).
 5. **`SpatialEntityStore` (`src/components/canvas/entity/SpatialEntityStore.ts`):**
@@ -163,7 +163,8 @@ Views and domain panels consume data via dedicated hooks:
 - **`useSystemData(systemId)`:** Fetches multi-body system manifests, Keplerian orbital parameters, and planetary hierarchies, backed by `detailsRepository` and `detailsSummaryCache`.
 - **`useLoadedLayerManifests(search)` / `useLayerData`:** Retrieves analytical dataset layers, fictional canon records, and scientific overlays via `layerRepository` (`src/data/layerRepository.ts`).
 - **`useSearchCorpus(category)`:** Loads compact search shards and performs client-side indexing via `searchRepository` (`src/data/searchRepository.ts`) and lazy galactic-catalog prefix shards via `galacticCatalogSearchRepository` (`src/data/galacticCatalogSearchRepository.ts`).
-- **Galaxy Volumetric & Tile Repositories:** [`galaxyRepository`](../../src/data/galaxyRepository.ts) fetches, CRC32-verifies, and caches `GALX` v2 volumetric fields (`fetchMacroGalaxyField`, `fetchLocalGalaxyField`) and `Z=0` midplane contour slices (`getMacroGalaxyMidplaneSlice`, bounded by `MIDPLANE_SLICE_CACHE_LIMIT = 8` inside `galaxyRepository.ts`); [`galaxyTileRepository`](../../src/data/galaxyTileRepository.ts) fetches, verifies, and LRU-caches `galaxy/shards/index.json` (`fetchGalaxyShardsIndex`) and `GTIL` v1 multi-LOD spatial hull tiles (`fetchGalaxyTile`, `prefetchGalaxyTiles`). All logical paths resolve to content-hashed filenames via [`dataManifestRepository`](../../src/data/dataManifestRepository.ts) and [`detailsRouting`](../../src/data/detailsRouting.ts).
+- **Galaxy Volumetric & Tile Repositories:** [`galaxyRepository`](../../src/data/galaxyRepository.ts) fetches, CRC32-verifies, and caches `GALX` v3 volumetric fields (`fetchMacroGalaxyField`, `fetchLocalGalaxyField`) and `Z=0` midplane contour slices (`getMacroGalaxyMidplaneSlice`, bounded by `MIDPLANE_SLICE_CACHE_LIMIT = 8` inside `galaxyRepository.ts`); [`galaxyTileRepository`](../../src/data/galaxyTileRepository.ts) fetches, verifies, and LRU-caches `galaxy/shards/index.json` (`v: 2`, `fetchGalaxyShardsIndex`) and `GTIL` v2 multi-LOD spatial hull tiles (`fetchGalaxyTile`, `prefetchGalaxyTiles`). View-model hooks (`useGalaxyFieldData`, `useGalaxyLandmarkDetails`) fetch fields, slices, and landmark dossiers for canvas layers. All logical paths resolve to content-hashed filenames via [`dataManifestRepository`](../../src/data/dataManifestRepository.ts) and [`detailsRouting`](../../src/data/detailsRouting.ts).
+- **Explicit `{ id, kind }` Dossier Dispatch:** `detailsRepository` resolves dossiers directly when given `{ id, kind }`. Unknown slug-only cold deep links resolve their shard lazily via [`detailsShardResolver.ts`](../../src/data/detailsShardResolver.ts) (`details/routing.json` → `search/galactic-catalog.<bucket>.json` for structures → `search/minor-bodies.json` for minor bodies).
 
 ### 5.2 Bounded LRU Caches & Eviction Limits
 To prevent unbounded memory growth during prolonged exploration across the galactic and local volumes, all repositories enforce strict Least-Recently-Used (LRU) cache boundaries defined in [`src/config/cacheConfig.ts`](../../src/config/cacheConfig.ts) (`AUD-090` & `DEC-R043`), [`src/data/galaxyTileRepository.ts`](../../src/data/galaxyTileRepository.ts), and [`src/data/galaxyRepository.ts`](../../src/data/galaxyRepository.ts):
@@ -183,8 +184,8 @@ export const MIDPLANE_SLICE_CACHE_LIMIT = 8;
 
 When cache sizes exceed these limits, oldest unreferenced entries are automatically purged.
 
-### 5.3 Request Deduplication & `AbortSignal` Cancellation
-Repositories deduplicate in-flight fetch requests for the same shard or entity. If a user quickly navigates between entities (e.g. dragging across the starfield), obsolete requests are aborted cleanly via standard browser `AbortSignal` controllers, preventing race conditions and stale state overwrites.
+### 5.3 Request Deduplication & Reference-Counted `AbortSignal` Cancellation
+[`sharedFetchCore.ts`](../../src/data/sharedFetchCore.ts) (`fetchDeduplicatedResource`) unifies request deduplication, manifest resolution, and reference-counted `AbortSignal` cancellation across `galaxyRepository`, `galaxyTileRepository`, and JSON `shardFetchHelper`. An underlying network request aborts only when every subscribed consumer has aborted, preventing cancellation churn between concurrent views and caches.
 
 ---
 
