@@ -26,9 +26,9 @@ import {
 } from './galaxyTileCodec';
 
 describe('galaxyTileCodec', () => {
-  it('exports the GTIL v2 constants and bidirectional hull kind code mappings', () => {
+  it('exports the GTIL v3 constants and bidirectional hull kind code mappings', () => {
     expect(GALAXY_TILE_MAGIC).toBe('GTIL');
-    expect(GALAXY_TILE_VERSION).toBe(2);
+    expect(GALAXY_TILE_VERSION).toBe(3);
     expect(GALAXY_TILE_HEADER_BYTES).toBe(24);
     expect(GALAXY_TILE_MIN_SEMI_AXIS_PC).toBe(0.1);
 
@@ -63,7 +63,7 @@ describe('galaxyTileCodec', () => {
 
     const view = new DataView(encoded.buffer, encoded.byteOffset, encoded.byteLength);
     expect(String.fromCharCode(...encoded.subarray(0, 4))).toBe('GTIL');
-    expect(view.getUint16(4, true)).toBe(2);
+    expect(view.getUint16(4, true)).toBe(3);
     expect(view.getUint8(6)).toBe(0);
     expect(view.getUint8(7)).toBe(0);
     expect(view.getUint32(8, true)).toBe(0);
@@ -72,7 +72,7 @@ describe('galaxyTileCodec', () => {
     expect(view.getUint32(20, true)).toBe(0x1fff);
 
     const decoded = decodeGalaxyTile(encoded.buffer);
-    expect(decoded.version).toBe(2);
+    expect(decoded.version).toBe(3);
     expect(decoded.lod).toBe(0);
     expect(decoded.flags).toBe(0);
     expect(decoded.sourceDigestBitmask).toBe(0x1fff);
@@ -142,7 +142,7 @@ describe('galaxyTileCodec', () => {
     const unalignedSlice = unalignedBacking.subarray(3, 3 + first.byteLength);
 
     const decoded = decodeGalaxyTile(unalignedSlice);
-    expect(decoded.version).toBe(2);
+    expect(decoded.version).toBe(3);
     expect(decoded.lod).toBe(2);
     expect(decoded.sourceDigestBitmask).toBe(0b10101);
     expect(decoded.meshes).toHaveLength(2);
@@ -232,7 +232,7 @@ describe('galaxyTileCodec', () => {
     expect(tamperedEll.quaternion).toEqual([0, 0, 0, 1]);
   });
 
-  it('rejects GTIL v1, unknown reticleType codes, reserved flag bits, and corrupt payloads', () => {
+  it('rejects GTIL v1/v2, removed code 7, unknown reticleType codes, reserved flag bits, and corrupt payloads', () => {
     expect(() =>
       encodeGalaxyTile({
         lod: 0,
@@ -313,6 +313,10 @@ describe('galaxyTileCodec', () => {
     new DataView(v1Tile.buffer).setUint16(4, 1, true);
     expect(() => decodeGalaxyTile(v1Tile)).toThrow(/version/i);
 
+    const v2Tile = valid.slice();
+    new DataView(v2Tile.buffer).setUint16(4, 2, true);
+    expect(() => decodeGalaxyTile(v2Tile)).toThrow(/version/i);
+
     const badLod = valid.slice();
     badLod[6] = 3;
     expect(() => decodeGalaxyTile(badLod)).toThrow(/lod/i);
@@ -346,6 +350,12 @@ describe('galaxyTileCodec', () => {
     urView.setUint16(entityHeaderStart + 10, 0x00fe, true);
     urView.setUint32(16, computeCrc32(unknownReticle.subarray(24)), true);
     expect(() => decodeGalaxyTile(unknownReticle)).toThrow(/reticleType/i);
+
+    const removedNeutronStarCode = valid.slice();
+    const nsView = new DataView(removedNeutronStarCode.buffer);
+    nsView.setUint16(entityHeaderStart + 10, 7, true);
+    nsView.setUint32(16, computeCrc32(removedNeutronStarCode.subarray(24)), true);
+    expect(() => decodeGalaxyTile(removedNeutronStarCode)).toThrow(/reticleType/i);
 
     const reservedBits = valid.slice();
     const rbView = new DataView(reservedBits.buffer);

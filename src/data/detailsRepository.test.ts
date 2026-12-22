@@ -671,6 +671,124 @@ describe('detailsRepository (hybrid spatial + domain sharding)', () => {
       expect(fetchMock).toHaveBeenCalledTimes(2);
     });
 
+    it('resolves unrouted cold-link structures via search/galactic-catalog.<bucket>.json', async () => {
+      const id = 'zucker-ophiuchus-l1688';
+      const structBucket = getShardKey(id);
+      const fetchMock = vi.fn<typeof fetch>(async (url) => {
+        const urlStr = String(url);
+        if (urlStr === '/data/details/routing.json') {
+          return new Response(
+            JSON.stringify({ v: 1, k: [], s: {}, d: {} }),
+            { status: 200 },
+          );
+        }
+        if (urlStr === '/data/search/galactic-catalog.z.json') {
+          return new Response(
+            JSON.stringify({
+              v: 1,
+              i: 'search-galactic-catalog-z',
+              n: 'Galactic Structures (Z)',
+              c: 1,
+              t: '2026-01-01T00:00:00.000Z',
+              d: [{ i: id, k: 5, n: 'Ophiuchus L1688 Complex', p: [132, -15, 39], u: 'ism' }],
+            }),
+            { status: 200 },
+          );
+        }
+        if (urlStr === `/data/details/structures/${structBucket}.json`) {
+          return new Response(
+            JSON.stringify({
+              v: 1,
+              i: structBucket,
+              c: 1,
+              d: {
+                [id]: { t: 'str', n: 'Ophiuchus L1688 Complex', k: 6, p: [132, -15, 39], rt: 'ism' },
+              },
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response('Not Found', { status: 404 });
+      });
+
+      const rec = await fetchDetailRecord({ id }, fetchMock);
+      expect(rec?.kind).toBe('structure');
+      expect(rec?.record.id).toBe(id);
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+    });
+
+    it('resolves unrouted cold-link minor bodies via search/minor-bodies.json (bulk vs Sol primary)', async () => {
+      const bulkId = 'pha-99942';
+      const bulkBucket = getShardKey(bulkId);
+      const solMinorId = 'ceres';
+      const fetchMock = vi.fn<typeof fetch>(async (url) => {
+        const urlStr = String(url);
+        if (urlStr === '/data/details/routing.json') {
+          return new Response(JSON.stringify({ v: 1, k: [], s: {}, d: {} }), { status: 200 });
+        }
+        if (urlStr.startsWith('/data/search/galactic-catalog.')) {
+          return new Response(
+            JSON.stringify({
+              v: 1,
+              i: 'search-galactic-catalog-empty',
+              n: 'Galactic Catalog',
+              c: 0,
+              t: '2026-01-01T00:00:00.000Z',
+              d: [],
+            }),
+            { status: 200 },
+          );
+        }
+        if (urlStr === '/data/search/minor-bodies.json') {
+          return new Response(
+            JSON.stringify({
+              v: 1,
+              i: 'search-minor-bodies',
+              n: 'Minor Bodies',
+              c: 2,
+              t: '2026-01-01T00:00:00.000Z',
+              d: [
+                { i: bulkId, k: 6, n: 'Apophis', s: 'sol', B: 1 },
+                { i: solMinorId, k: 4, n: 'Ceres', s: 'sol' },
+              ],
+            }),
+            { status: 200 },
+          );
+        }
+        if (urlStr === `/data/details/sol-minor/${bulkBucket}.json`) {
+          return new Response(
+            JSON.stringify({
+              v: 1,
+              i: bulkBucket,
+              c: 1,
+              d: { [bulkId]: { t: 'sol', n: 'Apophis', c: 'AsteroidNEO', rt: 'asteroid' } },
+            }),
+            { status: 200 },
+          );
+        }
+        if (urlStr === '/data/details/sol-primary.json') {
+          return new Response(
+            JSON.stringify({
+              v: 1,
+              i: 'sol-primary',
+              c: 1,
+              d: { [solMinorId]: { t: 'sol', n: 'Ceres', c: 'DwarfPlanet', rt: 'terrestrial' } },
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response('Not Found', { status: 404 });
+      });
+
+      const bulkRec = await fetchDetailRecord({ id: bulkId }, fetchMock);
+      expect(bulkRec?.kind).toBe('solar-body');
+      expect(bulkRec?.record.id).toBe(bulkId);
+
+      const primaryRec = await fetchDetailRecord({ id: solMinorId }, fetchMock);
+      expect(primaryRec?.kind).toBe('solar-body');
+      expect(primaryRec?.record.id).toBe(solMinorId);
+    });
+
     it('rejects routing index and summary/detail shards with missing or mismatched v', async () => {
       const missingRouting = vi.fn(async () => ({
         ok: true,

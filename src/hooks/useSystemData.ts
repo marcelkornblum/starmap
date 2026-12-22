@@ -6,6 +6,7 @@ import {
   isSolPrimaryShardCached,
   subscribeDetailsRepository,
   type DecodedDetailRecord,
+  type DetailRecordKind,
 } from '../data/detailsRepository';
 import type { SystemSummaryNode } from '../types/astro';
 import { useEntityDetails } from './useEntityDetails';
@@ -22,6 +23,7 @@ export interface UseSystemDataResult {
 export function useSystemData(
   systemId: string | null | undefined,
   focusedEntityId?: string | null,
+  focusedKind?: DetailRecordKind,
 ): UseSystemDataResult {
   const {
     detail: systemDetail,
@@ -36,7 +38,7 @@ export function useSystemData(
   const {
     detail: distinctFocusedDetail,
     isLoading: isFocusedLoading,
-  } = useEntityDetails(needsDistinctFocused ? focusedEntityId : null);
+  } = useEntityDetails(needsDistinctFocused ? focusedEntityId : null, focusedKind);
 
   const detailsVersion = useSyncExternalStore(
     subscribeDetailsRepository,

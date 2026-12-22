@@ -20,6 +20,7 @@ import { resolveSpaLocation, useOptionalRouter } from '../../../hooks/useSpaLoca
 import { parseSpatialRouteTarget } from '../../../utils/spatialRoute';
 import {
   cancelHoverPrefetch,
+  resolveSearchDetailKind,
   scheduleHoverPrefetch,
 } from '../../../services/details/prefetchEntitySelection';
 import styles from './SearchResultItem.module.css';
@@ -255,8 +256,8 @@ export const SearchResultItem = ({ result, onSelect }: SearchResultItemProps) =>
         href={resolveAppHref(href)}
         className={styles.resultLink}
         onClick={handleClick}
-        onMouseEnter={() => scheduleHoverPrefetch(id, systemId)}
-        onFocus={() => scheduleHoverPrefetch(id, systemId)}
+        onMouseEnter={() => scheduleHoverPrefetch(id, systemId, undefined, undefined, resolveSearchDetailKind(entityKind, result.isSolarSystem))}
+        onFocus={() => scheduleHoverPrefetch(id, systemId, undefined, undefined, resolveSearchDetailKind(entityKind, result.isSolarSystem))}
         onMouseLeave={cancelHoverPrefetch}
         onBlur={cancelHoverPrefetch}
       >

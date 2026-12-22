@@ -116,4 +116,17 @@ describe('prefetchEntitySelection', () => {
       expect(fetchDetailSpy).not.toHaveBeenCalled();
     });
   });
+
+  it('forwards explicit kind to fetchDetailRecord and skips fetchSummaryNode for structures', () => {
+    vi.spyOn(detailsRepo, 'getCachedDetailRecord').mockReturnValue(undefined);
+    vi.spyOn(detailsRepo, 'getCachedSummaryNode').mockReturnValue(undefined);
+    vi.spyOn(layerRepo, 'areEntityAnnotationsCached').mockReturnValue(true);
+    const fetchDetailSpy = vi.spyOn(detailsRepo, 'fetchDetailRecord').mockResolvedValue(undefined as never);
+    const fetchSummarySpy = vi.spyOn(detailsRepo, 'fetchSummaryNode').mockResolvedValue(undefined as never);
+
+    prefetchEntitySelection('orion-nebula', 'orion-nebula', true, 'structure');
+
+    expect(fetchDetailSpy).toHaveBeenCalledWith({ id: 'orion-nebula', kind: 'structure' });
+    expect(fetchSummarySpy).not.toHaveBeenCalled();
+  });
 });

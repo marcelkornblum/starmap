@@ -3,6 +3,7 @@ import type {
   SystemSummaryNode,
 } from '../../src/types/astro';
 import type { GalacticStructureRecord } from '../../src/types/astroStructures';
+import { isStructureSymbolType } from '../../src/types/galaxyShards';
 import type { CelestialClassification } from '../../src/types/spatial';
 import { NEIGHBOURHOOD_HORIZON_CEILING_PC } from '../../src/config/galaxyPoseConstants';
 import { isBulkGalacticStructureId } from './bulkIdPrefixes';
@@ -208,25 +209,7 @@ function resolveStructureSearchClassification(
   struct: GalacticStructureRecord,
 ): CelestialClassification {
   const symbolType = struct.reticleType ?? resolveStructureReticleType(struct.type);
-  switch (symbolType) {
-    case 'black-hole':
-      return 'black-hole';
-    case 'pulsar':
-      return 'pulsar';
-    case 'supernova-remnant':
-      return 'supernova-remnant';
-    case 'ism':
-      return 'ism';
-    case 'nebula':
-      return 'nebula';
-    case 'neutron-star':
-      return 'neutron-star';
-    case 'barycentre':
-      return 'barycentre';
-    case 'stellar-cluster':
-    default:
-      return 'stellar-cluster';
-  }
+  return isStructureSymbolType(symbolType) ? symbolType : 'stellar-cluster';
 }
 
 export function indexStructures(

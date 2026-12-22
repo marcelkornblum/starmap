@@ -26,7 +26,7 @@ export { GALAXY_TILE_MAX_VERTICES, GALAXY_TILE_MIN_SEMI_AXIS_PC };
 export type { GalaxyTileEntityMetadata, GalaxyTileLod, GalaxyTileMeshBlock };
 
 export const GALAXY_TILE_MAGIC = 'GTIL';
-export const GALAXY_TILE_VERSION = 2;
+export const GALAXY_TILE_VERSION = 3;
 export const GALAXY_TILE_HEADER_BYTES = 24;
 
 /** Canonical string identifiers for volumetric hull and ellipsoid structure categories. */
@@ -49,13 +49,13 @@ const HULL_KIND_TO_CODE: Record<GalaxyHullKind, GalaxyHullKindCode> = {
   'molecular-cloud': 0, 'hii-region': 1, 'cavity-bubble': 2, 'supernova-remnant': 3, 'stellar-cluster': 4, 'radcliffe-spine': 5, 'local-ism-cloud': 6,
 };
 
-/** Decoded or encodable 3D-oriented analytical ellipsoid descriptor inside a GTIL v2 tile (pc). */
+/** Decoded or encodable 3D-oriented analytical ellipsoid descriptor inside a GTIL v3 tile (pc). */
 export interface GalaxyTileEllipsoidRecord extends GalaxyTileEntityMetadata {
   readonly semiAxes: readonly [number, number, number];
   readonly quaternion: readonly [number, number, number, number];
 }
 
-/** Input structure required to encode a GTIL v2 binary spatial tile shard (pc). */
+/** Input structure required to encode a GTIL v3 binary spatial tile shard (pc). */
 export interface GalaxyTileEncodeInput {
   readonly lod: GalaxyTileLod;
   readonly flags?: number;
@@ -64,7 +64,7 @@ export interface GalaxyTileEncodeInput {
   readonly ellipsoids: readonly GalaxyTileEllipsoidRecord[];
 }
 
-/** Decoded GTIL v2 binary spatial tile payload with integrity-verified geometry and metadata (pc). */
+/** Decoded GTIL v3 binary spatial tile payload with integrity-verified geometry and metadata (pc). */
 export interface GalaxyTilePayload {
   readonly version: number;
   readonly lod: GalaxyTileLod;
@@ -89,7 +89,7 @@ export function codeToGalaxyHullKind(code: number): GalaxyHullKind {
   return kind;
 }
 
-/** Encodes Taubin-smoothed meshes and 3D-oriented ellipsoids into a 4-byte aligned GTIL v2 tile (pc). */
+/** Encodes Taubin-smoothed meshes and 3D-oriented ellipsoids into a 4-byte aligned GTIL v3 tile (pc). */
 export function encodeGalaxyTile(input: GalaxyTileEncodeInput): Uint8Array {
   const { lod, sourceDigestBitmask, meshes, ellipsoids } = input;
   const flags = input.flags ?? 0;
@@ -157,7 +157,7 @@ export function encodeGalaxyTile(input: GalaxyTileEncodeInput): Uint8Array {
   return out;
 }
 
-/** Decodes and integrity-checks a GTIL v2 binary spatial tile shard (pc). */
+/** Decodes and integrity-checks a GTIL v3 binary spatial tile shard (pc). */
 export function decodeGalaxyTile(buffer: ArrayBufferLike | Uint8Array): GalaxyTilePayload {
   const bytes = toByteView(buffer);
   if (bytes.byteLength < GALAXY_TILE_HEADER_BYTES + 4) throw new Error(`Invalid GTIL buffer: ${bytes.byteLength} bytes`);

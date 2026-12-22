@@ -1,4 +1,4 @@
-/** Shards index manifest schema version for pc-space GTIL v2 tiles. */
+/** Shards index manifest schema version for pc-space GTIL v3 tiles. */
 export const GALAXY_SHARDS_INDEX_VERSION = 2;
 
 /** Supported spatial tile level-of-detail tiers (0 = 4000 pc, 1 = 1000 pc, 2 = 250 pc). */
@@ -13,7 +13,6 @@ export const STRUCTURE_SYMBOL_TYPES = [
   'pulsar',
   'black-hole',
   'barycentre',
-  'neutron-star',
 ] as const;
 
 export type StructureSymbolType = (typeof STRUCTURE_SYMBOL_TYPES)[number];
@@ -40,7 +39,6 @@ const STRUCTURE_RETICLE_TO_CODE: Readonly<Record<StructureSymbolType, number>> =
   pulsar: 4,
   'black-hole': 5,
   barycentre: 6,
-  'neutron-star': 7,
 };
 
 /** Checks whether an unknown value is a canonical `StructureSymbolType`. */
@@ -72,7 +70,7 @@ export type GalaxyTileAabb = readonly [
   zMax: number,
 ];
 
-/** Spatial index entry describing a single GTIL v2 binary hull tile shard. */
+/** Spatial index entry describing a single GTIL v3 binary hull tile shard. */
 export interface GalaxyShardTileDescriptor {
   readonly tileId: string;
   readonly lod: GalaxyTileLod;
@@ -83,7 +81,7 @@ export interface GalaxyShardTileDescriptor {
   readonly byteLength: number;
 }
 
-/** Manifest indexing all LOD 0, LOD 1, and LOD 2 GTIL v2 spatial hull shards. */
+/** Manifest indexing all LOD 0, LOD 1, and LOD 2 GTIL v3 spatial hull shards. */
 export interface GalaxyShardsIndexManifest {
   readonly v: number;
   readonly generatedAt: string;

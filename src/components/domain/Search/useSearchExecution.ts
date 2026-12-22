@@ -13,7 +13,10 @@ import {
   fetchAndComputeAsyncSearch,
 } from './asyncSearchExecutor';
 import type { UseSearchExecutionOptions, UseSearchExecutionReturn } from './searchExecutionTypes';
-import { prefetchEntitySelection } from '../../../services/details/prefetchEntitySelection';
+import {
+  prefetchEntitySelection,
+  resolveSearchDetailKind,
+} from '../../../services/details/prefetchEntitySelection';
 import { useOptionalRouter } from '../../../hooks/useSpaLocation';
 import { parseSpatialRouteTarget } from '../../../utils/spatialRoute';
 
@@ -90,7 +93,12 @@ export const useSearchExecution = ({
           nextResults.groups['minor-bodies'].items[0] ??
           nextResults.groups.structures.items[0];
         if (topHit) {
-          prefetchEntitySelection(topHit.id, topHit.systemId);
+          prefetchEntitySelection(
+            topHit.id,
+            topHit.systemId,
+            undefined,
+            resolveSearchDetailKind(topHit.entityKind, topHit.isSolarSystem),
+          );
         }
       }
 

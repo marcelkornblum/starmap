@@ -719,7 +719,7 @@ describe('galaxyShards', () => {
       expect(bytes!.byteLength).toBe(descriptor.byteLength);
 
       const decoded = decodeGalaxyTile(bytes!);
-      expect(decoded.version).toBe(2);
+      expect(decoded.version).toBe(3);
       expect(decoded.lod).toBe(descriptor.lod);
       expect(decoded.sourceDigestBitmask).toBe(ALL_EMPIRICAL_GALAXY_SOURCES_MASK);
       expect(decoded.meshes.length).toBe(descriptor.meshCount);
@@ -931,6 +931,7 @@ describe('galaxyShards', () => {
             xPc: 132,
             yPc: -15,
             zPc: 39,
+            sightlineCount: 6,
           },
         ],
       },

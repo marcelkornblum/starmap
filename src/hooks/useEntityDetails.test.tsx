@@ -205,4 +205,47 @@ describe('useEntityDetails (AUD-087 & DEC-R042)', () => {
     expect(result.current.detail).toBeUndefined();
     expect(result.current.summary).toBeUndefined();
   });
+
+  it('forwards explicit non-system kind to fetchDetailRecord and skips fetchSummaryNode', async () => {
+    const fetchMock = vi.fn(async (url: string | URL | Request) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/data/summaries/')) {
+        throw new Error(`Unexpected summary fetch: ${urlStr}`);
+      }
+      if (urlStr.includes('/data/details/routing.json')) {
+        throw new Error(`Unexpected routing fetch: ${urlStr}`);
+      }
+      if (urlStr.includes('/data/details/structures/')) {
+        return new Response(
+          JSON.stringify({
+            v: 1,
+            i: 'o',
+            c: 1,
+            d: {
+              'orion-nebula': {
+                t: 'str',
+                n: 'Orion Nebula',
+                k: 2,
+                p: [-190, -350, -135],
+                rt: 'nebula',
+              },
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response('Not Found', { status: 404 });
+    });
+
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { result } = renderHook(() => useEntityDetails('orion-nebula', 'structure'));
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+      expect(result.current.detail?.kind).toBe('structure');
+    });
+    expect(result.current.detail?.record.id).toBe('orion-nebula');
+    expect(result.current.summary).toBeUndefined();
+  });
 });

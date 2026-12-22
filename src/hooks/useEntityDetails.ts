@@ -6,6 +6,7 @@ import {
   getCachedSummaryNode,
   subscribeDetailsRepository,
   type DecodedDetailRecord,
+  type DetailRecordKind,
 } from '../data/detailsRepository';
 import type { SystemSummaryNode } from '../types/astro';
 
@@ -23,14 +24,16 @@ export interface UseEntityDetailsResult {
  */
 export function useEntityDetails(
   entityId: string | null | undefined,
+  kind?: DetailRecordKind,
 ): UseEntityDetailsResult {
+  const isNonSystemKind = kind === 'structure' || kind === 'minor-body' || kind === 'solar-body';
   const getDetailSnapshot = useCallback(
     () => (entityId ? getCachedDetailRecord(entityId) : undefined),
     [entityId],
   );
   const getSummarySnapshot = useCallback(
-    () => (entityId ? getCachedSummaryNode(entityId) : undefined),
-    [entityId],
+    () => (entityId && !isNonSystemKind ? getCachedSummaryNode(entityId) : undefined),
+    [entityId, isNonSystemKind],
   );
 
   const detail = useSyncExternalStore(subscribeDetailsRepository, getDetailSnapshot);
@@ -39,7 +42,7 @@ export function useEntityDetails(
   const [completedId, setCompletedId] = useState<string | null>(null);
 
   const isCached =
-    !entityId || Boolean(detail && (detail.kind !== 'system' || Boolean(summary)));
+    !entityId || Boolean(detail && (isNonSystemKind || detail.kind !== 'system' || Boolean(summary)));
 
   const isPending = Boolean(entityId && !isCached && completedId !== entityId);
 
@@ -47,26 +50,27 @@ export function useEntityDetails(
     if (!entityId) return undefined;
 
     const cachedDetail = getCachedDetailRecord(entityId);
-    const cachedSummary = getCachedSummaryNode(entityId);
-    if (cachedDetail && (cachedDetail.kind !== 'system' || cachedSummary)) {
+    const cachedSummary = isNonSystemKind ? undefined : getCachedSummaryNode(entityId);
+    if (cachedDetail && (isNonSystemKind || cachedDetail.kind !== 'system' || cachedSummary)) {
       return undefined;
     }
 
     const controller = new AbortController();
     const needDetail = !cachedDetail;
-    const needSummary = !cachedSummary && (!cachedDetail || cachedDetail.kind === 'system');
+    const needSummary = !isNonSystemKind && !cachedSummary && (!cachedDetail || cachedDetail.kind === 'system');
+    const lookup = kind ? { id: entityId, kind } : { id: entityId };
 
     void Promise.all([
-      needDetail ? fetchDetailRecord({ id: entityId }, fetch, controller.signal) : Promise.resolve(undefined),
+      needDetail ? fetchDetailRecord(lookup, fetch, controller.signal) : Promise.resolve(undefined),
       needSummary ? fetchSummaryNode(entityId, fetch, controller.signal) : Promise.resolve(undefined),
     ])
       .catch(() => undefined)
       .finally(() => {
         if (!controller.signal.aborted) {
           const nowDetail = getCachedDetailRecord(entityId);
-          const nowSummary = getCachedSummaryNode(entityId);
+          const nowSummary = isNonSystemKind ? undefined : getCachedSummaryNode(entityId);
           const nowCached = Boolean(
-            nowDetail && (nowDetail.kind !== 'system' || Boolean(nowSummary)),
+            nowDetail && (isNonSystemKind || nowDetail.kind !== 'system' || Boolean(nowSummary)),
           );
           if (!nowCached) setCompletedId(entityId);
         }
@@ -75,7 +79,7 @@ export function useEntityDetails(
     return () => {
       controller.abort();
     };
-  }, [entityId]);
+  }, [entityId, kind, isNonSystemKind]);
 
   return { detail, summary, isLoading: isPending };
 }

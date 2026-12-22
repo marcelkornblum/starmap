@@ -3,6 +3,7 @@ import {
   fetchSummaryNode,
   getCachedDetailRecord,
   getCachedSummaryNode,
+  type DetailRecordKind,
 } from '../../data/detailsRepository';
 import {
   areEntityAnnotationsCached,
@@ -11,6 +12,20 @@ import {
 import { toAnnotationLookupKey, toUrlSlug } from '../../utils/datasetLayerSlugs';
 
 let hoverPrefetchTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Maps a search item kind and Solar System flag to a repository `DetailRecordKind` when known. */
+export function resolveSearchDetailKind(
+  entityKind: string | undefined,
+  isSolarSystem?: boolean,
+): DetailRecordKind | undefined {
+  if (entityKind === 'galactic-structure') return 'structure';
+  if (entityKind === 'minor-body') return 'minor-body';
+  if (entityKind === 'star-system') return 'system';
+  if (isSolarSystem && (entityKind === 'planet' || entityKind === 'moon' || entityKind === 'dwarf-planet')) {
+    return 'solar-body';
+  }
+  return undefined;
+}
 
 export function cancelHoverPrefetch(): void {
   if (hoverPrefetchTimer !== null) {
@@ -24,6 +39,7 @@ export function scheduleHoverPrefetch(
   systemId?: string | null,
   delayMs = 80,
   forceInTest = false,
+  kind?: DetailRecordKind,
 ): void {
   cancelHoverPrefetch();
   if (typeof window === 'undefined' && !forceInTest) return;
@@ -31,7 +47,7 @@ export function scheduleHoverPrefetch(
 
   hoverPrefetchTimer = setTimeout(() => {
     hoverPrefetchTimer = null;
-    prefetchEntitySelection(entityId, systemId, forceInTest);
+    prefetchEntitySelection(entityId, systemId, forceInTest, kind);
   }, delayMs);
 }
 
@@ -39,6 +55,7 @@ export function prefetchEntitySelection(
   entityId: string | null | undefined,
   systemId?: string | null,
   forceInTest = false,
+  kind?: DetailRecordKind,
 ): void {
   if (typeof window === 'undefined' && !forceInTest) return;
   if (!forceInTest && import.meta.env.MODE === 'test') return;
@@ -47,18 +64,24 @@ export function prefetchEntitySelection(
   const rawSys = (systemId ?? rawTarget).trim();
   if (!rawSys) return;
 
+  const isDistinctTarget = Boolean(rawTarget && rawTarget !== rawSys);
+  const sysKind = isDistinctTarget ? undefined : kind;
+  const skipSysSummary =
+    sysKind === 'structure' || sysKind === 'minor-body' || sysKind === 'solar-body';
   const sysIds = Array.from(new Set([rawSys, toUrlSlug(rawSys)].filter(Boolean)));
   for (const id of sysIds) {
     if (!getCachedDetailRecord(id)) {
-      void fetchDetailRecord({ id }).catch(() => undefined);
+      void fetchDetailRecord(sysKind ? { id, kind: sysKind } : { id }).catch(() => undefined);
     }
-    if (!getCachedSummaryNode(id)) {
+    if (!skipSysSummary && !getCachedSummaryNode(id)) {
       void fetchSummaryNode(id).catch(() => undefined);
     }
   }
 
-  if (rawTarget && rawTarget !== rawSys && !getCachedDetailRecord(rawTarget)) {
-    void fetchDetailRecord({ id: rawTarget }).catch(() => undefined);
+  if (isDistinctTarget && !getCachedDetailRecord(rawTarget)) {
+    void fetchDetailRecord(kind ? { id: rawTarget, kind } : { id: rawTarget }).catch(
+      () => undefined,
+    );
   }
 
   const lookupIds = [
