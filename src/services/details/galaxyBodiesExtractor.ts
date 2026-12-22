@@ -13,7 +13,7 @@ import {
   formatDistancePc,
 } from '../../utils/unitsFormatter';
 import type { ApertureCandidate, RankedApertureItem } from '../aperture/apertureTypes';
-import { resolveHullKindClassification } from '../galaxy/hullKindClassification';
+import { resolveClassificationCategoryLabel } from '../galaxy/hullKindClassification';
 import type {
   GalaxyBodiesSummary,
   GalaxyBodyRegionItem,
@@ -39,23 +39,6 @@ interface ClassificationResolution {
   readonly categoryLabel: string;
 }
 
-const CLASSIFICATION_LABELS: ReadonlyMap<CelestialSymbolType, string> = new Map([
-  ['star', 'Star System'],
-  ['stellar-system', 'Star System'],
-  ['multiple-system', 'Star System'],
-  ['brown-dwarf', 'Star System'],
-  ['white-dwarf', 'Star System'],
-  ['stellar-cluster', 'Stellar Cluster'],
-  ['supernova-remnant', 'Supernova Remnant'],
-  ['nebula', 'Nebula'],
-  ['ism', 'Interstellar Medium'],
-  ['pulsar', 'Pulsar'],
-  ['neutron-star', 'Neutron Star'],
-  ['black-hole', 'Black Hole'],
-  ['hazard', 'Relativistic Hazard'],
-  ['barycentre', 'Spiral Arm / Landmark'],
-]);
-
 function formatCharacteristicRadius(
   radiusPc: number | undefined,
 ): StructuredMetricQuantity | undefined {
@@ -69,21 +52,12 @@ function formatCharacteristicRadius(
 }
 
 function resolveRegionClassification(candidate: ApertureCandidate): ClassificationResolution {
-  if (candidate.isLandmark && candidate.classification === 'barycentre') {
-    return { reticleType: 'barycentre', categoryLabel: 'Galactic Landmark' };
-  }
-  const fromKind = resolveHullKindClassification(candidate.kindCode);
-  if (fromKind) {
-    return {
-      reticleType: candidate.classification ?? fromKind.reticleType,
-      categoryLabel: fromKind.categoryLabel,
-    };
-  }
   const reticleType: CelestialSymbolType = candidate.classification ?? 'barycentre';
-  const categoryLabel =
-    (candidate.isLandmark && !candidate.classification
-      ? 'Spiral Arm / Landmark'
-      : CLASSIFICATION_LABELS.get(reticleType)) ?? 'Spiral Arm / Landmark';
+  const categoryLabel = resolveClassificationCategoryLabel(
+    reticleType,
+    candidate.kindCode,
+    candidate.isLandmark,
+  );
   return { reticleType, categoryLabel };
 }
 

@@ -129,16 +129,16 @@ describe('galaxyBodiesExtractor', () => {
     expect(summary.regions[2]?.characteristicRadius).toBeUndefined();
   });
 
-  it('maps all GalaxyHullKindCode values, classifications, and confidence codes deterministically', () => {
+  it('reads stored classification directly and applies kindCode sublabels strictly for ism', () => {
     const rankedItems = [
-      makeRanked({ id: 'mc', name: 'MC', position: [400, 200, 0], kindCode: GalaxyHullKindCode.MolecularCloud, confidenceCode: GALAXY_CONFIDENCE_CONFIRMED }),
-      makeRanked({ id: 'hii', name: 'HII', position: [400, 200, 0], kindCode: GalaxyHullKindCode.HiiRegion, confidenceCode: GALAXY_CONFIDENCE_CANDIDATE }),
-      makeRanked({ id: 'cav', name: 'Cavity', position: [400, 200, 0], kindCode: GalaxyHullKindCode.CavityBubble, confidenceCode: GALAXY_CONFIDENCE_PROJECTED }),
-      makeRanked({ id: 'snr', name: 'SNR', position: [400, 200, 0], kindCode: GalaxyHullKindCode.SupernovaRemnant }),
-      makeRanked({ id: 'cluster', name: 'Cluster', position: [400, 200, 0], kindCode: GalaxyHullKindCode.StellarCluster, confidence: 'confirmed' }),
-      makeRanked({ id: 'radcliffe', name: 'Radcliffe', position: [400, 200, 0], kindCode: GalaxyHullKindCode.RadcliffeSpine, confidence: 'candidate' }),
-      makeRanked({ id: 'clic', name: 'CLIC', position: [400, 200, 0], kindCode: GalaxyHullKindCode.LocalIsmCloud, confidence: 'projected' }),
-      makeRanked({ id: 'landmark', name: 'Landmark', position: [400, 200, 0] }),
+      makeRanked({ id: 'mc', name: 'MC', position: [400, 200, 0], classification: 'ism', kindCode: GalaxyHullKindCode.MolecularCloud, confidenceCode: GALAXY_CONFIDENCE_CONFIRMED }),
+      makeRanked({ id: 'hii', name: 'HII', position: [400, 200, 0], classification: 'nebula', kindCode: GalaxyHullKindCode.HiiRegion, confidenceCode: GALAXY_CONFIDENCE_CANDIDATE }),
+      makeRanked({ id: 'cav', name: 'Cavity', position: [400, 200, 0], classification: 'ism', kindCode: GalaxyHullKindCode.CavityBubble, confidenceCode: GALAXY_CONFIDENCE_PROJECTED }),
+      makeRanked({ id: 'snr', name: 'SNR', position: [400, 200, 0], classification: 'supernova-remnant', kindCode: GalaxyHullKindCode.SupernovaRemnant }),
+      makeRanked({ id: 'cluster', name: 'Cluster', position: [400, 200, 0], classification: 'stellar-cluster', kindCode: GalaxyHullKindCode.StellarCluster, confidence: 'confirmed' }),
+      makeRanked({ id: 'radcliffe', name: 'Radcliffe', position: [400, 200, 0], classification: 'ism', kindCode: GalaxyHullKindCode.RadcliffeSpine, confidence: 'candidate' }),
+      makeRanked({ id: 'clic', name: 'CLIC', position: [400, 200, 0], classification: 'ism', kindCode: GalaxyHullKindCode.LocalIsmCloud, confidence: 'projected' }),
+      makeRanked({ id: 'untyped', name: 'Untyped', position: [400, 200, 0], kindCode: GalaxyHullKindCode.MolecularCloud }),
       makeRanked({ id: 'star-sys', name: 'Star System', position: [400, 200, 0], classification: 'stellar-system', confidence: 'confirmed' }),
     ];
 
@@ -148,8 +148,8 @@ describe('galaxyBodiesExtractor', () => {
     });
 
     expect(summary.regions.map((r) => [r.reticleType, r.categoryLabel, r.confidence])).toEqual([
-      ['nebula', 'Molecular Cloud', 'confirmed'],
-      ['nebula', 'H II Region', 'candidate'],
+      ['ism', 'Molecular Cloud', 'confirmed'],
+      ['nebula', 'Nebula', 'candidate'],
       ['ism', 'Superbubble Cavity', 'projected'],
       ['supernova-remnant', 'Supernova Remnant', 'unverified'],
       ['stellar-cluster', 'Stellar Cluster', 'confirmed'],
@@ -185,7 +185,7 @@ describe('galaxyBodiesExtractor', () => {
     expect(summary.regions.map((r) => [r.id, r.reticleType, r.categoryLabel])).toEqual([
       ['perseus-arm', 'barycentre', 'Galactic Landmark'],
       ['galactic-bar', 'barycentre', 'Galactic Landmark'],
-      ['sagittarius-a-star', 'black-hole', 'Stellar Cluster'],
+      ['sagittarius-a-star', 'black-hole', 'Black Hole'],
       ['hyades', 'stellar-cluster', 'Stellar Cluster'],
       ['cluster-ngc-869', 'stellar-cluster', 'Stellar Cluster'],
     ]);

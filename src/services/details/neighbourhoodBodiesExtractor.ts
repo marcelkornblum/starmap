@@ -9,10 +9,7 @@ import type { CelestialClassification, InteractionTier } from '../../types/spati
 import { toUrlSlug } from '../../utils/datasetLayerSlugs';
 import { PARSEC_TO_LY, computeEuclideanDistance3D } from '../../utils/transitDynamics';
 import type { RankedApertureItem } from '../aperture/apertureTypes';
-import {
-  DEFAULT_ISM_HULL_CLASSIFICATION,
-  resolveHullKindClassification,
-} from '../galaxy/hullKindClassification';
+import { resolveClassificationCategoryLabel } from '../galaxy/hullKindClassification';
 import { findFocusedEntryInCorpus, resolveReticleType } from '../search/searchCorpusHelpers';
 import { buildTagNeighbourhoodHref } from '../search/searchUrls';
 import { getOrBuildCorpusStarSystems } from './corpusStarSystems';
@@ -68,13 +65,12 @@ function buildIsmRegionItems(params: {
       selectedSet.has(candidate.id) || (candidateSlug ? selectedSet.has(candidateSlug) : false);
     const tier: InteractionTier = isFocused ? 'focused' : isSelected ? 'selected' : 'active';
     const isFocusedOrigin = isFocused && distValue === 0 ? true : undefined;
-    const fromKind = resolveHullKindClassification(candidate.kindCode);
-    const reticleType =
-      candidate.classification ??
-      fromKind?.reticleType ??
-      DEFAULT_ISM_HULL_CLASSIFICATION.reticleType;
-    const categoryLabel =
-      fromKind?.categoryLabel ?? DEFAULT_ISM_HULL_CLASSIFICATION.categoryLabel;
+    const reticleType = candidate.classification ?? candidate.entity?.classification ?? 'ism';
+    const categoryLabel = resolveClassificationCategoryLabel(
+      reticleType,
+      candidate.kindCode,
+      candidate.isLandmark,
+    );
     const characteristicRadius: StructuredMetricQuantity | undefined =
       Number.isFinite(candidate.characteristicRadius) && candidate.characteristicRadius > 0
         ? { value: roundPcMetric(candidate.characteristicRadius), unit: 'pc' }

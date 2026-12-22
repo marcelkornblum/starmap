@@ -32,13 +32,16 @@ function makeStarRanked(id: string, name: string, position: readonly [number, nu
 function makeIsmRanked(
   id: string, name: string, position: readonly [number, number, number],
   characteristicRadius = 0, kindCode?: number, confidenceCode = 0,
+  classification?: RankedApertureItem['item']['classification'],
 ): RankedApertureItem {
   return {
     item: {
       id, name, sourceKind: 'ism', position, characteristicRadius,
       aabb: [position[0] - characteristicRadius, position[1] - characteristicRadius, position[2] - characteristicRadius, position[0] + characteristicRadius, position[1] + characteristicRadius, position[2] + characteristicRadius],
       geometry: characteristicRadius > 0 ? { kind: 'sphere', radius: characteristicRadius } : { kind: 'point' },
-      isLandmark: false, confidenceCode, ...(kindCode !== undefined ? { kindCode } : {}),
+      isLandmark: false, confidenceCode,
+      ...(kindCode !== undefined ? { kindCode } : {}),
+      ...(classification ? { classification } : {}),
     },
     distanceSq: 0, centerDistanceSq: 0, distanceToFocus: 0,
     anchorPosition: position, isAnchorClamped: false, score: 1,
@@ -102,10 +105,10 @@ describe('neighbourhoodBodiesExtractor', () => {
     const rankedItems = [
       ...DEFAULT_STAR_ITEMS,
       makeIsmRanked('sol', 'Duplicate Sol', [0, 0, 0], 0, GalaxyHullKindCode.LocalIsmCloud),
-      makeIsmRanked('coalsack-nebula', 'Coalsack Nebula', [180.4, 0, 0], 12.4, GalaxyHullKindCode.MolecularCloud, GALAXY_CONFIDENCE_CANDIDATE),
-      makeIsmRanked('gum-nebula', 'Gum Nebula', [0, 4.34, 0], 3.76, GalaxyHullKindCode.HiiRegion, GALAXY_CONFIDENCE_PROJECTED),
-      makeIsmRanked('vela-snr', 'Vela Supernova Remnant', [0, 0, 250], 0, GalaxyHullKindCode.SupernovaRemnant, GALAXY_CONFIDENCE_CONFIRMED),
-      makeIsmRanked('radcliffe-wave', 'Radcliffe Wave', [0, 300, 0], 0, GalaxyHullKindCode.RadcliffeSpine),
+      makeIsmRanked('coalsack-nebula', 'Coalsack Nebula', [180.4, 0, 0], 12.4, GalaxyHullKindCode.MolecularCloud, GALAXY_CONFIDENCE_CANDIDATE, 'ism'),
+      makeIsmRanked('gum-nebula', 'Gum Nebula', [0, 4.34, 0], 3.76, GalaxyHullKindCode.HiiRegion, GALAXY_CONFIDENCE_PROJECTED, 'nebula'),
+      makeIsmRanked('vela-snr', 'Vela Supernova Remnant', [0, 0, 250], 0, GalaxyHullKindCode.SupernovaRemnant, GALAXY_CONFIDENCE_CONFIRMED, 'supernova-remnant'),
+      makeIsmRanked('radcliffe-wave', 'Radcliffe Wave', [0, 300, 0], 0, GalaxyHullKindCode.RadcliffeSpine, 0, 'ism'),
     ];
 
     const summary = extractNeighbourhoodBodies({
@@ -117,23 +120,25 @@ describe('neighbourhoodBodiesExtractor', () => {
 
     expect(summary.ismRegions?.map((r) => r.id)).toEqual(['coalsack-nebula', 'gum-nebula', 'vela-snr', 'radcliffe-wave']);
     expect(summary.ismRegions?.[0]).toMatchObject({
-      reticleType: 'nebula', categoryLabel: 'Molecular Cloud', confidence: 'candidate',
+      reticleType: 'ism', categoryLabel: 'Molecular Cloud', confidence: 'candidate',
       distanceFromFocus: { value: 180, unit: 'pc' }, characteristicRadius: { value: 12, unit: 'pc' },
     });
     expect(summary.ismRegions?.[1]).toMatchObject({
-      tier: 'selected', reticleType: 'nebula', categoryLabel: 'H II Region', confidence: 'projected',
+      tier: 'selected', reticleType: 'nebula', categoryLabel: 'Nebula', confidence: 'projected',
       distanceFromFocus: { value: 4.3, unit: 'pc' }, characteristicRadius: { value: 3.8, unit: 'pc' },
     });
     expect(summary.ismRegions?.[2]).toMatchObject({ reticleType: 'supernova-remnant', confidence: 'confirmed' });
     expect(summary.ismRegions?.[3]).toMatchObject({ reticleType: 'ism', confidence: 'unverified' });
   });
 
-  it('honours precalculated candidate.classification over kindCode and when kindCode is undefined', () => {
+  it('honours stored candidate.classification and applies kindCode sublabel only for ism', () => {
     const precalculatedCloud = makeIsmRanked('cloud-1', 'Cloud 1', [10, 0, 0], 5, GalaxyHullKindCode.MolecularCloud, GALAXY_CONFIDENCE_CONFIRMED);
     const additionalCloud = makeIsmRanked('cloud-2', 'Cloud 2', [12, 0, 0], 4, undefined, GALAXY_CONFIDENCE_CONFIRMED);
+    const nebulaCloud = makeIsmRanked('cloud-3', 'Cloud 3', [14, 0, 0], 4, GalaxyHullKindCode.MolecularCloud, GALAXY_CONFIDENCE_CONFIRMED);
     const rankedItems: RankedApertureItem[] = [
       { ...precalculatedCloud, item: { ...precalculatedCloud.item, classification: 'ism' } },
       { ...additionalCloud, item: { ...additionalCloud.item, classification: 'nebula' } },
+      { ...nebulaCloud, item: { ...nebulaCloud.item, classification: 'nebula' } },
     ];
 
     const summary = extractNeighbourhoodBodies({
@@ -141,7 +146,8 @@ describe('neighbourhoodBodiesExtractor', () => {
       rankedItems,
     });
     expect(summary.ismRegions?.[0]).toMatchObject({ id: 'cloud-1', reticleType: 'ism', categoryLabel: 'Molecular Cloud' });
-    expect(summary.ismRegions?.[1]).toMatchObject({ id: 'cloud-2', reticleType: 'nebula', categoryLabel: 'Interstellar Medium' });
+    expect(summary.ismRegions?.[1]).toMatchObject({ id: 'cloud-2', reticleType: 'nebula', categoryLabel: 'Nebula' });
+    expect(summary.ismRegions?.[2]).toMatchObject({ id: 'cloud-3', reticleType: 'nebula', categoryLabel: 'Nebula' });
   });
 
   it('returns empty systems and omits ismRegions when rankedItems is empty (over cutoff or unhydrated)', () => {

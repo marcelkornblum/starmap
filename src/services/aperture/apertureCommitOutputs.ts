@@ -1,9 +1,4 @@
 import type { CelestialClassification, SpatialEntityDefinition } from '../../types/spatial';
-import { GalaxyHullKindCode } from '../../utils/galaxyTileCodec';
-import {
-  DEFAULT_ISM_HULL_CLASSIFICATION,
-  resolveHullKindClassification,
-} from '../galaxy/hullKindClassification';
 import {
   computeCandidateClosestPoint,
   computeInApertureAnchorPosition,
@@ -23,12 +18,8 @@ const scratchAnchor: [number, number, number] = [0, 0, 0];
 function resolveEntityClassification(item: ApertureCandidate): CelestialClassification {
   if (item.entity?.classification) return item.entity.classification;
   if (item.classification) return item.classification;
-  const fromKind = resolveHullKindClassification(item.kindCode);
-  if (item.sourceKind === 'structure' && item.isLandmark && (!fromKind || item.kindCode === GalaxyHullKindCode.StellarCluster)) {
-    return 'barycentre';
-  }
-  if (fromKind) return fromKind.reticleType;
-  if (item.sourceKind === 'ism') return DEFAULT_ISM_HULL_CLASSIFICATION.reticleType;
+  if (item.sourceKind === 'structure' && item.isLandmark) return 'barycentre';
+  if (item.sourceKind === 'ism') return 'ism';
   return item.sourceKind === 'star' ? 'star' : 'stellar-cluster';
 }
 

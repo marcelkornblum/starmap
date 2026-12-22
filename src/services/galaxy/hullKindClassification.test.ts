@@ -2,52 +2,39 @@ import { describe, expect, it } from 'vitest';
 import type { CelestialClassification } from '../../types/spatial';
 import { GalaxyHullKindCode } from '../../utils/galaxyTileCodec';
 import {
-  DEFAULT_ISM_HULL_CLASSIFICATION,
+  DEFAULT_ISM_HULL_SUBLABEL,
   isCelestialClassification,
   resolveCelestialClassification,
-  resolveHullKindClassification,
+  resolveClassificationCategoryLabel,
+  resolveIsmHullSublabel,
 } from './hullKindClassification';
 
 describe('hullKindClassification', () => {
-  it('resolves all GalaxyHullKindCode values to canonical reticle classifications and category labels', () => {
-    expect(resolveHullKindClassification(GalaxyHullKindCode.MolecularCloud)).toEqual({
-      reticleType: 'nebula',
-      categoryLabel: 'Molecular Cloud',
-    });
-    expect(resolveHullKindClassification(GalaxyHullKindCode.HiiRegion)).toEqual({
-      reticleType: 'nebula',
-      categoryLabel: 'H II Region',
-    });
-    expect(resolveHullKindClassification(GalaxyHullKindCode.CavityBubble)).toEqual({
-      reticleType: 'ism',
-      categoryLabel: 'Superbubble Cavity',
-    });
-    expect(resolveHullKindClassification(GalaxyHullKindCode.SupernovaRemnant)).toEqual({
-      reticleType: 'supernova-remnant',
-      categoryLabel: 'Supernova Remnant',
-    });
-    expect(resolveHullKindClassification(GalaxyHullKindCode.StellarCluster)).toEqual({
-      reticleType: 'stellar-cluster',
-      categoryLabel: 'Stellar Cluster',
-    });
-    expect(resolveHullKindClassification(GalaxyHullKindCode.RadcliffeSpine)).toEqual({
-      reticleType: 'ism',
-      categoryLabel: 'Radcliffe Wave',
-    });
-    expect(resolveHullKindClassification(GalaxyHullKindCode.LocalIsmCloud)).toEqual({
-      reticleType: 'ism',
-      categoryLabel: 'Local ISM Cloud',
-    });
+  it('resolves GalaxyHullKindCode values to sublabels only (without reticleType mapping)', () => {
+    expect(resolveIsmHullSublabel(GalaxyHullKindCode.MolecularCloud)).toBe('Molecular Cloud');
+    expect(resolveIsmHullSublabel(GalaxyHullKindCode.HiiRegion)).toBe('H II Region');
+    expect(resolveIsmHullSublabel(GalaxyHullKindCode.CavityBubble)).toBe('Superbubble Cavity');
+    expect(resolveIsmHullSublabel(GalaxyHullKindCode.SupernovaRemnant)).toBe('Supernova Remnant');
+    expect(resolveIsmHullSublabel(GalaxyHullKindCode.StellarCluster)).toBe('Stellar Cluster');
+    expect(resolveIsmHullSublabel(GalaxyHullKindCode.RadcliffeSpine)).toBe('Radcliffe Wave');
+    expect(resolveIsmHullSublabel(GalaxyHullKindCode.LocalIsmCloud)).toBe('Local ISM Cloud');
   });
 
-  it('returns undefined for undefined or unrecognised kind codes and exposes ISM default fallback', () => {
-    expect(resolveHullKindClassification(undefined)).toBeUndefined();
-    expect(resolveHullKindClassification(-1)).toBeUndefined();
-    expect(resolveHullKindClassification(999)).toBeUndefined();
-    expect(DEFAULT_ISM_HULL_CLASSIFICATION).toEqual({
-      reticleType: 'ism',
-      categoryLabel: 'Interstellar Medium',
-    });
+  it('returns undefined for undefined or unrecognised kind codes and exposes ISM default sublabel', () => {
+    expect(resolveIsmHullSublabel(undefined)).toBeUndefined();
+    expect(resolveIsmHullSublabel(-1)).toBeUndefined();
+    expect(resolveIsmHullSublabel(999)).toBeUndefined();
+    expect(DEFAULT_ISM_HULL_SUBLABEL).toBe('Interstellar Medium');
+  });
+
+  it('uses kindCode sublabel only when reticleType is ism and honours landmark labels', () => {
+    expect(resolveClassificationCategoryLabel('ism', GalaxyHullKindCode.CavityBubble)).toBe('Superbubble Cavity');
+    expect(resolveClassificationCategoryLabel('ism', GalaxyHullKindCode.MolecularCloud)).toBe('Molecular Cloud');
+    expect(resolveClassificationCategoryLabel('ism', undefined)).toBe('Interstellar Medium');
+    expect(resolveClassificationCategoryLabel('nebula', GalaxyHullKindCode.MolecularCloud)).toBe('Nebula');
+    expect(resolveClassificationCategoryLabel('black-hole', GalaxyHullKindCode.StellarCluster, true)).toBe('Black Hole');
+    expect(resolveClassificationCategoryLabel('barycentre', GalaxyHullKindCode.StellarCluster, true)).toBe('Galactic Landmark');
+    expect(resolveClassificationCategoryLabel('barycentre')).toBe('Spiral Arm / Landmark');
   });
 
   it('validates CelestialClassification literals including ism, nebula, and supernova-remnant', () => {
