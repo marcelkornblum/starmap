@@ -80,7 +80,7 @@ describe('GalaxySceneEntry', () => {
     expect(capturedCanvasCamera?.fov).toBe(MACRO_GALAXY_FRAME.camera.baseFov);
     expect(capturedCanvasCamera?.near).toBe(MACRO_GALAXY_FRAME.camera.near);
     expect(capturedCanvasCamera?.far).toBe(MACRO_GALAXY_FRAME.camera.far);
-    // Must not clear pendingSearchFrame before GalaxyCameraController mounts inside Canvas
+    // Must not clear pendingSearchFrame before MapCameraController mounts inside Canvas
     expect(useCameraStore.getState().pendingSearchFrame).not.toBeNull();
 
     rerender(<GalaxyViewScene variant="card" poseMode="solar-quadrant" />);

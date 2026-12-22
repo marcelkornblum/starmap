@@ -216,7 +216,7 @@ describe('useNeighbourhoodStoreSync', () => {
     ]);
   });
 
-  it('preserves pendingCenterSlug across URL sync for GalacticCameraController, and clears it when focus clears from truthy to null', () => {
+  it('preserves pendingCenterSlug across URL sync for MapCameraController, and clears it when focus clears from truthy to null', () => {
     const store = createSpatialEntityStore();
     useCameraStore.setState({ pendingCenterSlug: 'sirius' });
 
