@@ -5,10 +5,10 @@ import {
   type GalaxySpatialHashGrid,
 } from '../../../services/galaxy/galaxySpatialHash';
 import {
-  MAX_GALAXY_HULL_DRAW_CALLS,
   isGalaxyActiveTileEntity,
   type ActiveTileEntityPredicate,
-} from '../../../services/galaxy/galaxyTileBatching';
+} from '../../../services/galaxy/galaxyTileBatchCollection';
+import { MAX_GALAXY_HULL_DRAW_CALLS } from '../../../services/galaxy/galaxyTileBatching';
 
 export const MAX_NEIGHBOURHOOD_HULL_DRAW_CALLS = 4;
 export const NEIGHBOURHOOD_ISM_CELL_SIZE_PC = 80;

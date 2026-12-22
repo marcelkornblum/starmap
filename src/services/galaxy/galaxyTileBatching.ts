@@ -10,11 +10,9 @@ import {
 } from './galaxySpatialHash';
 import {
   EMPTY_COLLECTED_LOD,
-  MIN_LOD0_ELLIPSOID_SEMI_AXIS_PC,
-  MIN_LOD1_ELLIPSOID_SEMI_AXIS_PC,
   collectLodEntities,
+  isGalaxyActiveTileEntity,
   mergeCollectedLodEntities,
-  type ActiveTileEntityContext,
   type ActiveTileEntityPredicate,
   type CollectedLodEntities,
 } from './galaxyTileBatchCollection';
@@ -25,21 +23,7 @@ import {
 } from './galaxyTileMeshPacker';
 
 export const MAX_GALAXY_HULL_DRAW_CALLS = 24;
-export { MIN_LOD0_ELLIPSOID_SEMI_AXIS_PC, MIN_LOD1_ELLIPSOID_SEMI_AXIS_PC };
-export type { ActiveTileEntityContext, ActiveTileEntityPredicate };
-const MIN_LOD1_BULK_ELLIPSOID_AXIS_PC = 25;
 const LOD_LEVELS: readonly GalaxyTileLod[] = [0, 1, 2];
-
-/** Default `/galaxy` active-entity gating preserving landmarks and LOD-backed sub-scale entities. */
-export function isGalaxyActiveTileEntity(ctx: ActiveTileEntityContext): boolean {
-  if (ctx.geometryKind === 'mesh') return true;
-  return (
-    ctx.lod !== 0 ||
-    ctx.maxAxisPc >= MIN_LOD0_ELLIPSOID_SEMI_AXIS_PC ||
-    ctx.entity.isLandmark ||
-    (ctx.maxAxisPc < MIN_LOD1_BULK_ELLIPSOID_AXIS_PC ? ctx.hasLod2Tiles : ctx.hasLod1Tiles)
-  );
-}
 
 export interface GalaxyLodHullBucket {
   readonly lod: GalaxyTileLod;

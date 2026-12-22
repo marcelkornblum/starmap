@@ -3,11 +3,11 @@ import type { GalaxyShardsIndexManifest, GalaxyShardTileDescriptor, GalaxyTileLo
 import type { GalaxyTilePayload } from '../../utils/galaxyTileCodec';
 import { getDeviceTierBudget } from '../deviceTierService';
 import { DEFAULT_GALAXY_HASH_CELL_SIZE_PC } from './galaxySpatialHash';
+import type { ActiveTileEntityPredicate } from './galaxyTileBatchCollection';
 import {
   EMPTY_GALAXY_BATCH_SNAPSHOT,
   MAX_GALAXY_HULL_DRAW_CALLS,
   buildHullBatchSnapshot,
-  type ActiveTileEntityPredicate,
   type GalaxyHullBatchSnapshot,
 } from './galaxyTileBatching';
 import { distanceToAabb, selectActiveTileIds, trimDesiredTilesToCap, type GalaxyLodBandState } from './galaxyTileSelection';

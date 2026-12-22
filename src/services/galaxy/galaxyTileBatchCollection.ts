@@ -12,6 +12,7 @@ import {
 
 export const MIN_LOD0_ELLIPSOID_SEMI_AXIS_PC = 100;
 export const MIN_LOD1_ELLIPSOID_SEMI_AXIS_PC = 20;
+const MIN_LOD1_BULK_ELLIPSOID_AXIS_PC = 25;
 
 export interface ActiveTileEntityContext {
   readonly lod: GalaxyTileLod;
@@ -24,6 +25,17 @@ export interface ActiveTileEntityContext {
 }
 
 export type ActiveTileEntityPredicate = (context: ActiveTileEntityContext) => boolean;
+
+/** Default `/galaxy` active-entity gating preserving landmarks and LOD-backed sub-scale entities. */
+export function isGalaxyActiveTileEntity(ctx: ActiveTileEntityContext): boolean {
+  if (ctx.geometryKind === 'mesh') return true;
+  return (
+    ctx.lod !== 0 ||
+    ctx.maxAxisPc >= MIN_LOD0_ELLIPSOID_SEMI_AXIS_PC ||
+    ctx.entity.isLandmark ||
+    (ctx.maxAxisPc < MIN_LOD1_BULK_ELLIPSOID_AXIS_PC ? ctx.hasLod2Tiles : ctx.hasLod1Tiles)
+  );
+}
 
 export interface CollectedLodEntities {
   readonly cloudMeshes: GalaxyTileMeshBlock<Uint16Array>[];

@@ -17,10 +17,12 @@ import {
   type GalaxyTilePayload,
 } from '../../utils/galaxyTileCodec';
 import {
-  buildHullBatchSnapshot,
-  MAX_GALAXY_HULL_DRAW_CALLS,
   MIN_LOD0_ELLIPSOID_SEMI_AXIS_PC,
   MIN_LOD1_ELLIPSOID_SEMI_AXIS_PC,
+} from './galaxyTileBatchCollection';
+import {
+  buildHullBatchSnapshot,
+  MAX_GALAXY_HULL_DRAW_CALLS,
 } from './galaxyTileBatching';
 import {
   classifyHullPatternMode,
