@@ -327,6 +327,74 @@ describe('CelestialEntity - Active Label Density Suppression Rule', () => {
     unmountOutlet();
     useApertureStore.getState().resetApertureStore();
   });
+
+  it('registers colliding clamped anchors at their anchored worldPos so occlusion avoids overlap while true positions stay distinct', async () => {
+    useApertureStore.getState().resetApertureStore();
+    const store = createSpatialEntityStore();
+    const manager = new CelestialOcclusionManager();
+    store.getState().setSelectedIds(['clamped-a', 'clamped-b']);
+    useApertureStore.getState().commitApertureSnapshot({
+      scope: 'galaxy',
+      rankedItems: [],
+      activeOrderedIds: ['clamped-a', 'clamped-b'],
+      activeSpatialEntities: [],
+      pinnedSpatialEntities: [],
+      labelAnchorsById: {
+        'clamped-a': { labelAnchor: [680, 0, 0], isAnchorClamped: true },
+        'clamped-b': { labelAnchor: [680, 5, 0], isAnchorClamped: true },
+      },
+      totalInApertureCount: 2,
+      effectiveCutoff: 96,
+      viewportWidthPx: 1440,
+      focusPoint: [0, 0, 0],
+      apertureRadius: 1_000,
+      revision: 1,
+      isHydrated: true,
+    });
+    const { unmount: unmountOutlet } = render(<SafeHtmlPortalOutlet />);
+
+    const renderer = await ReactThreeTest.create(
+      <SpatialFrameProvider frame={MACRO_GALAXY_FRAME} lockToFocusPoint={false}>
+        <SpatialEntityProvider store={store} occlusionManager={manager}>
+          <CelestialEntity id="clamped-a" name="Clamped A" position={[2.0, 0, 0]} classification="nebula" />
+          <CelestialEntity id="clamped-b" name="Clamped B" position={[2.0, 3.0, 0]} classification="nebula" />
+        </SpatialEntityProvider>
+      </SpatialFrameProvider>,
+    );
+
+    expect(store.getState().entities['clamped-a']?.position).toEqual(new THREE.Vector3(2.0, 0, 0));
+    expect(store.getState().entities['clamped-b']?.position).toEqual(new THREE.Vector3(2.0, 3.0, 0));
+
+    const fpA = manager.getFootprint('clamped-a');
+    const fpB = manager.getFootprint('clamped-b');
+    expect(fpA?.worldPos?.[0]).toBeCloseTo(0.68, 5);
+    expect(fpB?.worldPos?.[0]).toBeCloseTo(0.68, 5);
+    expect(fpB?.worldPos?.[1]).toBeCloseTo(0.005, 5);
+
+    if (fpA && fpB) {
+      fpA.screenX = 500;
+      fpA.screenY = 400;
+      fpA.camDist = 10;
+      fpA.visible = true;
+      fpA.reticleRadius = 16;
+      fpB.screenX = 502;
+      fpB.screenY = 401;
+      fpB.camDist = 12;
+      fpB.visible = true;
+      fpB.reticleRadius = 16;
+      const resB = manager.evaluateLabelOcclusion('clamped-b', {
+        left: 502,
+        top: 392,
+        right: 582,
+        bottom: 410,
+      });
+      expect(resB.isDisplaced || !resB.visible).toBe(true);
+    }
+
+    await renderer.unmount();
+    unmountOutlet();
+    useApertureStore.getState().resetApertureStore();
+  });
 });
 
 describe('CelestialEntity - Occlusion Lifecycle & Frame Loop Purity (AUD-103, AUD-105)', () => {
