@@ -152,10 +152,10 @@ Use expand → switch → contract. The old codecs, streamers and controllers ar
 
 ## Phase 8: Review and delivery
 - [x] Run the `code-review` and `architecture-review` skills on the track diff (`git diff feat/galaxy-view-06-e2e-frame-baselines-and-docs...HEAD`). Fix findings in a "Review Fixes" sub-phase.
-- [~] Run `npm run test:e2e`.
-- [ ] Verify every Acceptance Criterion in `spec.md` §6 and record the evidence in this plan.
-- [ ] Add the `CHANGELOG.md` entry. Mark the track `[x]` in `conductor/tracks.md` and archive it to `conductor/archive/tracks/` (standalone track).
-- [ ] Push, then open a PR with base `feat/galaxy-view-06-e2e-frame-baselines-and-docs` (`gh pr create`). Pass CI, then run the Gemini review loop: fix, resolve threads, `/review`, until clean. Then hand over for human review.
+- [x] Run `npm run test:e2e` — CI fixtures: `58` passed / `2` skipped / `1` pre-existing random-layer flake (`e2e/journey-3-explorer-flow.spec.ts` randomly selected `weir-solar` overview framing during `All Tours` click; passed `2/2` on immediate rerun). Real `public/data/` `e2e/frame-time-baseline.spec.ts`: passed (`/galaxy` `51.2` FPS / `19.53ms` / `30` draw calls / `0` geo delta, `/neighbourhood` `60.0` FPS / `16.66ms` / `39` draw calls / `2` geo delta, `/system/sol` `59.6` FPS / `82` draw calls / `7` geo delta, `/planet/earth` `61.9` FPS / `30` draw calls / `0` geo delta, `0` long tasks). `npm run build` + `npm run audit:bundle` passed (`js=28,237 B` gzip, `css=11,661 B` gzip); `npm run build-storybook` succeeded.
+- [x] Verify every Acceptance Criterion in `spec.md` §6 and record the evidence in this plan.
+- [x] Add the `CHANGELOG.md` entry. Mark the track `[x]` in `conductor/tracks.md` and archive it to `conductor/archive/tracks/` (standalone track).
+- [~] Push, then open a PR with base `feat/galaxy-view-06-e2e-frame-baselines-and-docs` (`gh pr create`). Pass CI, then run the Gemini review loop: fix, resolve threads, `/review`, until clean. Then hand over for human review.
 
 ### Review Fixes
 - [x] View fetch hook sibling-abort races (`useGalaxyFieldData.ts`, `useGalaxyLandmarkDetails.ts`)
@@ -166,3 +166,19 @@ Use expand → switch → contract. The old codecs, streamers and controllers ar
 - [x] M3 precalculated `reticleType` precedence (`neighbourhoodBodiesExtractor.ts`, `focusedTargetResolver.ts`)
 - [x] Guard hardening for functional Zustand updaters and dynamic/re-export canvas data imports (`scripts/audit-guards.ts`)
 - [x] Targeted safety, hygiene, and stale doc/comment fixes (`unitsFormatter.ts`, `galaxyTileStreamer.ts`, `apertureRanking.ts`, `relativeVolumetricShaders.ts`, `useResolvedSystemDetails.ts`, `useSystemViewModel.ts`, `deviceTierService.ts`, `galaxySceneDataTypes.ts`, `useCanvasStageStore.ts`, `docs/reference/data-sources.md`, `galaxyRepository.ts`, `gaiaArtifactWriter.*`, `galaxyField.test.ts`, `syntheticGalaxyFixtures.test.ts`, `chen2020Clouds.ts`, `anderson2014WiseHii.ts`)
+
+### Acceptance Criteria Evidence (AC-1..11)
+
+| AC | Verification Command | Observed Result |
+| :---: | :--- | :--- |
+| **AC-1** | `grep -rnE --exclude="*.test.*" "PC_PER_KPC|\* ?1000\b|/ ?1000\b" src` | Matches only `src/config/galacticConstants.ts` and `src/utils/unitsFormatter.ts` (`frameScale.ts` uses `worldUnitsPerPc`). |
+| **AC-2** | `grep -rnwE "<26 renamed Phase 5 names>" src scripts` | Exit 1 (`0` matches); codec tests assert pc units. |
+| **AC-3** | `grep -rniE "<deleted symbols>" src` / `scripts` | `src`: exit 1 (`0` matches). `scripts`: only `scripts/pipeline/bulkIdPrefixes.ts` and pipeline callers. |
+| **AC-4** | `npm run audit:guards` + `npx vitest run scripts/audit-guards.test.ts` | Clean (`0` violations); `43/43` tests passing covering `single-aperture-writer`, `no-fetch-in-canvas`, and `no-router-in-canvas`. |
+| **AC-5** | `grep -rnwE --exclude="*.test.*" --exclude-dir="fixtures" "8\.178|17\.8|17\.85|18\.5|8\.15" src scripts` | `8.15` only in `scripts/pipeline/galacticKinematics.ts`; other hits are unrelated CSS OKLCH lightness & SVG `<line>` coordinates (`palettes.css`, `ConsoleDock.tsx`). |
+| **AC-6** | `npx vitest run src/utils/galaxyTileCodec.test.ts src/utils/galaxyFieldCodec.test.ts src/data/galaxyTileRepository.test.ts` | `22/22` tests passed (rejecting `GTIL` v1, `GALX` v2, shards index v1). |
+| **AC-7** | Phase 1 `diff -r` on `/tmp/starmap-remediation-baseline/{before,after}` and `{real-before,real-after}` | Exit 0, empty diff for both fixture and real-data builds (recorded in Phase 1). |
+| **AC-8** | `scripts/guards/frame-time-baseline.json` + `npx playwright test e2e/frame-time-baseline.spec.ts` | `/neighbourhood` sets `maxDrawCalls: 45`, `maxGeometryDeltaPerFrame: 8`; measured `39` draw calls / `2` geo delta (`passed`). |
+| **AC-9** | `npx vitest run src/components/canvas/aperture/apertureBreakpointParity.test.tsx` | `6/6` tests passed across `390`, `768`, and `1440` px. |
+| **AC-10** | Static inspection of `decision-log.md` (`GV-008`), `data-formats.md`, `data-pipeline.md`, `3d-canvas-management.md`, `routing-and-state.md`, `layering-and-guardrails.md`, `data-sources.md`, Track 06 `plan.md` | All updated to match `GALX` v3, `GTIL` v2, pc data space, unified aperture/streaming/camera, `90 MiB`, new guards, and `[-0.12, 0.12]` kpc (`[-120, 120]` pc). |
+| **AC-11** | `conductor/backlog.md`, `CHANGELOG.md`, `conductor/tracks.md`, `conductor/archive/tracks/galaxy-view-remediation_20261221/` | Backlog entry added, `CHANGELOG.md` updated, track marked `[x]` and archived as standalone track. |
