@@ -198,6 +198,7 @@ User-facing behaviour is preserved except for the deliberate changes listed in Â
   4. Gas clouds and landmarks on the 3D map show `ism` and `barycentre` reticles instead of the `stellar-cluster` fallback.
   5. JSON shard fetches abort only when every subscriber has aborted.
   6. Aperture behaviour is consistent across panels and reticles at every breakpoint.
+  7. Volumetric stipple dots inside the `/galaxy` aperture are boosted (~1.2Ã— face-on visibility, max radius `2.50 px` with `3.00 px` stipple cell cutoff) at user request.
 - **No compatibility code:** no shims, aliases or compatibility decoders.
 
 ---

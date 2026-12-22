@@ -106,10 +106,10 @@ export const RELATIVE_VOLUMETRIC_FRAGMENT_SHADER = /* glsl */ `
     float minFocusDistSq = dot(closestToFocus, closestToFocus);
     float outerAperture = 1.04 * safeAperture;
     bool rayOutsideAperture = minFocusDistSq >= outerAperture * outerAperture;
-    if (rayOutsideAperture && cellDistPx > 2.85) {
+    if (rayOutsideAperture && cellDistPx > 3.00) {
       discard;
     }
-    int baseSteps = cellDistPx > 2.85 ? uWashRaymarchSteps : uRaymarchSteps;
+    int baseSteps = cellDistPx > 3.00 ? uWashRaymarchSteps : uRaymarchSteps;
     if (baseSteps <= 0) {
       discard;
     }
