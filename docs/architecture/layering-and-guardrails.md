@@ -83,6 +83,7 @@ npm run audit:bundle  ──► Built Entry JS/CSS Gzip Budgets & Lazy 3D Chunk 
 - **`no-deprecated-shims`:** Forbids `@deprecated` JSDoc/comment shims in production `src/` files so renames and cutovers stay complete.
 - **`no-wall-clock-in-pipeline`:** Scans `scripts/pipeline/**/*.ts` (excluding `*.test.ts`) and forbids non-deterministic 0-argument `new Date()` and `Date.now()` calls (1-argument `new Date(epochMs)` / `new Date(isoString)` remains permitted).
 - **`no-vitest-environment-pragma`:** Scans `src/**/*.test.{ts,tsx}` and `tests/**/*.test.{ts,tsx}` and forbids `@vitest-environment` pragmas, enforcing the split `.test.ts` (Node) vs `.test.tsx` (jsdom) Vitest project boundary (`DEC-R055`).
+- **`no-fetch-in-canvas`:** Scans production files under `src/components/canvas/**` and forbids importing `fetch*` symbols (including aliased imports and `namespace.fetch*` member reads) from `src/data/**`. `getCached*` reads, static data modules (such as `planetPalettes`), and `import type` references remain allowed. *Known limitation:* this guard is import-based, so fetches triggered indirectly by canvas code through services (such as tile streamers) are out of its reach.
 - Fails closed on parse errors or unexpected exceptions.
 
 ### 2.2 Design System Guard Suite (`scripts/audit-ui.ts`)

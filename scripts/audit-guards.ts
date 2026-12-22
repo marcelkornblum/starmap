@@ -940,6 +940,115 @@ export function auditVitestEnvironmentPragmaContent(filePath: string, content: s
 }
 
 /**
+ * no-fetch-in-canvas: Forbids importing `fetch*` symbols from `src/data/**` inside production `src/components/canvas/**`.
+ * Note: import-based only; indirect fetches triggered through services (e.g. tile streamers) are out of reach.
+ */
+export function auditNoFetchInCanvasContent(filePath: string, content: string): GuardViolation[] {
+  const normalizedPath = filePath.replace(/\\/g, '/');
+  if (
+    !/(?:^|\/)src\/components\/canvas\//.test(normalizedPath) ||
+    normalizedPath.includes('.test.') ||
+    normalizedPath.includes('.stories.')
+  ) {
+    return [];
+  }
+
+  const violations: GuardViolation[] = [];
+  let ast: ReturnType<typeof parse>;
+  try {
+    ast = parseSourceAst(filePath, content);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    const loc =
+      err && typeof err === 'object' && 'loc' in err
+        ? (err as { loc?: { line?: number; column?: number } }).loc
+        : undefined;
+    violations.push({
+      filePath,
+      line: loc?.line ?? 1,
+      column: (loc?.column ?? 0) + 1,
+      ruleId: 'parse-error',
+      message: `Failed to parse file for no-fetch-in-canvas check: ${message}`,
+    });
+    return violations;
+  }
+
+  const lines = content.split('\n');
+  const fileDir = path.posix.dirname(normalizedPath);
+  const dataNamespaces = new Set<string>();
+  const fetchSymbolPattern = /^fetch(?:$|[A-Z_])/;
+
+  traverseAst(ast, (node: ASTNode) => {
+    if (node.type !== 'ImportDeclaration' || node.importKind === 'type') return;
+    const sourceVal = node.source?.value;
+    if (typeof sourceVal !== 'string' || !sourceVal.startsWith('.')) return;
+    const resolvedImport = path.posix.normalize(path.posix.join(fileDir, sourceVal));
+    if (!/(?:^|\/)src\/data(?:\/|$)/.test(resolvedImport)) return;
+
+    const specifiers = Array.isArray(node.specifiers) ? (node.specifiers as ASTNode[]) : [];
+    for (const spec of specifiers) {
+      if (spec.type === 'ImportNamespaceSpecifier') {
+        const local = spec.local as ASTNode | undefined;
+        if (local?.type === 'Identifier' && typeof local.name === 'string') {
+          dataNamespaces.add(local.name);
+        }
+        continue;
+      }
+      if (spec.type !== 'ImportSpecifier' || spec.importKind === 'type') continue;
+      const imported = spec.imported as ASTNode | undefined;
+      const importedName =
+        imported?.type === 'Identifier' && typeof imported.name === 'string'
+          ? imported.name
+          : imported?.type === 'StringLiteral' && typeof imported.value === 'string'
+            ? imported.value
+            : '';
+      if (fetchSymbolPattern.test(importedName)) {
+        pushGuardedViolation(
+          violations,
+          filePath,
+          lines,
+          spec.loc?.start ?? node.loc?.start,
+          `Canvas code must not import \`${importedName}\` from \`src/data/**\`. Fetch data in view-model hooks and pass it down as props.`,
+          'no-fetch-in-canvas',
+        );
+      }
+    }
+  });
+
+  if (dataNamespaces.size > 0) {
+    traverseAst(ast, (node: ASTNode) => {
+      if (
+        (node.type !== 'MemberExpression' && node.type !== 'OptionalMemberExpression') ||
+        node.computed
+      ) {
+        return;
+      }
+      const obj = unwrapTsExpression(node.object as ASTNode | undefined);
+      const prop = node.property as ASTNode | undefined;
+      if (
+        obj?.type === 'Identifier' &&
+        typeof obj.name === 'string' &&
+        dataNamespaces.has(obj.name) &&
+        prop?.type === 'Identifier' &&
+        typeof prop.name === 'string' &&
+        fetchSymbolPattern.test(prop.name)
+      ) {
+        pushGuardedViolation(
+          violations,
+          filePath,
+          lines,
+          node.loc?.start,
+          `Canvas code must not access \`${obj.name}.${prop.name}\` from \`src/data/**\`. Fetch data in view-model hooks and pass it down as props.`,
+          'no-fetch-in-canvas',
+        );
+      }
+    });
+  }
+
+  return violations;
+}
+
+/**
  * Collects all source files in directory matching extensions.
  */
 function collectAllSourceFiles(dir: string, exts: string[]): string[] {
@@ -979,6 +1088,7 @@ export function runAllGuards(projectRoot = process.cwd()): GuardViolation[] {
     allViolations.push(...auditGlobalThisMutationContent(file, content));
     allViolations.push(...auditDirectHistoryMutationContent(file, content));
     allViolations.push(...auditDeprecatedShimsContent(file, content));
+    allViolations.push(...auditNoFetchInCanvasContent(file, content));
   }
 
   const pipelineDir = path.join(projectRoot, 'scripts', 'pipeline');

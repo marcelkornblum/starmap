@@ -7,6 +7,7 @@ import {
   auditDirectHistoryMutationContent,
   auditGlobalThisMutationContent,
   auditLiteralsContent,
+  auditNoFetchInCanvasContent,
   auditVitestEnvironmentPragmaContent,
   auditWallClockInPipelineContent,
   isTelemetryIdentifier,
@@ -714,6 +715,39 @@ describe('test', () => { it('works', () => expect(true).toBe(true)); });
         'no-vitest-environment-pragma',
         'no-wall-clock-in-pipeline',
       ]);
+    });
+  });
+
+  describe('no-fetch-in-canvas (M2)', () => {
+    it('flags direct, aliased, and namespace fetch* imports from src/data/ inside canvas production files', () => {
+      const direct = `import { fetchMacroGalaxyField } from '../../../data/galaxyRepository';\nexport const x = fetchMacroGalaxyField;\n`;
+      const directDiags = auditNoFetchInCanvasContent('src/components/canvas/galaxy/BadLayer.tsx', direct);
+      expect(directDiags).toHaveLength(1);
+      expect(directDiags[0]?.ruleId).toBe('no-fetch-in-canvas');
+
+      const aliased = `import { fetchDetailRecord as loadDetail } from '../../../data/detailsRepository';\nexport const x = loadDetail;\n`;
+      const aliasedDiags = auditNoFetchInCanvasContent('src/components/canvas/scenes/BadResolver.ts', aliased);
+      expect(aliasedDiags).toHaveLength(1);
+      expect(aliasedDiags[0]?.ruleId).toBe('no-fetch-in-canvas');
+
+      const ns = `import * as repo from '../../../data/galaxyRepository';\nexport const run = () => repo.fetchLocalGalaxyField();\n`;
+      const nsDiags = auditNoFetchInCanvasContent('src/components/canvas/galaxy/NsLayer.tsx', ns);
+      expect(nsDiags).toHaveLength(1);
+      expect(nsDiags[0]?.ruleId).toBe('no-fetch-in-canvas');
+    });
+
+    it('allows getCached* reads, static data imports, type-only imports, tests, and non-canvas files', () => {
+      const allowed = [
+        `import { getCachedDetailRecord } from '../../../data/detailsRepository';\nexport const x = getCachedDetailRecord;\n`,
+        `import { getClassificationPalette } from '../../../data/planetPalettes';\nexport const p = getClassificationPalette;\n`,
+        `import type { DecodedDetailRecord } from '../../../data/detailsRepository';\nexport type T = DecodedDetailRecord;\n`,
+        `import { type fetchMacroGalaxyField } from '../../../data/galaxyRepository';\nexport type F = typeof fetchMacroGalaxyField;\n`,
+      ].join('\n');
+      expect(auditNoFetchInCanvasContent('src/components/canvas/scenes/GoodResolver.ts', allowed)).toEqual([]);
+
+      const outside = `import { fetchMacroGalaxyField } from '../data/galaxyRepository';\nexport const x = fetchMacroGalaxyField;\n`;
+      expect(auditNoFetchInCanvasContent('src/views/useGalaxyFieldData.ts', outside)).toEqual([]);
+      expect(auditNoFetchInCanvasContent('src/components/canvas/galaxy/Layer.test.tsx', outside)).toEqual([]);
     });
   });
 });
