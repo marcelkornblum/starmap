@@ -287,6 +287,7 @@ export class GalaxyTileStreamer {
     const limit = Number.isFinite(rawLimit) ? Math.max(0, Math.floor(rawLimit)) : DEFAULT_MAX_BUCKET_REBUILDS_PER_FRAME;
     if (limit <= 0) return;
     this.scratchAllowedLods.clear();
+    for (const dirtyLod of this.scratchDirtyLods) this.scratchAllowedLods.add(dirtyLod);
     this.scratchDeferredQueue.length = 0;
     for (let i = 0; i < this.readyQueue.length; i++) {
       const tileId = this.readyQueue[i];

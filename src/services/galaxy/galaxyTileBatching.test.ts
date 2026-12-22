@@ -230,4 +230,28 @@ describe('galaxyTileBatching', () => {
     const ids = snapshot.activeEntities.map((e) => e.entityId).sort();
     expect(ids).toEqual(['cav-1', 'cloud-0', 'cloud-2', 'ell-0', 'ell-1', 'ell-2']);
   });
+
+  it('packs single bucket directly when maxDrawCalls < 12 and keeps dirtyLods empty when unchanged', () => {
+    const tri = new Float32Array([0, 0, 0, 10, 0, 0, 0, 10, 0]);
+    const resident = new Map<string, GalaxyTilePayload>([
+      ['t0', { version: GALAXY_TILE_VERSION, lod: 0, flags: 0, sourceDigestBitmask: GALAXY_SOURCE_BIT_MIVILLE_2017_CO, payloadCrc32: 1, meshes: [makeMesh('cloud-0', GalaxyHullKindCode.MolecularCloud, GALAXY_CONFIDENCE_CONFIRMED, tri)], ellipsoids: [] }],
+      ['t2', { version: GALAXY_TILE_VERSION, lod: 2, flags: 0, sourceDigestBitmask: GALAXY_SOURCE_BIT_MIVILLE_2017_CO, payloadCrc32: 2, meshes: [makeMesh('cloud-2', GalaxyHullKindCode.LocalIsmCloud, GALAXY_CONFIDENCE_CONFIRMED, tri)], ellipsoids: [] }],
+    ]);
+
+    const snap1 = buildHullBatchSnapshot(resident, 1, { maxDrawCalls: 4 });
+    expect(snap1.dirtyLods).toEqual([0, 1, 2]);
+    expect(snap1.lodBuckets[1].drawCalls).toBe(0);
+    expect(snap1.lodBuckets[2].drawCalls).toBe(0);
+
+    const snap2 = buildHullBatchSnapshot(resident, 2, { previousSnapshot: snap1, maxDrawCalls: 4 });
+    expect(snap2.dirtyLods).toEqual([]);
+    expect(snap2.lodBuckets[0]).toBe(snap1.lodBuckets[0]);
+    expect(snap2.lodBuckets[1]).toBe(snap1.lodBuckets[1]);
+    expect(snap2.lodBuckets[2]).toBe(snap1.lodBuckets[2]);
+
+    const snap3 = buildHullBatchSnapshot(resident, 3, { previousSnapshot: snap2, dirtyLods: new Set([2]), maxDrawCalls: 4 });
+    expect(snap3.dirtyLods).toEqual([0]);
+    expect(snap3.lodBuckets[1]).toBe(snap2.lodBuckets[1]);
+    expect(snap3.lodBuckets[2]).toBe(snap2.lodBuckets[2]);
+  });
 });

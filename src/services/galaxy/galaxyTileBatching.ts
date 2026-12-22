@@ -1,8 +1,6 @@
 import type { GalaxyTileLod } from '../../types/galaxyShards';
 import type {
-  GalaxyTileEllipsoidRecord,
   GalaxyTileEntityMetadata,
-  GalaxyTileMeshBlock,
   GalaxyTilePayload,
 } from '../../utils/galaxyTileCodec';
 import {
@@ -11,30 +9,26 @@ import {
   buildSpatialIndexItemsFromTileEntities,
 } from './galaxySpatialHash';
 import {
-  classifyHullPatternMode,
-  isRenderableVolumetricEllipsoid,
+  EMPTY_COLLECTED_LOD,
+  MIN_LOD0_ELLIPSOID_SEMI_AXIS_PC,
+  MIN_LOD1_ELLIPSOID_SEMI_AXIS_PC,
+  collectLodEntities,
+  mergeCollectedLodEntities,
+  type ActiveTileEntityContext,
+  type ActiveTileEntityPredicate,
+  type CollectedLodEntities,
+} from './galaxyTileBatchCollection';
+import {
   packLodBatches,
   type GalaxyEllipsoidInstanceBatch,
   type GalaxyMergedMeshChunk,
 } from './galaxyTileMeshPacker';
 
 export const MAX_GALAXY_HULL_DRAW_CALLS = 24;
-export const MIN_LOD0_ELLIPSOID_SEMI_AXIS_PC = 100;
-export const MIN_LOD1_ELLIPSOID_SEMI_AXIS_PC = 20;
+export { MIN_LOD0_ELLIPSOID_SEMI_AXIS_PC, MIN_LOD1_ELLIPSOID_SEMI_AXIS_PC };
+export type { ActiveTileEntityContext, ActiveTileEntityPredicate };
 const MIN_LOD1_BULK_ELLIPSOID_AXIS_PC = 25;
 const LOD_LEVELS: readonly GalaxyTileLod[] = [0, 1, 2];
-
-export interface ActiveTileEntityContext {
-  readonly lod: GalaxyTileLod;
-  readonly geometryKind: 'mesh' | 'ellipsoid';
-  readonly entity: GalaxyTileEntityMetadata;
-  readonly isRenderEligible: boolean;
-  readonly maxAxisPc: number;
-  readonly hasLod1Tiles: boolean;
-  readonly hasLod2Tiles: boolean;
-}
-
-export type ActiveTileEntityPredicate = (context: ActiveTileEntityContext) => boolean;
 
 /** Default `/galaxy` active-entity gating preserving landmarks and LOD-backed sub-scale entities. */
 export function isGalaxyActiveTileEntity(ctx: ActiveTileEntityContext): boolean {
@@ -104,87 +98,6 @@ function entityMetadataIdsEqual(a: readonly GalaxyTileEntityMetadata[], b: reado
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) if (a[i]?.entityId !== b[i]?.entityId) return false;
   return true;
-}
-
-interface CollectedLodEntities {
-  readonly cloudMeshes: GalaxyTileMeshBlock<Uint16Array>[];
-  readonly cavityMeshes: GalaxyTileMeshBlock<Uint16Array>[];
-  readonly cloudEllipsoids: GalaxyTileEllipsoidRecord[];
-  readonly cavityEllipsoids: GalaxyTileEllipsoidRecord[];
-  readonly activeEntities: GalaxyTileEntityMetadata[];
-  readonly ownedMeshIds: string[];
-  readonly ownedEllipsoidIds: string[];
-}
-
-function collectLodEntities(
-  lod: GalaxyTileLod,
-  tiles: readonly GalaxyTilePayload[],
-  seenMeshes: Set<string>,
-  seenEllipsoids: Set<string>,
-  hasLod1Tiles: boolean,
-  hasLod2Tiles: boolean,
-  includeActiveEntity: ActiveTileEntityPredicate,
-): CollectedLodEntities {
-  const cloudMeshes: GalaxyTileMeshBlock<Uint16Array>[] = [];
-  const cavityMeshes: GalaxyTileMeshBlock<Uint16Array>[] = [];
-  const cloudEllipsoids: GalaxyTileEllipsoidRecord[] = [];
-  const cavityEllipsoids: GalaxyTileEllipsoidRecord[] = [];
-  const activeEntities: GalaxyTileEntityMetadata[] = [];
-  const seenLodEntities = new Set<string>();
-  const ownedMeshIds: string[] = [];
-  const ownedEllipsoidIds: string[] = [];
-
-  for (let t = 0; t < tiles.length; t++) {
-    const payload = tiles[t];
-    if (!payload) continue;
-    for (let m = 0; m < payload.meshes.length; m++) {
-      const mesh = payload.meshes[m];
-      if (!mesh || seenMeshes.has(mesh.entityId)) continue;
-      seenMeshes.add(mesh.entityId);
-      const includeMesh = includeActiveEntity({
-        lod,
-        geometryKind: 'mesh',
-        entity: mesh,
-        isRenderEligible: mesh.isRenderEligible,
-        maxAxisPc: mesh.characteristicRadiusPc,
-        hasLod1Tiles,
-        hasLod2Tiles,
-      });
-      if (includeMesh && !seenLodEntities.has(mesh.entityId)) {
-        seenLodEntities.add(mesh.entityId);
-        activeEntities.push(mesh);
-      }
-      if (!mesh.isRenderEligible) continue;
-      ownedMeshIds.push(mesh.entityId);
-      (classifyHullPatternMode(mesh.kindCode) === 'cavity-hatch' ? cavityMeshes : cloudMeshes).push(mesh);
-    }
-    for (let e = 0; e < payload.ellipsoids.length; e++) {
-      const ell = payload.ellipsoids[e];
-      if (!ell || seenEllipsoids.has(ell.entityId)) continue;
-      const maxAxis = Math.max(ell.semiAxes[0], ell.semiAxes[1], ell.semiAxes[2]);
-      const renderableEll = isRenderableVolumetricEllipsoid(ell);
-      const includeActive = includeActiveEntity({
-        lod,
-        geometryKind: 'ellipsoid',
-        entity: ell,
-        isRenderEligible: renderableEll,
-        maxAxisPc: maxAxis,
-        hasLod1Tiles,
-        hasLod2Tiles,
-      });
-      if (includeActive && !seenLodEntities.has(ell.entityId)) {
-        seenLodEntities.add(ell.entityId);
-        activeEntities.push(ell);
-      }
-      if (!renderableEll) { seenEllipsoids.add(ell.entityId); continue; }
-      const minAxis = lod === 0 ? MIN_LOD0_ELLIPSOID_SEMI_AXIS_PC : lod === 1 ? MIN_LOD1_ELLIPSOID_SEMI_AXIS_PC : 0;
-      if (minAxis > 0 && maxAxis < minAxis) continue;
-      seenEllipsoids.add(ell.entityId);
-      ownedEllipsoidIds.push(ell.entityId);
-      (classifyHullPatternMode(ell.kindCode) === 'cavity-hatch' ? cavityEllipsoids : cloudEllipsoids).push(ell);
-    }
-  }
-  return { cloudMeshes, cavityMeshes, cloudEllipsoids, cavityEllipsoids, activeEntities, ownedMeshIds, ownedEllipsoidIds };
 }
 
 function buildSingleLodBucket(
@@ -264,15 +177,31 @@ export function buildHullBatchSnapshot(
     collectLodEntities(2, tilesByLod[2], seenMeshes, seenEllipsoids, hasLod1Tiles, hasLod2Tiles, includeActiveEntity),
   ];
 
-  const perLodCap = maxDrawCalls >= 12 ? Math.floor(maxDrawCalls / 3) : maxDrawCalls;
+  const useSingleBucket = maxDrawCalls < 12;
+  const perLodCap = useSingleBucket ? maxDrawCalls : Math.floor(maxDrawCalls / 3);
+  const effectiveCollected: readonly [CollectedLodEntities, CollectedLodEntities, CollectedLodEntities] =
+    useSingleBucket
+      ? [mergeCollectedLodEntities(collectedByLod), EMPTY_COLLECTED_LOD, EMPTY_COLLECTED_LOD]
+      : collectedByLod;
   const lodBuckets: [GalaxyLodHullBucket, GalaxyLodHullBucket, GalaxyLodHullBucket] = [
     createEmptyLodBucket(0, revision), createEmptyLodBucket(1, revision), createEmptyLodBucket(2, revision),
   ];
   const dirtyLods: GalaxyTileLod[] = [];
 
   for (const lod of LOD_LEVELS) {
-    const forceDirty = !prevSnapshot || Boolean(options?.dirtyLods?.has(lod));
-    const res = buildSingleLodBucket(lod, collectedByLod[lod], revision, prevSnapshot?.lodBuckets[lod], forceDirty, perLodCap);
+    const forceDirty =
+      !prevSnapshot ||
+      (useSingleBucket
+        ? lod === 0 && Boolean(options?.dirtyLods && options.dirtyLods.size > 0)
+        : Boolean(options?.dirtyLods?.has(lod)));
+    const res = buildSingleLodBucket(
+      lod,
+      effectiveCollected[lod],
+      revision,
+      prevSnapshot?.lodBuckets[lod],
+      forceDirty,
+      perLodCap,
+    );
     lodBuckets[lod] = res.bucket;
     if (res.rebuilt) dirtyLods.push(lod);
   }
@@ -290,15 +219,18 @@ export function buildHullBatchSnapshot(
   }
 
   if (totalDrawCalls > maxDrawCalls) {
-    const allCloudMeshes = collectedByLod.flatMap((c) => c.cloudMeshes);
-    const allCavityMeshes = collectedByLod.flatMap((c) => c.cavityMeshes);
-    const allCloudEll = collectedByLod.flatMap((c) => c.cloudEllipsoids);
-    const allCavityEll = collectedByLod.flatMap((c) => c.cavityEllipsoids);
-    const packed = packLodBatches(allCloudMeshes, allCavityMeshes, allCloudEll, allCavityEll, maxDrawCalls);
+    const merged = mergeCollectedLodEntities(collectedByLod);
+    const packed = packLodBatches(
+      merged.cloudMeshes,
+      merged.cavityMeshes,
+      merged.cloudEllipsoids,
+      merged.cavityEllipsoids,
+      maxDrawCalls,
+    );
     lodBuckets[0] = {
       lod: 0, revision, drawCalls: packed.meshChunks.length + packed.ellipsoidBatches.length,
       meshChunks: packed.meshChunks, ellipsoidBatches: packed.ellipsoidBatches, activeEntities,
-      ownedMeshIds: collectedByLod.flatMap((c) => c.ownedMeshIds), ownedEllipsoidIds: collectedByLod.flatMap((c) => c.ownedEllipsoidIds),
+      ownedMeshIds: merged.ownedMeshIds, ownedEllipsoidIds: merged.ownedEllipsoidIds,
     };
     lodBuckets[1] = createEmptyLodBucket(1, revision);
     lodBuckets[2] = createEmptyLodBucket(2, revision);

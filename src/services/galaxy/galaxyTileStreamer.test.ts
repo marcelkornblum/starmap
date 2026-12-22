@@ -337,4 +337,29 @@ describe('galaxyTileStreamer', () => {
     expect(selectSpy).toHaveBeenCalledTimes(2);
     streamer.dispose();
   });
+
+  it('seeds drainUploadQueue allowed LODs from evicted dirty LODs so rebuilds stay within limit', async () => {
+    const descLod0Old = makeDescriptor('lod0-old', 0, [-1_000, -1_000, -1_000, 1_000, 1_000, 1_000]);
+    const descLod2New = makeDescriptor('lod2-new', 2, [49_900, -100, -100, 50_100, 100, 100]);
+    const descLod0New = makeDescriptor('lod0-new', 0, [50_200, -500, -500, 51_200, 500, 500]);
+    seedGalaxyTile(descLod0Old.logicalPath, makeTilePayload(0, [makeMesh('old-m')], []));
+    seedGalaxyTile(descLod2New.logicalPath, makeTilePayload(2, [makeMesh('lod2-m')], []));
+    seedGalaxyTile(descLod0New.logicalPath, makeTilePayload(0, [makeMesh('lod0-m')], []));
+    seedGalaxyShardsIndex(makeManifest([descLod0Old, descLod2New, descLod0New]));
+
+    const streamer = new GalaxyTileStreamer({ getMaxBucketRebuildsPerFrame: () => 1 });
+    streamer.tick(0, 0, 0, 4_000, 500);
+    // Focus jumps so lod0-old is evicted (dirtying LOD 0). lod2-new is closer (dist 0) than lod0-new (dist 200).
+    const jump = streamer.tick(50_000, 0, 0, 4_000, 500);
+    expect(jump.evictedTileIds).toEqual(['lod0-old']);
+    // Limit=1 and LOD 0 is already dirty from eviction, so lod0-new rebuilds in LOD 0 while lod2-new defers.
+    expect(jump.uploadedTileIds).toEqual(['lod0-new']);
+    expect(jump.batch.dirtyLods).toEqual([0]);
+    expect(streamer.getPendingUploadCount()).toBe(1);
+
+    const next = streamer.tick(50_000, 0, 0, 4_000, 500);
+    expect(next.uploadedTileIds).toEqual(['lod2-new']);
+    expect(next.batch.dirtyLods).toEqual([2]);
+    streamer.dispose();
+  });
 });
