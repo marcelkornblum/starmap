@@ -751,7 +751,7 @@ describe('galaxyShards', () => {
     const lod1Ids = new Set(lod1Payloads.flatMap((p) => [...p.meshes, ...p.ellipsoids].map((e) => e.entityId)));
     const lod2Ids = new Set(lod2Payloads.flatMap((p) => [...p.meshes, ...p.ellipsoids].map((e) => e.entityId)));
 
-    // LOD 0: >= 150 pc, local-bubble, radcliffe-wave, massSolar >= 5e5, seed landmarks
+    // LOD 0: >= 150 pc, massSolar >= 5e5, or memberCount >= 10k / (>= 400 and >= 25 pc)
     expect(lod0Ids.has('local-bubble')).toBe(true);
     expect(lod0Ids.has('radcliffe-wave')).toBe(true);
     expect(lod0Ids.has('co-miville-202')).toBe(true);
@@ -815,6 +815,143 @@ describe('galaxyShards', () => {
     expect(clusterIdsByLod.get(2)?.has('cluster-small-rich')).toBe(true);
     expect(clusterIdsByLod.get(0)?.has('cluster-mid-rich')).toBe(true);
     expect(clusterIdsByLod.get(0)?.has('globular-massive-compact')).toBe(true);
+
+    // Small canonical seeds (< 150 pc) route strictly by size (no LOD 0 override)
+    const makeSeedHull = (entityId: string, radiusPc: number) => ({
+      entityId,
+      characteristicRadiusPc: radiusPc,
+      center: [100, -100, 10] as const,
+      isCanonicalSeed: true,
+      ellipsoid: {
+        entityId,
+        name: entityId,
+        kindCode: GalaxyHullKindCode.MolecularCloud,
+        confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+        reticleType: 'ism' as const,
+        isLandmark: true,
+        isRenderEligible: true,
+        characteristicRadiusPc: radiusPc,
+        center: [100, -100, 10] as const,
+        semiAxes: [radiusPc, radiusPc, radiusPc] as const,
+        quaternion: [0, 0, 0, 1] as const,
+      },
+    });
+    const seedShards = buildGalaxySpatialShards({
+      hulls: [
+        makeSeedHull('taurus-molecular-cloud', 16),
+        makeSeedHull('coalsack-nebula', 15),
+        makeSeedHull('orion-nebula', 3.7),
+        makeSeedHull('carina-nebula', 45),
+      ],
+      totalEntities: 4,
+      sourceDigestBitmask: ALL_EMPIRICAL_GALAXY_SOURCES_MASK,
+      generatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    const seedIdsByLod = new Map<number, Set<string>>([
+      [0, new Set()],
+      [1, new Set()],
+      [2, new Set()],
+    ]);
+    for (const tile of seedShards.manifest.tiles) {
+      const dec = decodeGalaxyTile(seedShards.tileBuffers.get(tile.logicalPath)!);
+      for (const ell of dec.ellipsoids) seedIdsByLod.get(tile.lod)?.add(ell.entityId);
+    }
+    expect(seedIdsByLod.get(0)?.size).toBe(0);
+    expect(seedIdsByLod.get(1)?.has('carina-nebula')).toBe(true);
+    expect(seedIdsByLod.get(2)?.has('taurus-molecular-cloud')).toBe(true);
+    expect(seedIdsByLod.get(2)?.has('coalsack-nebula')).toBe(true);
+    expect(seedIdsByLod.get(2)?.has('orion-nebula')).toBe(true);
+
+    // Local ISM clouds (clic-lic, clic-g) and Rho Ophiuchi (merged into zucker-ophiuchus-l1688) land in LOD 2
+    const localIsmDatasets = makeSyntheticBaseDatasets();
+    const localConsolidated = deduplicateGalacticAndIsmCatalog({
+      ...localIsmDatasets,
+      baseStructures: [
+        ...localIsmDatasets.baseStructures,
+        {
+          id: 'g-cloud',
+          name: 'G-Cloud (Galactic Center Cloud)',
+          type: 'InterstellarMedium',
+          x: 1.3,
+          y: -1.2,
+          z: 0,
+          dist: 1.8,
+          radiusPc: 3.5,
+          designations: ['G-Cloud', 'CLIC G-Cloud'],
+          description: 'Seed G-Cloud.',
+          confidence: 'confirmed',
+        },
+        {
+          id: 'rho-ophiuchi-cloud',
+          name: 'Rho Ophiuchi Cloud Complex',
+          type: 'InterstellarMedium',
+          x: 131.3,
+          y: -15.3,
+          z: 38.9,
+          dist: 138,
+          radiusPc: 14,
+          designations: ['Rho Ophiuchi', 'Lynds 1688'],
+          description: 'Seed Rho Ophiuchi.',
+          confidence: 'confirmed',
+        },
+      ],
+      redfield: [
+        ...localIsmDatasets.redfield,
+        {
+          code: 'G',
+          name: 'G Cloud',
+          v0Kms: 29.6,
+          v0ErrKms: 1.1,
+          l0Deg: 184.5,
+          b0Deg: -20.6,
+          centerLDeg: 315,
+          centerBDeg: 0,
+          distancePc: 0.72,
+          distanceUpperLimitPc: 1.3,
+          projectedAreaDeg2: 8230,
+          solidAngleSr: 2.5,
+          temperatureK: 5500,
+          turbulentVelocityKms: 2.2,
+          nSightlines: 21,
+          chiSq: 1.3,
+          positionGalacticPc: [0.51, -0.51, 0],
+          semiAxesPc: [0.6, 0.75, 0.75],
+        },
+      ],
+      zucker: {
+        ...localIsmDatasets.zucker,
+        complexes: [
+          ...localIsmDatasets.zucker.complexes,
+          {
+            name: 'Ophiuchus_L1688',
+            lDeg: 353,
+            bDeg: 16.5,
+            distancePc: 138,
+            radiusPc: 12,
+            xPc: 132,
+            yPc: -15,
+            zPc: 39,
+          },
+        ],
+      },
+    });
+    const localShards = buildGalaxySpatialShards({
+      hulls: localConsolidated.hulls,
+      totalEntities: localConsolidated.structures.length,
+      sourceDigestBitmask: ALL_EMPIRICAL_GALAXY_SOURCES_MASK,
+      generatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    const localLod2Ids = new Set<string>();
+    for (const tile of localShards.manifest.tiles) {
+      if (tile.lod !== 2) continue;
+      const dec = decodeGalaxyTile(localShards.tileBuffers.get(tile.logicalPath)!);
+      for (const ell of dec.ellipsoids) localLod2Ids.add(ell.entityId);
+    }
+    expect(localLod2Ids.has('clic-lic')).toBe(true);
+    expect(localLod2Ids.has('clic-g')).toBe(true);
+    expect(localLod2Ids.has('zucker-ophiuchus-l1688')).toBe(true);
+    const ophRecord = localConsolidated.structures.find((s) => s.id === 'zucker-ophiuchus-l1688');
+    expect(ophRecord?.designations).toContain('Rho Ophiuchi');
   }, 20_000);
 
   it('hard-fails empirical assertions if missing raw files or counts fall below anti-fabrication thresholds', () => {

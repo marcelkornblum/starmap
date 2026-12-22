@@ -1381,8 +1381,7 @@ export function buildGalaxySpatialShards(input: {
       (hull.massSolar !== undefined && hull.massSolar >= 5e5) ||
       (hull.memberCount !== undefined &&
         (hull.memberCount >= 10_000 ||
-          (hull.memberCount >= 400 && hull.characteristicRadiusPc >= 25))) ||
-      (hull.isCanonicalSeed && hull.characteristicRadiusPc > 0);
+          (hull.memberCount >= 400 && hull.characteristicRadiusPc >= 25)));
 
     const isLod1 =
       !isProminentLod0 &&

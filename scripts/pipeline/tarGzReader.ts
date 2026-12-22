@@ -318,11 +318,34 @@ function splitLatexRowCells(rowStr: string): string[] {
   return cells;
 }
 
+function expandMulticolumnCells(cells: string[]): string[] {
+  const expanded: string[] = [];
+  for (const cell of cells) {
+    const mcIdx = cell.indexOf('\\multicolumn');
+    if (mcIdx < 0) {
+      expanded.push(cleanLatexText(cell));
+      continue;
+    }
+    const spanBraceStart = cell.indexOf('{', mcIdx + '\\multicolumn'.length);
+    const spanGroup = spanBraceStart >= 0 ? extractBraceGroup(cell, spanBraceStart) : null;
+    const span = Math.max(1, Number.parseInt(spanGroup?.content.trim() ?? '1', 10) || 1);
+    const alignBraceStart = spanGroup ? cell.indexOf('{', spanGroup.endIdx) : -1;
+    const alignGroup = alignBraceStart >= 0 ? extractBraceGroup(cell, alignBraceStart) : null;
+    const contentBraceStart = alignGroup ? cell.indexOf('{', alignGroup.endIdx) : -1;
+    const contentGroup = contentBraceStart >= 0 ? extractBraceGroup(cell, contentBraceStart) : null;
+    const label = contentGroup ? cleanLatexText(contentGroup.content) : cleanLatexText(cell);
+    for (let s = 0; s < span; s++) {
+      expanded.push(label);
+    }
+  }
+  return expanded;
+}
+
 function parseTableHeadColumns(headRaw: string): string[] {
   if (!headRaw) return [];
   const headerRows = headRaw
     .split(/\\\\(?:\[[^\]]*\])?/)
-    .map((row) => splitLatexRowCells(row).map(cleanLatexText))
+    .map((row) => expandMulticolumnCells(splitLatexRowCells(row)))
     .filter((cells) => cells.some((c) => c.length > 0));
   if (headerRows.length === 0) return [];
   const colCount = Math.max(...headerRows.map((r) => r.length));
@@ -456,15 +479,15 @@ export function parseRedfieldLinsky2008Latex(texSource: string): RedfieldClicClo
     const nCol = findColumnIndex(headers, [/\bN_?\\?s?ight/i, /^N$/i]);
     const chiCol = findColumnIndex(headers, [/chi/i]);
 
-    const centerLCol = findColumnIndex(headers, [/^l\b/i, /center.*l/i]);
-    const centerBCol = findColumnIndex(headers, [/^b\b/i, /center.*b/i]);
-    const distCol = findColumnIndex(headers, [/d[_\s]*max/i, /dist/i, /upper\s*limit/i]);
-    const areaCol = findColumnIndex(headers, [/area/i, /omega/i, /surface/i]);
-    const tempCol = findColumnIndex(headers, [/^T\b/i, /temp/i]);
+    const centerLCol = findColumnIndex(headers, [/^l\b/i, /cent(?:er|ral).*l/i, /\bl\s*\(/i]);
+    const centerBCol = findColumnIndex(headers, [/^b\b/i, /cent(?:er|ral).*b/i, /\bb\s*\(/i]);
+    const distCol = findColumnIndex(headers, [/d[_\s]*max/i, /dist/i, /upper\s*limit/i, /closest\s*star/i]);
+    const areaCol = findColumnIndex(headers, [/surface\s*area/i, /area/i, /omega/i]);
+    const tempCol = findColumnIndex(headers, [/^T\b/i, /temp/i, /\\langle\s*T\s*\\rangle/i]);
     const turbCol = findColumnIndex(headers, [/xi/i, /turb/i]);
 
     const isVelocityTable = v0Col >= 0 || /table\s*16|velocity/i.test(caption);
-    const isPhysicalTable = areaCol >= 0 || distCol >= 0 || /table\s*18|physical/i.test(caption);
+    const isPhysicalTable = areaCol >= 0 || distCol >= 0 || /table\s*18|physical|summary\s*of\s*cloud\s*properties/i.test(caption);
 
     for (const row of rows) {
       const code = normalizeClicCode(row[cloudCol] ?? '');

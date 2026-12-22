@@ -182,3 +182,44 @@ Use expand → switch → contract. The old codecs, streamers and controllers ar
 | **AC-9** | `npx vitest run src/components/canvas/aperture/apertureBreakpointParity.test.tsx` | `6/6` tests passed across `390`, `768`, and `1440` px. |
 | **AC-10** | Static inspection of `decision-log.md` (`GV-008`), `data-formats.md`, `data-pipeline.md`, `3d-canvas-management.md`, `routing-and-state.md`, `layering-and-guardrails.md`, `data-sources.md`, Track 06 `plan.md` | All updated to match `GALX` v3, `GTIL` v2, pc data space, unified aperture/streaming/camera, `90 MiB`, new guards, and `[-0.12, 0.12]` kpc (`[-120, 120]` pc). |
 | **AC-11** | `conductor/backlog.md`, `CHANGELOG.md`, `conductor/tracks.md`, `conductor/archive/tracks/galaxy-view-remediation_20261221/` | Backlog entry added, `CHANGELOG.md` updated, track marked `[x]` and archived as standalone track. |
+
+---
+
+## Phase 9: Pre-merge Review Fixes (PR #187)
+
+Addressing all 18 findings (`F1–F18`) from the PR #187 pre-merge review brief.
+
+### Batch 1 — Pipeline, Tiles & Classification
+- [x] **F1**: Remove `isCanonicalSeed` LOD 0 override in `scripts/pipeline/galaxyShards.ts` and fix `\multicolumn` header parsing in `scripts/pipeline/tarGzReader.ts` for Redfield & Linsky (2008) `tab:sumprop` (keep survey IDs `clic-lic`, `clic-g`, `zucker-ophiuchus-l1688`).
+- [~] **F17**: Remove unused `'neutron-star'` slot from GTIL structure symbol table (bump `GALAXY_TILE_VERSION` to 3), simplify `resolveStructureSearchClassification`, add optional `kind` to `useEntityDetails`/`useSystemData`/`prefetchEntitySelection`, and add cold-link tests in `detailsRepository.test.ts`.
+- [ ] **F2**: Delete `reticleType` from `hullKindClassification.ts` (sublabel-only when `reticleType === 'ism'`), read stored per-entity `reticleType` everywhere, and add cross-surface icon parity test.
+- [ ] **F3**: Copy `u: rec.reticleType` in `structureRecordToCompactSearchEntry`, prefer `structureReticleType` first when `focusedKind === 'structure'` in `focusedTargetResolver.ts`, and add cold deep-link tests.
+
+### Batch 2 — Spatial Hash, Streamer, Batching & Slugs
+- [ ] **F13**: Consolidate shared spatial-hash and ellipsoid geometry core into `src/utils/spatialHash.ts`; delete unused `querySphere`, `queryAabbOverlappingSphereIndices` (on `GalaxySpatialHashGrid`), `queryCenterIndicesInSphere`, `queryCentersInSphere`, `intersectsSphereOrientedEllipsoid`.
+- [ ] **F18**: Index normalised slugs once in `UniformSpatialHashGrid` and replace linear scan in `tileHullsConfig.findGridItemByIdOrSlug` with O(1) lookup.
+- [ ] **F14**: Replace `volumetricOnly` flag with injected entity filter predicate; delete unused `MAX_DRAW_CALLS_PER_LOD` and duplicate `MAX_RENDERABLE_ELLIPSOID_SEMI_AXIS_PC` re-exports.
+- [ ] **F8**: Seed `drainUploadQueue` allowed LODs from `scratchDirtyLods`; pack single bucket directly when `maxDrawCalls < 12` with stable caching.
+
+### Batch 3 — Aperture Engine, Label Anchors & Unit Boundaries
+- [ ] **F4**: Process `ismItems` before unmatched `additionalEntities` in `neighbourhoodApertureSupplier.ts`, merging metadata without replacing geometry/`sourceKind`.
+- [ ] **F15**: Delete `SpatialEntityStore.setEntityInAperture`, stop `unregisterEntities` editing `apertureIds`, and reset `useApertureStore` on unmount in `SystemScene` and `PlanetScene`.
+- [ ] **F9**: Delete unused `apertureCenter`/`apertureRadius`/`setApertureFrame`/`getEntitiesInAperture`/`findEntitiesInAperture`, replace duplicated `normalizeEntityToDataSpace` with `scaleEntityWorldToData`, and resolve frame by scope in `DetailsActionControls`.
+- [ ] **F10**: Keep `entity.position` as true physical position; carry `labelAnchorsById` in `useApertureStore` for `EntityLabel`, occlusion, and `DropStalk` only; delete `truePosition` and all 8 unwrap sites.
+
+### Batch 4 — Galaxy Min Zoom, Camera Leftovers & Search Framing
+- [ ] **F6**: Restore `MACRO_GALAXY_FRAME` `minDistance` and `minApertureClampDistance` to `0.55 kpc`, remove `near: 0.01` and unused `CameraRigConfig.near` / `StandaloneSceneShell` `near` plumbing, update comments/docs/tests.
+- [ ] **F16**: Remove `GalaxyLandingPose` and `GalaxyControlsLike` aliases, read `GALACTIC_FRAME.camera.baseFov` in `useNeighbourhoodViewCamera`, add `onPanCommit` assertions in `GalaxyView.test.tsx` and `NeighbourhoodView.test.tsx`.
+- [ ] **F5**: Replace `currentScope === 'galaxy'` early return and `resolveHierarchicalScaleAction` with unified 4-scale outermost-natural-scale policy (`planet < system < neighbourhood < galaxy`) using synchronous data only; update unit and E2E tests.
+
+### Batch 5 — Shared Fetch Core, Guards & Test Coverage
+- [ ] **F7**: Extract manifest-free `deduplicatedFetchCore.ts` and migrate `dataManifestRepository`, `detailsRouting`, `searchRepository`, `galacticCatalogSearchRepository`, and `layerRepository` onto ref-counted abort core with partial/full abort tests.
+- [ ] **F12**: Tighten `no-fetch-in-canvas`, `no-router-in-canvas`, and `single-aperture-writer` in `scripts/audit-guards.ts` with bypass and allowance fixture tests.
+- [ ] **F11**: Add scaled `MACRO_GALAXY_FRAME` R3F tests (`RelativeVolumetricLayer`, `OuterGalaxyContourLayer`, `SpatialViewport`), port all 12 `galaxyAreaIntersection.test.ts` cases into `apertureGeometry.test.ts`, add `galaxyTileHullsController.test.ts` and `tileHullsConfig.test.ts`, and fix mixed kpc/pc fixtures in `GalaxyScene.test.tsx` and `Minimap.test.tsx`.
+
+### Delivery & Verification
+- [ ] Update docs (`3d-canvas-management.md`, `routing-and-state.md`, `3d-spatial-architecture.md`, `data-formats.md`) and `CHANGELOG.md`.
+- [ ] Rebuild real `public/data/` (`npm run data:build`) and verify F1 seeds and Redfield CLIC tiles.
+- [ ] Run `npm run check`, `npm run test:coverage`, `npm run build`, `npm run audit:bundle`, real-data `frame-time-baseline.spec.ts`, fixture-data `npm run test:e2e`, and restore real data + `npm run audit:budgets`.
+- [ ] Capture and inspect 5-viewport screenshots (`/galaxy`, `/galaxy?pose=solar-quadrant`, `/neighbourhood`).
+- [ ] Push PR #187, verify CI checks green, and complete Gemini review loop.
