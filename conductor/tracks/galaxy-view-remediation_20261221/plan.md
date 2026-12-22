@@ -70,7 +70,7 @@ Phases marked **[visual]** also need `npm run capture:views -- --routes=/galaxy,
 - [x] Remove the `frame.id` checks and scene-store imports from shared primitives. Make `getApertureActiveCutoff(widthPx)` require its argument (zero `frame.id` branches in `entity/` or `viewport/`).
 - [x] Add the `single-aperture-writer` guard rule with fixture tests (`scripts/audit-guards.ts`, `audit-guards.test.ts`, `docs/architecture/layering-and-guardrails.md`).
 - [x] Add tests showing panel and reticle sets are identical at 390, 768 and 1440 px (`src/components/canvas/aperture/apertureBreakpointParity.test.tsx`).
-- [ ] Amend GV-008 in `conductor/archive/initiatives/galaxy-view/decision-log.md` and in `docs/`.
+- [x] Amend GV-008 in `conductor/archive/initiatives/galaxy-view/decision-log.md` and in `docs/` (`docs/architecture/routing-and-state.md`, `docs/design/3d-spatial-architecture.md`).
 - [ ] Phase checkpoint, including visual review and the existing aperture/label E2E journeys.
 
 ## Phase 5: Data contracts, unit cutover and unified streaming (C1, M1, M3, M9, H1, M4, L1, L2) [visual]

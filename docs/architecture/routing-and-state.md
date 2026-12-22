@@ -37,8 +37,7 @@ flowchart TD
         UIStore["useUIStore\nDetent states, drawer toggles, workspace memory"]
         CamStore["useCameraStore\nCamera mode, real-time focal pos, recentering triggers"]
         StageStore["useCanvasStageStore\nPersistent Canvas stage slots & callbacks"]
-        GalaxyApertureStore["useGalaxyApertureStore\n/galaxy aperture snapshot & focus override"]
-        IsmStore["useNeighbourhoodIsmStore\n/neighbourhood LOD 2 ISM snapshot"]
+        ApertureStore["useApertureStore\nUnified cross-scale aperture snapshot & focus override"]
         SettingsStore["useSettingsStore\nLocal preferences, units"]
         SpatialStore["SpatialEntityStore\nRaycast hit areas, hover tracking"]
     end
@@ -147,10 +146,10 @@ Ephemeral stores hold high-frequency, transient, or hardware-specific state that
 5. **`SpatialEntityStore` (`src/components/canvas/entity/SpatialEntityStore.ts`):**
    - Scoped per viewport instance via `SpatialEntityProvider` (`src/components/canvas/entity/SpatialEntityProvider.tsx`).
    - Dynamic 3D raycast hitarea bounding boxes, screen coordinates, and hover tracking.
-6. **`useGalaxyApertureStore` (`src/stores/useGalaxyApertureStore.ts`):**
-   - Bridges `/galaxy` 3D surface/volume (`dNearSq <= R_a^2`) spatial-hash aperture commits (`GalaxyApertureSync` / `GalaxyScene`, with `MACRO_GALAXY_FRAME` `minDistance = 0.08 kpc` and `LOD 1` / `LOD 2` tile thresholds at `3.2 kpc` / `0.85 kpc`) with HUD panels (`useGalaxyViewModel` $\rightarrow$ `<BodiesPanel scope="galaxy" />`) and URL-hydrated focus overrides (`focusedOverrideEntity`) under the unified all-or-nothing `activeCutoff` (`40 / 60 / 96`). Overlapping structures with centroids beyond `0.68 R_a` receive $C^0$ continuous in-aperture reticle anchors (`0.68 R_a` / `0.88 R_a`) while preserving `data.truePosition` and `rankedCandidates[].positionKpc` for focus glides and dossiers.
-7. **`useNeighbourhoodIsmStore` (`src/stores/useNeighbourhoodIsmStore.ts`):**
-   - Bridges `/neighbourhood` `LOD 2` ISM 3D surface/volume (`dNearSq <= R_a^2`) evaluation (`rankedIsmCandidates`, `activeOrderedIsmIds`, `activeIsmSpatialEntities`, `pinnedIsmSpatialEntities`, `totalInApertureIsmCount`, `focusPointPc`, `apertureRadiusPc`, `revision`) with HUD panels and scene overlays under the unified combined `stars + ISM <= activeCutoff` rule (with 0D point stars remaining centroid-gated), clamping overlapping ISM anchors $C^0$-continuously (`0.68 R_a` / `0.88 R_a`) while preserving `truePosition` across focus hydration.
+6. **`useApertureStore` (`src/stores/useApertureStore.ts`):**
+   - Single cross-scale aperture snapshot store populated exclusively by `ApertureEngineController` (`src/components/canvas/aperture/ApertureEngineController.ts`, hosted by `ApertureEvaluator`) across `/galaxy`, `/neighbourhood`, `/system`, and `/planet`.
+   - Holds `scope`, `rankedItems`, `activeOrderedIds`, `activeSpatialEntities`, `pinnedSpatialEntities`, `totalInApertureCount`, `effectiveCutoff`, `viewportWidthPx`, `focusPoint`, `apertureRadius`, `revision`, `isHydrated`, and `focusedOverrideEntity`.
+   - Both `extractGalaxyBodies` and `extractNeighbourhoodBodies` read the engine's committed snapshot directly without recomputing aperture membership or `activeCutoff` (`40 / 60 / 96`). Overlapping 3D structures and ISM volumes use closest-point-in-sphere containment (`dNearSq <= R_a^2`, reducing to centre-in-sphere for 0D point entities) with $C^0$-continuous in-aperture anchor clamping (`0.68 R_a` / `0.88 R_a`) while preserving `truePosition` and `item.position` for focus glides and dossiers.
 
 ---
 
