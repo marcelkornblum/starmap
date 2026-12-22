@@ -135,8 +135,8 @@ Use expand → switch → contract. The old codecs, streamers and controllers ar
 ## Phase 6: Camera consolidation and router ownership (M6) [visual]
 - [x] Merge `GalaxyCameraController`, `GalacticCameraController` and their helpers into one map camera controller with per-scale config. Delete `OrbitControlsLike.enableDamping` (`src/components/canvas/scenes/{MapCameraController.tsx,mapCameraConfig.ts,mapCameraHelpers.ts,mapLandingPoses.ts,cameraControllerUtils.ts}`).
 - [x] Have controllers emit pan commits. Move URL writes and echo suppression (`pendingPanTargetRef`, the `search.center` check) into the views. Move `StandaloneSceneShell`'s router use to its host (`src/views/useMapPanUrlSync.ts`, `src/utils/url.ts`, `src/views/{Galaxy,Neighbourhood}View.tsx`, `src/components/canvas/scenes/StandaloneSceneShell.tsx`).
-- [~] Add the `no-router-in-canvas` guard rule with fixture tests.
-- [ ] Phase checkpoint, including visual review, `e2e/url-contracts.spec.ts` and the pan/search-framing journeys.
+- [x] Add the `no-router-in-canvas` guard rule with fixture tests (`scripts/audit-guards.ts`, `scripts/audit-guards.test.ts`, `docs/architecture/layering-and-guardrails.md`).
+- [~] Phase checkpoint, including visual review, `e2e/url-contracts.spec.ts` and the pan/search-framing journeys.
 
 ## Phase 7: GPU probe, docs and backlog (H3, L4)
 - [ ] Write one services-layer probe that runs once and calls `loseContext()`, used by `canMountWebGLCanvas`, `getRegisteredWebGLGpuTelemetry` and `probeBrowserDeviceCapabilities`. Update `resetDeviceTierRuntimeState`. Delete `webglTelemetryProbe.ts`, `hasRetainedBrowserWebGLProbeContext` and the `sessionStorage` cache.

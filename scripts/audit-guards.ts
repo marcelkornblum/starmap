@@ -1173,6 +1173,123 @@ export function auditSingleApertureWriterContent(filePath: string, content: stri
   return violations;
 }
 
+const FORBIDDEN_ROUTER_SYMBOLS = new Set([
+  'useOptionalRouter',
+  'useRouter',
+  'useNavigate',
+  'useSpaLocation',
+  'CanvasRouterBridgeContext',
+  'AppRouterAdapter',
+  'navigateSpa',
+  'replaceSpaHistoryUrl',
+]);
+
+function isForbiddenRouterSource(normalizedFileDir: string, sourceVal: string): boolean {
+  if (/^@tanstack\/.*router/i.test(sourceVal)) return true;
+  if (!sourceVal.startsWith('.')) return false;
+  const resolved = path.posix.normalize(path.posix.join(normalizedFileDir, sourceVal));
+  return (
+    /(?:^|\/)src\/hooks\/(?:useSpaLocation|spaNavigation)(?:\.[jt]sx?)?$/.test(resolved) ||
+    /(?:^|\/)src\/router(?:\/|$)/.test(resolved)
+  );
+}
+
+/**
+ * no-router-in-canvas: Forbids router packages, router/location hook modules, and router
+ * symbols (value or type imports, static or dynamic) inside production `src/components/canvas/**`.
+ */
+export function auditNoRouterInCanvasContent(filePath: string, content: string): GuardViolation[] {
+  const normalizedPath = filePath.replace(/\\/g, '/');
+  if (
+    !/(?:^|\/)src\/components\/canvas\//.test(normalizedPath) ||
+    normalizedPath.includes('.test.') ||
+    normalizedPath.includes('.stories.')
+  ) {
+    return [];
+  }
+
+  const violations: GuardViolation[] = [];
+  let ast: ReturnType<typeof parse>;
+  try {
+    ast = parseSourceAst(filePath, content);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    const loc =
+      err && typeof err === 'object' && 'loc' in err
+        ? (err as { loc?: { line?: number; column?: number } }).loc
+        : undefined;
+    violations.push({
+      filePath,
+      line: loc?.line ?? 1,
+      column: (loc?.column ?? 0) + 1,
+      ruleId: 'parse-error',
+      message: `Failed to parse file for no-router-in-canvas check: ${message}`,
+    });
+    return violations;
+  }
+
+  const lines = content.split('\n');
+  const fileDir = path.posix.dirname(normalizedPath);
+
+  traverseAst(ast, (node: ASTNode) => {
+    if (node.type === 'ImportDeclaration') {
+      const sourceVal = node.source?.value;
+      if (typeof sourceVal !== 'string') return;
+      if (isForbiddenRouterSource(fileDir, sourceVal)) {
+        pushGuardedViolation(
+          violations,
+          filePath,
+          lines,
+          node.loc?.start,
+          `Canvas code must not import router module \`${sourceVal}\`. Emit callbacks (e.g. \`onPanCommit\`) and own routing in views.`,
+          'no-router-in-canvas',
+        );
+        return;
+      }
+      const specifiers = Array.isArray(node.specifiers) ? (node.specifiers as ASTNode[]) : [];
+      for (const spec of specifiers) {
+        if (spec.type !== 'ImportSpecifier') continue;
+        const imported = spec.imported as ASTNode | undefined;
+        const importedName =
+          imported?.type === 'Identifier' && typeof imported.name === 'string'
+            ? imported.name
+            : imported?.type === 'StringLiteral' && typeof imported.value === 'string'
+              ? imported.value
+              : '';
+        if (FORBIDDEN_ROUTER_SYMBOLS.has(importedName)) {
+          pushGuardedViolation(
+            violations,
+            filePath,
+            lines,
+            spec.loc?.start ?? node.loc?.start,
+            `Canvas code must not import router symbol \`${importedName}\`. Emit callbacks and own routing in views.`,
+            'no-router-in-canvas',
+          );
+        }
+      }
+      return;
+    }
+
+    if (node.type === 'ImportExpression') {
+      const sourceNode = node.source as ASTNode | undefined;
+      if (sourceNode?.type === 'StringLiteral' && typeof sourceNode.value === 'string') {
+        if (isForbiddenRouterSource(fileDir, sourceNode.value)) {
+          pushGuardedViolation(
+            violations,
+            filePath,
+            lines,
+            node.loc?.start,
+            `Canvas code must not dynamically import router module \`${sourceNode.value}\`. Emit callbacks and own routing in views.`,
+            'no-router-in-canvas',
+          );
+        }
+      }
+    }
+  });
+
+  return violations;
+}
+
 /**
  * Collects all source files in directory matching extensions.
  */
@@ -1214,6 +1331,7 @@ export function runAllGuards(projectRoot = process.cwd()): GuardViolation[] {
     allViolations.push(...auditDirectHistoryMutationContent(file, content));
     allViolations.push(...auditDeprecatedShimsContent(file, content));
     allViolations.push(...auditNoFetchInCanvasContent(file, content));
+    allViolations.push(...auditNoRouterInCanvasContent(file, content));
     allViolations.push(...auditSingleApertureWriterContent(file, content));
   }
 

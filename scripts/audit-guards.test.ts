@@ -8,6 +8,7 @@ import {
   auditGlobalThisMutationContent,
   auditLiteralsContent,
   auditNoFetchInCanvasContent,
+  auditNoRouterInCanvasContent,
   auditSingleApertureWriterContent,
   auditVitestEnvironmentPragmaContent,
   auditWallClockInPipelineContent,
@@ -782,6 +783,78 @@ describe('test', () => { it('works', () => expect(true).toBe(true)); });
 
       const tierRead = `export const t = (id: string, apertureIds: Set<string>) => deriveEntityTier(id, { focusedId: null, selectedIds: new Set(), apertureIds });`;
       expect(auditSingleApertureWriterContent('src/services/details/neighbourhoodBodiesExtractor.ts', tierRead)).toEqual([]);
+    });
+  });
+
+  describe('no-router-in-canvas (M6)', () => {
+    it('flags router package imports, router/location hook imports, dynamic imports, type imports, and forbidden router symbols', () => {
+      const packageImport = `import { useNavigate, useRouter } from '@tanstack/react-router';\nexport const x = [useNavigate, useRouter];\n`;
+      expect(auditNoRouterInCanvasContent('src/components/canvas/scenes/BadPkg.tsx', packageImport).length).toBeGreaterThanOrEqual(1);
+      expect(auditNoRouterInCanvasContent('src/components/canvas/scenes/BadPkg.tsx', packageImport).every((d) => d.ruleId === 'no-router-in-canvas')).toBe(true);
+
+      const dynamicImport = `export const load = () => import('@tanstack/react-router');\n`;
+      const dynDiags = auditNoRouterInCanvasContent('src/components/canvas/scenes/BadDyn.ts', dynamicImport);
+      expect(dynDiags).toHaveLength(1);
+      expect(dynDiags[0]?.ruleId).toBe('no-router-in-canvas');
+
+      const spaLocation = `import { useOptionalRouter, CanvasRouterBridgeContext } from '../../../hooks/useSpaLocation';\nexport const x = [useOptionalRouter, CanvasRouterBridgeContext];\n`;
+      expect(auditNoRouterInCanvasContent('src/components/canvas/scenes/BadSpa.tsx', spaLocation).every((d) => d.ruleId === 'no-router-in-canvas')).toBe(true);
+      expect(auditNoRouterInCanvasContent('src/components/canvas/scenes/BadSpa.tsx', spaLocation).length).toBeGreaterThanOrEqual(1);
+
+      const typeOnly = `import type { AppRouterAdapter } from '../../../hooks/useSpaLocation';\nexport type T = AppRouterAdapter;\n`;
+      const typeDiags = auditNoRouterInCanvasContent('src/components/canvas/scenes/BadType.ts', typeOnly);
+      expect(typeDiags.length).toBeGreaterThanOrEqual(1);
+      expect(typeDiags[0]?.ruleId).toBe('no-router-in-canvas');
+
+      const spaNav = `import { navigateSpa } from '../../../hooks/spaNavigation';\nexport const go = navigateSpa;\n`;
+      expect(auditNoRouterInCanvasContent('src/components/canvas/scenes/BadNav.ts', spaNav).length).toBeGreaterThanOrEqual(1);
+
+      const routerModule = `import { router } from '../../../router/index';\nexport const r = router;\n`;
+      expect(auditNoRouterInCanvasContent('src/components/canvas/scenes/BadRouter.ts', routerModule)).toHaveLength(1);
+
+      const indirectSymbol = `import { useOptionalRouter } from './localReexport';\nexport const r = useOptionalRouter;\n`;
+      const symDiags = auditNoRouterInCanvasContent('src/components/canvas/scenes/BadIndirect.ts', indirectSymbol);
+      expect(symDiags).toHaveLength(1);
+      expect(symDiags[0]?.ruleId).toBe('no-router-in-canvas');
+    });
+
+    it('allows non-canvas files, tests, stories, non-router canvas hooks/stores, and reasoned suppressions', () => {
+      const cleanCanvas = [
+        `import { useIsomorphicLayoutEffect } from '../../../hooks/useIsomorphicLayoutEffect';`,
+        `import { useCameraStore } from '../../../stores/useCameraStore';`,
+        `import { useOptionalSpatialEntityStoreApi } from '../entity/SpatialEntityContext';`,
+        `export const ok = [useIsomorphicLayoutEffect, useCameraStore, useOptionalSpatialEntityStoreApi];`,
+      ].join('\n');
+      expect(auditNoRouterInCanvasContent('src/components/canvas/scenes/GoodCamera.tsx', cleanCanvas)).toEqual([]);
+
+      const routerCode = `import { useOptionalRouter } from '../../../hooks/useSpaLocation';\nexport const x = useOptionalRouter;\n`;
+      expect(auditNoRouterInCanvasContent('src/views/GalaxyView.tsx', routerCode)).toEqual([]);
+      expect(auditNoRouterInCanvasContent('src/components/domain/CanvasLayer/CanvasWebGLHost.tsx', routerCode)).toEqual([]);
+      expect(auditNoRouterInCanvasContent('src/components/canvas/scenes/Scene.test.tsx', routerCode)).toEqual([]);
+      expect(auditNoRouterInCanvasContent('src/components/canvas/scenes/Scene.stories.tsx', routerCode)).toEqual([]);
+
+      const suppressed = `// guard-disable-next-line no-router-in-canvas -- Fixture justification\nimport { useOptionalRouter } from '../../../hooks/useSpaLocation';\nexport const x = useOptionalRouter;\n`;
+      expect(auditNoRouterInCanvasContent('src/components/canvas/scenes/Suppressed.tsx', suppressed)).toEqual([]);
+    });
+
+    it('catches no-router-in-canvas violations via runAllGuards across temp fixture repos', () => {
+      const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'guard-router-runner-'));
+      try {
+        const seedDir = path.join(tempDir, 'data', 'seed');
+        const canvasDir = path.join(tempDir, 'src', 'components', 'canvas', 'scenes');
+        fs.mkdirSync(seedDir, { recursive: true });
+        fs.mkdirSync(canvasDir, { recursive: true });
+        fs.writeFileSync(path.join(seedDir, 'solar-system-bodies.json'), JSON.stringify([{ id: 'sol', name: 'Sol', displayName: 'Sol' }]));
+        fs.writeFileSync(path.join(seedDir, 'guide-examples.json'), JSON.stringify({ starTypes: { g: [{ entityId: 'tau-ceti' }] } }));
+        fs.writeFileSync(path.join(canvasDir, 'BadScene.tsx'), `import { useNavigate } from '@tanstack/react-router';\nexport const f = useNavigate;\n`);
+        fs.writeFileSync(path.join(canvasDir, 'BadScene.test.tsx'), `import { useNavigate } from '@tanstack/react-router';\nexport const f = useNavigate;\n`);
+
+        const violations = runAllGuards(tempDir);
+        expect(violations.some((v) => v.ruleId === 'no-router-in-canvas' && v.filePath.includes('BadScene.tsx'))).toBe(true);
+        expect(violations.some((v) => v.filePath.includes('BadScene.test.tsx'))).toBe(false);
+      } finally {
+        fs.rmSync(tempDir, { recursive: true, force: true });
+      }
     });
   });
 });
