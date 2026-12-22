@@ -1,4 +1,4 @@
-import type { CelestialClassification } from '../../types/spatial';
+import { CELESTIAL_CLASSIFICATIONS, type CelestialClassification } from '../../types/spatial';
 import { GalaxyHullKindCode } from '../../utils/galaxyTileCodec';
 
 /** Canonical 3D/2D reticle classification and human-readable category label for a GTIL `kindCode`. */
@@ -23,25 +23,9 @@ export const DEFAULT_ISM_HULL_CLASSIFICATION: HullKindClassificationResolution =
   categoryLabel: 'Interstellar Medium',
 };
 
-const VALID_CELESTIAL_CLASSIFICATIONS: ReadonlySet<string> = new Set<CelestialClassification>([
-  'star',
-  'white-dwarf',
-  'brown-dwarf',
-  'neutron-star',
-  'black-hole',
-  'stellar-system',
-  'hazard',
-  'barycentre',
-  'stellar-cluster',
-  'construct',
-  'ism',
-  'nebula',
-  'supernova-remnant',
-  'terrestrial',
-  'super-earth',
-  'ice-giant',
-  'gas-giant',
-]);
+const VALID_CELESTIAL_CLASSIFICATIONS: ReadonlySet<string> = new Set<string>(
+  CELESTIAL_CLASSIFICATIONS,
+);
 
 /** Resolves a GTIL `GalaxyHullKindCode` to its canonical reticle classification and category label, if mapped. */
 export function resolveHullKindClassification(

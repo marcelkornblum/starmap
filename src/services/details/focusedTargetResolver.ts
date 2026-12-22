@@ -1,5 +1,4 @@
 import type { CelestialClassification } from '../../types/spatial';
-import { isBulkGalacticStructureId } from '../../types/galaxyShards';
 import {
   findFocusedEntryInCorpus,
   resolveEntryCategory,
@@ -160,12 +159,14 @@ export function resolveFocusedTarget(
     ? 'belt'
     : structureRecord ||
         matchedCorpusEntry?.k === 5 ||
-        (focusedEntity ? isBulkGalacticStructureId(focusedEntity.id) : false) ||
         focusedEntity?.classification === 'stellar-cluster' ||
         focusedEntity?.data?.isIsmStructure === true ||
         focusedEntity?.classification === 'ism' ||
         focusedEntity?.classification === 'nebula' ||
-        focusedEntity?.classification === 'supernova-remnant'
+        focusedEntity?.classification === 'supernova-remnant' ||
+        focusedEntity?.classification === 'pulsar' ||
+        focusedEntity?.classification === 'black-hole' ||
+        (focusedEntity?.classification === 'barycentre' && inputViewScope === 'galaxy')
       ? 'structure'
       : !focusedEntity
         ? 'system'

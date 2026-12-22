@@ -73,9 +73,10 @@ describe('ApertureEvaluator & Unified Aperture Engine', () => {
         name: `ISM ${i}`,
         kindCode: GalaxyHullKindCode.MolecularCloud,
         confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
-        centerKpc: [2 + i, 0, 0],
-        characteristicRadiusKpc: 1,
-        aabbKpc: [1 + i, -1, -1, 3 + i, 1, 1],
+        reticleType: 'nebula',
+        center: [2 + i, 0, 0],
+        characteristicRadius: 1,
+        aabb: [1 + i, -1, -1, 3 + i, 1, 1],
         isLandmark: false,
       })),
     });
@@ -104,18 +105,18 @@ describe('ApertureEvaluator & Unified Aperture Engine', () => {
       ismItems: [
         {
           entityId: 'ism-a', name: 'ISM A', kindCode: GalaxyHullKindCode.CavityBubble,
-          confidenceCode: GALAXY_CONFIDENCE_CONFIRMED, centerKpc: [1, 0, 0],
-          characteristicRadiusKpc: 0.5, aabbKpc: [0.5, -0.5, -0.5, 1.5, 0.5, 0.5], isLandmark: true,
+          confidenceCode: GALAXY_CONFIDENCE_CONFIRMED, reticleType: 'ism', center: [1, 0, 0],
+          characteristicRadius: 0.5, aabb: [0.5, -0.5, -0.5, 1.5, 0.5, 0.5], isLandmark: true,
         },
         {
           entityId: 'ism-b', name: 'ISM B', kindCode: GalaxyHullKindCode.LocalIsmCloud,
-          confidenceCode: GALAXY_CONFIDENCE_CONFIRMED, centerKpc: [2, 0, 0],
-          characteristicRadiusKpc: 0.5, aabbKpc: [1.5, -0.5, -0.5, 2.5, 0.5, 0.5], isLandmark: false,
+          confidenceCode: GALAXY_CONFIDENCE_CONFIRMED, reticleType: 'ism', center: [2, 0, 0],
+          characteristicRadius: 0.5, aabb: [1.5, -0.5, -0.5, 2.5, 0.5, 0.5], isLandmark: false,
         },
         {
           entityId: 'ism-outside', name: 'ISM Outside', kindCode: GalaxyHullKindCode.MolecularCloud,
-          confidenceCode: GALAXY_CONFIDENCE_CONFIRMED, centerKpc: [100, 0, 0],
-          characteristicRadiusKpc: 1, aabbKpc: [99, -1, -1, 101, 1, 1], isLandmark: false,
+          confidenceCode: GALAXY_CONFIDENCE_CONFIRMED, reticleType: 'nebula', center: [100, 0, 0],
+          characteristicRadius: 1, aabb: [99, -1, -1, 101, 1, 1], isLandmark: false,
         },
       ],
     });
@@ -153,8 +154,8 @@ describe('ApertureEvaluator & Unified Aperture Engine', () => {
       ),
       ismItems: ['ism-1', 'ism-2', 'ism-3'].map((id, i) => ({
         entityId: id, name: id, kindCode: GalaxyHullKindCode.MolecularCloud,
-        confidenceCode: GALAXY_CONFIDENCE_CONFIRMED, centerKpc: [0.5 + i * 0.1, 0, 0],
-        characteristicRadiusKpc: 0.1, aabbKpc: [0.4 + i * 0.1, -0.1, -0.1, 0.6 + i * 0.1, 0.1, 0.1],
+        confidenceCode: GALAXY_CONFIDENCE_CONFIRMED, reticleType: 'nebula', center: [0.5 + i * 0.1, 0, 0],
+        characteristicRadius: 0.1, aabb: [0.4 + i * 0.1, -0.1, -0.1, 0.6 + i * 0.1, 0.1, 0.1],
         isLandmark: false,
       })),
     });

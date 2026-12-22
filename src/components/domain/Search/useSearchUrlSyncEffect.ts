@@ -131,7 +131,7 @@ export const useSearchUrlSyncEffect = ({
       locationSearch !== undefined
     ) {
       const initialFocusSlug = resolveCurrentFocusSlug(activeSearch);
-      syncUrlFocusToStore(store, initialFocusSlug, focusCorpus, undefined, activeSearch, activeScope);
+      syncUrlFocusToStore(store, initialFocusSlug, focusCorpus, undefined, activeSearch);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -274,7 +274,7 @@ export const useSearchUrlSyncEffect = ({
 
     prevFocusSlugRef.current = focusSlug;
 
-    syncUrlFocusToStore(store, focusSlug, availableCorpus, fallbackFocusIdRef, activeSearch, activeScope);
+    syncUrlFocusToStore(store, focusSlug, availableCorpus, fallbackFocusIdRef, activeSearch);
   }, [
     activePathname, activeScope, activeSearch, filter, initialCorpus,
     locationPathname, locationSearch, resolveCurrentFocusSlug, store, syncUrl,

@@ -85,6 +85,8 @@ export function decodeTagsMask(mask?: number): SystemTag[] | undefined {
   return tags.length > 0 ? tags : undefined;
 }
 
+const ROUND_3_SCALE = 1_000;
+
 export function decodeSummaryNode(
   compact: CompactSummaryNode,
   fallbackId?: string,
@@ -92,7 +94,7 @@ export function decodeSummaryNode(
 ): SystemSummaryNode {
   const id = String(compact.i ?? fallbackId ?? '');
   const [x, y, z] = compact.p;
-  const dist = Math.round(Math.sqrt(x * x + y * y + z * z) * 1000) / 1000;
+  const dist = Math.round(Math.sqrt(x * x + y * y + z * z) * ROUND_3_SCALE) / ROUND_3_SCALE;
   const name = compact.n || resolveStarDisplayName({ fallbackId: id });
   const sectorId = compact.q ?? fallbackSectorId ?? formatSectorId(x, y, z);
 
@@ -191,7 +193,7 @@ export function decodeSystemManifest(
 ): SystemManifest {
   const id = compact.i ?? fallbackId ?? '';
   const [x, y, z] = compact.p;
-  const dist = Math.round(Math.sqrt(x * x + y * y + z * z) * 1000) / 1000;
+  const dist = Math.round(Math.sqrt(x * x + y * y + z * z) * ROUND_3_SCALE) / ROUND_3_SCALE;
   const sectorId = compact.q ?? fallbackSectorId ?? formatSectorId(x, y, z);
 
   const stars: StellarComponent[] = compact.S.map((s) => {

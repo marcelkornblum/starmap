@@ -10,7 +10,6 @@ import {
   GALACTIC_VOLUMETRIC_CUTOFF_RADIUS_PC,
   GALAXY_CONFIDENCE_CANDIDATE,
   GALAXY_CONFIDENCE_CONFIRMED,
-  PC_PER_KPC,
 } from '../../../config/galacticConstants';
 import { GALACTIC_FRAME } from '../../../config/referenceFrames';
 import { NOOP_RAYCAST } from '../engineConfig';
@@ -41,7 +40,7 @@ import {
 } from '../materials/relativeVolumetricShaders';
 
 function createSampleField(
-  boundsKpc: GalaxyFieldPayload['boundsKpc'],
+  bounds: GalaxyFieldPayload['bounds'],
   dims: GalaxyFieldPayload['dims'],
   rgba: readonly [number, number, number, number],
 ): GalaxyFieldPayload {
@@ -53,11 +52,11 @@ function createSampleField(
     voxels[i + 3] = rgba[3];
   }
   return {
-    version: 2,
+    version: 3,
     channels: 4,
     flags: GALAXY_FIELD_FLAG_SYMMETRIC_MIDPLANE | GALAXY_FIELD_FLAG_EMPIRICAL_INNER,
     dims,
-    boundsKpc,
+    bounds,
     sourceDigestBitmask: GALAXY_SOURCE_BIT_GAIA_DR3_STAR_GRID,
     payloadCrc32: 0x01020304,
     voxels,
@@ -92,6 +91,7 @@ describe('RelativeVolumetricLayer', () => {
       uLocalField: 'sampler3D',
       uHasMacroField: 'float',
       uHasLocalField: 'float',
+      uInvModelMatrix: 'mat4',
       uMacroMin: 'vec3',
       uMacroMax: 'vec3',
       uLocalMin: 'vec3',
@@ -123,7 +123,7 @@ describe('RelativeVolumetricLayer', () => {
     }
 
     expect(RELATIVE_VOLUMETRIC_FRAGMENT_SHADER).toContain('26');
-    expect(RELATIVE_VOLUMETRIC_FRAGMENT_SHADER).toContain('mix(2.4, 28.0, zoomT)');
+    expect(RELATIVE_VOLUMETRIC_FRAGMENT_SHADER).toContain('mix(2400.0, 28000.0, zoomT)');
     expect(RELATIVE_VOLUMETRIC_FRAGMENT_SHADER).toContain('uZExag');
     expect(RELATIVE_VOLUMETRIC_FRAGMENT_SHADER).toContain(
       'mix(2.0, 1.5, smoothstep(0.35, 0.90, clamp(baselineDensity / 0.55, 0.0, 1.0)))',
@@ -133,14 +133,16 @@ describe('RelativeVolumetricLayer', () => {
     expect(RELATIVE_VOLUMETRIC_FRAGMENT_SHADER).toContain('0.13');
     expect(RELATIVE_VOLUMETRIC_FRAGMENT_SHADER).toContain('0.55');
     expect(RELATIVE_VOLUMETRIC_FRAGMENT_SHADER).toContain('computeStippleCellDistPx');
-    expect(RELATIVE_VOLUMETRIC_FRAGMENT_SHADER).toContain('smoothstep(10.0, 16.0, uCamDist)');
+    expect(RELATIVE_VOLUMETRIC_FRAGMENT_SHADER).toContain('smoothstep(10000.0, 16000.0, uCamDist)');
+    expect(RELATIVE_VOLUMETRIC_FRAGMENT_SHADER).toContain('stepDensity * dt * 0.00042');
+    expect(RELATIVE_VOLUMETRIC_FRAGMENT_SHADER).not.toContain('stepDensity * dt * 0.42');
     expect((mat.uniforms.uGalacticCenterXY.value as THREE.Vector2).x).toBeCloseTo(
-      GALACTIC_CENTRE_DISTANCE_PC / PC_PER_KPC,
-      6,
+      GALACTIC_CENTRE_DISTANCE_PC,
+      4,
     );
     expect(mat.uniforms.uDiscCutoffRadiusSq.value).toBeCloseTo(
-      (GALACTIC_VOLUMETRIC_CUTOFF_RADIUS_PC / PC_PER_KPC) ** 2,
-      6,
+      GALACTIC_VOLUMETRIC_CUTOFF_RADIUS_PC ** 2,
+      2,
     );
 
     dummyMacro.dispose();
@@ -150,12 +152,12 @@ describe('RelativeVolumetricLayer', () => {
 
   it('computes focal baseline density cleanly from local inside localBounds and macro outside with zero allocations', () => {
     const macro = createSampleField(
-      { xMin: -25, xMax: 25, yMin: -25, yMax: 25, zMin: -1.5, zMax: 1.5 },
+      { xMin: -25_000, xMax: 25_000, yMin: -25_000, yMax: 25_000, zMin: -1_500, zMax: 1_500 },
       { nx: 4, ny: 4, nz: 3 },
       [51, 20, 0, GALAXY_CONFIDENCE_CANDIDATE],
     );
     const local = createSampleField(
-      { xMin: -4, xMax: 4, yMin: -4, yMax: 4, zMin: -0.8, zMax: 0.8 },
+      { xMin: -4_000, xMax: 4_000, yMin: -4_000, yMax: 4_000, zMin: -800, zMax: 800 },
       { nx: 4, ny: 4, nz: 4 },
       [153, 80, 0, GALAXY_CONFIDENCE_CONFIRMED],
     );
@@ -163,17 +165,17 @@ describe('RelativeVolumetricLayer', () => {
 
     expect(computeFocalBaselineDensity(undefined, undefined, 0, 0, 0, scratch)).toBe(0);
     expect(computeFocalBaselineDensity(macro, local, 0, 0, 0, scratch)).toBeCloseTo(153 / 255);
-    expect(computeFocalBaselineDensity(macro, local, 12, 0, 0, scratch)).toBeCloseTo(51 / 255);
+    expect(computeFocalBaselineDensity(macro, local, 12_000, 0, 0, scratch)).toBeCloseTo(51 / 255);
   });
 
-  it('uploads macro and local GALX v2 field props into Data3DTextures, attaches NOOP_RAYCAST, and disposes resources on unmount', async () => {
+  it('uploads macro and local GALX v3 field props into Data3DTextures, attaches NOOP_RAYCAST, and disposes resources on unmount', async () => {
     const macro = createSampleField(
-      { xMin: -25, xMax: 25, yMin: -25, yMax: 25, zMin: -1.5, zMax: 1.5 },
+      { xMin: -25_000, xMax: 25_000, yMin: -25_000, yMax: 25_000, zMin: -1_500, zMax: 1_500 },
       { nx: 4, ny: 4, nz: 3 },
       [110, 40, 20, GALAXY_CONFIDENCE_CANDIDATE],
     );
     const local = createSampleField(
-      { xMin: -4, xMax: 4, yMin: -4, yMax: 4, zMin: -0.8, zMax: 0.8 },
+      { xMin: -4_000, xMax: 4_000, yMin: -4_000, yMax: 4_000, zMin: -800, zMax: 800 },
       { nx: 4, ny: 4, nz: 4 },
       [140, 80, 60, GALAXY_CONFIDENCE_CONFIRMED],
     );
@@ -188,10 +190,11 @@ describe('RelativeVolumetricLayer', () => {
     expect(meshNode.props.raycast).toBe(NOOP_RAYCAST);
 
     const mesh = meshNode.instance as THREE.Mesh;
+    expect(mesh.visible).toBe(true);
     expect(mesh.geometry).toBeInstanceOf(THREE.BoxGeometry);
-    expect(mesh.scale.x).toBeCloseTo(50);
-    expect(mesh.scale.y).toBeCloseTo(50);
-    expect(mesh.scale.z).toBeCloseTo(3);
+    expect(mesh.scale.x).toBeCloseTo(50_000);
+    expect(mesh.scale.y).toBeCloseTo(50_000);
+    expect(mesh.scale.z).toBeCloseTo(3_000);
 
     const mat = mesh.material as THREE.ShaderMaterial;
     expect(mat).toBeInstanceOf(THREE.ShaderMaterial);
@@ -235,12 +238,12 @@ describe('RelativeVolumetricLayer', () => {
 
   it('applies asynchronously supplied field props, disposes replaced textures, and updates token colours in-place without recreating material', async () => {
     const macro = createSampleField(
-      { xMin: -10, xMax: 26.5, yMin: -19, yMax: 19, zMin: -1.5, zMax: 1.5 },
+      { xMin: -10_000, xMax: 26_500, yMin: -19_000, yMax: 19_000, zMin: -1_500, zMax: 1_500 },
       { nx: 2, ny: 2, nz: 2 },
       [90, 90, 90, 90],
     );
     const local = createSampleField(
-      { xMin: -3, xMax: 3, yMin: -3, yMax: 3, zMin: -0.75, zMax: 0.75 },
+      { xMin: -3_000, xMax: 3_000, yMin: -3_000, yMax: 3_000, zMin: -750, zMax: 750 },
       { nx: 2, ny: 2, nz: 2 },
       [150, 150, 150, 150],
     );
@@ -254,6 +257,7 @@ describe('RelativeVolumetricLayer', () => {
     const mesh = renderer.scene.find((node) => node.props.name === 'galaxy-relative-volumetric-layer').instance as THREE.Mesh;
     const mat = mesh.material as THREE.ShaderMaterial;
     const initialVersion = mat.version;
+    expect(mesh.visible).toBe(false);
     expect(mat.uniforms.uHasMacroField.value).toBe(0);
     expect(mat.uniforms.uHasLocalField.value).toBe(0);
 
@@ -265,15 +269,16 @@ describe('RelativeVolumetricLayer', () => {
       );
     });
 
+    expect(mesh.visible).toBe(true);
     expect(mat.uniforms.uHasMacroField.value).toBe(1);
     expect(mat.uniforms.uHasLocalField.value).toBe(1);
-    expect(mesh.position.x).toBeCloseTo(8.25);
-    expect(mesh.scale.x).toBeCloseTo(36.5);
+    expect(mesh.position.x).toBeCloseTo(8_250);
+    expect(mesh.scale.x).toBeCloseTo(36_500);
 
     const firstMacroTex = mat.uniforms.uMacroField.value as THREE.Data3DTexture;
     const firstMacroDispose = vi.spyOn(firstMacroTex, 'dispose');
     const replacementMacro = createSampleField(
-      { xMin: -12, xMax: 24, yMin: -18, yMax: 18, zMin: -1.5, zMax: 1.5 },
+      { xMin: -12_000, xMax: 24_000, yMin: -18_000, yMax: 18_000, zMin: -1_500, zMax: 1_500 },
       { nx: 2, ny: 2, nz: 2 },
       [110, 110, 110, 110],
     );
@@ -285,7 +290,7 @@ describe('RelativeVolumetricLayer', () => {
       );
     });
     expect(firstMacroDispose).toHaveBeenCalledTimes(1);
-    expect(mesh.position.x).toBeCloseTo(6);
+    expect(mesh.position.x).toBeCloseTo(6_000);
 
     await ReactThreeTest.act(async () => {
       const currentTokens = useThreeTokenStore.getState().tokens;
@@ -338,12 +343,12 @@ describe('RelativeVolumetricLayer', () => {
       });
 
     const macro = createSampleField(
-      { xMin: -10, xMax: 26.5, yMin: -19, yMax: 19, zMin: -1.5, zMax: 1.5 },
+      { xMin: -10_000, xMax: 26_500, yMin: -19_000, yMax: 19_000, zMin: -1_500, zMax: 1_500 },
       { nx: 4, ny: 4, nz: 3 },
       [120, 50, 20, GALAXY_CONFIDENCE_CONFIRMED],
     );
     const local = createSampleField(
-      { xMin: -3, xMax: 3, yMin: -3, yMax: 3, zMin: -0.75, zMax: 0.75 },
+      { xMin: -3_000, xMax: 3_000, yMin: -3_000, yMax: 3_000, zMin: -750, zMax: 750 },
       { nx: 4, ny: 4, nz: 4 },
       [160, 90, 60, GALAXY_CONFIDENCE_CONFIRMED],
     );
@@ -387,10 +392,10 @@ describe('RelativeVolumetricLayer', () => {
     expect(mat.uniforms.uHasMacroField.value).toBe(1);
     expect(mat.uniforms.uHasLocalField.value).toBe(1);
     expect(mat.uniforms.uOpacity.value).toBeCloseTo(0.75);
-    expect(mesh.position.x).toBeCloseTo(8.25);
-    expect(mesh.scale.x).toBeCloseTo(36.5);
-    expect(mesh.scale.y).toBeCloseTo(38);
-    expect(mesh.scale.z).toBeCloseTo(3);
+    expect(mesh.position.x).toBeCloseTo(8_250);
+    expect(mesh.scale.x).toBeCloseTo(36_500);
+    expect(mesh.scale.y).toBeCloseTo(38_000);
+    expect(mesh.scale.z).toBeCloseTo(3_000);
 
     await renderer.advanceFrames(1, 0.016);
     expect(mat.uniforms.uBaselineDensity.value).toBeGreaterThan(0.5);
@@ -418,10 +423,10 @@ describe('RelativeVolumetricLayer', () => {
 
     expect(nextInvalidate).toHaveBeenCalled();
     expect(mat.uniforms.uOpacity.value).toBeCloseTo(0.4);
-    expect(mesh.position.x).toBeCloseTo(8.25);
-    expect(mesh.scale.x).toBeCloseTo(36.5);
-    expect(mesh.scale.y).toBeCloseTo(38);
-    expect(mesh.scale.z).toBeCloseTo(3);
+    expect(mesh.position.x).toBeCloseTo(8_250);
+    expect(mesh.scale.x).toBeCloseTo(36_500);
+    expect(mesh.scale.y).toBeCloseTo(38_000);
+    expect(mesh.scale.z).toBeCloseTo(3_000);
     expect(geomDisposeSpy).not.toHaveBeenCalled();
     expect(matDisposeSpy).not.toHaveBeenCalled();
     expect(macroDisposeSpy).not.toHaveBeenCalled();

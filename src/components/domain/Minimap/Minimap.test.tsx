@@ -11,8 +11,8 @@ const mockGalaxyOrientation: MinimapOrientationSummary = {
   anchorName: 'Milky Way',
   systemId: 'milky-way',
   systemName: 'Milky Way',
-  coordinatesPc: [4.2, 0, 0],
-  cameraDistance: 28,
+  coordinatesPc: [4_200, 0, 0],
+  cameraDistance: 28_000,
   focusedMarker: null,
   selectedMarkers: [],
   markers: [],
@@ -260,7 +260,7 @@ describe('<Minimap />', () => {
     expect(screen.getByTestId('minimap-panel').getAttribute('data-scope')).toBe('galaxy');
     expect(screen.getByTestId('minimap-focal-distance').textContent).toContain('kpc');
 
-    rerender(<Minimap orientation={{ ...mockGalaxyOrientation, coordinatesPc: [0, 0, 0.3] }} />);
+    rerender(<Minimap orientation={{ ...mockGalaxyOrientation, coordinatesPc: [0, 0, 300] }} />);
     expect(slot.querySelector(`.${styles.zStalk}`)).not.toBeNull();
   });
 

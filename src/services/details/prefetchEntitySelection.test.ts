@@ -29,8 +29,8 @@ describe('prefetchEntitySelection', () => {
 
     prefetchEntitySelection('earth', 'sol', true);
 
-    expect(fetchDetailSpy).toHaveBeenCalledWith('sol');
-    expect(fetchDetailSpy).toHaveBeenCalledWith('earth');
+    expect(fetchDetailSpy).toHaveBeenCalledWith({ id: 'sol' });
+    expect(fetchDetailSpy).toHaveBeenCalledWith({ id: 'earth' });
     expect(fetchSummarySpy).toHaveBeenCalledWith('sol');
     expect(fetchAnnotationsSpy).toHaveBeenCalled();
   });
@@ -81,7 +81,7 @@ describe('prefetchEntitySelection', () => {
       expect(fetchDetailSpy).not.toHaveBeenCalled();
 
       vi.advanceTimersByTime(1);
-      expect(fetchDetailSpy).toHaveBeenCalledWith('sirius');
+      expect(fetchDetailSpy).toHaveBeenCalledWith({ id: 'sirius' });
     });
 
     it('cancels scheduled prefetch when cancelHoverPrefetch is called', () => {
@@ -105,8 +105,8 @@ describe('prefetchEntitySelection', () => {
       expect(fetchDetailSpy).not.toHaveBeenCalled();
 
       vi.advanceTimersByTime(30);
-      expect(fetchDetailSpy).not.toHaveBeenCalledWith('star-1');
-      expect(fetchDetailSpy).toHaveBeenCalledWith('star-2');
+      expect(fetchDetailSpy).not.toHaveBeenCalledWith({ id: 'star-1' });
+      expect(fetchDetailSpy).toHaveBeenCalledWith({ id: 'star-2' });
     });
 
     it('no-ops in test mode without forceInTest', () => {

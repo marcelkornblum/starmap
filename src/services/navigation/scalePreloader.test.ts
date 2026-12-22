@@ -68,7 +68,7 @@ describe('scalePreloader', () => {
       .mockResolvedValue(undefined);
 
     await expect(preloadSystemData('target-system-id', true)).resolves.toBeUndefined();
-    expect(fetchDetailSpy).toHaveBeenCalledWith('target-system-id');
+    expect(fetchDetailSpy).toHaveBeenCalledWith({ id: 'target-system-id', kind: 'system' });
     expect(fetchSummarySpy).toHaveBeenCalledWith('target-system-id');
   });
 
@@ -101,7 +101,7 @@ describe('scalePreloader', () => {
     await expect(preloadTargetScaleEntry('system', 'target-system-id', true)).resolves.toBeDefined();
     expect(scenePreloader).toHaveBeenCalledWith('system');
     expect(viewPreloader).toHaveBeenCalledWith('system');
-    expect(fetchDetailSpy).toHaveBeenCalledWith('target-system-id');
+    expect(fetchDetailSpy).toHaveBeenCalledWith({ id: 'target-system-id', kind: 'system' });
     expect(fetchSummarySpy).toHaveBeenCalledWith('target-system-id');
   });
 
@@ -121,7 +121,7 @@ describe('scalePreloader', () => {
       .mockResolvedValue(undefined);
 
     await preloadTargetScaleEntry('system', 'epsilon-eridani', true);
-    expect(fetchDetailSpy).toHaveBeenCalledWith('hip-16537');
+    expect(fetchDetailSpy).toHaveBeenCalledWith({ id: 'hip-16537', kind: 'system' });
     expect(fetchSummarySpy).toHaveBeenCalledWith('hip-16537');
   });
 

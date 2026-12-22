@@ -180,8 +180,8 @@ describe('<DetailsActionControls />', () => {
       id: 'local-bubble',
       name: 'Local Bubble',
       classification: 'ism',
-      position: [0.3, 0.15, 0],
-      data: { truePosition: [0.02, 0.01, 0.02], isAnchorClamped: true },
+      position: [300, 150, 0],
+      data: { truePosition: [20, 10, 20], isAnchorClamped: true },
     });
     useCameraStore.getState().setCameraPose({
       position: [0.3, -1, 0.5],

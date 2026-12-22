@@ -4,7 +4,7 @@ import {
 } from '../../src/config/galacticConstants';
 import { describe, expect, it } from 'vitest';
 import type { GalacticStructureRecord } from '../../src/types/astroStructures';
-import { isBulkGalacticStructureId } from '../../src/types/galaxyShards';
+import { isBulkGalacticStructureId } from './bulkIdPrefixes';
 import {
   ALL_EMPIRICAL_GALAXY_SOURCES_MASK,
 } from '../../src/utils/galaxyFieldCodec';
@@ -692,7 +692,7 @@ describe('galaxyShards', () => {
     }
   }, 20_000);
 
-  it('partitions hulls across LOD 0 (4 kpc), LOD 1 (1 kpc), and LOD 2 (250 pc + local <= 0.55 kpc) with GTIL round-trip and enclosing AABBs', () => {
+  it('partitions hulls purely by size/prominence across LOD 0 (4000 pc), LOD 1 (1000 pc), and LOD 2 (250 pc) with GTIL v2 round-trip and enclosing AABBs', () => {
     const datasets = makeSyntheticBaseDatasets();
     const consolidated = deduplicateGalacticAndIsmCatalog(datasets);
 
@@ -703,7 +703,7 @@ describe('galaxyShards', () => {
       generatedAt: '2026-01-01T00:00:00.000Z',
     });
 
-    expect(manifest.v).toBe(1);
+    expect(manifest.v).toBe(2);
     expect(manifest.generatedAt).toBe('2026-01-01T00:00:00.000Z');
     expect(manifest.sourceDigestBitmask).toBe(ALL_EMPIRICAL_GALAXY_SOURCES_MASK);
     expect(manifest.totalEntities).toBe(consolidated.structures.length);
@@ -719,25 +719,26 @@ describe('galaxyShards', () => {
       expect(bytes!.byteLength).toBe(descriptor.byteLength);
 
       const decoded = decodeGalaxyTile(bytes!);
+      expect(decoded.version).toBe(2);
       expect(decoded.lod).toBe(descriptor.lod);
       expect(decoded.sourceDigestBitmask).toBe(ALL_EMPIRICAL_GALAXY_SOURCES_MASK);
       expect(decoded.meshes.length).toBe(descriptor.meshCount);
       expect(decoded.ellipsoids.length).toBe(descriptor.ellipsoidCount);
 
-      const [xMin, yMin, zMin, xMax, yMax, zMax] = descriptor.boundsKpc;
+      const [xMin, yMin, zMin, xMax, yMax, zMax] = descriptor.bounds;
       expect(xMin).toBeLessThan(xMax);
       expect(yMin).toBeLessThan(yMax);
       expect(zMin).toBeLessThan(zMax);
 
-      // Every mesh vertex and ellipsoid centre must lie inside tile boundsKpc
+      // Every mesh vertex must lie inside tile bounds (pc)
       for (const mesh of decoded.meshes) {
-        for (let i = 0; i < mesh.positionsKpc.length; i += 3) {
-          expect(mesh.positionsKpc[i]!).toBeGreaterThanOrEqual(xMin - 1e-4);
-          expect(mesh.positionsKpc[i]!).toBeLessThanOrEqual(xMax + 1e-4);
-          expect(mesh.positionsKpc[i + 1]!).toBeGreaterThanOrEqual(yMin - 1e-4);
-          expect(mesh.positionsKpc[i + 1]!).toBeLessThanOrEqual(yMax + 1e-4);
-          expect(mesh.positionsKpc[i + 2]!).toBeGreaterThanOrEqual(zMin - 1e-4);
-          expect(mesh.positionsKpc[i + 2]!).toBeLessThanOrEqual(zMax + 1e-4);
+        for (let i = 0; i < mesh.positions.length; i += 3) {
+          expect(mesh.positions[i]!).toBeGreaterThanOrEqual(xMin - 0.1);
+          expect(mesh.positions[i]!).toBeLessThanOrEqual(xMax + 0.1);
+          expect(mesh.positions[i + 1]!).toBeGreaterThanOrEqual(yMin - 0.1);
+          expect(mesh.positions[i + 1]!).toBeLessThanOrEqual(yMax + 0.1);
+          expect(mesh.positions[i + 2]!).toBeGreaterThanOrEqual(zMin - 0.1);
+          expect(mesh.positions[i + 2]!).toBeLessThanOrEqual(zMax + 0.1);
         }
       }
 
@@ -762,8 +763,8 @@ describe('galaxyShards', () => {
     expect(lod1Ids.has('zucker-perseus')).toBe(true);
     expect(lod1Ids.has('radcliffe-cepheus-far')).toBe(true);
 
-    // LOD 2: r < 25 pc AND local <= 0.55 kpc ISM meshes/clouds (for /neighbourhood Track 05)
-    expect(lod2Ids.has('local-bubble')).toBe(true);
+    // LOD 2: strictly r < 25 pc (and not LOD 0); local-bubble stays in LOD 0 only
+    expect(lod2Ids.has('local-bubble')).toBe(false);
     expect(lod2Ids.has('clic-lic')).toBe(true);
     expect(lod2Ids.has('cloud-cahlon-taurus-1')).toBe(true);
     expect(lod2Ids.has('radcliffe-orion-a')).toBe(true);
@@ -774,7 +775,7 @@ describe('galaxyShards', () => {
     const makeHull = (entityId: string, radiusPc: number, memberCount: number) => ({
       entityId,
       characteristicRadiusPc: radiusPc,
-      centerKpc: [2.5, 0, 0] as const,
+      center: [2500, 0, 0] as const,
       isCanonicalSeed: false,
       memberCount,
       ellipsoid: {
@@ -782,9 +783,12 @@ describe('galaxyShards', () => {
         name: entityId,
         kindCode: GalaxyHullKindCode.StellarCluster,
         confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+        reticleType: 'stellar-cluster' as const,
+        isLandmark: false,
+        isRenderEligible: false,
         characteristicRadiusPc: radiusPc,
-        centerKpc: [2.5, 0, 0] as const,
-        semiAxesKpc: [radiusPc / 1000, radiusPc / 1000, radiusPc / 1000] as const,
+        center: [2500, 0, 0] as const,
+        semiAxes: [radiusPc, radiusPc, radiusPc] as const,
         quaternion: [0, 0, 0, 1] as const,
       },
     });

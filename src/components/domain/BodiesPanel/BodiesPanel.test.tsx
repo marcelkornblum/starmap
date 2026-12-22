@@ -150,8 +150,8 @@ const mockGalaxyFixture: GalaxyBodiesSummary = {
   scope: 'galaxy',
   centerId: 'solar-quadrant',
   centerName: 'Solar Quadrant',
-  centerCoordinatesKpc: [0.4, 0.2, 0],
-  apertureRadiusKpc: 4.5,
+  centerCoordinatesPc: [400, 200, 0],
+  apertureRadiusPc: 4_500,
   focusedEntityId: 'cygnus-cavity',
   focusedEntityName: 'Cygnus Cavity',
   selectedEntityIds: ['carina-ridge'],
@@ -550,7 +550,7 @@ describe('<BodiesPanel />', () => {
     const panel = screen.getByTestId('bodies-panel');
     expect(panel).toHaveAttribute('data-scope', 'galaxy');
     expect(panel).toHaveAttribute('data-center-id', 'solar-quadrant');
-    expect(panel).toHaveAttribute('data-aperture-radius-kpc', '4.5');
+    expect(panel).toHaveAttribute('data-aperture-radius-pc', '4500');
 
     const heading = screen.getByRole('heading', {
       level: 2,

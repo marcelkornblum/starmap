@@ -4,34 +4,27 @@ import {
   GALACTIC_DISC_RADIUS_PC,
   GALAXY_CONTOUR_SLICE_HEIGHT,
   GALAXY_CONTOUR_SLICE_WIDTH,
-  PC_PER_KPC,
 } from '../../../config/galacticConstants';
 import type { GalaxyMidplaneSlice } from '../../../utils/galaxyFieldCodec';
 import { DEFAULT_DARK_TOKEN_SNAPSHOT } from '../../../utils/threeTokenDefaults';
 import { CONTOUR_ISOLINE_GLSL } from './volumetricPatternGlsl';
 
-export const CONTOUR_GALACTIC_CENTER_X_KPC = GALACTIC_CENTRE_DISTANCE_PC / PC_PER_KPC;
-const CONTOUR_DISC_CUTOFF_RADIUS_SQ = (GALACTIC_DISC_RADIUS_PC / PC_PER_KPC) ** 2;
-export const CONTOUR_GALACTIC_CENTER_Y_KPC = 0;
+export const CONTOUR_GALACTIC_CENTER_X_PC = GALACTIC_CENTRE_DISTANCE_PC;
+const CONTOUR_DISC_CUTOFF_RADIUS_SQ = GALACTIC_DISC_RADIUS_PC ** 2;
+export const CONTOUR_GALACTIC_CENTER_Y_PC = 0;
 export const CONTOUR_SLICE_WIDTH = GALAXY_CONTOUR_SLICE_WIDTH;
 export const CONTOUR_SLICE_HEIGHT = GALAXY_CONTOUR_SLICE_HEIGHT;
-export const CONTOUR_DEFAULT_APERTURE_RADIUS_KPC = 3.0;
+export const CONTOUR_DEFAULT_APERTURE_RADIUS_PC = 3_000.0;
 const CONTOUR_DASH_CYCLE_PX = 12.0;
 const CONTOUR_MAX_DASH_HALF_WIDTH_WITH_AA_PX = 5.48;
 
-export const DEFAULT_CONTOUR_BOUNDS_XY = {
-  xMin: -25,
-  xMax: 25,
-  yMin: -25,
-  yMax: 25,
-} as const;
-
 export const OUTER_GALAXY_CONTOUR_VERTEX_SHADER = /* glsl */ `
-  varying vec3 vWorldPos;
+  uniform mat4 uInvModelMatrix;
+  varying vec3 vDataPos;
 
   void main() {
     vec4 worldPos4 = modelMatrix * vec4(position, 1.0);
-    vWorldPos = worldPos4.xyz;
+    vDataPos = (uInvModelMatrix * worldPos4).xyz;
     gl_Position = projectionMatrix * viewMatrix * worldPos4;
   }
 `;
@@ -53,7 +46,7 @@ export const OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER = /* glsl */ `
   uniform vec3 uBearingCoreColor;
   uniform vec3 uCategoryOrbit;
 
-  varying vec3 vWorldPos;
+  varying vec3 vDataPos;
 
   ${CONTOUR_ISOLINE_GLSL}
 
@@ -62,14 +55,14 @@ export const OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER = /* glsl */ `
       discard;
     }
 
-    vec2 dGc = vWorldPos.xy - uGalacticCenterXY;
+    vec2 dGc = vDataPos.xy - uGalacticCenterXY;
     float rGcSq = dot(dGc, dGc);
     float safeAperture = max(1e-4, uApertureRadius);
-    vec3 dFocus = vWorldPos - uFocusTarget;
+    vec3 dFocus = vDataPos - uFocusTarget;
     float rFocusSq = dot(dFocus, dFocus);
     float innerLens = 0.93 * safeAperture;
     vec2 boundsSpan = max(vec2(1e-4), uBoundsMax - uBoundsMin);
-    vec2 uv = (vWorldPos.xy - uBoundsMin) / boundsSpan;
+    vec2 uv = (vDataPos.xy - uBoundsMin) / boundsSpan;
 
     #ifdef CONSTRAINED_CONTOUR_GPU
       if (rGcSq >= CONTOUR_DISC_CUTOFF_RADIUS_SQ || rFocusSq <= innerLens * innerLens) {
@@ -138,7 +131,7 @@ export const OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER = /* glsl */ `
     float r = sqrt(rFocusSq);
     float outsideLens = smoothstep(0.94 * safeAperture, 1.10 * safeAperture, r);
     float rGc = sqrt(rGcSq);
-    float discEdgeFade = 1.0 - smoothstep(15.2, 17.6, rGc);
+    float discEdgeFade = 1.0 - smoothstep(15200.0, 17600.0, rGc);
     if (outsideLens <= 0.002 || discEdgeFade <= 0.002) {
       discard;
     }
@@ -210,17 +203,14 @@ export function createOuterGalaxyContourMaterial(
     uniforms: {
       uMidplaneTex: { value: midplaneTex },
       uHasSlice: { value: 0 },
-      uBoundsMin: {
-        value: new THREE.Vector2(DEFAULT_CONTOUR_BOUNDS_XY.xMin, DEFAULT_CONTOUR_BOUNDS_XY.yMin),
-      },
-      uBoundsMax: {
-        value: new THREE.Vector2(DEFAULT_CONTOUR_BOUNDS_XY.xMax, DEFAULT_CONTOUR_BOUNDS_XY.yMax),
-      },
+      uInvModelMatrix: { value: new THREE.Matrix4() },
+      uBoundsMin: { value: new THREE.Vector2(0, 0) },
+      uBoundsMax: { value: new THREE.Vector2(0, 0) },
       uGalacticCenterXY: {
-        value: new THREE.Vector2(CONTOUR_GALACTIC_CENTER_X_KPC, CONTOUR_GALACTIC_CENTER_Y_KPC),
+        value: new THREE.Vector2(CONTOUR_GALACTIC_CENTER_X_PC, CONTOUR_GALACTIC_CENTER_Y_PC),
       },
       uFocusTarget: { value: new THREE.Vector3(0, 0, 0) },
-      uApertureRadius: { value: CONTOUR_DEFAULT_APERTURE_RADIUS_KPC },
+      uApertureRadius: { value: CONTOUR_DEFAULT_APERTURE_RADIUS_PC },
       uPixelRatio: { value: 1 },
       uInstrumentFade: { value: 1 },
       uOpacity: { value: 1 },

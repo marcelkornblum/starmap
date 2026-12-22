@@ -10,7 +10,7 @@ import type { DataConfidence } from '../../types/astro';
 import type { CelestialClassification } from '../../types/spatial';
 import { extractGalaxyBodies } from './galaxyBodiesExtractor';
 
-const FOCUS_ORIGIN_KPC: readonly [number, number, number] = [0.4, 0.2, 0.0];
+const FOCUS_ORIGIN_PC: readonly [number, number, number] = [400, 200, 0];
 
 function makeRanked(params: {
   id: string;
@@ -52,15 +52,15 @@ function makeRanked(params: {
 describe('galaxyBodiesExtractor', () => {
   it('preserves ranked angular-prominence order and promotes focused origin at distance zero first', () => {
     const rankedItems = [
-      makeRanked({ id: 'Perseus Arm Ridge', name: 'Perseus Arm Ridge', position: [2.4, 0.2, 0.0], characteristicRadius: 1.5, classification: 'barycentre', confidence: 'confirmed' }),
-      makeRanked({ id: 'radcliffe-wave', name: 'Radcliffe Wave', position: [0.65, 0.2, 0.0], characteristicRadius: 0.42, kindCode: GalaxyHullKindCode.RadcliffeSpine, confidenceCode: GALAXY_CONFIDENCE_CONFIRMED }),
-      makeRanked({ id: 'local-bubble-core', name: 'Local Bubble Core', position: [0.4, 0.2, 0.0], characteristicRadius: 0.145, kindCode: GalaxyHullKindCode.CavityBubble, confidenceCode: GALAXY_CONFIDENCE_CANDIDATE }),
+      makeRanked({ id: 'Perseus Arm Ridge', name: 'Perseus Arm Ridge', position: [2_400, 200, 0], characteristicRadius: 1_500, classification: 'barycentre', confidence: 'confirmed' }),
+      makeRanked({ id: 'radcliffe-wave', name: 'Radcliffe Wave', position: [650, 200, 0], characteristicRadius: 420, kindCode: GalaxyHullKindCode.RadcliffeSpine, confidenceCode: GALAXY_CONFIDENCE_CONFIRMED }),
+      makeRanked({ id: 'local-bubble-core', name: 'Local Bubble Core', position: [400, 200, 0], characteristicRadius: 145, kindCode: GalaxyHullKindCode.CavityBubble, confidenceCode: GALAXY_CONFIDENCE_CANDIDATE }),
     ];
 
     const summary = extractGalaxyBodies({
       rankedItems,
-      focusPointKpc: FOCUS_ORIGIN_KPC,
-      apertureRadiusKpc: 4.5,
+      focusPointPc: FOCUS_ORIGIN_PC,
+      apertureRadiusPc: 4_500,
       centerId: 'local-bubble-core',
       centerName: 'Local Bubble Core',
       focusedEntityId: 'local-bubble-core',
@@ -70,6 +70,8 @@ describe('galaxyBodiesExtractor', () => {
     });
 
     expect(summary.scope).toBe('galaxy');
+    expect(summary.apertureRadiusPc).toBe(4_500);
+    expect(summary.centerCoordinatesPc).toEqual(FOCUS_ORIGIN_PC);
     expect(summary.regions.map((region) => region.id)).toEqual([
       'local-bubble-core',
       'Perseus Arm Ridge',
@@ -92,12 +94,12 @@ describe('galaxyBodiesExtractor', () => {
 
   it('keeps ranked prominence order when focusedEntityId has non-zero distance', () => {
     const rankedItems = [
-      makeRanked({ id: 'carina-arm', name: 'Carina Arm', position: [1.5, 0.2, 0.0], classification: 'barycentre', confidence: 'confirmed' }),
-      makeRanked({ id: 'orion-cloud', name: 'Orion Cloud', position: [0.8, 0.2, 0.0], kindCode: GalaxyHullKindCode.MolecularCloud, confidenceCode: GALAXY_CONFIDENCE_CANDIDATE }),
+      makeRanked({ id: 'carina-arm', name: 'Carina Arm', position: [1_500, 200, 0], classification: 'barycentre', confidence: 'confirmed' }),
+      makeRanked({ id: 'orion-cloud', name: 'Orion Cloud', position: [800, 200, 0], kindCode: GalaxyHullKindCode.MolecularCloud, confidenceCode: GALAXY_CONFIDENCE_CANDIDATE }),
     ];
 
     const summary = extractGalaxyBodies({
-      rankedItems, focusPointKpc: FOCUS_ORIGIN_KPC, apertureRadiusKpc: 3.0,
+      rankedItems, focusPointPc: FOCUS_ORIGIN_PC, apertureRadiusPc: 3_000,
       centerId: 'solar-quadrant', centerName: 'Solar Quadrant',
       focusedEntityId: 'orion-cloud', focusedEntityName: 'Orion Cloud',
     });
@@ -109,13 +111,13 @@ describe('galaxyBodiesExtractor', () => {
 
   it('formats distanceFromFocus and characteristicRadius across pc/kpc thresholds', () => {
     const rankedItems = [
-      makeRanked({ id: 'boundary-dist-kpc', name: 'Boundary 0.5 kpc', position: [0.9, 0.2, 0.0], characteristicRadius: 1.0, kindCode: GalaxyHullKindCode.HiiRegion, confidenceCode: GALAXY_CONFIDENCE_CONFIRMED }),
-      makeRanked({ id: 'sub-threshold-dist', name: 'Sub 0.5 kpc', position: [0.89, 0.2, 0.0], characteristicRadius: 0.999, kindCode: GalaxyHullKindCode.LocalIsmCloud, confidenceCode: GALAXY_CONFIDENCE_PROJECTED }),
-      makeRanked({ id: 'zero-radius', name: 'Zero Radius', position: [1.634, 0.2, 0.0], characteristicRadius: 0, classification: 'stellar-system' }),
+      makeRanked({ id: 'boundary-dist-kpc', name: 'Boundary 0.5 kpc', position: [900, 200, 0], characteristicRadius: 1_000, kindCode: GalaxyHullKindCode.HiiRegion, confidenceCode: GALAXY_CONFIDENCE_CONFIRMED }),
+      makeRanked({ id: 'sub-threshold-dist', name: 'Sub 0.5 kpc', position: [890, 200, 0], characteristicRadius: 999, kindCode: GalaxyHullKindCode.LocalIsmCloud, confidenceCode: GALAXY_CONFIDENCE_PROJECTED }),
+      makeRanked({ id: 'zero-radius', name: 'Zero Radius', position: [1_634, 200, 0], characteristicRadius: 0, classification: 'stellar-system' }),
     ];
 
     const summary = extractGalaxyBodies({
-      rankedItems, focusPointKpc: FOCUS_ORIGIN_KPC, apertureRadiusKpc: 5.0,
+      rankedItems, focusPointPc: FOCUS_ORIGIN_PC, apertureRadiusPc: 5_000,
       centerId: 'solar-quadrant', centerName: 'Solar Quadrant',
     });
 
@@ -129,19 +131,19 @@ describe('galaxyBodiesExtractor', () => {
 
   it('maps all GalaxyHullKindCode values, classifications, and confidence codes deterministically', () => {
     const rankedItems = [
-      makeRanked({ id: 'mc', name: 'MC', position: [0.4, 0.2, 0.0], kindCode: GalaxyHullKindCode.MolecularCloud, confidenceCode: GALAXY_CONFIDENCE_CONFIRMED }),
-      makeRanked({ id: 'hii', name: 'HII', position: [0.4, 0.2, 0.0], kindCode: GalaxyHullKindCode.HiiRegion, confidenceCode: GALAXY_CONFIDENCE_CANDIDATE }),
-      makeRanked({ id: 'cav', name: 'Cavity', position: [0.4, 0.2, 0.0], kindCode: GalaxyHullKindCode.CavityBubble, confidenceCode: GALAXY_CONFIDENCE_PROJECTED }),
-      makeRanked({ id: 'snr', name: 'SNR', position: [0.4, 0.2, 0.0], kindCode: GalaxyHullKindCode.SupernovaRemnant }),
-      makeRanked({ id: 'cluster', name: 'Cluster', position: [0.4, 0.2, 0.0], kindCode: GalaxyHullKindCode.StellarCluster, confidence: 'confirmed' }),
-      makeRanked({ id: 'radcliffe', name: 'Radcliffe', position: [0.4, 0.2, 0.0], kindCode: GalaxyHullKindCode.RadcliffeSpine, confidence: 'candidate' }),
-      makeRanked({ id: 'clic', name: 'CLIC', position: [0.4, 0.2, 0.0], kindCode: GalaxyHullKindCode.LocalIsmCloud, confidence: 'projected' }),
-      makeRanked({ id: 'landmark', name: 'Landmark', position: [0.4, 0.2, 0.0] }),
-      makeRanked({ id: 'star-sys', name: 'Star System', position: [0.4, 0.2, 0.0], classification: 'stellar-system', confidence: 'confirmed' }),
+      makeRanked({ id: 'mc', name: 'MC', position: [400, 200, 0], kindCode: GalaxyHullKindCode.MolecularCloud, confidenceCode: GALAXY_CONFIDENCE_CONFIRMED }),
+      makeRanked({ id: 'hii', name: 'HII', position: [400, 200, 0], kindCode: GalaxyHullKindCode.HiiRegion, confidenceCode: GALAXY_CONFIDENCE_CANDIDATE }),
+      makeRanked({ id: 'cav', name: 'Cavity', position: [400, 200, 0], kindCode: GalaxyHullKindCode.CavityBubble, confidenceCode: GALAXY_CONFIDENCE_PROJECTED }),
+      makeRanked({ id: 'snr', name: 'SNR', position: [400, 200, 0], kindCode: GalaxyHullKindCode.SupernovaRemnant }),
+      makeRanked({ id: 'cluster', name: 'Cluster', position: [400, 200, 0], kindCode: GalaxyHullKindCode.StellarCluster, confidence: 'confirmed' }),
+      makeRanked({ id: 'radcliffe', name: 'Radcliffe', position: [400, 200, 0], kindCode: GalaxyHullKindCode.RadcliffeSpine, confidence: 'candidate' }),
+      makeRanked({ id: 'clic', name: 'CLIC', position: [400, 200, 0], kindCode: GalaxyHullKindCode.LocalIsmCloud, confidence: 'projected' }),
+      makeRanked({ id: 'landmark', name: 'Landmark', position: [400, 200, 0] }),
+      makeRanked({ id: 'star-sys', name: 'Star System', position: [400, 200, 0], classification: 'stellar-system', confidence: 'confirmed' }),
     ];
 
     const summary = extractGalaxyBodies({
-      rankedItems, focusPointKpc: FOCUS_ORIGIN_KPC, apertureRadiusKpc: 2.0,
+      rankedItems, focusPointPc: FOCUS_ORIGIN_PC, apertureRadiusPc: 2_000,
       centerId: 'solar-quadrant', centerName: 'Solar Quadrant',
     });
 
@@ -160,30 +162,30 @@ describe('galaxyBodiesExtractor', () => {
 
   it('handles empty candidate lists cleanly', () => {
     const summary = extractGalaxyBodies({
-      rankedItems: [], focusPointKpc: [0, 0, 0], apertureRadiusKpc: 5,
+      rankedItems: [], focusPointPc: [0, 0, 0], apertureRadiusPc: 5_000,
       centerId: 'galactic-centre', centerName: 'Galactic Centre',
     });
     expect(summary.regions).toEqual([]);
   });
 
-  it('resolves canonical orientation landmarks to Galactic Landmark instead of Stellar Cluster', () => {
+  it('uses precalculated landmark classification directly without prefix inference', () => {
     const rankedItems = [
-      makeRanked({ id: 'perseus-arm', name: 'Perseus Spiral Arm', position: [-1.43, 1.38, 0.035], kindCode: GalaxyHullKindCode.StellarCluster, classification: 'barycentre', isLandmark: true, confidence: 'confirmed' }),
-      makeRanked({ id: 'galactic-bar', name: 'Galactic Bar', position: [6.2, 0.0, 0.0], kindCode: GalaxyHullKindCode.StellarCluster, isLandmark: true, confidence: 'confirmed' }),
-      makeRanked({ id: 'sagittarius-a-star', name: 'Sagittarius A*', position: [8.178, 0.0, 0.0], kindCode: GalaxyHullKindCode.StellarCluster, classification: 'black-hole', isLandmark: true, confidence: 'confirmed' }),
-      makeRanked({ id: 'hyades', name: 'Hyades', position: [-0.044, 0.0, -0.017], kindCode: GalaxyHullKindCode.StellarCluster, classification: 'stellar-cluster', isLandmark: true, confidence: 'confirmed' }),
-      makeRanked({ id: 'cluster-ngc-869', name: 'NGC 869', position: [-1.8, 1.4, -0.1], kindCode: GalaxyHullKindCode.StellarCluster, isLandmark: true, confidence: 'confirmed' }),
+      makeRanked({ id: 'perseus-arm', name: 'Perseus Spiral Arm', position: [-1_430, 1_380, 35], kindCode: GalaxyHullKindCode.StellarCluster, classification: 'barycentre', isLandmark: true, confidence: 'confirmed' }),
+      makeRanked({ id: 'galactic-bar', name: 'Galactic Bar', position: [6_200, 0, 0], kindCode: GalaxyHullKindCode.StellarCluster, classification: 'barycentre', isLandmark: true, confidence: 'confirmed' }),
+      makeRanked({ id: 'sagittarius-a-star', name: 'Sagittarius A*', position: [8_178, 0, 0], kindCode: GalaxyHullKindCode.StellarCluster, classification: 'black-hole', isLandmark: true, confidence: 'confirmed' }),
+      makeRanked({ id: 'hyades', name: 'Hyades', position: [-44, 0, -17], kindCode: GalaxyHullKindCode.StellarCluster, classification: 'stellar-cluster', isLandmark: true, confidence: 'confirmed' }),
+      makeRanked({ id: 'cluster-ngc-869', name: 'NGC 869', position: [-1_800, 1_400, -100], kindCode: GalaxyHullKindCode.StellarCluster, classification: 'stellar-cluster', isLandmark: false, confidence: 'confirmed' }),
     ];
 
     const summary = extractGalaxyBodies({
-      rankedItems, focusPointKpc: FOCUS_ORIGIN_KPC, apertureRadiusKpc: 10,
+      rankedItems, focusPointPc: FOCUS_ORIGIN_PC, apertureRadiusPc: 10_000,
       centerId: 'solar-quadrant', centerName: 'Solar Quadrant',
     });
 
     expect(summary.regions.map((r) => [r.id, r.reticleType, r.categoryLabel])).toEqual([
       ['perseus-arm', 'barycentre', 'Galactic Landmark'],
       ['galactic-bar', 'barycentre', 'Galactic Landmark'],
-      ['sagittarius-a-star', 'black-hole', 'Galactic Landmark'],
+      ['sagittarius-a-star', 'black-hole', 'Stellar Cluster'],
       ['hyades', 'stellar-cluster', 'Stellar Cluster'],
       ['cluster-ngc-869', 'stellar-cluster', 'Stellar Cluster'],
     ]);

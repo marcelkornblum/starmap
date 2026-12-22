@@ -27,7 +27,10 @@ import {
   type GalaxyTileEncodeInput,
   type GalaxyTilePayload,
 } from '../utils/galaxyTileCodec';
-import type { GalaxyShardsIndexManifest } from '../types/galaxyShards';
+import {
+  GALAXY_SHARDS_INDEX_VERSION,
+  type GalaxyShardsIndexManifest,
+} from '../types/galaxyShards';
 
 function makeTileBytes(entityId: string): Uint8Array {
   const input: GalaxyTileEncodeInput = {
@@ -40,9 +43,12 @@ function makeTileBytes(entityId: string): Uint8Array {
         name: `Cloud ${entityId}`,
         kindCode: GalaxyHullKindCode.MolecularCloud,
         confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+        reticleType: 'ism',
+        isLandmark: false,
+        isRenderEligible: true,
         characteristicRadiusPc: 45,
-        centerKpc: [1.2, -0.4, 0.05],
-        positionsKpc: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+        center: [1200, -400, 50],
+        positions: new Float32Array([0, 0, 0, 100, 0, 0, 0, 100, 0]),
         normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
         indices: new Uint32Array([0, 1, 2]),
       },
@@ -53,9 +59,12 @@ function makeTileBytes(entityId: string): Uint8Array {
         name: `Ellipsoid ${entityId}`,
         kindCode: GalaxyHullKindCode.HiiRegion,
         confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+        reticleType: 'nebula',
+        isLandmark: false,
+        isRenderEligible: true,
         characteristicRadiusPc: 18,
-        centerKpc: [-0.5, 0.8, 0.02],
-        semiAxesKpc: [0.02, 0.015, 0.01],
+        center: [-500, 800, 20],
+        semiAxes: [20, 15, 10],
         quaternion: [0, 0, 0, 1],
       },
     ],
@@ -65,7 +74,7 @@ function makeTileBytes(entityId: string): Uint8Array {
 
 function makeTilePayload(entityId: string): GalaxyTilePayload {
   return {
-    version: 1,
+    version: 2,
     lod: 1,
     flags: 0,
     sourceDigestBitmask: GALAXY_SOURCE_BIT_MIVILLE_2017_CO,
@@ -77,9 +86,12 @@ function makeTilePayload(entityId: string): GalaxyTilePayload {
         name: `Ellipsoid ${entityId}`,
         kindCode: GalaxyHullKindCode.MolecularCloud,
         confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+        reticleType: 'ism',
+        isLandmark: false,
+        isRenderEligible: true,
         characteristicRadiusPc: 20,
-        centerKpc: [0, 0, 0],
-        semiAxesKpc: [0.02, 0.02, 0.01],
+        center: [0, 0, 0],
+        semiAxes: [20, 20, 10],
         quaternion: [0, 0, 0, 1],
       },
     ],
@@ -88,7 +100,7 @@ function makeTilePayload(entityId: string): GalaxyTilePayload {
 
 function makeIndexManifest(logicalPath = 'galaxy/shards/lod1_0_0_0.bin'): GalaxyShardsIndexManifest {
   return {
-    v: 1,
+    v: GALAXY_SHARDS_INDEX_VERSION,
     generatedAt: '2026-01-01T00:00:00.000Z',
     sourceDigestBitmask: GALAXY_SOURCE_BIT_MIVILLE_2017_CO,
     totalEntities: 2,
@@ -99,7 +111,7 @@ function makeIndexManifest(logicalPath = 'galaxy/shards/lod1_0_0_0.bin'): Galaxy
         tileId: 'lod1_0_0_0',
         lod: 1,
         logicalPath,
-        boundsKpc: [-2, -2, -1, 2, 2, 1],
+        bounds: [-2000, -2000, -1000, 2000, 2000, 1000],
         meshCount: 1,
         ellipsoidCount: 1,
         byteLength: 256,
@@ -166,10 +178,10 @@ describe('galaxyTileRepository', () => {
     const fetchMock = vi.fn<typeof fetch>(async () => {
       step++;
       if (step === 1) {
-        return new Response(JSON.stringify({ v: 99, tiles: [] }), { status: 200 });
+        return new Response(JSON.stringify({ v: 1, tiles: [] }), { status: 200 });
       }
       if (step === 2) {
-        return new Response(JSON.stringify({ v: 1, tiles: 'not-an-array' }), { status: 200 });
+        return new Response(JSON.stringify({ v: GALAXY_SHARDS_INDEX_VERSION, tiles: 'not-an-array' }), { status: 200 });
       }
       if (step === 3) {
         return new Response('Server Error', { status: 500, statusText: 'Internal Server Error' });

@@ -128,6 +128,8 @@ export function parseCssColorToHex(cssColorString: string): string {
   return parseCssColor(cssColorString).colorHex;
 }
 
+const MS_PER_SECOND = 1_000;
+
 /**
  * Parses CSS duration string ('150ms', '0.2s', '0') into seconds.
  */
@@ -136,7 +138,7 @@ export function parseCssDuration(cssDuration: string, defaultSeconds = 0): numbe
   if (!trimmed) return defaultSeconds;
   if (trimmed.endsWith('ms')) {
     const val = Number.parseFloat(trimmed.slice(0, -2));
-    return Number.isFinite(val) ? val / 1000 : defaultSeconds;
+    return Number.isFinite(val) ? val / MS_PER_SECOND : defaultSeconds;
   }
   if (trimmed.endsWith('s')) {
     const val = Number.parseFloat(trimmed.slice(0, -1));

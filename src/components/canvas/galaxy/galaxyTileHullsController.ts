@@ -1,9 +1,8 @@
 import * as THREE from 'three';
 import { isRegisteredGpuConstrained } from '../../../services/deviceTierService';
+import type { GalaxyHullBatchSnapshot } from '../../../services/galaxy/galaxyTileBatching';
 import {
   GalaxyTileStreamer,
-  MAX_GALAXY_HULL_DRAW_CALLS,
-  type GalaxyHullBatchSnapshot,
   type GalaxyTileStreamerOptions,
 } from '../../../services/galaxy/galaxyTileStreamer';
 import type { GalaxyShardsIndexManifest } from '../../../types/galaxyShards';
@@ -18,15 +17,26 @@ import {
   updateLodBucketVisibility,
   type LodGpuBucket,
 } from './galaxyTileHullsGpuMeshes';
+import {
+  GALAXY_TILE_HULLS_CONFIG,
+  type PinnedEntitySnapshot,
+  type TileHullsSceneConfig,
+} from './tileHullsConfig';
 
-const DEFAULT_APERTURE_KPC = 3.0;
-const DEFAULT_CAM_DIST_KPC = 28.0;
-const SPHERE_WIDTH_SEGMENTS = 12;
-const SPHERE_HEIGHT_SEGMENTS = 8;
-const CONSTRAINED_SPHERE_WIDTH_SEGMENTS = 8;
-const CONSTRAINED_SPHERE_HEIGHT_SEGMENTS = 6;
+const EMPTY_PINNED_SNAPSHOT: PinnedEntitySnapshot = {
+  focusedId: null,
+  selectedId: null,
+  hoveredId: null,
+};
 
+export interface GalaxyTileHullsControllerOptions extends GalaxyTileStreamerOptions {
+  readonly config?: TileHullsSceneConfig;
+  readonly shouldDeferInvalidate?: () => boolean;
+}
+
+/** Shared imperative WebGL tile-hull controller configured per scene (`pc` data space). */
 export class GalaxyTileHullsController {
+  private readonly config: TileHullsSceneConfig;
   private readonly streamer: GalaxyTileStreamer;
   private readonly unitSphereGeometry: THREE.SphereGeometry;
   private readonly cloudMeshMat: CartographicHullMaterial;
@@ -37,26 +47,37 @@ export class GalaxyTileHullsController {
   private readonly cavityMaterials: readonly CartographicHullMaterial[];
   private readonly allMaterials: readonly CartographicHullMaterial[];
   private readonly lodBuckets: readonly [LodGpuBucket, LodGpuBucket, LodGpuBucket];
+  private readonly shouldDeferInvalidate?: () => boolean;
   private activeGroup: THREE.Group | null = null;
-  private readonly defaultGetMaxUploads: (() => number) | undefined;
+  private readonly defaultGetMaxBucketRebuilds: (() => number) | undefined;
   private fetchImplOverride: typeof fetch | undefined;
-  private maxUploadsOverride: (() => number) | undefined;
+  private maxBucketRebuildsOverride: (() => number) | undefined;
   private onActiveEntitiesChange: ((entities: readonly GalaxyTileEntityMetadata[]) => void) | undefined;
+  private onBatchSnapshotChange: ((batch: GalaxyHullBatchSnapshot) => void) | undefined;
   private lastNotifiedRevision = -1;
   private pendingNotificationScheduled = false;
   private isDisposed = false;
   private readonly isConstrainedGpu: boolean;
-  private readonly notifyEntitiesTask: () => void;
+  private readonly notifyBatchTask: () => void;
 
-  constructor(streamerOptions: GalaxyTileStreamerOptions = {}) {
-    this.fetchImplOverride = streamerOptions.fetchImpl;
-    this.defaultGetMaxUploads = streamerOptions.getMaxUploadsPerFrame;
+  constructor(options: GalaxyTileHullsControllerOptions = {}) {
+    const config = options.config ?? GALAXY_TILE_HULLS_CONFIG;
+    this.config = config;
+    this.shouldDeferInvalidate = options.shouldDeferInvalidate;
+    this.fetchImplOverride = options.fetchImpl;
+    this.defaultGetMaxBucketRebuilds = options.getMaxBucketRebuildsPerFrame;
     this.streamer = new GalaxyTileStreamer({
-      ...streamerOptions,
+      ...options,
+      maxDrawCalls: config.maxDrawCalls,
+      spatialHashCellSizePc: config.spatialHashCellSizePc,
+      volumetricOnly: config.volumetricOnly,
+      selectionEpsilonPc: config.selectionEpsilonPc,
+      maxSelectionRadiusPc: config.maxSelectionRadiusPc,
+      getMaxResidentTiles: config.getMaxResidentTiles,
       fetchImpl: (input, init) => (this.fetchImplOverride ?? fetch)(input, init),
-      getMaxUploadsPerFrame: () => {
-        if (this.maxUploadsOverride) return this.maxUploadsOverride();
-        if (this.defaultGetMaxUploads) return this.defaultGetMaxUploads();
+      getMaxBucketRebuildsPerFrame: () => {
+        if (this.maxBucketRebuildsOverride) return this.maxBucketRebuildsOverride();
+        if (this.defaultGetMaxBucketRebuilds) return this.defaultGetMaxBucketRebuilds();
         return 1;
       },
     });
@@ -64,28 +85,29 @@ export class GalaxyTileHullsController {
     this.isConstrainedGpu = isConstrainedGpu;
     this.unitSphereGeometry = new THREE.SphereGeometry(
       1,
-      isConstrainedGpu ? CONSTRAINED_SPHERE_WIDTH_SEGMENTS : SPHERE_WIDTH_SEGMENTS,
-      isConstrainedGpu ? CONSTRAINED_SPHERE_HEIGHT_SEGMENTS : SPHERE_HEIGHT_SEGMENTS,
+      isConstrainedGpu ? config.constrainedSphereWidthSegments : config.sphereWidthSegments,
+      isConstrainedGpu ? config.constrainedSphereHeightSegments : config.sphereHeightSegments,
     );
 
     const meshSide = isConstrainedGpu ? THREE.FrontSide : THREE.DoubleSide;
-    this.cloudMeshMat = createPooledHullMaterial('cloud-hachure', false, true, meshSide);
-    this.cavityMeshMat = createPooledHullMaterial('cavity-hatch', false, true, meshSide);
-    this.cloudInstancedMat = createPooledHullMaterial('cloud-hachure', true, false);
-    this.cavityInstancedMat = createPooledHullMaterial('cavity-hatch', true, false);
+    this.cloudMeshMat = createPooledHullMaterial(config, 'cloud-hachure', false, true, meshSide);
+    this.cavityMeshMat = createPooledHullMaterial(config, 'cavity-hatch', false, true, meshSide);
+    this.cloudInstancedMat = createPooledHullMaterial(config, 'cloud-hachure', true, false);
+    this.cavityInstancedMat = createPooledHullMaterial(config, 'cavity-hatch', true, false);
 
     this.cloudMaterials = [this.cloudMeshMat, this.cloudInstancedMat];
     this.cavityMaterials = [this.cavityMeshMat, this.cavityInstancedMat];
     this.allMaterials = [...this.cloudMaterials, ...this.cavityMaterials];
     this.lodBuckets = [createLodGpuBucket(), createLodGpuBucket(), createLodGpuBucket()];
 
-    this.notifyEntitiesTask = () => {
+    this.notifyBatchTask = () => {
       this.pendingNotificationScheduled = false;
-      if (this.isDisposed || !this.onActiveEntitiesChange) return;
+      if (this.isDisposed || (!this.onActiveEntitiesChange && !this.onBatchSnapshotChange)) return;
       const snapshot = this.streamer.getBatchSnapshot();
       if (snapshot.revision === this.lastNotifiedRevision) return;
       this.lastNotifiedRevision = snapshot.revision;
-      this.onActiveEntitiesChange(snapshot.activeEntities);
+      this.onActiveEntitiesChange?.(snapshot.activeEntities);
+      this.onBatchSnapshotChange?.(snapshot);
     };
   }
 
@@ -99,12 +121,18 @@ export class GalaxyTileHullsController {
     this.onActiveEntitiesChange = callback;
   }
 
+  setOnBatchSnapshotChange(
+    callback: ((batch: GalaxyHullBatchSnapshot) => void) | undefined,
+  ): void {
+    this.onBatchSnapshotChange = callback;
+  }
+
   setFetchImpl(fetchImpl: typeof fetch | undefined): void {
     this.fetchImplOverride = fetchImpl;
   }
 
-  setGetMaxUploadsPerFrame(getMaxUploads: (() => number) | undefined): void {
-    this.maxUploadsOverride = getMaxUploads;
+  setGetMaxBucketRebuildsPerFrame(getMax: (() => number) | undefined): void {
+    this.maxBucketRebuildsOverride = getMax;
   }
 
   setManifest(manifest: GalaxyShardsIndexManifest): void {
@@ -143,66 +171,72 @@ export class GalaxyTileHullsController {
 
   tickFrame(
     group: THREE.Group | null,
-    focusPoint: THREE.Vector3,
-    apertureRadius: number,
-    cameraDistance: number,
+    focusPointPc: THREE.Vector3,
+    apertureRadiusPc: number,
+    cameraDistancePc: number,
     pixelRatio: number,
     invalidate?: () => void,
+    pinned: PinnedEntitySnapshot = EMPTY_PINNED_SNAPSHOT,
   ): void {
     if (this.isDisposed || !group) return;
     this.activeGroup = group;
 
     const safeAperture =
-      Number.isFinite(apertureRadius) && apertureRadius > 0
-        ? apertureRadius
-        : DEFAULT_APERTURE_KPC;
+      Number.isFinite(apertureRadiusPc) && apertureRadiusPc > 0
+        ? apertureRadiusPc
+        : this.config.defaultAperturePc;
     const safeCamDist =
-      Number.isFinite(cameraDistance) && cameraDistance > 0
-        ? cameraDistance
-        : DEFAULT_CAM_DIST_KPC;
+      Number.isFinite(cameraDistancePc) && cameraDistancePc > 0
+        ? cameraDistancePc
+        : this.config.defaultCamDistPc;
     const safeDpr = Number.isFinite(pixelRatio) && pixelRatio >= 1 ? pixelRatio : 1;
 
     for (let i = 0; i < this.allMaterials.length; i++) {
       const mat = this.allMaterials[i];
       if (!mat) continue;
-      mat.setScope(focusPoint, safeAperture, safeCamDist);
+      mat.setScope(focusPointPc, safeAperture, safeCamDist);
       mat.setPixelRatio(safeDpr);
     }
 
     const tickResult = this.streamer.tick(
-      focusPoint.x,
-      focusPoint.y,
-      focusPoint.z,
+      focusPointPc.x,
+      focusPointPc.y,
+      focusPointPc.z,
       safeAperture,
       safeCamDist,
     );
-    const hideInstanced = this.isConstrainedGpu && safeCamDist >= 22.0;
+    const hideInstanced =
+      this.isConstrainedGpu &&
+      this.config.shouldHideInstancedEllipsoids(safeCamDist, tickResult.batch.spatialGrid, pinned);
+
     if (!tickResult.changed) {
       for (let i = 0; i < this.lodBuckets.length; i++) {
         const b = this.lodBuckets[i];
-        if (b) updateLodBucketVisibility(b, focusPoint, safeAperture, hideInstanced);
+        if (b) updateLodBucketVisibility(b, focusPointPc, safeAperture, hideInstanced);
       }
-      if (this.streamer.getPendingUploadCount() > 0) invalidate?.();
+      if (this.streamer.getPendingUploadCount() > 0 && !this.shouldDeferInvalidate?.()) {
+        invalidate?.();
+      }
       return;
     }
 
     this.rebuildGroup(group, tickResult.batch);
     for (let i = 0; i < this.lodBuckets.length; i++) {
       const b = this.lodBuckets[i];
-      if (b) updateLodBucketVisibility(b, focusPoint, safeAperture, hideInstanced);
+      if (b) updateLodBucketVisibility(b, focusPointPc, safeAperture, hideInstanced);
     }
-    invalidate?.();
-    if (this.onActiveEntitiesChange && !this.pendingNotificationScheduled) {
+    if (!this.shouldDeferInvalidate?.()) invalidate?.();
+    if ((this.onActiveEntitiesChange || this.onBatchSnapshotChange) && !this.pendingNotificationScheduled) {
       this.pendingNotificationScheduled = true;
-      queueMicrotask(this.notifyEntitiesTask);
+      queueMicrotask(this.notifyBatchTask);
     }
   }
 
   private rebuildGroup(group: THREE.Group, batch: GalaxyHullBatchSnapshot): void {
     const totalCalls = batch.meshChunks.length + batch.ellipsoidBatches.length;
-    if (batch.totalDrawCalls > MAX_GALAXY_HULL_DRAW_CALLS || totalCalls > MAX_GALAXY_HULL_DRAW_CALLS) {
+    if (batch.totalDrawCalls > this.config.maxDrawCalls || totalCalls > this.config.maxDrawCalls) {
       throw new Error(
-        `Galaxy hull draw call cap exceeded: ${totalCalls} > ${MAX_GALAXY_HULL_DRAW_CALLS}`,
+        `Tile hull draw call cap exceeded: ${totalCalls} > ${this.config.maxDrawCalls}`,
       );
     }
 
@@ -236,6 +270,7 @@ export class GalaxyTileHullsController {
     if (this.isDisposed) return;
     this.isDisposed = true;
     this.onActiveEntitiesChange = undefined;
+    this.onBatchSnapshotChange = undefined;
     for (let i = 0; i < this.lodBuckets.length; i++) {
       const bucket = this.lodBuckets[i];
       if (bucket) disposeLodBucket(bucket, this.activeGroup);

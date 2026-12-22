@@ -1,7 +1,4 @@
-import {
-  GALAXY_CONFIDENCE_CONFIRMED,
-  KPC_PER_PC,
-} from '../../../src/config/galacticConstants';
+import { GALAXY_CONFIDENCE_CONFIRMED } from '../../../src/config/galacticConstants';
 import {
   GalaxyHullKindCode,
   type GalaxyTileMeshBlock,
@@ -131,8 +128,8 @@ export function loadKonietzka2024RadcliffeWave(
 
 /**
  * Resamples the Konietzka et al. (2024) Radcliffe Wave 3D polyline onto uniform arc-length
- * stations, sweeps a parallel-transport cross-section with tapered closed pole caps, converts
- * coordinates to kiloparsecs, and applies volume-preserving Taubin smoothing.
+ * stations, sweeps a parallel-transport cross-section with tapered closed pole caps in parsecs,
+ * and applies volume-preserving Taubin smoothing.
  */
 export function buildRadcliffeWaveSpineMesh(
   options: RadcliffeSpineMeshOptions,
@@ -294,17 +291,17 @@ export function buildRadcliffeWaveSpineMesh(
   const ringVertCount = stations * radialSegments;
   const startPoleIdx = ringVertCount;
   const endPoleIdx = ringVertCount + 1;
-  const positionsKpc = new Float32Array((ringVertCount + 2) * 3);
+  const positions = new Float32Array((ringVertCount + 2) * 3);
 
   for (let s = 0; s < stations; s++) {
     const u = s / (stations - 1);
     const edgeDist = Math.min(u, 1 - u);
     const taper = edgeDist >= 0.08 ? 1 : 0.35 + 0.65 * Math.sin((edgeDist / 0.08) * Math.PI * 0.5);
-    const rKpc = baseRadiusPc * taper * KPC_PER_PC;
+    const rPc = baseRadiusPc * taper;
 
-    const cx = (resampled[s * 3] ?? 0) * KPC_PER_PC;
-    const cy = (resampled[s * 3 + 1] ?? 0) * KPC_PER_PC;
-    const cz = (resampled[s * 3 + 2] ?? 0) * KPC_PER_PC;
+    const cx = resampled[s * 3] ?? 0;
+    const cy = resampled[s * 3 + 1] ?? 0;
+    const cz = resampled[s * 3 + 2] ?? 0;
     const nx = normalsFrame[s * 3] ?? 1;
     const ny = normalsFrame[s * 3 + 1] ?? 0;
     const nz = normalsFrame[s * 3 + 2] ?? 0;
@@ -317,21 +314,21 @@ export function buildRadcliffeWaveSpineMesh(
       const cosPhi = Math.cos(phi);
       const sinPhi = Math.sin(phi);
       const vOff = (s * radialSegments + j) * 3;
-      positionsKpc[vOff] = cx + rKpc * (cosPhi * nx + sinPhi * bx);
-      positionsKpc[vOff + 1] = cy + rKpc * (cosPhi * ny + sinPhi * by);
-      positionsKpc[vOff + 2] = cz + rKpc * (cosPhi * nz + sinPhi * bz);
+      positions[vOff] = cx + rPc * (cosPhi * nx + sinPhi * bx);
+      positions[vOff + 1] = cy + rPc * (cosPhi * ny + sinPhi * by);
+      positions[vOff + 2] = cz + rPc * (cosPhi * nz + sinPhi * bz);
     }
   }
 
-  const capOffsetKpc = baseRadiusPc * 0.35 * KPC_PER_PC;
-  positionsKpc[startPoleIdx * 3] = (resampled[0] ?? 0) * KPC_PER_PC - (tangents[0] ?? 0) * capOffsetKpc;
-  positionsKpc[startPoleIdx * 3 + 1] = (resampled[1] ?? 0) * KPC_PER_PC - (tangents[1] ?? 0) * capOffsetKpc;
-  positionsKpc[startPoleIdx * 3 + 2] = (resampled[2] ?? 0) * KPC_PER_PC - (tangents[2] ?? 0) * capOffsetKpc;
+  const capOffsetPc = baseRadiusPc * 0.35;
+  positions[startPoleIdx * 3] = (resampled[0] ?? 0) - (tangents[0] ?? 0) * capOffsetPc;
+  positions[startPoleIdx * 3 + 1] = (resampled[1] ?? 0) - (tangents[1] ?? 0) * capOffsetPc;
+  positions[startPoleIdx * 3 + 2] = (resampled[2] ?? 0) - (tangents[2] ?? 0) * capOffsetPc;
 
   const lastOff = (stations - 1) * 3;
-  positionsKpc[endPoleIdx * 3] = (resampled[lastOff] ?? 0) * KPC_PER_PC + (tangents[lastOff] ?? 0) * capOffsetKpc;
-  positionsKpc[endPoleIdx * 3 + 1] = (resampled[lastOff + 1] ?? 0) * KPC_PER_PC + (tangents[lastOff + 1] ?? 0) * capOffsetKpc;
-  positionsKpc[endPoleIdx * 3 + 2] = (resampled[lastOff + 2] ?? 0) * KPC_PER_PC + (tangents[lastOff + 2] ?? 0) * capOffsetKpc;
+  positions[endPoleIdx * 3] = (resampled[lastOff] ?? 0) + (tangents[lastOff] ?? 0) * capOffsetPc;
+  positions[endPoleIdx * 3 + 1] = (resampled[lastOff + 1] ?? 0) + (tangents[lastOff + 1] ?? 0) * capOffsetPc;
+  positions[endPoleIdx * 3 + 2] = (resampled[lastOff + 2] ?? 0) + (tangents[lastOff + 2] ?? 0) * capOffsetPc;
 
   const indicesList: number[] = [];
   for (let s = 0; s < stations - 1; s++) {
@@ -354,7 +351,7 @@ export function buildRadcliffeWaveSpineMesh(
     indicesList.push(endPoleIdx, lastRing + j, lastRing + jNext);
   }
 
-  const smoothed = taubinSmoothMesh(positionsKpc, new Uint32Array(indicesList), {
+  const smoothed = taubinSmoothMesh(positions, new Uint32Array(indicesList), {
     iterations: options.smoothingIterations ?? DEFAULT_TAUBIN_ITERATIONS,
   });
 
@@ -363,9 +360,12 @@ export function buildRadcliffeWaveSpineMesh(
     name: options.name ?? 'Radcliffe Wave',
     kindCode: GalaxyHullKindCode.RadcliffeSpine,
     confidenceCode: options.confidenceCode ?? GALAXY_CONFIDENCE_CONFIRMED,
+    reticleType: 'ism',
+    isLandmark: true,
+    isRenderEligible: true,
     characteristicRadiusPc: Math.max(baseRadiusPc, 0.5 * totalLengthPc),
-    centerKpc: computeVertexCentroid(smoothed.positions),
-    positionsKpc: smoothed.positions,
+    center: computeVertexCentroid(smoothed.positions),
+    positions: smoothed.positions,
     normals: smoothed.normals,
     indices: smoothed.indices,
   };

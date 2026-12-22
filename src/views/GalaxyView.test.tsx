@@ -351,7 +351,7 @@ describe('<GalaxyView />', () => {
       entityStore.getState().registerEntity({
         id: GALACTIC_CENTRE_TARGET_ID,
         name: 'Sagittarius A* (Galactic Center)',
-        position: [8.178, 0, 0],
+        position: [8178, 0, 0],
         classification: 'stellar-cluster',
       });
     });
@@ -367,12 +367,19 @@ describe('<GalaxyView />', () => {
       v: 1,
       generatedAt: '2026-01-01T00:00:00.000Z',
       files: {
+        'details/routing.json': 'details/routing.test.json',
         [logicalShardPath]: testShardPath,
       },
     });
 
     const fetchMock = vi.fn<typeof fetch>(async (url) => {
       const u = String(url);
+      if (u.includes('routing.test.json')) {
+        return new Response(
+          JSON.stringify({ v: 1, k: [], s: {}, d: { 'radcliffe-wave': -2 } }),
+          { status: 200 },
+        );
+      }
       if (u.includes(testShardPath)) {
         return new Response(
           JSON.stringify({
@@ -428,11 +435,11 @@ describe('<GalaxyView />', () => {
 
     expect(useUIStore.getState().detailsDetent).toBe('peek');
     expect(useApertureStore.getState().focusedOverrideEntity?.id).toBe('radcliffe-wave');
-    expect(useApertureStore.getState().focusedOverrideEntity?.position).toEqual([0.1, -0.4, 0.02]);
+    expect(useApertureStore.getState().focusedOverrideEntity?.position).toEqual([100, -400, 20]);
     expect(useApertureStore.getState().focusedOverrideEntity?.data?.reticleType).toBe('ism');
     expect(screen.getByTestId('canvas-layer-slot').getAttribute('data-center-coords')).toBe('0.1,-0.4,0.02');
     expect(entityStore.getState().focusedId).toBe('radcliffe-wave');
-    expect(entityStore.getState().entities['radcliffe-wave']?.position).toEqual([0.1, -0.4, 0.02]);
+    expect(entityStore.getState().entities['radcliffe-wave']?.position).toEqual([100, -400, 20]);
   });
 
   it('scales parsec search-corpus coordinates to kiloparsecs on cold-load /galaxy?focus=radcliffe-wave without 1000x inflation', async () => {
@@ -459,7 +466,7 @@ describe('<GalaxyView />', () => {
     const slot = screen.getByTestId('canvas-layer-slot');
     expect(slot.getAttribute('data-center-id')).toBe('radcliffe-wave');
     expect(slot.getAttribute('data-center-coords')).toBe('-0.28,0.18,0.045');
-    expect(entityStore.getState().entities['radcliffe-wave']?.position).toEqual([-0.28, 0.18, 0.045]);
+    expect(entityStore.getState().entities['radcliffe-wave']?.position).toEqual([-280, 180, 45]);
   });
 
   it('preserves Tau Ceti on climb to /galaxy?pose=solar-quadrant&focus=tau-ceti, suppresses Sol overlap, and re-enters /neighbourhood', async () => {
@@ -546,7 +553,7 @@ describe('<GalaxyView />', () => {
 
     const override = useApertureStore.getState().focusedOverrideEntity;
     expect(override?.id).toBe(tauId);
-    expect(override?.position).toEqual([0.0031, 0.0015, -0.001]);
+    expect(override?.position).toEqual([3.1, 1.5, -1]);
     expect(shouldSuppressSolOriginLandmark(override)).toBe(true);
 
     await act(async () => {

@@ -57,7 +57,7 @@ export function useEntityDetails(
     const needSummary = !cachedSummary && (!cachedDetail || cachedDetail.kind === 'system');
 
     void Promise.all([
-      needDetail ? fetchDetailRecord(entityId, fetch, controller.signal) : Promise.resolve(undefined),
+      needDetail ? fetchDetailRecord({ id: entityId }, fetch, controller.signal) : Promise.resolve(undefined),
       needSummary ? fetchSummaryNode(entityId, fetch, controller.signal) : Promise.resolve(undefined),
     ])
       .catch(() => undefined)

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { PC_PER_KPC } from '../../../config/galacticConstants';
 import { MACRO_GALAXY_FRAME } from '../../../config/referenceFrames';
 import { SOL_REFERENCE_TARGET } from '../../../config/referenceTargets';
 import { useCameraStore } from '../../../stores/useCameraStore';
+import { scaleTupleDataToWorld } from '../../../utils/frameScale';
 import {
   getScaleRank,
   type SpatialScale,
@@ -93,15 +93,14 @@ export function resolveDepartureTarget(
 ): [number, number, number] {
   if (direction === 'in') {
     const entityPos = resolveEntityPosition(outerStore, nextTargetId);
-    if (entityPos) return entityPos;
+    if (entityPos) {
+      return committedScope === 'galaxy'
+        ? scaleTupleDataToWorld(entityPos, MACRO_GALAXY_FRAME)
+        : entityPos;
+    }
     if (committedScope === 'galaxy' && requestedScope === 'neighbourhood') {
       const solPos = resolveEntityPosition(outerStore, SOL_REFERENCE_TARGET.id);
-      if (solPos) return solPos;
-      return [
-        SOL_REFERENCE_TARGET.coordinatesPc[0] / PC_PER_KPC,
-        SOL_REFERENCE_TARGET.coordinatesPc[1] / PC_PER_KPC,
-        SOL_REFERENCE_TARGET.coordinatesPc[2] / PC_PER_KPC,
-      ];
+      return scaleTupleDataToWorld(solPos ?? SOL_REFERENCE_TARGET.coordinatesPc, MACRO_GALAXY_FRAME);
     }
     if (committedCenterCoordinates) {
       return [

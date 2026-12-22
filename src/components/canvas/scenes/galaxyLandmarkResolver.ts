@@ -1,5 +1,4 @@
 import { useMemo, useSyncExternalStore } from 'react';
-import { PC_PER_KPC } from '../../../config/galacticConstants';
 import { GALACTIC_CENTRE_TARGET_ID, SOL_REFERENCE_TARGET } from '../../../config/referenceTargets';
 import {
   getCachedDetailRecord,
@@ -13,16 +12,16 @@ import { useApertureStore } from '../../../stores/useApertureStore';
 import type { SpatialEntityDefinition } from '../../../types/spatial';
 import { toUrlSlug } from '../../../utils/datasetLayerSlugs';
 
-export const SUB_KPC_ORIGIN_OVERLAP_RADIUS_KPC = 0.25;
+export const SUB_KPC_ORIGIN_OVERLAP_RADIUS_PC = 250;
 
-/** Resolves the Sol origin landmark from pre-fetched detail or summary records without hardcoded display literals. */
+/** Resolves the Sol origin landmark from pre-fetched detail or summary records without hardcoded display literals (pc). */
 export function resolveSolLandmarkEntity(
   landmarkDetails?: GalaxyLandmarkDetailsData,
 ): SpatialEntityDefinition {
   const position: [number, number, number] = [
-    SOL_REFERENCE_TARGET.coordinatesPc[0] / PC_PER_KPC,
-    SOL_REFERENCE_TARGET.coordinatesPc[1] / PC_PER_KPC,
-    SOL_REFERENCE_TARGET.coordinatesPc[2] / PC_PER_KPC,
+    SOL_REFERENCE_TARGET.coordinatesPc[0],
+    SOL_REFERENCE_TARGET.coordinatesPc[1],
+    SOL_REFERENCE_TARGET.coordinatesPc[2],
   ];
   const systemDetail = landmarkDetails?.solDetail ?? getCachedDetailRecord(SOL_REFERENCE_TARGET.id);
   if (systemDetail?.kind === 'system') {
@@ -34,6 +33,7 @@ export function resolveSolLandmarkEntity(
       classification: resolveCelestialClassification(primaryStar?.reticleType, 'stellar-system'),
       ...(primaryStar?.spectralType ? { spectralType: primaryStar.spectralType } : {}),
       ...(systemDetail.record.stars.length > 0 ? { multiplicity: systemDetail.record.stars.length } : {}),
+      data: { isLandmark: true },
     };
   }
   const summary = landmarkDetails?.solSummary ?? getCachedSummaryNode(SOL_REFERENCE_TARGET.id);
@@ -45,6 +45,7 @@ export function resolveSolLandmarkEntity(
       classification: resolveCelestialClassification(summary.reticleType ?? summary.classification, 'stellar-system'),
       ...(summary.spect ? { spectralType: summary.spect } : {}),
       ...(summary.starCount > 0 ? { multiplicity: summary.starCount } : {}),
+      data: { isLandmark: true },
     };
   }
   const primaryBodyDetail =
@@ -55,6 +56,7 @@ export function resolveSolLandmarkEntity(
       name: primaryBodyDetail.record.name,
       position,
       classification: resolveCelestialClassification(primaryBodyDetail.record.reticleType, 'stellar-system'),
+      data: { isLandmark: true },
     };
   }
   return {
@@ -62,10 +64,11 @@ export function resolveSolLandmarkEntity(
     name: SOL_REFERENCE_TARGET.id.toUpperCase(),
     position,
     classification: 'stellar-system',
+    data: { isLandmark: true },
   };
 }
 
-/** Resolves the Galactic Centre landmark strictly from pre-fetched or cached detailsRepository telemetry in kiloparsecs. */
+/** Resolves the Galactic Centre landmark strictly from pre-fetched or cached detailsRepository telemetry in parsecs. */
 export function resolveGalacticCentreLandmarkEntity(
   landmarkDetails?: GalaxyLandmarkDetailsData,
 ): SpatialEntityDefinition | null {
@@ -76,8 +79,9 @@ export function resolveGalacticCentreLandmarkEntity(
     return {
       id: GALACTIC_CENTRE_TARGET_ID,
       name: rec.name,
-      position: [rec.x / PC_PER_KPC, rec.y / PC_PER_KPC, rec.z / PC_PER_KPC],
+      position: [rec.x, rec.y, rec.z],
       classification: resolveCelestialClassification(rec.reticleType, 'stellar-cluster'),
+      data: { isLandmark: rec.isLandmark ?? true },
     };
   }
   if (detail.kind === 'system') {
@@ -85,14 +89,15 @@ export function resolveGalacticCentreLandmarkEntity(
     return {
       id: GALACTIC_CENTRE_TARGET_ID,
       name: rec.name,
-      position: [rec.x / PC_PER_KPC, rec.y / PC_PER_KPC, rec.z / PC_PER_KPC],
+      position: [rec.x, rec.y, rec.z],
       classification: resolveCelestialClassification(rec.stars[0]?.reticleType, 'stellar-cluster'),
+      data: { isLandmark: true },
     };
   }
   return null;
 }
 
-/** Returns `true` when `focusedOverrideEntity` is a non-Sol target within `0.25 kpc` of Sol (`GV-007`). */
+/** Returns `true` when `focusedOverrideEntity` is a non-Sol target within `250 pc` of Sol (`GV-007`). */
 export function shouldSuppressSolOriginLandmark(
   focusedOverrideEntity: SpatialEntityDefinition | null | undefined,
 ): boolean {
@@ -107,11 +112,11 @@ export function shouldSuppressSolOriginLandmark(
   const fx = Array.isArray(pos) ? pos[0] : pos.x;
   const fy = Array.isArray(pos) ? pos[1] : pos.y;
   const fz = Array.isArray(pos) ? pos[2] : pos.z;
-  const solX = SOL_REFERENCE_TARGET.coordinatesPc[0] / PC_PER_KPC;
-  const solY = SOL_REFERENCE_TARGET.coordinatesPc[1] / PC_PER_KPC;
-  const solZ = SOL_REFERENCE_TARGET.coordinatesPc[2] / PC_PER_KPC;
-  const distanceKpc = Math.hypot(fx - solX, fy - solY, fz - solZ);
-  return Number.isFinite(distanceKpc) && distanceKpc < SUB_KPC_ORIGIN_OVERLAP_RADIUS_KPC;
+  const solX = SOL_REFERENCE_TARGET.coordinatesPc[0];
+  const solY = SOL_REFERENCE_TARGET.coordinatesPc[1];
+  const solZ = SOL_REFERENCE_TARGET.coordinatesPc[2];
+  const distancePc = Math.hypot(fx - solX, fy - solY, fz - solZ);
+  return Number.isFinite(distancePc) && distancePc < SUB_KPC_ORIGIN_OVERLAP_RADIUS_PC;
 }
 
 /** Merges Milky Way landmark anchors, `additionalEntities`, and optional `focusedOverrideEntity`. */

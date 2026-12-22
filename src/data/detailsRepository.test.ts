@@ -7,8 +7,6 @@ import {
   fetchSummaryNodeByHash,
   getCachedDetailRecord,
   getCachedSummaryNode,
-  isBulkGalacticStructureId,
-  isBulkMinorBodyId,
   seedDetailRecord,
   seedSummaryNode,
   subscribeDetailsRepository,
@@ -160,7 +158,11 @@ describe('detailsRepository (hybrid spatial + domain sharding)', () => {
       const skippedFetch = vi.fn();
 
       await expect(
-        fetchDetailRecord('pha-00433', skippedFetch as unknown as typeof fetch, preAborted.signal),
+        fetchDetailRecord(
+          { id: 'pha-00433', kind: 'minor-body' },
+          skippedFetch as unknown as typeof fetch,
+          preAborted.signal,
+        ),
       ).rejects.toThrow(/aborted/);
       expect(skippedFetch).not.toHaveBeenCalled();
 
@@ -176,7 +178,11 @@ describe('detailsRepository (hybrid spatial + domain sharding)', () => {
           }),
       );
 
-      const pending = fetchDetailRecord('pha-00433', fetchMock as unknown as typeof fetch, controller.signal);
+      const pending = fetchDetailRecord(
+        { id: 'pha-00433', kind: 'minor-body' },
+        fetchMock as unknown as typeof fetch,
+        controller.signal,
+      );
       await vi.waitFor(() => {
         expect(fetchMock).toHaveBeenCalledWith(
           expect.stringContaining(`/data/details/sol-minor/${getShardKey('pha-00433')}.json`),
@@ -328,7 +334,7 @@ describe('detailsRepository (hybrid spatial + domain sharding)', () => {
         }
         return makeDetailResponse('sys-sub-3') as unknown as Response;
       });
-      await fetchDetailRecord('sys-sub-3', fetchMock as unknown as typeof fetch);
+      await fetchDetailRecord({ id: 'sys-sub-3' }, fetchMock as unknown as typeof fetch);
 
       expect(listener).toHaveBeenCalled();
 
@@ -419,7 +425,10 @@ describe('detailsRepository (hybrid spatial + domain sharding)', () => {
         } as unknown as Response;
       });
 
-      const rec = await fetchDetailRecord('pha-00433', fetchMock as unknown as typeof fetch);
+      const rec = await fetchDetailRecord(
+        { id: 'pha-00433', kind: 'minor-body' },
+        fetchMock as unknown as typeof fetch,
+      );
       expect(rec?.kind).toBe('solar-body');
       expect(rec?.record.name).toBe('(433) Eros');
       expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -447,7 +456,7 @@ describe('detailsRepository (hybrid spatial + domain sharding)', () => {
         return makeDetailResponse('hip-123', 'sector_+025_+000_+000') as unknown as Response;
       });
 
-      const rec = await fetchDetailRecord('hip-123', fetchMock as unknown as typeof fetch);
+      const rec = await fetchDetailRecord({ id: 'hip-123' }, fetchMock as unknown as typeof fetch);
       expect(rec?.kind).toBe('system');
       if (rec?.kind === 'system') {
         expect(rec.record.sectorId).toBe('sector_+025_+000_+000');
@@ -529,14 +538,14 @@ describe('detailsRepository (hybrid spatial + domain sharding)', () => {
         return new Response('Not Found', { status: 404 }) as unknown as Response;
       });
 
-      const solRec = await fetchDetailRecord('sol', detailFetch as unknown as typeof fetch);
+      const solRec = await fetchDetailRecord({ id: 'sol' }, detailFetch as unknown as typeof fetch);
       expect(solRec?.kind).toBe('system');
-      const earthRec = await fetchDetailRecord('earth', detailFetch as unknown as typeof fetch);
+      const earthRec = await fetchDetailRecord({ id: 'earth' }, detailFetch as unknown as typeof fetch);
       expect(earthRec?.kind).toBe('solar-body');
-      const pleiadesRec = await fetchDetailRecord('pleiades', detailFetch as unknown as typeof fetch);
+      const pleiadesRec = await fetchDetailRecord({ id: 'pleiades' }, detailFetch as unknown as typeof fetch);
       expect(pleiadesRec?.kind).toBe('structure');
       // sol-A is resolved from already-loaded sol-primary shard with zero extra fetches
-      const solARec = await fetchDetailRecord('sol-A', detailFetch as unknown as typeof fetch);
+      const solARec = await fetchDetailRecord({ id: 'sol-A' }, detailFetch as unknown as typeof fetch);
       expect(solARec?.kind).toBe('solar-body');
       expect(detailFetch).toHaveBeenCalledTimes(3);
     });
@@ -574,26 +583,19 @@ describe('detailsRepository (hybrid spatial + domain sharding)', () => {
         throw new Error(`Unexpected HTTP request for ${u}`);
       });
 
-      const solA = await fetchDetailRecord('sol-A', fetchMock as unknown as typeof fetch);
+      const solA = await fetchDetailRecord({ id: 'sol-A' }, fetchMock as unknown as typeof fetch);
       expect(solA?.kind).toBe('solar-body');
 
       // sector_+075_+000_+000 is absent from manifest -> returns undefined with zero HTTP requests
       const absent = await fetchDetailRecord(
-        'absent-sector-star',
+        { id: 'absent-sector-star' },
         fetchMock as unknown as typeof fetch,
       );
       expect(absent).toBeUndefined();
       expect(fetchMock).toHaveBeenCalledTimes(2);
     });
 
-    it('re-exports isBulkGalacticStructureId and routes prefixed galactic structures O(1) to details/structures/<0..z>.json without routing.json', async () => {
-      expect(isBulkMinorBodyId('pha-00433')).toBe(true);
-      expect(isBulkGalacticStructureId('co-miville-1')).toBe(true);
-      expect(isBulkGalacticStructureId('hii-wise-g000-003-00-127')).toBe(true);
-      expect(isBulkGalacticStructureId('maser-reid-g305-20-00-01')).toBe(true);
-      expect(isBulkGalacticStructureId('clic-lic')).toBe(true);
-      expect(isBulkGalacticStructureId('pleiades')).toBe(false);
-
+    it('routes explicit kind="structure" lookups O(1) to details/structures/<0..z>.json without routing.json', async () => {
       const bulkIds = [
         'co-miville-1',
         'hii-wise-g000-003-00-127',
@@ -623,7 +625,7 @@ describe('detailsRepository (hybrid spatial + domain sharding)', () => {
           );
         });
 
-        const rec = await fetchDetailRecord(id, fetchMock);
+        const rec = await fetchDetailRecord({ id, kind: 'structure' }, fetchMock);
         expect(rec?.kind).toBe('structure');
         expect(rec?.record.id).toBe(id);
         expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -663,7 +665,7 @@ describe('detailsRepository (hybrid spatial + domain sharding)', () => {
         return new Response('Not Found', { status: 404 });
       });
 
-      const rec = await fetchDetailRecord(id, fetchMock);
+      const rec = await fetchDetailRecord({ id }, fetchMock);
       expect(rec?.kind).toBe('structure');
       expect(rec?.record.name).toBe('Orion Nebula');
       expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -718,7 +720,7 @@ describe('detailsRepository (hybrid spatial + domain sharding)', () => {
         return makeDetailResponse('bad-det-2', 'sector_+000_+000_+000', 99) as unknown as Response;
       });
       await expect(
-        fetchDetailRecord('bad-det-2', wrongDetailFetch as unknown as typeof fetch),
+        fetchDetailRecord({ id: 'bad-det-2' }, wrongDetailFetch as unknown as typeof fetch),
       ).rejects.toThrow(/unsupported schema version/i);
     });
   });

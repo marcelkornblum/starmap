@@ -3,8 +3,12 @@ import {
   GALAXY_CONFIDENCE_CONFIRMED,
 } from '../../../src/config/galacticConstants';
 import {
-  GALAXY_TILE_MIN_SEMI_AXIS_KPC,
-  type GalaxyHullKindCode,
+  MAX_RENDERABLE_ELLIPSOID_SEMI_AXIS_PC,
+  type StructureSymbolType,
+} from '../../../src/types/galaxyShards';
+import {
+  GALAXY_TILE_MIN_SEMI_AXIS_PC,
+  GalaxyHullKindCode,
   type GalaxyTileEllipsoidRecord,
 } from '../../../src/utils/galaxyTileCodec';
 
@@ -13,20 +17,30 @@ export interface UnitIcosphere {
   readonly indices: Uint32Array;
 }
 
-/** Input parameters for constructing an oriented 3D Galactic analytical ellipsoid. */
+/** Input parameters for constructing an oriented 3D Galactic analytical ellipsoid in parsecs. */
 export interface GalacticOrientedEllipsoidInput {
   readonly entityId: string;
   readonly name: string;
   readonly kindCode: GalaxyHullKindCode;
   readonly confidenceCode?: number;
+  readonly reticleType?: StructureSymbolType;
+  readonly isLandmark?: boolean;
+  readonly isRenderEligible?: boolean;
   readonly characteristicRadiusPc?: number;
   readonly lDeg: number;
   readonly bDeg: number;
-  readonly distKpc: number;
-  readonly radialSemiAxisKpc: number;
-  readonly majorTransverseSemiAxisKpc: number;
-  readonly minorTransverseSemiAxisKpc: number;
+  readonly distPc: number;
+  readonly radialSemiAxisPc: number;
+  readonly majorTransverseSemiAxisPc: number;
+  readonly minorTransverseSemiAxisPc: number;
   readonly positionAngleDeg?: number;
+}
+
+function defaultReticleForHullKind(kindCode: GalaxyHullKindCode): StructureSymbolType {
+  if (kindCode === GalaxyHullKindCode.StellarCluster) return 'stellar-cluster';
+  if (kindCode === GalaxyHullKindCode.SupernovaRemnant) return 'supernova-remnant';
+  if (kindCode === GalaxyHullKindCode.HiiRegion) return 'nebula';
+  return 'ism';
 }
 
 export function buildUnitIcosphere(subdivisions: number): UnitIcosphere {
@@ -144,21 +158,21 @@ export function buildGalacticOrientedEllipsoid(
     kindCode,
     lDeg,
     bDeg,
-    distKpc,
-    radialSemiAxisKpc,
-    majorTransverseSemiAxisKpc,
-    minorTransverseSemiAxisKpc,
+    distPc,
+    radialSemiAxisPc,
+    majorTransverseSemiAxisPc,
+    minorTransverseSemiAxisPc,
   } = input;
   const positionAngleDeg = input.positionAngleDeg ?? 0;
 
   if (
     !Number.isFinite(lDeg) ||
     !Number.isFinite(bDeg) ||
-    !Number.isFinite(distKpc) ||
-    distKpc < 0 ||
-    !Number.isFinite(radialSemiAxisKpc) ||
-    !Number.isFinite(majorTransverseSemiAxisKpc) ||
-    !Number.isFinite(minorTransverseSemiAxisKpc) ||
+    !Number.isFinite(distPc) ||
+    distPc < 0 ||
+    !Number.isFinite(radialSemiAxisPc) ||
+    !Number.isFinite(majorTransverseSemiAxisPc) ||
+    !Number.isFinite(minorTransverseSemiAxisPc) ||
     !Number.isFinite(positionAngleDeg)
   ) {
     throw new Error(`Invalid Galactic ellipsoid parameters for entity "${entityId}"`);
@@ -197,11 +211,11 @@ export function buildGalacticOrientedEllipsoid(
   const uZy = -sinPa * elY + cosPa * ebY;
   const uZz = -sinPa * elZ + cosPa * ebZ;
 
-  const minAxis = GALAXY_TILE_MIN_SEMI_AXIS_KPC;
-  const semiAxesKpc: readonly [number, number, number] = [
-    Math.max(radialSemiAxisKpc, minAxis),
-    Math.max(majorTransverseSemiAxisKpc, minAxis),
-    Math.max(minorTransverseSemiAxisKpc, minAxis),
+  const minAxis = GALAXY_TILE_MIN_SEMI_AXIS_PC;
+  const semiAxes: readonly [number, number, number] = [
+    Math.max(radialSemiAxisPc, minAxis),
+    Math.max(majorTransverseSemiAxisPc, minAxis),
+    Math.max(minorTransverseSemiAxisPc, minAxis),
   ];
 
   const quaternion = rotationMatrixToUnitQuaternion(
@@ -210,18 +224,26 @@ export function buildGalacticOrientedEllipsoid(
     erZ, uYz, uZz,
   );
 
-  const characteristicRadiusPc =
-    input.characteristicRadiusPc ??
-    Math.max(semiAxesKpc[0], semiAxesKpc[1], semiAxesKpc[2]) * 1000;
+  const maxSemiAxis = Math.max(semiAxes[0], semiAxes[1], semiAxes[2]);
+  const characteristicRadiusPc = input.characteristicRadiusPc ?? maxSemiAxis;
+  const isRenderEligible =
+    input.isRenderEligible ??
+    (kindCode !== GalaxyHullKindCode.StellarCluster &&
+      Number.isFinite(maxSemiAxis) &&
+      maxSemiAxis > 0 &&
+      maxSemiAxis <= MAX_RENDERABLE_ELLIPSOID_SEMI_AXIS_PC);
 
   return {
     entityId,
     name,
     kindCode,
     confidenceCode: input.confidenceCode ?? GALAXY_CONFIDENCE_CONFIRMED,
+    reticleType: input.reticleType ?? defaultReticleForHullKind(kindCode),
+    isLandmark: input.isLandmark ?? false,
+    isRenderEligible,
     characteristicRadiusPc,
-    centerKpc: [distKpc * erX, distKpc * erY, distKpc * erZ],
-    semiAxesKpc,
+    center: [distPc * erX, distPc * erY, distPc * erZ],
+    semiAxes,
     quaternion,
   };
 }

@@ -1,18 +1,15 @@
 import * as THREE from 'three';
 import { GALAXY_CONFIDENCE_FLOAT_CONFIRMED } from '../../../config/galacticConstants';
-import {
-  type GalaxyEllipsoidInstanceBatch,
-  type GalaxyHullPatternMode,
-  type GalaxyMergedMeshChunk,
-} from '../../../services/galaxy/galaxyTileStreamer';
+import type {
+  GalaxyEllipsoidInstanceBatch,
+  GalaxyHullPatternMode,
+  GalaxyMergedMeshChunk,
+} from '../../../services/galaxy/galaxyTileMeshPacker';
 import { NOOP_RAYCAST } from '../engineConfig';
 import { CartographicHullMaterial } from '../materials/CartographicHullMaterial';
 import { CARTOGRAPHIC_HULL_DEFAULT_OUTSIDE_ALPHA_SCALE } from '../materials/cartographicHullShaders';
+import type { TileHullsSceneConfig } from './tileHullsConfig';
 
-const GALAXY_HULL_NEAR_FADE: readonly [number, number] = [0.08, 0.35];
-const GALAXY_HULL_ZOOM_FADE: readonly [number, number] = [0.55, 6.0];
-const GALAXY_HULL_CLOSE_OPACITY_SCALE = 0.72;
-const GALAXY_HULL_OPACITY_SCALE = 1.0;
 const RENDER_ORDER_HULLS = -2;
 const CONSTRAINED_SUBPIXEL_MESH_APERTURE_RATIO = 0.05;
 
@@ -27,20 +24,22 @@ export function createLodGpuBucket(): LodGpuBucket {
 }
 
 export function createPooledHullMaterial(
+  config: TileHullsSceneConfig,
   patternMode: GalaxyHullPatternMode,
   instanced: boolean,
   useVertexConfidence: boolean,
   meshSide: THREE.Side = THREE.DoubleSide,
 ): CartographicHullMaterial {
+  const isCavity = patternMode === 'cavity-hatch';
   return new CartographicHullMaterial({
     patternMode,
     instanced,
     useVertexConfidence,
     confidence: GALAXY_CONFIDENCE_FLOAT_CONFIRMED,
-    nearFadeRange: GALAXY_HULL_NEAR_FADE,
-    zoomFadeRange: GALAXY_HULL_ZOOM_FADE,
-    closeOpacityScale: GALAXY_HULL_CLOSE_OPACITY_SCALE,
-    opacityScale: GALAXY_HULL_OPACITY_SCALE,
+    nearFadeRange: config.nearFadeRange,
+    zoomFadeRange: config.zoomFadeRange,
+    closeOpacityScale: isCavity ? config.cavityCloseOpacityScale : config.cloudCloseOpacityScale,
+    opacityScale: isCavity ? config.cavityOpacityScale : config.cloudOpacityScale,
     outsideAlphaScale: CARTOGRAPHIC_HULL_DEFAULT_OUTSIDE_ALPHA_SCALE,
     side: instanced ? THREE.FrontSide : meshSide,
   });
@@ -52,14 +51,14 @@ export function buildChunkMesh(
   bucket: LodGpuBucket,
 ): THREE.Mesh {
   const geom = new THREE.BufferGeometry();
-  geom.setAttribute('position', new THREE.BufferAttribute(chunk.positionsKpc, 3));
+  geom.setAttribute('position', new THREE.BufferAttribute(chunk.positions, 3));
   geom.setAttribute('normal', new THREE.BufferAttribute(chunk.normals, 3));
   geom.setAttribute('aConfidence', new THREE.BufferAttribute(chunk.aConfidence, 1));
   geom.setIndex(new THREE.BufferAttribute(chunk.indices, 1));
   geom.computeBoundingSphere();
   const bs = geom.boundingSphere;
-  if (bs && chunk.positionsKpc.length >= 3) {
-    const pos = chunk.positionsKpc;
+  if (bs && chunk.positions.length >= 3) {
+    const pos = chunk.positions;
     const idx = chunk.indices;
     let minCenterBoundSq = Number.POSITIVE_INFINITY;
     let minOriginBoundSq = Number.POSITIVE_INFINITY;
@@ -110,17 +109,17 @@ export function buildChunkMesh(
 
 export function updateLodBucketVisibility(
   bucket: LodGpuBucket,
-  focusPoint: THREE.Vector3,
-  safeAperture: number,
+  focusPointPc: THREE.Vector3,
+  safeAperturePc: number,
   hideInstancedEllipsoids = false,
 ): void {
-  const farEdge = 6.5 * safeAperture;
-  const dOrigin = focusPoint.length();
+  const farEdge = 6.5 * safeAperturePc;
+  const dOrigin = focusPointPc.length();
   for (let i = 0; i < bucket.meshes.length; i++) {
     const mesh = bucket.meshes[i];
     const bs = mesh?.geometry?.boundingSphere;
     if (!mesh || !bs) continue;
-    const d = focusPoint.distanceTo(bs.center);
+    const d = focusPointPc.distanceTo(bs.center);
     const innerClear = typeof mesh.geometry.userData?.innerClearRadius === 'number'
       ? mesh.geometry.userData.innerClearRadius
       : 0;
@@ -131,7 +130,7 @@ export function updateLodBucketVisibility(
       d - bs.radius >= farEdge ||
       innerClear - d >= farEdge ||
       originClear - dOrigin >= farEdge ||
-      (hideInstancedEllipsoids && bs.radius < safeAperture * CONSTRAINED_SUBPIXEL_MESH_APERTURE_RATIO)
+      (hideInstancedEllipsoids && bs.radius < safeAperturePc * CONSTRAINED_SUBPIXEL_MESH_APERTURE_RATIO)
     );
   }
   for (let i = 0; i < bucket.instancedMeshes.length; i++) {

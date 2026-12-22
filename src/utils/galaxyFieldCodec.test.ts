@@ -33,9 +33,9 @@ function makeVoxelIndex(x: number, y: number, z: number, nx: number, ny: number)
 }
 
 describe('galaxyFieldCodec', () => {
-  it('exports the expected GALX v2 constants and source bitmask values', () => {
+  it('exports the expected GALX v3 constants and source bitmask values', () => {
     expect(GALAXY_FIELD_MAGIC).toBe('GALX');
-    expect(GALAXY_FIELD_VERSION).toBe(2);
+    expect(GALAXY_FIELD_VERSION).toBe(3);
     expect(GALAXY_FIELD_CHANNELS).toBe(4);
     expect(GALAXY_FIELD_HEADER_BYTES).toBe(48);
 
@@ -77,13 +77,13 @@ describe('galaxyFieldCodec', () => {
     const input: GalaxyFieldEncodeInput = {
       flags: GALAXY_FIELD_FLAG_SYMMETRIC_MIDPLANE | GALAXY_FIELD_FLAG_EMPIRICAL_INNER,
       dims,
-      boundsKpc: {
-        xMin: -10.0,
-        xMax: 26.5,
-        yMin: -19.0,
-        yMax: 19.0,
-        zMin: -1.5,
-        zMax: 1.5,
+      bounds: {
+        xMin: -10_000.0,
+        xMax: 26_500.0,
+        yMin: -19_000.0,
+        yMax: 19_000.0,
+        zMin: -1_500.0,
+        zMax: 1_500.0,
       },
       sourceDigestBitmask: ALL_EMPIRICAL_GALAXY_SOURCES_MASK,
       voxels,
@@ -94,28 +94,28 @@ describe('galaxyFieldCodec', () => {
 
     const view = new DataView(encoded.buffer, encoded.byteOffset, encoded.byteLength);
     expect(String.fromCharCode(...encoded.subarray(0, 4))).toBe('GALX');
-    expect(view.getUint16(4, true)).toBe(2);
+    expect(view.getUint16(4, true)).toBe(3);
     expect(view.getUint8(6)).toBe(4);
     expect(view.getUint8(7)).toBe(3);
     expect(view.getUint16(8, true)).toBe(3);
     expect(view.getUint16(10, true)).toBe(2);
     expect(view.getUint16(12, true)).toBe(2);
     expect(view.getUint16(14, true)).toBe(0);
-    expect(view.getFloat32(16, true)).toBeCloseTo(-10.0, 6);
-    expect(view.getFloat32(20, true)).toBeCloseTo(26.5, 6);
-    expect(view.getFloat32(24, true)).toBeCloseTo(-19.0, 6);
-    expect(view.getFloat32(28, true)).toBeCloseTo(19.0, 6);
-    expect(view.getFloat32(32, true)).toBeCloseTo(-1.5, 6);
-    expect(view.getFloat32(36, true)).toBeCloseTo(1.5, 6);
+    expect(view.getFloat32(16, true)).toBeCloseTo(-10_000.0, 3);
+    expect(view.getFloat32(20, true)).toBeCloseTo(26_500.0, 3);
+    expect(view.getFloat32(24, true)).toBeCloseTo(-19_000.0, 3);
+    expect(view.getFloat32(28, true)).toBeCloseTo(19_000.0, 3);
+    expect(view.getFloat32(32, true)).toBeCloseTo(-1_500.0, 3);
+    expect(view.getFloat32(36, true)).toBeCloseTo(1_500.0, 3);
     expect(view.getUint32(40, true)).toBe(computeCrc32(voxels));
     expect(view.getUint32(44, true)).toBe(ALL_EMPIRICAL_GALAXY_SOURCES_MASK);
 
     const decodedFromBuffer = decodeGalaxyField(encoded.buffer);
-    expect(decodedFromBuffer.version).toBe(2);
+    expect(decodedFromBuffer.version).toBe(3);
     expect(decodedFromBuffer.channels).toBe(4);
     expect(decodedFromBuffer.flags).toBe(3);
     expect(decodedFromBuffer.dims).toEqual(dims);
-    expect(decodedFromBuffer.boundsKpc).toEqual(input.boundsKpc);
+    expect(decodedFromBuffer.bounds).toEqual(input.bounds);
     expect(decodedFromBuffer.sourceDigestBitmask).toBe(ALL_EMPIRICAL_GALAXY_SOURCES_MASK);
     expect(decodedFromBuffer.payloadCrc32).toBe(computeCrc32(voxels));
     expect(Array.from(decodedFromBuffer.voxels)).toEqual(Array.from(voxels));
@@ -131,7 +131,7 @@ describe('galaxyFieldCodec', () => {
     const validInput: GalaxyFieldEncodeInput = {
       flags: 0,
       dims: { nx: 2, ny: 2, nz: 2 },
-      boundsKpc: { xMin: -1, xMax: 1, yMin: -1, yMax: 1, zMin: -1, zMax: 1 },
+      bounds: { xMin: -1000, xMax: 1000, yMin: -1000, yMax: 1000, zMin: -1000, zMax: 1000 },
       sourceDigestBitmask: 1,
       voxels: new Uint8Array(2 * 2 * 2 * 4),
     };
@@ -145,13 +145,13 @@ describe('galaxyFieldCodec', () => {
     expect(() =>
       encodeGalaxyField({
         ...validInput,
-        boundsKpc: { xMin: 2, xMax: 1, yMin: -1, yMax: 1, zMin: -1, zMax: 1 },
+        bounds: { xMin: 2000, xMax: 1000, yMin: -1000, yMax: 1000, zMin: -1000, zMax: 1000 },
       }),
     ).toThrow();
     expect(() =>
       encodeGalaxyField({
         ...validInput,
-        boundsKpc: { xMin: Number.NaN, xMax: 1, yMin: -1, yMax: 1, zMin: -1, zMax: 1 },
+        bounds: { xMin: Number.NaN, xMax: 1000, yMin: -1000, yMax: 1000, zMin: -1000, zMax: 1000 },
       }),
     ).toThrow();
     expect(() =>
@@ -176,7 +176,7 @@ describe('galaxyFieldCodec', () => {
     expect(() => decodeGalaxyField(badMagic)).toThrow(/magic/i);
 
     const badVersion = encoded.slice();
-    new DataView(badVersion.buffer).setUint16(4, 1, true);
+    new DataView(badVersion.buffer).setUint16(4, 2, true);
     expect(() => decodeGalaxyField(badVersion)).toThrow(/version/i);
 
     const badChannels = encoded.slice();
@@ -188,7 +188,7 @@ describe('galaxyFieldCodec', () => {
     expect(() => decodeGalaxyField(badDims)).toThrow();
 
     const badBounds = encoded.slice();
-    new DataView(badBounds.buffer).setFloat32(16, 5.0, true);
+    new DataView(badBounds.buffer).setFloat32(16, 5000.0, true);
     expect(() => decodeGalaxyField(badBounds)).toThrow();
 
     const truncated = encoded.subarray(0, encoded.byteLength - 4);
@@ -218,27 +218,27 @@ describe('galaxyFieldCodec', () => {
       encodeGalaxyField({
         flags: 0,
         dims: { nx, ny, nz },
-        boundsKpc: { xMin: -2, xMax: 2, yMin: -4, yMax: 4, zMin: -1, zMax: 1 },
+        bounds: { xMin: -2000, xMax: 2000, yMin: -4000, yMax: 4000, zMin: -1000, zMax: 1000 },
         sourceDigestBitmask: 1,
         voxels,
       }),
     );
 
     const out = new Float32Array(4);
-    const outRef = sampleGalaxyFieldTrilinear(payload, -2, -4, -1, out);
+    const outRef = sampleGalaxyFieldTrilinear(payload, -2000, -4000, -1000, out);
     expect(outRef).toBe(out);
     expect(out[0]).toBeCloseTo(1, 5);
     expect(out[1]).toBeCloseTo(0, 5);
     expect(out[2]).toBeCloseTo(0, 5);
     expect(out[3]).toBeCloseTo(1, 5);
 
-    sampleGalaxyFieldTrilinear(payload, 2, -4, -1, out);
+    sampleGalaxyFieldTrilinear(payload, 2000, -4000, -1000, out);
     expect(out[0]).toBeCloseTo(0, 5);
     expect(out[1]).toBeCloseTo(1, 5);
     expect(out[2]).toBeCloseTo(0, 5);
     expect(out[3]).toBeCloseTo(170 / 255, 5);
 
-    sampleGalaxyFieldTrilinear(payload, -2, 4, -1, out);
+    sampleGalaxyFieldTrilinear(payload, -2000, 4000, -1000, out);
     expect(out[0]).toBeCloseTo(0, 5);
     expect(out[1]).toBeCloseTo(0, 5);
     expect(out[2]).toBeCloseTo(1, 5);
@@ -250,11 +250,11 @@ describe('galaxyFieldCodec', () => {
     expect(mid[2]).toBeCloseTo(0.5, 5);
     expect(mid[3]).toBeCloseTo((255 + 170 + 85 + 255 + 85 + 170 + 255 + 0) / 8 / 255, 5);
 
-    const outOfBounds = sampleGalaxyFieldTrilinear(payload, 2.01, 0, 0, out);
+    const outOfBounds = sampleGalaxyFieldTrilinear(payload, 2001, 0, 0, out);
     expect(outOfBounds).toBe(out);
     expect(Array.from(outOfBounds)).toEqual([0, 0, 0, 0]);
 
-    sampleGalaxyFieldTrilinear(payload, 0, -4.5, 0, out);
+    sampleGalaxyFieldTrilinear(payload, 0, -4500, 0, out);
     expect(Array.from(out)).toEqual([0, 0, 0, 0]);
 
     sampleGalaxyFieldTrilinear(payload, 0, 0, Number.NaN, out);
@@ -282,7 +282,7 @@ describe('galaxyFieldCodec', () => {
       encodeGalaxyField({
         flags: GALAXY_FIELD_FLAG_SYMMETRIC_MIDPLANE,
         dims: { nx, ny, nz },
-        boundsKpc: { xMin: -1, xMax: 1, yMin: -1, yMax: 1, zMin: -1.5, zMax: 1.5 },
+        bounds: { xMin: -1000, xMax: 1000, yMin: -1000, yMax: 1000, zMin: -1500, zMax: 1500 },
         sourceDigestBitmask: 1,
         voxels,
       }),
@@ -291,6 +291,7 @@ describe('galaxyFieldCodec', () => {
     const nativeSlice = extractMidplaneSlice(payload);
     expect(nativeSlice.width).toBe(2);
     expect(nativeSlice.height).toBe(2);
+    expect(nativeSlice.bounds).toEqual({ xMin: -1000, xMax: 1000, yMin: -1000, yMax: 1000 });
     expect(nativeSlice.rgba.byteLength).toBe(2 * 2 * 4);
 
     expect(nativeSlice.rgba[0]).toBe(150);
@@ -316,7 +317,7 @@ describe('galaxyFieldCodec', () => {
       encodeGalaxyField({
         flags: 0,
         dims: { nx: 1, ny: 1, nz: 2 },
-        boundsKpc: { xMin: -1, xMax: 1, yMin: -1, yMax: 1, zMin: 0.5, zMax: 1.5 },
+        bounds: { xMin: -1000, xMax: 1000, yMin: -1000, yMax: 1000, zMin: 500, zMax: 1500 },
         sourceDigestBitmask: 1,
         voxels: new Uint8Array([12, 34, 56, 85, 200, 200, 200, 255]),
       }),

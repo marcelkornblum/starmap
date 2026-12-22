@@ -8,6 +8,9 @@ import { formatSlugFallbackTitle } from '../../../utils/starNaming';
 import { calculateKeplerianPosition } from '../math/kepler';
 import type { StarDossierData } from './SystemScene';
 
+const ROUND_3_SCALE = 1_000;
+const ROUND_4_SCALE = 10_000;
+
 const finiteOr = (val: number | undefined, fallback: number): number =>
   typeof val === 'number' && Number.isFinite(val) ? val : fallback;
 
@@ -27,8 +30,8 @@ export function resolveSystemPlanetEntity(
   const a =
     cataloguedA ??
     (cataloguedP
-      ? Math.round(Math.cbrt((cataloguedP / 365.25) ** 2 * starMass) * 10000) / 10000
-      : Math.round((0.4 + index * 0.6) * 1000) / 1000);
+      ? Math.round(Math.cbrt((cataloguedP / 365.25) ** 2 * starMass) * ROUND_4_SCALE) / ROUND_4_SCALE
+      : Math.round((0.4 + index * 0.6) * ROUND_3_SCALE) / ROUND_3_SCALE);
 
   const e = finiteOr(planet.orbit?.eccentricity, 0);
   const inc = finiteOr(planet.orbit?.inclination, 0);
@@ -61,7 +64,7 @@ export function resolveCorpusPlanetEntity(
   index: number,
 ): SpatialEntityDefinition {
   const cataloguedA = positiveFiniteOr(entry.A);
-  const a = cataloguedA ?? Math.round((0.4 + index * 0.6) * 1000) / 1000;
+  const a = cataloguedA ?? Math.round((0.4 + index * 0.6) * ROUND_3_SCALE) / ROUND_3_SCALE;
   const meanAnomaly = (index * 60) % 360;
 
   return {

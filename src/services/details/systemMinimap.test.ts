@@ -165,6 +165,7 @@ describe('systemMinimap', () => {
           name: '99942 Apophis',
           href: '/system/sol?focus=pha-99942',
           categoryLabel: 'Minor Body',
+          isBulkMinorBody: true,
         },
       ],
       minorBodiesAndSpacecraft: [
@@ -179,12 +180,14 @@ describe('systemMinimap', () => {
           name: '90377 Sedna',
           href: '/system/sol?focus=distant-90377',
           categoryLabel: 'Distant',
+          isBulkMinorBody: true,
         },
         {
           id: 'comet-1p',
           name: '1P/Halley',
           href: '/system/sol?focus=comet-1p',
           categoryLabel: 'Comet',
+          isBulkMinorBody: true,
         },
       ],
       canonAnnotations: [],

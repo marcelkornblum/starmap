@@ -148,7 +148,8 @@ describe('useRoutingSummaryFallback', () => {
 
     expect(result.current[0]?.i).toBe('proxima-centauri');
     expect(result.current[0]?.p).toEqual([-0.472, -0.361, -1.151]);
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    // routing.json + lazy galactic-catalog.n.json + lazy minor-bodies.json for unknown slug
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
   });
 
   it('normalizes centerId with toUrlSlug in collectUnresolvedUrlSlugs and ignores search', () => {
@@ -347,19 +348,41 @@ describe('useRoutingSummaryFallback', () => {
     });
   });
 
-  it('resolves bulk galactic structure IDs directly via fetchDetailRecord without routing lookup and returns cached synchronously', async () => {
+  it('resolves bulk galactic structure IDs lazily via galactic-catalog.<bucket> without prefix lists and returns cached synchronously', async () => {
     const bulkId = 'clic-local-leo';
     const shardPath = `details/structures/${getShardKey(bulkId)}.json`;
+    const catalogPath = 'search/galactic-catalog.c.json';
     seedDataManifest({
       v: 1,
       generatedAt: '2026-01-01T00:00:00.000Z',
       files: {
+        'details/routing.json': 'details/routing.json',
+        [catalogPath]: catalogPath,
         [shardPath]: shardPath,
       },
     });
 
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
+      if (url.includes('details/routing.json')) {
+        return new Response(
+          JSON.stringify({ v: 1, k: [], s: {}, d: {} }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.includes(catalogPath)) {
+        return new Response(
+          JSON.stringify({
+            v: 1,
+            i: 'search-galactic-catalog-c',
+            n: 'Galactic Structures Catalog (C)',
+            c: 1,
+            t: '2026-01-01T00:00:00.000Z',
+            d: [{ i: bulkId, k: 5, n: 'Leo Cloud', p: [2.1, -3.4, 1.8], r: 4.5 }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
       if (url.includes(shardPath)) {
         return new Response(
           JSON.stringify({
@@ -397,7 +420,7 @@ describe('useRoutingSummaryFallback', () => {
       p: [2.1, -3.4, 1.8],
       r: 4.5,
     });
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
 
     unmount();
     fetchSpy.mockClear();

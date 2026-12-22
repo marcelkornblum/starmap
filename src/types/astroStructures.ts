@@ -57,6 +57,7 @@ export interface GalacticStructureRecord {
   confidence?: DataConfidence;
   projectedFlags?: number;
   reticleType?: CelestialSymbolType;
+  isLandmark?: boolean;
 }
 
 /**

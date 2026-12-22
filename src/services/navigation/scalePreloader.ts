@@ -72,7 +72,7 @@ export async function preloadSystemData(
   }
   await Promise.all([
     needDetail
-      ? detailsRepo.fetchDetailRecord(resolvedId).catch(() => undefined)
+      ? detailsRepo.fetchDetailRecord({ id: resolvedId, kind: 'system' }).catch(() => undefined)
       : Promise.resolve(undefined),
     needSummary
       ? detailsRepo.fetchSummaryNode(resolvedId).catch(() => undefined)

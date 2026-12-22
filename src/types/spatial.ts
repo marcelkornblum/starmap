@@ -3,8 +3,30 @@ import type { PlanetComposition, StellarClassification } from './astro';
 
 export type { PlanetComposition, StellarClassification };
 
+export const CELESTIAL_CLASSIFICATIONS = [
+  'star',
+  'white-dwarf',
+  'brown-dwarf',
+  'neutron-star',
+  'pulsar',
+  'black-hole',
+  'stellar-system',
+  'hazard',
+  'barycentre',
+  'stellar-cluster',
+  'construct',
+  'ism',
+  'nebula',
+  'supernova-remnant',
+  'terrestrial',
+  'super-earth',
+  'ice-giant',
+  'gas-giant',
+] as const;
+
 export type CelestialClassification =
   | StellarClassification
+  | 'pulsar'
   | 'stellar-system'
   | 'hazard'
   | 'barycentre'
@@ -171,6 +193,8 @@ export interface ReferenceFrame {
   id: string;
   name: string;
   unit: SpatialUnit;
+  /** Ratio converting data-space parsecs into Three.js scene world units (`0.001` on `/galaxy`, `1` elsewhere). */
+  readonly worldUnitsPerPc: number;
   radius: number;
   screenConstant: boolean;
   referenceDistanceMultiplier: number;

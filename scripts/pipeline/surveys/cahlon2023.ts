@@ -1,7 +1,4 @@
-import {
-  GALAXY_CONFIDENCE_CONFIRMED,
-  KPC_PER_PC,
-} from '../../../src/config/galacticConstants';
+import { GALAXY_CONFIDENCE_CONFIRMED } from '../../../src/config/galacticConstants';
 import {
   GalaxyHullKindCode,
   type GalaxyTileMeshBlock,
@@ -304,7 +301,7 @@ function resolveCahlonCloudMetaMap(
 }
 
 /**
- * Extracts Taubin-smoothed, QEM-decimated 3D molecular cloud meshes in kiloparsec units
+ * Extracts Taubin-smoothed, QEM-decimated 3D molecular cloud meshes in parsec units
  * from Cahlon et al. (2023) Table 1 metadata and Galactic_Positions voxel coordinates.
  */
 export function buildCahlon3dCloudMeshes(
@@ -427,14 +424,7 @@ export function buildCahlon3dCloudMeshes(
         ny,
         nz,
         values: blurred,
-        bounds: {
-          xMin: xMin * KPC_PER_PC,
-          xMax: xMax * KPC_PER_PC,
-          yMin: yMin * KPC_PER_PC,
-          yMax: yMax * KPC_PER_PC,
-          zMin: zMin * KPC_PER_PC,
-          zMax: zMax * KPC_PER_PC,
-        },
+        bounds: { xMin, xMax, yMin, yMax, zMin, zMax },
       },
       isoFraction,
     );
@@ -452,15 +442,9 @@ export function buildCahlon3dCloudMeshes(
     const name = cloudMeta && (cloudMeta.name.trim().length > 0 || cloudMeta.complex.trim().length > 0)
       ? (cloudMeta.name.trim() || cloudMeta.complex.trim())
       : entityId;
-    const cxKpc = cloudMeta && Number.isFinite(cloudMeta.xPc)
-      ? cloudMeta.xPc * KPC_PER_PC
-      : (sumX / pts.length) * KPC_PER_PC;
-    const cyKpc = cloudMeta && Number.isFinite(cloudMeta.yPc)
-      ? cloudMeta.yPc * KPC_PER_PC
-      : (sumY / pts.length) * KPC_PER_PC;
-    const czKpc = cloudMeta && Number.isFinite(cloudMeta.zPc)
-      ? cloudMeta.zPc * KPC_PER_PC
-      : (sumZ / pts.length) * KPC_PER_PC;
+    const cxPc = cloudMeta && Number.isFinite(cloudMeta.xPc) ? cloudMeta.xPc : sumX / pts.length;
+    const cyPc = cloudMeta && Number.isFinite(cloudMeta.yPc) ? cloudMeta.yPc : sumY / pts.length;
+    const czPc = cloudMeta && Number.isFinite(cloudMeta.zPc) ? cloudMeta.zPc : sumZ / pts.length;
     const characteristicRadiusPc =
       cloudMeta && Number.isFinite(cloudMeta.radiusPc) && cloudMeta.radiusPc > 0
         ? cloudMeta.radiusPc
@@ -471,9 +455,12 @@ export function buildCahlon3dCloudMeshes(
       name,
       kindCode: GalaxyHullKindCode.MolecularCloud,
       confidenceCode,
+      reticleType: 'ism',
+      isLandmark: false,
+      isRenderEligible: true,
       characteristicRadiusPc,
-      centerKpc: [cxKpc, cyKpc, czKpc],
-      positionsKpc: mesh.positions,
+      center: [cxPc, cyPc, czPc],
+      positions: mesh.positions,
       normals: mesh.normals,
       indices: mesh.indices,
     });

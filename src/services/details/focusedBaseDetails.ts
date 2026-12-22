@@ -1,4 +1,3 @@
-import { PC_PER_KPC } from '../../config/galacticConstants';
 import { NEIGHBOURHOOD_HORIZON_CEILING_PC } from '../../config/galaxyPoseConstants';
 import { SOL_REFERENCE_TARGET } from '../../config/referenceTargets';
 import { toUrlSlug } from '../../utils/datasetLayerSlugs';
@@ -78,15 +77,7 @@ export function buildFocusedBaseDetails(
   const viewScope: 'galaxy' | 'neighbourhood' | 'system' | 'planet' =
     inputViewScope ?? (urlPlanetSlug ? 'planet' : urlSystemSlug ? 'system' : 'neighbourhood');
 
-  const rawFallbackCoords = toCoordinatesTuple(focusedEntity?.position ?? [0, 0, 0]);
-  const scaledFallbackCoords: readonly [number, number, number] =
-    viewScope === 'galaxy'
-      ? [
-          rawFallbackCoords[0] * PC_PER_KPC,
-          rawFallbackCoords[1] * PC_PER_KPC,
-          rawFallbackCoords[2] * PC_PER_KPC,
-        ]
-      : rawFallbackCoords;
+  const fallbackCoords = toCoordinatesTuple(focusedEntity?.position ?? [0, 0, 0]);
 
   const coordinatesPc: readonly [number, number, number] =
     sysManifest && Number.isFinite(sysManifest.x)
@@ -95,7 +86,7 @@ export function buildFocusedBaseDetails(
         ? [input.summaryNode.x, input.summaryNode.y, input.summaryNode.z]
         : structureRecord && Number.isFinite(structureRecord.x)
           ? [structureRecord.x, structureRecord.y, structureRecord.z]
-          : scaledFallbackCoords;
+          : fallbackCoords;
 
   const sectorId =
     sysManifest?.sectorId ??

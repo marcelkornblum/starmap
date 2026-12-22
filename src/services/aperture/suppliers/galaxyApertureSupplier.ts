@@ -3,15 +3,13 @@ import {
   GALAXY_CONFIDENCE_CONFIRMED,
   GALAXY_CONFIDENCE_EMPTY,
   GALAXY_CONFIDENCE_PROJECTED,
-  PC_PER_KPC,
 } from '../../../config/galacticConstants';
 import { SOL_REFERENCE_TARGET } from '../../../config/referenceTargets';
 import { getCachedDetailRecord, getCachedSummaryNode } from '../../../data/detailsRepository';
-import { isBulkGalacticStructureId } from '../../../types/galaxyShards';
 import type { SpatialEntityDefinition } from '../../../types/spatial';
 import { GalaxyHullKindCode, type GalaxyTileEntityMetadata } from '../../../utils/galaxyTileCodec';
 import {
-  DEFAULT_GALAXY_HASH_CELL_SIZE_KPC,
+  DEFAULT_GALAXY_HASH_CELL_SIZE_PC,
   buildSpatialIndexItemsFromTileEntities,
   type GalaxySpatialIndexItem,
 } from '../../galaxy/galaxySpatialHash';
@@ -36,23 +34,21 @@ function resolveLandmarkConfidenceCode(entity: SpatialEntityDefinition): number 
     : GALAXY_CONFIDENCE_EMPTY;
 }
 
-function resolveLandmarkRadiusKpc(entity: SpatialEntityDefinition): number {
-  const rawKpc = entity.data?.characteristicRadiusKpc;
-  if (typeof rawKpc === 'number' && Number.isFinite(rawKpc) && rawKpc > 0) return rawKpc;
+function resolveLandmarkRadiusPc(entity: SpatialEntityDefinition): number {
   const rawPc = entity.data?.radiusPc;
-  if (typeof rawPc === 'number' && Number.isFinite(rawPc) && rawPc > 0) return rawPc / PC_PER_KPC;
+  if (typeof rawPc === 'number' && Number.isFinite(rawPc) && rawPc > 0) return rawPc;
   const detail = getCachedDetailRecord(entity.id);
   if (
     detail?.kind === 'structure' &&
     typeof detail.record.radiusPc === 'number' &&
     detail.record.radiusPc > 0
   ) {
-    return detail.record.radiusPc / PC_PER_KPC;
+    return detail.record.radiusPc;
   }
   return 0;
 }
 
-/** Converts a `GalaxySpatialIndexItem` into a unit-agnostic `ApertureCandidate`. */
+/** Converts a `GalaxySpatialIndexItem` (pc) into a unit-agnostic `ApertureCandidate`. */
 export function galaxyIndexItemToApertureCandidate(
   item: GalaxySpatialIndexItem,
   sourceKind: 'structure' | 'ism',
@@ -62,7 +58,7 @@ export function galaxyIndexItemToApertureCandidate(
   if (item.ellipsoid) {
     geometry = {
       kind: 'ellipsoid',
-      semiAxes: item.ellipsoid.semiAxesKpc,
+      semiAxes: item.ellipsoid.semiAxes,
       quaternion: item.ellipsoid.quaternion,
     };
   } else if (item.meshPositions && item.meshPositions.length >= 3) {
@@ -72,8 +68,8 @@ export function galaxyIndexItemToApertureCandidate(
       ...(item.meshIndices ? { indices: item.meshIndices } : {}),
       ...(item.kindCode === GalaxyHullKindCode.CavityBubble ? { excludeCenter: true } : {}),
     };
-  } else if (item.characteristicRadiusKpc > 0) {
-    geometry = { kind: 'sphere', radius: item.characteristicRadiusKpc };
+  } else if (item.characteristicRadius > 0) {
+    geometry = { kind: 'sphere', radius: item.characteristicRadius };
   } else {
     geometry = { kind: 'point' };
   }
@@ -82,26 +78,26 @@ export function galaxyIndexItemToApertureCandidate(
     id: item.entityId,
     name: baseEntity?.name ?? item.name,
     sourceKind,
-    position: item.centerKpc,
-    characteristicRadius: item.characteristicRadiusKpc,
-    aabb: item.aabbKpc,
+    position: item.center,
+    characteristicRadius: item.characteristicRadius,
+    aabb: item.aabb,
     geometry,
     isLandmark: item.isLandmark,
     confidenceCode: item.confidenceCode,
     ...(item.kindCode >= 0 ? { kindCode: item.kindCode } : {}),
-    ...(baseEntity?.classification ? { classification: baseEntity.classification } : {}),
+    classification: baseEntity?.classification ?? item.reticleType,
     ...(baseEntity ? { entity: baseEntity } : {}),
   };
 }
 
 /**
- * Builds the `/galaxy` unified `ApertureSpatialIndex` combining active GTIL tile
+ * Builds the `/galaxy` unified `ApertureSpatialIndex` (pc) combining active GTIL v2 tile
  * structures (volumes) with Sol, Galactic Centre, and override landmarks.
  */
 export function buildGalaxyApertureSource(
   tileEntities: readonly GalaxyTileEntityMetadata[],
   landmarkEntities: readonly SpatialEntityDefinition[],
-  cellSizeKpc = DEFAULT_GALAXY_HASH_CELL_SIZE_KPC,
+  cellSizePc = DEFAULT_GALAXY_HASH_CELL_SIZE_PC,
 ): ApertureSpatialIndex {
   const landmarkById = new Map<string, SpatialEntityDefinition>();
   for (let i = 0; i < landmarkEntities.length; i++) {
@@ -129,7 +125,11 @@ export function buildGalaxyApertureSource(
     const cx = Array.isArray(pos) ? pos[0] : pos.x;
     const cy = Array.isArray(pos) ? pos[1] : pos.y;
     const cz = Array.isArray(pos) ? pos[2] : pos.z;
-    const r = resolveLandmarkRadiusKpc(landmark);
+    const r = resolveLandmarkRadiusPc(landmark);
+    const detail = getCachedDetailRecord(landmark.id);
+    const isLandmark =
+      landmark.data?.isLandmark === true ||
+      (detail?.kind === 'structure' && detail.record.isLandmark === true);
     candidates.push({
       id: landmark.id,
       name: landmark.name,
@@ -138,7 +138,7 @@ export function buildGalaxyApertureSource(
       characteristicRadius: r,
       aabb: [cx - r, cy - r, cz - r, cx + r, cy + r, cz + r],
       geometry: r > 0 ? { kind: 'sphere', radius: r } : { kind: 'point' },
-      isLandmark: !isBulkGalacticStructureId(landmark.id),
+      isLandmark,
       confidenceCode: resolveLandmarkConfidenceCode(landmark),
       kindCode: NON_HULL_LANDMARK_KIND_CODE,
       classification: landmark.classification,
@@ -146,5 +146,5 @@ export function buildGalaxyApertureSource(
     });
   }
 
-  return new ApertureSpatialIndex(candidates, cellSizeKpc);
+  return new ApertureSpatialIndex(candidates, cellSizePc);
 }

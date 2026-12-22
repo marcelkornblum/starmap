@@ -1,8 +1,12 @@
-import { PC_PER_KPC } from '../../config/galacticConstants';
 import { MACRO_GALAXY_FRAME } from '../../config/referenceFrames';
 import { SOL_REFERENCE_TARGET } from '../../config/referenceTargets';
 import type { SearchCategoryKey } from '../../types/search';
 import { toUrlSlug } from '../../utils/datasetLayerSlugs';
+import {
+  scaleScalarDataToWorld,
+  scaleScalarWorldToData,
+  scaleTupleDataToWorld,
+} from '../../utils/frameScale';
 import type { SpatialScale } from '../../utils/referenceFrameOrientation';
 import {
   DEFAULT_GALAXY_SINGLE_RESULT_DISTANCE_PC,
@@ -201,19 +205,16 @@ export function resolveSearchFramingAction(
       singleResultDistance:
         options.singleResultDistance ?? DEFAULT_GALAXY_SINGLE_RESULT_DISTANCE_PC,
       maxDistance:
-        options.maxDistance ?? MACRO_GALAXY_FRAME.camera.maxDistance * PC_PER_KPC,
+        options.maxDistance ??
+        scaleScalarWorldToData(MACRO_GALAXY_FRAME.camera.maxDistance, MACRO_GALAXY_FRAME),
     });
     if (!bounds) {
       return { kind: 'none' };
     }
     return {
       kind: 'frame-galaxy',
-      target: [
-        bounds.target[0] / PC_PER_KPC,
-        bounds.target[1] / PC_PER_KPC,
-        bounds.target[2] / PC_PER_KPC,
-      ],
-      distance: bounds.distance / PC_PER_KPC,
+      target: scaleTupleDataToWorld(bounds.target, MACRO_GALAXY_FRAME),
+      distance: scaleScalarDataToWorld(bounds.distance, MACRO_GALAXY_FRAME),
       matchCount: uniquePositions.length,
     };
   }

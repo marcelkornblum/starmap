@@ -3,9 +3,10 @@ import { SpatialViewport } from '../viewport/SpatialViewport';
 import { GALACTIC_FRAME } from '../../../config/referenceFrames';
 import { STANDARD_CAMERA_DISTANCES } from '../cartography/cartographyCamera';
 import { buildNeighbourhoodApertureSource } from '../../../services/aperture/suppliers/neighbourhoodApertureSupplier';
-import type { NeighbourhoodIsmBatchSnapshot } from '../../../services/galaxy/neighbourhoodIsmPacker';
+import type { GalaxyHullBatchSnapshot } from '../../../services/galaxy/galaxyTileBatching';
 import { SectorPointCloud, type SpatialEntityDefinition } from '../entity';
-import { NeighbourhoodIsmHullsLayer } from '../galaxy/NeighbourhoodIsmHullsLayer';
+import { GalaxyTileHullsLayer } from '../galaxy/GalaxyTileHullsLayer';
+import { NEIGHBOURHOOD_TILE_HULLS_CONFIG } from '../galaxy/tileHullsConfig';
 import { useActiveStarsStore } from '../../../stores/useActiveStarsStore';
 import { useApertureStore } from '../../../stores/useApertureStore';
 import { getDeviceTierBudget, subscribeDeviceTier } from '../../../services/deviceTierService';
@@ -58,7 +59,7 @@ export const NeighbourhoodScene: React.FC<NeighbourhoodSceneProps> = React.memo(
     focusPointPc: [0, 0, 0],
   }));
   const { streamedSummaries, hasHydrated, focusPointPc } = hydrationState;
-  const [ismBatch, setIsmBatch] = useState<NeighbourhoodIsmBatchSnapshot | null>(null);
+  const [ismBatch, setIsmBatch] = useState<GalaxyHullBatchSnapshot | null>(null);
   const [committedSceneEntities, setCommittedSceneEntities] =
     useState<SpatialEntityDefinition[] | null>(null);
 
@@ -138,7 +139,7 @@ export const NeighbourhoodScene: React.FC<NeighbourhoodSceneProps> = React.memo(
       buildNeighbourhoodApertureSource({
         streamedSummaries,
         additionalEntities,
-        ismItems: ismBatch?.spatialGridPc.items,
+        ismItems: ismBatch?.spatialGrid.items,
       }),
     [streamedSummaries, additionalEntities, ismBatch],
   );
@@ -170,7 +171,10 @@ export const NeighbourhoodScene: React.FC<NeighbourhoodSceneProps> = React.memo(
       debugHitarea={debugHitarea}
     >
       {sectorPointCloudElement}
-      <NeighbourhoodIsmHullsLayer onBatchSnapshotChange={setIsmBatch} />
+      <GalaxyTileHullsLayer
+        config={NEIGHBOURHOOD_TILE_HULLS_CONFIG}
+        onBatchSnapshotChange={setIsmBatch}
+      />
     </SpatialViewport>
   );
 });

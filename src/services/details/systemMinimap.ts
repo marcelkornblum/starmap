@@ -1,4 +1,3 @@
-import { isBulkMinorBodyId } from '../../data/detailsRepository';
 import type { SpatialEntityDefinition } from '../../types/spatial';
 import { toUrlSlug } from '../../utils/datasetLayerSlugs';
 import { computeOptimisticHabitableZoneAu } from '../../utils/keplerMath';
@@ -117,12 +116,10 @@ export const buildSystemMinimapOrientation = (
     bodiesSummary.scope === 'system' ? (bodiesSummary.planets?.length ?? 0) : 0;
   const moonsCount =
     bodiesSummary.scope === 'system'
-      ? (bodiesSummary.moonsAndDwarfPlanets?.filter((item) => !isBulkMinorBodyId(item.id)).length ??
-        0)
+      ? (bodiesSummary.moonsAndDwarfPlanets?.filter((item) => !item.isBulkMinorBody).length ?? 0)
       : (bodiesSummary.moons?.length ?? 0);
   const minorBodiesCount =
-    bodiesSummary.minorBodiesAndSpacecraft?.filter((item) => !isBulkMinorBodyId(item.id)).length ??
-    0;
+    bodiesSummary.minorBodiesAndSpacecraft?.filter((item) => !item.isBulkMinorBody).length ?? 0;
   const orbitingBodyCount = planetsCount + moonsCount + minorBodiesCount;
 
   const anchorMarker: MinimapMarkerItem = {

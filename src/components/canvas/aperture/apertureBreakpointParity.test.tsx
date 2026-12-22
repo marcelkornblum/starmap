@@ -44,9 +44,10 @@ function makeNeighbourhoodSource(totalCount: number) {
     name: `ISM ${i}`,
     kindCode: GalaxyHullKindCode.MolecularCloud,
     confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
-    centerKpc: [0.5 + i * 0.2, 0, 0] as const,
-    characteristicRadiusKpc: 0.1,
-    aabbKpc: [0.4 + i * 0.2, -0.1, -0.1, 0.6 + i * 0.2, 0.1, 0.1] as const,
+    reticleType: 'nebula' as const,
+    center: [0.5 + i * 0.2, 0, 0] as const,
+    characteristicRadius: 0.1,
+    aabb: [0.4 + i * 0.2, -0.1, -0.1, 0.6 + i * 0.2, 0.1, 0.1] as const,
     isLandmark: i === 0,
   }));
   return buildNeighbourhoodApertureSource({ streamedSummaries, ismItems });
@@ -60,9 +61,12 @@ function makeGalaxySource(totalCount: number) {
     name: `Cloud ${i}`,
     kindCode: GalaxyHullKindCode.MolecularCloud,
     confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+    reticleType: 'nebula',
+    isLandmark: false,
+    isRenderEligible: true,
     characteristicRadiusPc: 40,
-    centerKpc: [0.05 + i * 0.005, 0, 0] as const,
-    semiAxesKpc: [0.04, 0.04, 0.04] as const,
+    center: [50 + i * 5, 0, 0] as const,
+    semiAxes: [40, 40, 40] as const,
     quaternion: [0, 0, 0, 1] as const,
   }));
   const landmarks = Array.from({ length: landmarkCount }, (_, i) => ({
@@ -154,8 +158,8 @@ describe('apertureBreakpointParity', () => {
       const exactReticleIds = Array.from(exactStore.getState().apertureIds).sort();
       const exactBodies = extractGalaxyBodies({
         rankedItems: useApertureStore.getState().rankedItems,
-        focusPointKpc: useApertureStore.getState().focusPoint,
-        apertureRadiusKpc: useApertureStore.getState().apertureRadius,
+        focusPointPc: useApertureStore.getState().focusPoint,
+        apertureRadiusPc: useApertureStore.getState().apertureRadius,
         centerId: MACRO_GALAXY_FRAME.id,
         centerName: MACRO_GALAXY_FRAME.name,
       });
@@ -180,8 +184,8 @@ describe('apertureBreakpointParity', () => {
 
       const overBodies = extractGalaxyBodies({
         rankedItems: useApertureStore.getState().rankedItems,
-        focusPointKpc: useApertureStore.getState().focusPoint,
-        apertureRadiusKpc: useApertureStore.getState().apertureRadius,
+        focusPointPc: useApertureStore.getState().focusPoint,
+        apertureRadiusPc: useApertureStore.getState().apertureRadius,
         centerId: MACRO_GALAXY_FRAME.id,
         centerName: MACRO_GALAXY_FRAME.name,
       });

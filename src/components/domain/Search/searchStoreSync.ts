@@ -14,26 +14,7 @@ import type { CompactSearchEntry } from '../../../utils/compactDataTypes';
 import type { SpatialScale } from '../../../utils/referenceFrameOrientation';
 import { extractUrlRouteStops } from '../../../services/journey/journeyProfilesAndUrls';
 import type { SpatialEntityStore } from '../../canvas/entity/SpatialEntityStore';
-import type { SpatialEntityDefinition } from '../../../types/spatial';
-import { PC_PER_KPC } from '../../../config/galacticConstants';
 import { SOL_REFERENCE_TARGET } from '../../../config/referenceTargets';
-
-const scaleEntityPositionToKpc = (
-  entity: SpatialEntityDefinition,
-): SpatialEntityDefinition => ({
-  ...entity,
-  position: Array.isArray(entity.position)
-    ? [
-        entity.position[0] / PC_PER_KPC,
-        entity.position[1] / PC_PER_KPC,
-        entity.position[2] / PC_PER_KPC,
-      ]
-    : [
-        entity.position.x / PC_PER_KPC,
-        entity.position.y / PC_PER_KPC,
-        entity.position.z / PC_PER_KPC,
-      ],
-});
 
 export const syncSelectedSystemsToStore = (
   store: SpatialEntityStore,
@@ -65,14 +46,10 @@ export const syncSelectedSystemsToStore = (
     return;
   }
 
-  const rawSystems =
+  const selectedSystems =
     urlSelected.length > 0
       ? urlSelected
       : resolveSelectedSystemsFromSearchResults(results);
-  const selectedSystems =
-    activeScope === 'galaxy'
-      ? rawSystems.map(scaleEntityPositionToKpc)
-      : rawSystems;
   for (const system of selectedSystems) {
     state.registerEntity(system);
   }
@@ -85,7 +62,6 @@ export const syncUrlFocusToStore = (
   corpus: readonly CompactSearchEntry[],
   fallbackFocusIdRef?: { current: string | null },
   activeSearch = '',
-  activeScope: SpatialScale = 'neighbourhood',
 ): void => {
   const state = store.getState();
   const routeStops = extractUrlRouteStops(activeSearch);
@@ -125,19 +101,11 @@ export const syncUrlFocusToStore = (
 
     const resolvedFromCorpus = resolveFocusedEntityFromCorpus(focusSlug, corpus);
     primaryEntity =
-      hasValidPosition && existingMatch
-        ? existingMatch
-        : resolvedFromCorpus && activeScope === 'galaxy'
-          ? scaleEntityPositionToKpc(resolvedFromCorpus)
-          : resolvedFromCorpus;
+      hasValidPosition && existingMatch ? existingMatch : resolvedFromCorpus;
   }
-  const rawRouteOrigin = firstRouteStop
+  const routeOriginEntity = firstRouteStop
     ? resolveFocusedEntityFromCorpus(firstRouteStop, corpus)
     : null;
-  const routeOriginEntity =
-    rawRouteOrigin && activeScope === 'galaxy'
-      ? scaleEntityPositionToKpc(rawRouteOrigin)
-      : rawRouteOrigin;
 
   if (!primaryEntity && !routeOriginEntity) {
     state.setFocused(null);

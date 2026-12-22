@@ -1,30 +1,20 @@
 import * as THREE from 'three';
-import { GALACTIC_CENTRE_DISTANCE_PC, GALACTIC_VOLUMETRIC_CUTOFF_RADIUS_PC, PC_PER_KPC } from '../../../config/galacticConstants';
-import {
-  sampleGalaxyFieldTrilinear,
-  type GalaxyFieldBoundsKpc,
-  type GalaxyFieldPayload,
-} from '../../../utils/galaxyFieldCodec';
+import { GALACTIC_CENTRE_DISTANCE_PC, GALACTIC_VOLUMETRIC_CUTOFF_RADIUS_PC } from '../../../config/galacticConstants';
+import { sampleGalaxyFieldTrilinear, type GalaxyFieldPayload } from '../../../utils/galaxyFieldCodec';
 import { DEFAULT_DARK_TOKEN_SNAPSHOT } from '../../../utils/threeTokenDefaults';
-import {
-  VOLUMETRIC_PATTERN_GLSL,
-  VOLUMETRIC_RAYMARCH_HELPERS_GLSL,
-} from './volumetricPatternGlsl';
-
-export const DEFAULT_MACRO_BOUNDS_KPC: GalaxyFieldBoundsKpc = { xMin: -25, xMax: 25, yMin: -25, yMax: 25, zMin: -1.5, zMax: 1.5 };
-
-export const DEFAULT_LOCAL_BOUNDS_KPC: GalaxyFieldBoundsKpc = { xMin: -4, xMax: 4, yMin: -4, yMax: 4, zMin: -0.8, zMax: 0.8 };
+import { VOLUMETRIC_PATTERN_GLSL, VOLUMETRIC_RAYMARCH_HELPERS_GLSL } from './volumetricPatternGlsl';
 
 export const VOLUMETRIC_LOCKED_Z_EXAG = 1.0;
-export const VOLUMETRIC_DEFAULT_APERTURE_RADIUS_KPC = 3.0;
-export const VOLUMETRIC_DEFAULT_CAM_DIST_KPC = 28.0;
+export const VOLUMETRIC_DEFAULT_APERTURE_RADIUS_PC = 3_000.0;
+export const VOLUMETRIC_DEFAULT_CAM_DIST_PC = 28_000.0;
 
 export const RELATIVE_VOLUMETRIC_VERTEX_SHADER = /* glsl */ `
-  varying vec3 vWorldPos;
+  uniform mat4 uInvModelMatrix;
+  varying vec3 vDataPos;
 
   void main() {
     vec4 worldPos4 = modelMatrix * vec4(position, 1.0);
-    vWorldPos = worldPos4.xyz;
+    vDataPos = (uInvModelMatrix * worldPos4).xyz;
     gl_Position = projectionMatrix * viewMatrix * worldPos4;
   }
 `;
@@ -34,6 +24,7 @@ export const RELATIVE_VOLUMETRIC_FRAGMENT_SHADER = /* glsl */ `
   uniform sampler3D uLocalField;
   uniform float uHasMacroField;
   uniform float uHasLocalField;
+  uniform mat4 uInvModelMatrix;
   uniform vec3 uMacroMin;
   uniform vec3 uMacroMax;
   uniform vec3 uLocalMin;
@@ -57,7 +48,7 @@ export const RELATIVE_VOLUMETRIC_FRAGMENT_SHADER = /* glsl */ `
   uniform vec3 uCategoryPlanet;
   uniform vec3 uCategoryOrbit;
 
-  varying vec3 vWorldPos;
+  varying vec3 vDataPos;
 
   ${VOLUMETRIC_PATTERN_GLSL}
   ${VOLUMETRIC_RAYMARCH_HELPERS_GLSL}
@@ -82,29 +73,31 @@ export const RELATIVE_VOLUMETRIC_FRAGMENT_SHADER = /* glsl */ `
     vec3 rayDir;
     if (isOrthographic) {
       vec3 forwardRaw = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
-      rayDir = forwardRaw / max(1e-4, length(forwardRaw));
-      rayOrigin = vWorldPos - rayDir * 200.0;
+      vec3 dataForward = (uInvModelMatrix * vec4(forwardRaw, 0.0)).xyz;
+      rayDir = dataForward / max(1e-4, length(dataForward));
+      rayOrigin = vDataPos - rayDir * 200000.0;
     } else {
-      vec3 rayDelta = vWorldPos - cameraPosition;
+      vec3 camDataPos = (uInvModelMatrix * vec4(cameraPosition, 1.0)).xyz;
+      vec3 rayDelta = vDataPos - camDataPos;
       rayDir = rayDelta / max(1e-4, length(rayDelta));
-      rayOrigin = cameraPosition;
+      rayOrigin = camDataPos;
     }
 
     vec2 hit = intersectAabb(rayOrigin, rayDir, scaledMin, scaledMax);
     float tNear = max(0.0, hit.x);
     float tFar = hit.y;
-    if (tFar <= tNear + 1e-4) {
+    if (tFar <= tNear + 0.1) {
       discard;
     }
 
     float zoomT = computeZoomT(uCamDist);
     float lumScale = computeLuminanceScale(zoomT);
     float adaptiveGain = computeAdaptiveGain(uBaselineDensity);
-    float halfSpan = mix(2.4, 28.0, zoomT);
+    float halfSpan = mix(2400.0, 28000.0, zoomT);
     float tFocus = dot(uFocusTarget - rayOrigin, rayDir);
     float tStart = max(tNear, tFocus - halfSpan);
     float tEnd = min(tFar, tFocus + halfSpan);
-    if (tEnd <= tStart + 1e-4) {
+    if (tEnd <= tStart + 0.1) {
       discard;
     }
 
@@ -122,7 +115,7 @@ export const RELATIVE_VOLUMETRIC_FRAGMENT_SHADER = /* glsl */ `
     }
     int activeSteps = clamp(rayOutsideAperture && uRaymarchSteps <= 6 ? min(baseSteps, 1) : baseSteps, 1, 26);
     float dt = (tEnd - tStart) / float(activeSteps);
-    float effectiveHasLocal = uHasLocalField * (1.0 - smoothstep(10.0, 16.0, uCamDist));
+    float effectiveHasLocal = uHasLocalField * (1.0 - smoothstep(10000.0, 16000.0, uCamDist));
     float baseSub = uBaselineDensity * 0.16 * (1.0 - zoomT);
     vec3 midPos = rayOrigin + rayDir * (0.5 * (tStart + tEnd));
     float rayOutMix = rayOutsideAperture ? 1.0 : smoothstep(0.94 * safeAperture, 1.04 * safeAperture, length(midPos - uFocusTarget));
@@ -153,7 +146,7 @@ export const RELATIVE_VOLUMETRIC_FRAGMENT_SHADER = /* glsl */ `
       float effCloud = max(0.0, cloudD * (1.0 - 0.35 * cavD));
       float stepDensity = starD + effCloud * 0.45;
       if (stepDensity > 0.002) {
-        float optDepth = stepDensity * dt * 0.42;
+        float optDepth = stepDensity * dt * 0.00042;
         float stepAlpha = (optDepth / (1.0 + 0.5 * optDepth)) * (1.0 - outAlpha);
         float weight = stepAlpha / max(1e-4, stepDensity);
         starAcc += starD * weight;
@@ -208,12 +201,7 @@ export function createGalaxyData3DTexture(
   field: GalaxyFieldPayload,
   linearFilter = true,
 ): THREE.Data3DTexture {
-  const tex = new THREE.Data3DTexture(
-    field.voxels,
-    field.dims.nx,
-    field.dims.ny,
-    field.dims.nz,
-  );
+  const tex = new THREE.Data3DTexture(field.voxels, field.dims.nx, field.dims.ny, field.dims.nz);
   const filter = linearFilter ? THREE.LinearFilter : THREE.NearestFilter;
   tex.format = THREE.RGBAFormat;
   tex.type = THREE.UnsignedByteType;
@@ -228,10 +216,7 @@ export function createGalaxyData3DTexture(
   return tex;
 }
 
-export function createRelativeVolumetricMaterial(
-  macroTex: THREE.Data3DTexture,
-  localTex: THREE.Data3DTexture,
-): THREE.ShaderMaterial {
+export function createRelativeVolumetricMaterial(macroTex: THREE.Data3DTexture, localTex: THREE.Data3DTexture): THREE.ShaderMaterial {
   const defaults = DEFAULT_DARK_TOKEN_SNAPSHOT;
   return new THREE.ShaderMaterial({
     uniforms: {
@@ -239,17 +224,18 @@ export function createRelativeVolumetricMaterial(
       uLocalField: { value: localTex },
       uHasMacroField: { value: 0 },
       uHasLocalField: { value: 0 },
-      uMacroMin: { value: new THREE.Vector3(DEFAULT_MACRO_BOUNDS_KPC.xMin, DEFAULT_MACRO_BOUNDS_KPC.yMin, DEFAULT_MACRO_BOUNDS_KPC.zMin) },
-      uMacroMax: { value: new THREE.Vector3(DEFAULT_MACRO_BOUNDS_KPC.xMax, DEFAULT_MACRO_BOUNDS_KPC.yMax, DEFAULT_MACRO_BOUNDS_KPC.zMax) },
-      uLocalMin: { value: new THREE.Vector3(DEFAULT_LOCAL_BOUNDS_KPC.xMin, DEFAULT_LOCAL_BOUNDS_KPC.yMin, DEFAULT_LOCAL_BOUNDS_KPC.zMin) },
-      uLocalMax: { value: new THREE.Vector3(DEFAULT_LOCAL_BOUNDS_KPC.xMax, DEFAULT_LOCAL_BOUNDS_KPC.yMax, DEFAULT_LOCAL_BOUNDS_KPC.zMax) },
+      uInvModelMatrix: { value: new THREE.Matrix4() },
+      uMacroMin: { value: new THREE.Vector3(0, 0, 0) },
+      uMacroMax: { value: new THREE.Vector3(0, 0, 0) },
+      uLocalMin: { value: new THREE.Vector3(0, 0, 0) },
+      uLocalMax: { value: new THREE.Vector3(0, 0, 0) },
       uZExag: { value: VOLUMETRIC_LOCKED_Z_EXAG },
       uBaselineDensity: { value: 0 },
       uFocusTarget: { value: new THREE.Vector3(0, 0, 0) },
-      uApertureRadius: { value: VOLUMETRIC_DEFAULT_APERTURE_RADIUS_KPC },
-      uGalacticCenterXY: { value: new THREE.Vector2(GALACTIC_CENTRE_DISTANCE_PC / PC_PER_KPC, 0) },
-      uDiscCutoffRadiusSq: { value: (GALACTIC_VOLUMETRIC_CUTOFF_RADIUS_PC / PC_PER_KPC) ** 2 },
-      uCamDist: { value: VOLUMETRIC_DEFAULT_CAM_DIST_KPC },
+      uApertureRadius: { value: VOLUMETRIC_DEFAULT_APERTURE_RADIUS_PC },
+      uGalacticCenterXY: { value: new THREE.Vector2(GALACTIC_CENTRE_DISTANCE_PC, 0) },
+      uDiscCutoffRadiusSq: { value: GALACTIC_VOLUMETRIC_CUTOFF_RADIUS_PC ** 2 },
+      uCamDist: { value: VOLUMETRIC_DEFAULT_CAM_DIST_PC },
       uPixelRatio: { value: 1 },
       uRaymarchSteps: { value: 26 },
       uWashRaymarchSteps: { value: 6 },
@@ -274,25 +260,22 @@ export function createRelativeVolumetricMaterial(
 export function computeFocalBaselineDensity(
   macroField: GalaxyFieldPayload | undefined,
   localField: GalaxyFieldPayload | undefined,
-  xKpc: number,
-  yKpc: number,
-  zKpc: number,
+  xPc: number,
+  yPc: number,
+  zPc: number,
   scratchRgba: Float32Array,
 ): number {
   const inLocal =
     localField !== undefined &&
-    xKpc >= localField.boundsKpc.xMin &&
-    xKpc <= localField.boundsKpc.xMax &&
-    yKpc >= localField.boundsKpc.yMin &&
-    yKpc <= localField.boundsKpc.yMax &&
-    zKpc >= localField.boundsKpc.zMin &&
-    zKpc <= localField.boundsKpc.zMax;
+    xPc >= localField.bounds.xMin && xPc <= localField.bounds.xMax &&
+    yPc >= localField.bounds.yMin && yPc <= localField.bounds.yMax &&
+    zPc >= localField.bounds.zMin && zPc <= localField.bounds.zMax;
 
   const activeField = inLocal ? localField : macroField;
   if (!activeField) {
     return 0;
   }
-  sampleGalaxyFieldTrilinear(activeField, xKpc, yKpc, zKpc, scratchRgba);
+  sampleGalaxyFieldTrilinear(activeField, xPc, yPc, zPc, scratchRgba);
   const stars = scratchRgba[0] ?? 0;
   const clouds = scratchRgba[1] ?? 0;
   return Math.min(1, Math.max(stars, clouds * 0.5));

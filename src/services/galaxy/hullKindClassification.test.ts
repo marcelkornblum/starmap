@@ -56,6 +56,7 @@ describe('hullKindClassification', () => {
       'white-dwarf',
       'brown-dwarf',
       'neutron-star',
+      'pulsar',
       'black-hole',
       'stellar-system',
       'hazard',

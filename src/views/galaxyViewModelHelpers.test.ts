@@ -13,7 +13,6 @@ import {
   readRouterSearchStringParam,
   resolveGalaxyFocusedEntity,
   resolveGalaxyPoseMode,
-  scalePcToKpc,
   syncSpatialStoreFocus,
   syncSpatialStoreHover,
 } from './galaxyViewModelHelpers';
@@ -32,7 +31,7 @@ describe('galaxyViewModelHelpers', () => {
     vi.restoreAllMocks();
   });
 
-  it('interns coordinate tuples, reads search string params, scales pc to kpc, and resolves pose mode', () => {
+  it('interns coordinate tuples, reads search string params, and resolves pose mode', () => {
     const a: readonly [number, number, number] = [1.5, -2.5, 0.25];
     const b: readonly [number, number, number] = [1.5, -2.5, 0.25];
     expect(internGalaxyCoords(undefined)).toBeUndefined();
@@ -42,8 +41,6 @@ describe('galaxyViewModelHelpers', () => {
     expect(readRouterSearchStringParam(null, 'pose')).toBeUndefined();
     expect(readRouterSearchStringParam({ pose: '' }, 'pose')).toBeUndefined();
     expect(readRouterSearchStringParam({ pose: 'solar-quadrant' }, 'pose')).toBe('solar-quadrant');
-
-    expect(scalePcToKpc([1000, -500, 250])).toEqual([1, -0.5, 0.25]);
 
     expect(resolveGalaxyPoseMode(true, '?pose=solar-quadrant', {})).toBe('solar-quadrant');
     expect(resolveGalaxyPoseMode(true, '', {})).toBe('landing');
@@ -185,7 +182,7 @@ describe('galaxyViewModelHelpers', () => {
         rankedItems: [],
         activeCorpus: corpus,
       })?.position,
-    ).toEqual([2, -1, 0.5]);
+    ).toEqual([2000, -1000, 500]);
 
     expect(
       resolveGalaxyFocusedEntity({
@@ -246,7 +243,7 @@ describe('galaxyViewModelHelpers', () => {
         rankedItems: [],
         activeCorpus: corpus,
       })?.position,
-    ).toEqual([0.4, 0.2, -0.1]);
+    ).toEqual([400, 200, -100]);
 
     expect(
       resolveGalaxyFocusedEntity({

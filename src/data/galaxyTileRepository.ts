@@ -1,10 +1,10 @@
-import type {
-  GalaxyShardsIndexManifest,
-  GalaxyShardTileDescriptor,
-  GalaxyTileAabbKpc,
+import {
+  GALAXY_SHARDS_INDEX_VERSION,
+  type GalaxyShardsIndexManifest,
+  type GalaxyShardTileDescriptor,
+  type GalaxyTileAabb,
 } from '../types/galaxyShards';
 import { assertSchemaVersion } from '../utils/compactDataCodec';
-import { COMPACT_SCHEMA_VERSION } from '../utils/compactDataConstants';
 import {
   decodeGalaxyTile,
   type GalaxyTileLod,
@@ -64,9 +64,9 @@ const isGalaxyTileLod = (value: unknown): value is GalaxyTileLod =>
 const isFiniteNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
 
-function parseBoundsKpc(value: unknown, tileIndex: number): GalaxyTileAabbKpc {
+function parseBounds(value: unknown, tileIndex: number): GalaxyTileAabb {
   if (!Array.isArray(value) || value.length !== 6) {
-    throw new Error(`Invalid galaxy shard tile[${tileIndex}] boundsKpc`);
+    throw new Error(`Invalid galaxy shard tile[${tileIndex}] bounds`);
   }
   const [xMin, yMin, zMin, xMax, yMax, zMax] = value;
   if (
@@ -77,7 +77,7 @@ function parseBoundsKpc(value: unknown, tileIndex: number): GalaxyTileAabbKpc {
     !isFiniteNumber(yMax) ||
     !isFiniteNumber(zMax)
   ) {
-    throw new Error(`Invalid galaxy shard tile[${tileIndex}] boundsKpc coordinates`);
+    throw new Error(`Invalid galaxy shard tile[${tileIndex}] bounds coordinates`);
   }
   return [xMin, yMin, zMin, xMax, yMax, zMax];
 }
@@ -103,7 +103,7 @@ function parseTileDescriptor(value: unknown, index: number): GalaxyShardTileDesc
     tileId: value.tileId,
     lod: value.lod,
     logicalPath: value.logicalPath,
-    boundsKpc: parseBoundsKpc(value.boundsKpc, index),
+    bounds: parseBounds(value.bounds, index),
     meshCount: value.meshCount,
     ellipsoidCount: value.ellipsoidCount,
     byteLength: value.byteLength,
@@ -111,13 +111,13 @@ function parseTileDescriptor(value: unknown, index: number): GalaxyShardTileDesc
 }
 
 function parseGalaxyShardsIndex(payload: unknown): GalaxyShardsIndexManifest {
-  assertSchemaVersion(payload, COMPACT_SCHEMA_VERSION, 'galaxy shards index');
+  assertSchemaVersion(payload, GALAXY_SHARDS_INDEX_VERSION, 'galaxy shards index');
   if (!isRecord(payload) || !Array.isArray(payload.tiles)) {
     throw new Error('Invalid galaxy shards index envelope: missing "tiles" array');
   }
   const tiles = payload.tiles.map((tile, idx) => parseTileDescriptor(tile, idx));
   return {
-    v: COMPACT_SCHEMA_VERSION,
+    v: GALAXY_SHARDS_INDEX_VERSION,
     generatedAt: typeof payload.generatedAt === 'string' ? payload.generatedAt : '',
     sourceDigestBitmask: isFiniteNumber(payload.sourceDigestBitmask)
       ? payload.sourceDigestBitmask
@@ -154,7 +154,7 @@ export const getCachedGalaxyShardsIndex = (): GalaxyShardsIndexManifest | undefi
   cachedShardsIndex;
 
 /**
- * Fetches, validates (`v === COMPACT_SCHEMA_VERSION` and `tiles` array), and caches
+ * Fetches, validates (`v === GALAXY_SHARDS_INDEX_VERSION` and `tiles` array), and caches
  * `galaxy/shards/index.json` with concurrent request deduplication and abort handling.
  */
 export const fetchGalaxyShardsIndex = (
@@ -182,7 +182,7 @@ export const getCachedGalaxyTile = (logicalPath: string): GalaxyTilePayload | un
   logicalPath ? resolvedTileCache.get(logicalPath) : undefined;
 
 /**
- * Fetches, decodes, integrity-checks, and LRU-caches a GTIL v1 binary spatial tile
+ * Fetches, decodes, integrity-checks, and LRU-caches a GTIL v2 binary spatial tile
  * at `logicalPath` with concurrent in-flight deduplication and retry-safe abort handling.
  */
 export const fetchGalaxyTile = (

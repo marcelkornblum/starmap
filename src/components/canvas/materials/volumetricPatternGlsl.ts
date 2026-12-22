@@ -5,8 +5,8 @@ import { GALAXY_CONFIDENCE_SOLID_THRESHOLD } from '../../../config/galacticConst
  */
 export const VOLUMETRIC_PATTERN_GLSL = /* glsl */ `
   float computeZoomT(float camDist) {
-    float safeDist = max(camDist, 0.55);
-    return clamp(log(safeDist / 0.55) / log(50.0 / 0.55), 0.0, 1.0);
+    float safeDist = max(camDist, 550.0);
+    return clamp(log(safeDist / 550.0) / log(50000.0 / 550.0), 0.0, 1.0);
   }
 
   float computeLuminanceScale(float zoomT) {

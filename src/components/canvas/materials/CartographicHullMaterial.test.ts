@@ -43,13 +43,15 @@ describe('CartographicHullMaterial & cartographicHullShaders', () => {
     expect(mat.uniforms.uColor.value).toBeInstanceOf(THREE.Color);
     expect(mat.uniforms.uSecondaryColor.value).toBeInstanceOf(THREE.Color);
     expect(mat.uniforms.uFocusTarget.value).toBeInstanceOf(THREE.Vector3);
-    expect(mat.uniforms.uApertureRadius.value).toBe(3.0);
+    expect(mat.uniforms.uApertureRadius.value).toBe(3_000.0);
     expect(mat.uniforms.uOutsideAlphaScale.value).toBeCloseTo(0.16);
     expect(mat.uniforms.uOpacityScale.value).toBe(1.0);
     expect(mat.uniforms.uCloseOpacityScale.value).toBe(1.0);
     expect(mat.uniforms.uNearFadeRange.value).toBeInstanceOf(THREE.Vector2);
+    expect((mat.uniforms.uNearFadeRange.value as THREE.Vector2).toArray()).toEqual([50.0, 350.0]);
     expect(mat.uniforms.uZoomFadeRange.value).toBeInstanceOf(THREE.Vector2);
-    expect(mat.uniforms.uCamDist.value).toBe(28.0);
+    expect((mat.uniforms.uZoomFadeRange.value as THREE.Vector2).toArray()).toEqual([1_000.0, 8_000.0]);
+    expect(mat.uniforms.uCamDist.value).toBe(28_000.0);
     expect(mat.uniforms.uOpacity.value).toBe(1.0);
 
     mat.dispose();
@@ -118,6 +120,9 @@ describe('CartographicHullMaterial & cartographicHullShaders', () => {
     expect(CARTOGRAPHIC_HULL_VERTEX_SHADER).toContain('max(1e-4, length(');
     expect(CARTOGRAPHIC_HULL_FRAGMENT_SHADER).toContain('inversesqrt(max(1e-8, dot(');
     expect(CARTOGRAPHIC_HULL_VERTEX_SHADER).toContain('maxSemiAxisSq');
+    expect(CARTOGRAPHIC_HULL_VERTEX_SHADER).toContain('* modelScaleSq');
+    expect(CARTOGRAPHIC_HULL_FRAGMENT_SHADER).toContain('vDataPos - uFocusTarget');
+    expect(CARTOGRAPHIC_HULL_FRAGMENT_SHADER).toContain('/ max(1e-6, vModelScale)');
     expect(CARTOGRAPHIC_HULL_VERTEX_SHADER).toContain('minProjRadius');
     expect(CARTOGRAPHIC_HULL_FRAGMENT_SHADER).toContain(
       `#define GALAXY_CONFIDENCE_SOLID_THRESHOLD ${GALAXY_CONFIDENCE_SOLID_THRESHOLD.toFixed(3)}`,

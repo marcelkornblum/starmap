@@ -117,13 +117,13 @@ export async function hydrateMetricComparison(
 
   const fetchPromises: Promise<unknown>[] = [];
   for (const token of tokens) {
-    fetchPromises.push(fetchDetailRecord(token).catch(() => undefined));
+    fetchPromises.push(fetchDetailRecord({ id: token }).catch(() => undefined));
     if (corpus) {
       const entry =
         findFocusedEntryInCorpus(token, corpus) ??
         findFocusedEntryInCorpus(toUrlSlug(token), corpus);
-      if (entry?.s) fetchPromises.push(fetchDetailRecord(entry.s).catch(() => undefined));
-      if (entry?.i && entry.i !== token) fetchPromises.push(fetchDetailRecord(entry.i).catch(() => undefined));
+      if (entry?.s) fetchPromises.push(fetchDetailRecord({ id: entry.s }).catch(() => undefined));
+      if (entry?.i && entry.i !== token) fetchPromises.push(fetchDetailRecord({ id: entry.i }).catch(() => undefined));
     }
   }
   await Promise.all(fetchPromises);

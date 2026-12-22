@@ -5,6 +5,7 @@ import type {
   SystemSummaryNode,
 } from '../types/astro';
 import type { GalacticStructureRecord, SolarSystemBodyRecord } from '../types/astroStructures';
+import type { StructureSymbolType } from '../types/galaxyShards';
 import {
   DEFAULT_STRUCTURE_DESCRIPTIONS,
   resolveDefaultStructureDescription,
@@ -82,7 +83,7 @@ export function resolvePlanetReticleType(
 
 export function resolveStructureReticleType(
   type: GalacticStructureRecord['type'] | string,
-): CelestialSymbolType {
+): StructureSymbolType {
   switch (type) {
     case 'Pulsar':
       return 'pulsar';
@@ -90,6 +91,10 @@ export function resolveStructureReticleType(
       return 'black-hole';
     case 'SupernovaRemnant':
       return 'supernova-remnant';
+    case 'InterstellarMedium':
+      return 'ism';
+    case 'DeepSkyLandmark':
+      return 'barycentre';
     case 'PlanetaryNebula':
     case 'EmissionNebula':
     case 'ReflectionNebula':
@@ -148,11 +153,7 @@ export function precalculateSolarSystemBodyFlags(
             ? 'kuiper'
             : undefined);
 
-  const isCoreSearch =
-    body.isCoreSearch ??
-    (!body.id.startsWith('pha-') &&
-      !body.id.startsWith('distant-') &&
-      !body.id.startsWith('comet-'));
+  const isCoreSearch = body.isCoreSearch ?? true;
 
   let composition = body.composition;
   let surfaceGravityG = body.surfaceGravityG;
@@ -240,29 +241,5 @@ export function isCoreSearchStarSystem(sys: SystemSummaryNode): boolean {
     (!sys.name.startsWith('HIP ') &&
       !sys.name.startsWith('HD ') &&
       !sys.name.startsWith('Gaia '))
-  );
-}
-
-export function isCoreSearchMinorBody(body: SolarSystemBodyRecord): boolean {
-  if (body.isCoreSearch !== undefined) {
-    return body.isCoreSearch;
-  }
-  return !body.id.startsWith('pha-') && !body.id.startsWith('distant-') && !body.id.startsWith('comet-');
-}
-
-export function isCoreSearchStructure(struct: GalacticStructureRecord): boolean {
-  const isCuratedStructure =
-    !struct.id.startsWith('cluster-') &&
-    !struct.id.startsWith('globular-') &&
-    !struct.id.startsWith('snr-') &&
-    !struct.id.startsWith('pulsar-') &&
-    !struct.id.startsWith('barnard-') &&
-    !struct.id.startsWith('ngc-');
-
-  return (
-    isCuratedStructure ||
-    struct.type === 'DeepSkyLandmark' ||
-    struct.designations.some((d) => d.startsWith('M ') || /^M\d+$/i.test(d)) ||
-    struct.dist <= 200
   );
 }

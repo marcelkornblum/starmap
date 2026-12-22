@@ -113,31 +113,31 @@ describe('syntheticGalaxyFixtures', () => {
       expect(decoded.lod).toBe(tile.lod);
       const localBubbleMesh = decoded.meshes.find((m) => m.entityId === 'local-bubble');
       if (localBubbleMesh) {
-        expect(localBubbleMesh.centerKpc[0]).toBeCloseTo(0.02, 3);
-        expect(localBubbleMesh.centerKpc[1]).toBeCloseTo(0.01, 3);
-        expect(localBubbleMesh.centerKpc[2]).toBeCloseTo(0.02, 3);
+        expect(localBubbleMesh.center[0]).toBeCloseTo(20, 1);
+        expect(localBubbleMesh.center[1]).toBeCloseTo(10, 1);
+        expect(localBubbleMesh.center[2]).toBeCloseTo(20, 1);
       }
       for (const ell of decoded.ellipsoids) {
         if (!ell.entityId.startsWith('fixture-arm-region-')) continue;
         if (tile.lod === 0) {
           lod0FixtureIds.add(ell.entityId);
           expect(ell.characteristicRadiusPc).toBe(100);
-          expect(ell.semiAxesKpc).toEqual([Math.fround(0.1), Math.fround(0.1), Math.fround(0.1)]);
+          expect(ell.semiAxes).toEqual([100, 100, 100]);
           const distQuadrant = Math.hypot(
-            ell.centerKpc[0] - 0.4,
-            ell.centerKpc[1] - 0.2,
-            ell.centerKpc[2],
+            ell.center[0] - 400,
+            ell.center[1] - 200,
+            ell.center[2],
           );
           const distLanding = Math.hypot(
-            ell.centerKpc[0] - 4.2,
-            ell.centerKpc[1],
-            ell.centerKpc[2],
+            ell.center[0] - 4200,
+            ell.center[1],
+            ell.center[2],
           );
-          const distSol = Math.hypot(ell.centerKpc[0], ell.centerKpc[1], ell.centerKpc[2]);
-          expect(distQuadrant).toBeGreaterThan(0.86);
-          expect(distQuadrant).toBeLessThanOrEqual(3.009);
-          expect(distLanding).toBeLessThanOrEqual(8.023);
-          expect(distSol).toBeGreaterThan(0.55);
+          const distSol = Math.hypot(ell.center[0], ell.center[1], ell.center[2]);
+          expect(distQuadrant).toBeGreaterThan(860);
+          expect(distQuadrant).toBeLessThanOrEqual(3009);
+          expect(distLanding).toBeLessThanOrEqual(8023);
+          expect(distSol).toBeGreaterThan(550);
         } else {
           nonLod0FixtureIds.add(ell.entityId);
         }
@@ -153,16 +153,16 @@ describe('syntheticGalaxyFixtures', () => {
       for (const ell of decoded.ellipsoids) {
         if (!ell.entityId.startsWith('fixture-lod1-region-')) continue;
         const distQuadrant = Math.hypot(
-          ell.centerKpc[0] - 0.4,
-          ell.centerKpc[1] - 0.2,
-          ell.centerKpc[2],
+          ell.center[0] - 400,
+          ell.center[1] - 200,
+          ell.center[2],
         );
         lod1QuadrantRegions.push({ id: ell.entityId, distQuadrant });
       }
     }
     expect(lod1QuadrantRegions.length).toBeGreaterThanOrEqual(14);
-    const inTier1 = lod1QuadrantRegions.filter((r) => r.distQuadrant <= 0.6304 + 0.03);
-    const inTier2 = lod1QuadrantRegions.filter((r) => r.distQuadrant <= 0.4011 + 0.03);
+    const inTier1 = lod1QuadrantRegions.filter((r) => r.distQuadrant <= 630.4 + 30);
+    const inTier2 = lod1QuadrantRegions.filter((r) => r.distQuadrant <= 401.1 + 30);
     expect(inTier1.length).toBeGreaterThanOrEqual(14);
     expect(inTier2.length).toBeLessThanOrEqual(6);
   }, 20_000);

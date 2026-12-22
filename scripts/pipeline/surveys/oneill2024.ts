@@ -1,7 +1,6 @@
 import {
   DEG_TO_RAD,
   GALAXY_CONFIDENCE_CONFIRMED,
-  KPC_PER_PC,
 } from '../../../src/config/galacticConstants';
 import {
   GalaxyHullKindCode,
@@ -423,11 +422,11 @@ export function buildLocalBubbleMeshFromHealpixShell(
       if (mapped === -1) {
         mapped = boundPositionsList.length / 3;
         remap[v] = mapped;
-        const rKpc = (vertexRadiusPc[v] ?? 0) * KPC_PER_PC;
+        const rPc = vertexRadiusPc[v] ?? 0;
         boundPositionsList.push(
-          (ico.directions[v * 3] ?? 0) * rKpc,
-          (ico.directions[v * 3 + 1] ?? 0) * rKpc,
-          (ico.directions[v * 3 + 2] ?? 0) * rKpc,
+          (ico.directions[v * 3] ?? 0) * rPc,
+          (ico.directions[v * 3 + 1] ?? 0) * rPc,
+          (ico.directions[v * 3 + 2] ?? 0) * rPc,
         );
       }
       boundIndicesList.push(mapped);
@@ -466,7 +465,7 @@ export function buildLocalBubbleMeshFromHealpixShell(
     const x = mesh.positions[v * 3] ?? 0;
     const y = mesh.positions[v * 3 + 1] ?? 0;
     const z = mesh.positions[v * 3 + 2] ?? 0;
-    radiusSumPc += Math.hypot(x, y, z) * 1000;
+    radiusSumPc += Math.hypot(x, y, z);
   }
 
   return {
@@ -474,9 +473,12 @@ export function buildLocalBubbleMeshFromHealpixShell(
     name: options.name ?? 'Local Bubble',
     kindCode: GalaxyHullKindCode.CavityBubble,
     confidenceCode: options.confidenceCode ?? GALAXY_CONFIDENCE_CONFIRMED,
+    reticleType: 'ism',
+    isLandmark: true,
+    isRenderEligible: true,
     characteristicRadiusPc: finalVertCount > 0 ? radiusSumPc / finalVertCount : 0,
-    centerKpc: computeVertexCentroid(mesh.positions),
-    positionsKpc: mesh.positions,
+    center: computeVertexCentroid(mesh.positions),
+    positions: mesh.positions,
     normals: mesh.normals,
     indices: mesh.indices,
   };

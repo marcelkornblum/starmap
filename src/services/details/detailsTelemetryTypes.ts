@@ -1,6 +1,9 @@
 import type { DataConfidence, CircumstellarDiskKind } from '../../types/astro';
+import type { StructureSymbolType } from '../../types/galaxyShards';
 import type { PlanetCompositionClass } from '../../content/guide';
 import type { EntityHazardItem } from './detailsEntityTypes';
+
+export type { StructureSymbolType };
 
 export interface FocusedStarTelemetry {
   readonly componentDesignation: string;
@@ -46,16 +49,6 @@ export interface FocusedMinorBodyTelemetry {
   readonly categoryLabel: string;
   readonly parentBodyName?: string;
 }
-
-export type StructureSymbolType =
-  | 'stellar-cluster'
-  | 'nebula'
-  | 'ism'
-  | 'supernova-remnant'
-  | 'neutron-star'
-  | 'pulsar'
-  | 'black-hole'
-  | 'barycentre';
 
 export interface StructuredDistanceQuantity {
   readonly value: number;

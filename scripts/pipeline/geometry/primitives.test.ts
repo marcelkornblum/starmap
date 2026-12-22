@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEG_TO_RAD } from '../../../src/config/galacticConstants';
 import {
-  GALAXY_TILE_MIN_SEMI_AXIS_KPC,
+  GALAXY_TILE_MIN_SEMI_AXIS_PC,
   GalaxyHullKindCode,
   decodeGalaxyTile,
   encodeGalaxyTile,
@@ -12,13 +12,13 @@ import { buildGalacticOrientedEllipsoid } from './primitives';
 describe('primitives', () => {
   it('computes exact Galactic J2000 oriented ellipsoids and quaternion rotations across l, b, and PA', () => {
     const cases = [
-      { lDeg: 0, bDeg: 0, distKpc: 2.0, paDeg: 0 },
-      { lDeg: 0, bDeg: 0, distKpc: 1.0, paDeg: 180 },
-      { lDeg: 90, bDeg: 0, distKpc: 1.5, paDeg: 0 },
-      { lDeg: 180, bDeg: 0, distKpc: 3.0, paDeg: 0 },
-      { lDeg: 180, bDeg: 0, distKpc: 2.0, paDeg: 180 },
-      { lDeg: 90, bDeg: 25, distKpc: 1.2, paDeg: 35 },
-      { lDeg: 180, bDeg: -30, distKpc: 2.5, paDeg: 35 },
+      { lDeg: 0, bDeg: 0, distPc: 2000, paDeg: 0 },
+      { lDeg: 0, bDeg: 0, distPc: 1000, paDeg: 180 },
+      { lDeg: 90, bDeg: 0, distPc: 1500, paDeg: 0 },
+      { lDeg: 180, bDeg: 0, distPc: 3000, paDeg: 0 },
+      { lDeg: 180, bDeg: 0, distPc: 2000, paDeg: 180 },
+      { lDeg: 90, bDeg: 25, distPc: 1200, paDeg: 35 },
+      { lDeg: 180, bDeg: -30, distPc: 2500, paDeg: 35 },
     ];
 
     for (const c of cases) {
@@ -28,16 +28,19 @@ describe('primitives', () => {
         kindCode: GalaxyHullKindCode.HiiRegion,
         lDeg: c.lDeg,
         bDeg: c.bDeg,
-        distKpc: c.distKpc,
-        radialSemiAxisKpc: 0.05,
-        majorTransverseSemiAxisKpc: 0.03,
-        minorTransverseSemiAxisKpc: 1e-6,
+        distPc: c.distPc,
+        radialSemiAxisPc: 50,
+        majorTransverseSemiAxisPc: 30,
+        minorTransverseSemiAxisPc: 0.001,
         positionAngleDeg: c.paDeg,
       });
 
-      expect(record.semiAxesKpc[0]).toBeCloseTo(0.05, 6);
-      expect(record.semiAxesKpc[1]).toBeCloseTo(0.03, 6);
-      expect(record.semiAxesKpc[2]).toBe(GALAXY_TILE_MIN_SEMI_AXIS_KPC);
+      expect(record.semiAxes[0]).toBeCloseTo(50, 4);
+      expect(record.semiAxes[1]).toBeCloseTo(30, 4);
+      expect(record.semiAxes[2]).toBe(GALAXY_TILE_MIN_SEMI_AXIS_PC);
+      expect(record.reticleType).toBe('nebula');
+      expect(record.isLandmark).toBe(false);
+      expect(record.isRenderEligible).toBe(true);
 
       const qNorm = Math.hypot(...record.quaternion);
       expect(qNorm).toBeCloseTo(1, 6);
@@ -58,9 +61,9 @@ describe('primitives', () => {
         Math.cos(bRad),
       ];
 
-      expect(record.centerKpc[0]).toBeCloseTo(c.distKpc * er[0], 6);
-      expect(record.centerKpc[1]).toBeCloseTo(c.distKpc * er[1], 6);
-      expect(record.centerKpc[2]).toBeCloseTo(c.distKpc * er[2], 6);
+      expect(record.center[0]).toBeCloseTo(c.distPc * er[0], 4);
+      expect(record.center[1]).toBeCloseTo(c.distPc * er[1], 4);
+      expect(record.center[2]).toBeCloseTo(c.distPc * er[2], 4);
 
       const rotX = rotateVectorByQuaternion(record.quaternion, [1, 0, 0]);
       const rotY = rotateVectorByQuaternion(record.quaternion, [0, 1, 0]);
@@ -103,10 +106,10 @@ describe('primitives', () => {
         kindCode: GalaxyHullKindCode.MolecularCloud,
         lDeg: Number.NaN,
         bDeg: 0,
-        distKpc: 1,
-        radialSemiAxisKpc: 0.1,
-        majorTransverseSemiAxisKpc: 0.1,
-        minorTransverseSemiAxisKpc: 0.1,
+        distPc: 1000,
+        radialSemiAxisPc: 100,
+        majorTransverseSemiAxisPc: 100,
+        minorTransverseSemiAxisPc: 100,
       }),
     ).toThrow();
   });

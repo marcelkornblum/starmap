@@ -3,6 +3,8 @@ import {
   GALAXY_CONFIDENCE_CONFIRMED,
   GALAXY_CONFIDENCE_EMPTY,
   GALAXY_CONFIDENCE_PROJECTED,
+  KPC_PER_PC,
+  PC_PER_KPC,
   RAD_TO_DEG,
 } from '../../src/config/galacticConstants';
 import {
@@ -24,7 +26,7 @@ import {
   GALAXY_SOURCE_BIT_ZUCKER_HANDBOOK,
   decodeGalaxyField,
   encodeGalaxyField,
-  type GalaxyFieldBoundsKpc,
+  type GalaxyFieldBounds,
   type GalaxyFieldDims,
   type GalaxyFieldPayload,
 } from '../../src/utils/galaxyFieldCodec';
@@ -92,27 +94,27 @@ import {
 /** Macro Milky Way disc grid dimensions (256 x 256 x 24 RGBA8 = 6,291,456 payload bytes). */
 export const MACRO_FIELD_DIMS: GalaxyFieldDims = { nx: 256, ny: 256, nz: 24 };
 
-/** Macro Milky Way disc spatial bounds in Heliocentric Galactic J2000 kpc. */
-export const MACRO_FIELD_BOUNDS_KPC: GalaxyFieldBoundsKpc = {
-  xMin: -10.0,
-  xMax: 26.5,
-  yMin: -19.0,
-  yMax: 19.0,
-  zMin: -1.5,
-  zMax: 1.5,
+/** Macro Milky Way disc spatial bounds in Heliocentric Galactic J2000 pc. */
+export const MACRO_FIELD_BOUNDS_PC: GalaxyFieldBounds = {
+  xMin: -10_000,
+  xMax: 26_500,
+  yMin: -19_000,
+  yMax: 19_000,
+  zMin: -1_500,
+  zMax: 1_500,
 };
 
 /** Local solar-neighbourhood tomography grid dimensions (160 x 160 x 40 RGBA8 = 4,096,000 bytes). */
 export const LOCAL_FIELD_DIMS: GalaxyFieldDims = { nx: 160, ny: 160, nz: 40 };
 
-/** Local solar-neighbourhood tomography spatial bounds in Heliocentric Galactic J2000 kpc. */
-export const LOCAL_FIELD_BOUNDS_KPC: GalaxyFieldBoundsKpc = {
-  xMin: -3.0,
-  xMax: 3.0,
-  yMin: -3.0,
-  yMax: 3.0,
-  zMin: -0.75,
-  zMax: 0.75,
+/** Local solar-neighbourhood tomography spatial bounds in Heliocentric Galactic J2000 pc. */
+export const LOCAL_FIELD_BOUNDS_PC: GalaxyFieldBounds = {
+  xMin: -3_000,
+  xMax: 3_000,
+  yMin: -3_000,
+  yMax: 3_000,
+  zMin: -750,
+  zMax: 750,
 };
 
 const EDENHOFER_EXTINCTION_GAIN = 200.0;
@@ -162,11 +164,11 @@ interface EmpiricalDatasetsBundle {
 
 interface GridBuffers {
   readonly dims: GalaxyFieldDims;
-  readonly boundsKpc: GalaxyFieldBoundsKpc;
+  readonly bounds: GalaxyFieldBounds;
   readonly totalVoxels: number;
-  readonly dxKpc: number;
-  readonly dyKpc: number;
-  readonly dzKpc: number;
+  readonly dxPc: number;
+  readonly dyPc: number;
+  readonly dzPc: number;
   readonly eden1Density: Float32Array;
   readonly eden2Density: Float32Array;
   readonly splatStars: Float32Array;
@@ -175,11 +177,11 @@ interface GridBuffers {
   readonly splatCloudsConf: Uint8Array;
 }
 
-function createGridBuffers(dims: GalaxyFieldDims, boundsKpc: GalaxyFieldBoundsKpc): GridBuffers {
+function createGridBuffers(dims: GalaxyFieldDims, bounds: GalaxyFieldBounds): GridBuffers {
   const totalVoxels = dims.nx * dims.ny * dims.nz;
-  const dxKpc = dims.nx > 1 ? (boundsKpc.xMax - boundsKpc.xMin) / (dims.nx - 1) : 1;
-  const dyKpc = dims.ny > 1 ? (boundsKpc.yMax - boundsKpc.yMin) / (dims.ny - 1) : 1;
-  const dzKpc = dims.nz > 1 ? (boundsKpc.zMax - boundsKpc.zMin) / (dims.nz - 1) : 1;
+  const dxPc = dims.nx > 1 ? (bounds.xMax - bounds.xMin) / (dims.nx - 1) : 1;
+  const dyPc = dims.ny > 1 ? (bounds.yMax - bounds.yMin) / (dims.ny - 1) : 1;
+  const dzPc = dims.nz > 1 ? (bounds.zMax - bounds.zMin) / (dims.nz - 1) : 1;
 
   const eden1Density = new Float32Array(totalVoxels);
   eden1Density.fill(Number.NaN);
@@ -188,11 +190,11 @@ function createGridBuffers(dims: GalaxyFieldDims, boundsKpc: GalaxyFieldBoundsKp
 
   return {
     dims,
-    boundsKpc,
+    bounds,
     totalVoxels,
-    dxKpc,
-    dyKpc,
-    dzKpc,
+    dxPc,
+    dyPc,
+    dzPc,
     eden1Density,
     eden2Density,
     splatStars: new Float32Array(totalVoxels),
@@ -218,16 +220,16 @@ function populateEdenhoferForGrid(
   target: Float32Array,
   maxDistPc: number,
 ): void {
-  const { dims, boundsKpc, dxKpc, dyKpc, dzKpc } = grid;
+  const { dims, bounds, dxPc, dyPc, dzPc } = grid;
   const indices: number[] = [];
   const coordsList: number[] = [];
 
   for (let iz = 0; iz < dims.nz; iz++) {
-    const zPc = voxelCoord(boundsKpc.zMin, dzKpc, iz) * 1000;
+    const zPc = voxelCoord(bounds.zMin, dzPc, iz);
     for (let iy = 0; iy < dims.ny; iy++) {
-      const yPc = voxelCoord(boundsKpc.yMin, dyKpc, iy) * 1000;
+      const yPc = voxelCoord(bounds.yMin, dyPc, iy);
       for (let ix = 0; ix < dims.nx; ix++) {
-        const xPc = voxelCoord(boundsKpc.xMin, dxKpc, ix) * 1000;
+        const xPc = voxelCoord(bounds.xMin, dxPc, ix);
         const rPc = Math.hypot(xPc, yPc, zPc);
         if (rPc >= sampler.minRadiusPc && rPc <= Math.min(maxDistPc, sampler.maxRadiusPc)) {
           indices.push(ix + dims.nx * (iy + dims.ny * iz));
@@ -251,44 +253,44 @@ function populateEdenhoferForGrid(
 function splatGaussianEllipsoid(
   grid: GridBuffers,
   channel: 'stars' | 'clouds',
-  xKpc: number,
-  yKpc: number,
-  zKpc: number,
-  sigmaXYKpc: number,
-  sigmaZKpc: number,
+  xPc: number,
+  yPc: number,
+  zPc: number,
+  sigmaXYPc: number,
+  sigmaZPc: number,
   amplitude: number,
   confidenceByte: number,
 ): void {
   if (amplitude <= 0) return;
-  const { dims, boundsKpc, dxKpc, dyKpc, dzKpc } = grid;
+  const { dims, bounds, dxPc, dyPc, dzPc } = grid;
 
-  const effSigmaX = Math.max(sigmaXYKpc, dxKpc * 0.6);
-  const effSigmaY = Math.max(sigmaXYKpc, dyKpc * 0.6);
-  const effSigmaZ = Math.max(sigmaZKpc, dzKpc * 0.6);
-  const volumeRatio = Math.min(1, sigmaXYKpc / Math.max(effSigmaX, effSigmaY));
-  const effAmp = amplitude * (sigmaXYKpc < effSigmaX ? 0.35 + 0.65 * volumeRatio : 1.0);
+  const effSigmaX = Math.max(sigmaXYPc, dxPc * 0.6);
+  const effSigmaY = Math.max(sigmaXYPc, dyPc * 0.6);
+  const effSigmaZ = Math.max(sigmaZPc, dzPc * 0.6);
+  const volumeRatio = Math.min(1, sigmaXYPc / Math.max(effSigmaX, effSigmaY));
+  const effAmp = amplitude * (sigmaXYPc < effSigmaX ? 0.35 + 0.65 * volumeRatio : 1.0);
 
   const reachX = effSigmaX * 2.8;
   const reachY = effSigmaY * 2.8;
   const reachZ = effSigmaZ * 2.8;
 
   if (
-    xKpc + reachX < boundsKpc.xMin ||
-    xKpc - reachX > boundsKpc.xMax ||
-    yKpc + reachY < boundsKpc.yMin ||
-    yKpc - reachY > boundsKpc.yMax ||
-    zKpc + reachZ < boundsKpc.zMin ||
-    zKpc - reachZ > boundsKpc.zMax
+    xPc + reachX < bounds.xMin ||
+    xPc - reachX > bounds.xMax ||
+    yPc + reachY < bounds.yMin ||
+    yPc - reachY > bounds.yMax ||
+    zPc + reachZ < bounds.zMin ||
+    zPc - reachZ > bounds.zMax
   ) {
     return;
   }
 
-  const ixMin = Math.max(0, Math.floor((xKpc - reachX - boundsKpc.xMin) / dxKpc));
-  const ixMax = Math.min(dims.nx - 1, Math.ceil((xKpc + reachX - boundsKpc.xMin) / dxKpc));
-  const iyMin = Math.max(0, Math.floor((yKpc - reachY - boundsKpc.yMin) / dyKpc));
-  const iyMax = Math.min(dims.ny - 1, Math.ceil((yKpc + reachY - boundsKpc.yMin) / dyKpc));
-  const izMin = Math.max(0, Math.floor((zKpc - reachZ - boundsKpc.zMin) / dzKpc));
-  const izMax = Math.min(dims.nz - 1, Math.ceil((zKpc + reachZ - boundsKpc.zMin) / dzKpc));
+  const ixMin = Math.max(0, Math.floor((xPc - reachX - bounds.xMin) / dxPc));
+  const ixMax = Math.min(dims.nx - 1, Math.ceil((xPc + reachX - bounds.xMin) / dxPc));
+  const iyMin = Math.max(0, Math.floor((yPc - reachY - bounds.yMin) / dyPc));
+  const iyMax = Math.min(dims.ny - 1, Math.ceil((yPc + reachY - bounds.yMin) / dyPc));
+  const izMin = Math.max(0, Math.floor((zPc - reachZ - bounds.zMin) / dzPc));
+  const izMax = Math.min(dims.nz - 1, Math.ceil((zPc + reachZ - bounds.zMin) / dzPc));
 
   const targetVal = channel === 'stars' ? grid.splatStars : grid.splatClouds;
   const targetConf = channel === 'stars' ? grid.splatStarsConf : grid.splatCloudsConf;
@@ -298,18 +300,18 @@ function splatGaussianEllipsoid(
   const invSz2 = 0.5 / (effSigmaZ * effSigmaZ);
 
   for (let iz = izMin; iz <= izMax; iz++) {
-    const dz = voxelCoord(boundsKpc.zMin, dzKpc, iz) - zKpc;
+    const dz = voxelCoord(bounds.zMin, dzPc, iz) - zPc;
     const zTerm = dz * dz * invSz2;
     if (zTerm > 4.0) continue;
 
     for (let iy = iyMin; iy <= iyMax; iy++) {
-      const dy = voxelCoord(boundsKpc.yMin, dyKpc, iy) - yKpc;
+      const dy = voxelCoord(bounds.yMin, dyPc, iy) - yPc;
       const yzTerm = dy * dy * invSy2 + zTerm;
       if (yzTerm > 4.0) continue;
 
       const rowBase = dims.nx * (iy + dims.ny * iz);
       for (let ix = ixMin; ix <= ixMax; ix++) {
-        const dx = voxelCoord(boundsKpc.xMin, dxKpc, ix) - xKpc;
+        const dx = voxelCoord(bounds.xMin, dxPc, ix) - xPc;
         const exponent = dx * dx * invSx2 + yzTerm;
         if (exponent > 4.0) continue;
 
@@ -333,21 +335,21 @@ function accumulateEmpiricalSplats(grid: GridBuffers, data: EmpiricalDatasetsBun
   for (const maser of data.reidMasers) {
     const confByte =
       maser.confidence === 'confirmed' ? GALAXY_CONFIDENCE_CONFIRMED : GALAXY_CONFIDENCE_CANDIDATE;
-    splatGaussianEllipsoid(grid, 'stars', maser.xKpc, maser.yKpc, maser.zKpc, 0.055, 0.04, 0.45, confByte);
-    splatGaussianEllipsoid(grid, 'clouds', maser.xKpc, maser.yKpc, maser.zKpc, 0.065, 0.045, 0.72, confByte);
+    splatGaussianEllipsoid(grid, 'stars', maser.xKpc * PC_PER_KPC, maser.yKpc * PC_PER_KPC, maser.zKpc * PC_PER_KPC, 55, 40, 0.45, confByte);
+    splatGaussianEllipsoid(grid, 'clouds', maser.xKpc * PC_PER_KPC, maser.yKpc * PC_PER_KPC, maser.zKpc * PC_PER_KPC, 65, 45, 0.72, confByte);
   }
 
   // 2. Miville-Deschenes et al. (2017) 12CO clouds across full 0-25 kpc disc (zero inner suppression)
   for (const cloud of data.mivilleClouds) {
     const massWeight = Math.min(0.92, Math.max(0.28, (Math.log10(Math.max(100, cloud.massSolar)) - 2.0) / 4.2));
-    const sigmaXY = Math.min(0.22, Math.max(0.025, (cloud.radiusPc / 1000) * 1.1));
-    const sigmaZ = Math.min(0.11, Math.max(0.02, sigmaXY * 0.65));
+    const sigmaXY = Math.min(220, Math.max(25, cloud.radiusPc * 1.1));
+    const sigmaZ = Math.min(110, Math.max(20, sigmaXY * 0.65));
     splatGaussianEllipsoid(
       grid,
       'clouds',
-      cloud.xKpc,
-      cloud.yKpc,
-      cloud.zKpc,
+      cloud.xKpc * PC_PER_KPC,
+      cloud.yKpc * PC_PER_KPC,
+      cloud.zKpc * PC_PER_KPC,
       sigmaXY,
       sigmaZ,
       massWeight,
@@ -359,14 +361,14 @@ function accumulateEmpiricalSplats(grid: GridBuffers, data: EmpiricalDatasetsBun
   for (const hii of data.andersonHii) {
     const confByte =
       hii.confidence === 'confirmed' ? GALAXY_CONFIDENCE_CONFIRMED : GALAXY_CONFIDENCE_CANDIDATE;
-    const sigmaXY = Math.min(0.16, Math.max(0.022, (hii.radiusPc / 1000) * 1.25));
-    const sigmaZ = Math.min(0.09, Math.max(0.018, sigmaXY * 0.7));
+    const sigmaXY = Math.min(160, Math.max(22, hii.radiusPc * 1.25));
+    const sigmaZ = Math.min(90, Math.max(18, sigmaXY * 0.7));
     splatGaussianEllipsoid(
       grid,
       'clouds',
-      hii.xKpc,
-      hii.yKpc,
-      hii.zKpc,
+      hii.xKpc * PC_PER_KPC,
+      hii.yKpc * PC_PER_KPC,
+      hii.zKpc * PC_PER_KPC,
       sigmaXY,
       sigmaZ,
       0.68,
@@ -377,15 +379,15 @@ function accumulateEmpiricalSplats(grid: GridBuffers, data: EmpiricalDatasetsBun
   // 4. Chen et al. (2020) Gaia DR2 dust molecular clouds
   for (const cloud of data.chenClouds) {
     const massWeight = Math.min(0.9, Math.max(0.35, (Math.log10(Math.max(100, cloud.massSolar)) - 2.0) / 3.8));
-    const sigmaXY = Math.min(0.14, Math.max(0.02, cloud.radiusPc / 1000));
+    const sigmaXY = Math.min(140, Math.max(20, cloud.radiusPc));
     splatGaussianEllipsoid(
       grid,
       'clouds',
-      cloud.xKpc,
-      cloud.yKpc,
-      cloud.zKpc,
+      cloud.xKpc * PC_PER_KPC,
+      cloud.yKpc * PC_PER_KPC,
+      cloud.zKpc * PC_PER_KPC,
       sigmaXY,
-      Math.max(0.018, sigmaXY * 0.75),
+      Math.max(18, sigmaXY * 0.75),
       massWeight,
       GALAXY_CONFIDENCE_CONFIRMED,
     );
@@ -393,13 +395,13 @@ function accumulateEmpiricalSplats(grid: GridBuffers, data: EmpiricalDatasetsBun
 
   // 5. Cahlon et al. (2023) local 3D clouds + raw cloud voxels
   for (const cloud of data.cahlon.clouds) {
-    const sigma = Math.min(0.09, Math.max(0.015, cloud.radiusPc / 1000));
+    const sigma = Math.min(90, Math.max(15, cloud.radiusPc));
     splatGaussianEllipsoid(
       grid,
       'clouds',
-      cloud.xPc / 1000,
-      cloud.yPc / 1000,
-      cloud.zPc / 1000,
+      cloud.xPc,
+      cloud.yPc,
+      cloud.zPc,
       sigma,
       sigma,
       0.6,
@@ -415,11 +417,11 @@ function accumulateEmpiricalSplats(grid: GridBuffers, data: EmpiricalDatasetsBun
     splatGaussianEllipsoid(
       grid,
       'clouds',
-      v.xPc / 1000,
-      v.yPc / 1000,
-      v.zPc / 1000,
-      0.018,
-      0.018,
+      v.xPc,
+      v.yPc,
+      v.zPc,
+      18,
+      18,
       0.32,
       GALAXY_CONFIDENCE_CONFIRMED,
     );
@@ -427,13 +429,13 @@ function accumulateEmpiricalSplats(grid: GridBuffers, data: EmpiricalDatasetsBun
 
   // 6. Zucker et al. (2020) Handbook star-forming complexes
   for (const complex of data.zucker.complexes) {
-    const sigma = Math.min(0.11, Math.max(0.02, complex.radiusPc / 1000));
+    const sigma = Math.min(110, Math.max(20, complex.radiusPc));
     splatGaussianEllipsoid(
       grid,
       'clouds',
-      complex.xPc / 1000,
-      complex.yPc / 1000,
-      complex.zPc / 1000,
+      complex.xPc,
+      complex.yPc,
+      complex.zPc,
       sigma,
       sigma * 0.75,
       0.64,
@@ -443,14 +445,14 @@ function accumulateEmpiricalSplats(grid: GridBuffers, data: EmpiricalDatasetsBun
 
   // 7. Konietzka et al. (2024) Radcliffe Wave CO clouds & oscillatory spine
   for (const cloud of data.konietzka.coClouds) {
-    const sigmaXY = Math.min(0.1, Math.max(0.02, Math.max(cloud.xSpreadPc, cloud.ySpreadPc) / 1000));
-    const sigmaZ = Math.min(0.07, Math.max(0.015, cloud.zSpreadPc / 1000));
+    const sigmaXY = Math.min(100, Math.max(20, Math.max(cloud.xSpreadPc, cloud.ySpreadPc)));
+    const sigmaZ = Math.min(70, Math.max(15, cloud.zSpreadPc));
     splatGaussianEllipsoid(
       grid,
       'clouds',
-      cloud.xPc / 1000,
-      cloud.yPc / 1000,
-      cloud.zPc / 1000,
+      cloud.xPc,
+      cloud.yPc,
+      cloud.zPc,
       sigmaXY,
       sigmaZ,
       0.7,
@@ -464,11 +466,11 @@ function accumulateEmpiricalSplats(grid: GridBuffers, data: EmpiricalDatasetsBun
     splatGaussianEllipsoid(
       grid,
       'clouds',
-      pt.xPc / 1000,
-      pt.yPc / 1000,
-      pt.zPc / 1000,
-      0.032,
-      0.024,
+      pt.xPc,
+      pt.yPc,
+      pt.zPc,
+      32,
+      24,
       0.22,
       GALAXY_CONFIDENCE_CANDIDATE,
     );
@@ -481,11 +483,11 @@ function accumulateEmpiricalSplats(grid: GridBuffers, data: EmpiricalDatasetsBun
     splatGaussianEllipsoid(
       grid,
       'clouds',
-      xPc / 1000,
-      yPc / 1000,
-      zPc / 1000,
-      radiusPc / 1000,
-      radiusPc / 1000,
+      xPc,
+      yPc,
+      zPc,
+      radiusPc,
+      radiusPc,
       0.42,
       GALAXY_CONFIDENCE_CONFIRMED,
     );
@@ -493,32 +495,31 @@ function accumulateEmpiricalSplats(grid: GridBuffers, data: EmpiricalDatasetsBun
 }
 
 function synthesizeGridVoxels(grid: GridBuffers, data: EmpiricalDatasetsBundle): Uint8Array {
-  const { dims, boundsKpc, dxKpc, dyKpc, dzKpc } = grid;
+  const { dims, bounds, dxPc, dyPc, dzPc } = grid;
   const voxels = new Uint8Array(grid.totalVoxels * 4);
   const localGaiaRef = data.gaiaGrid.referenceLocalDensity;
-  const zCoords = new Float64Array(dims.nz);
+  const zCoordsPc = new Float64Array(dims.nz);
   for (let iz = 0; iz < dims.nz; iz++) {
-    zCoords[iz] = voxelCoord(boundsKpc.zMin, dzKpc, iz);
+    zCoordsPc[iz] = voxelCoord(bounds.zMin, dzPc, iz);
   }
 
   for (let iy = 0; iy < dims.ny; iy++) {
-    const yKpc = voxelCoord(boundsKpc.yMin, dyKpc, iy);
-    const yPc = yKpc * 1000;
+    const yPc = voxelCoord(bounds.yMin, dyPc, iy);
+    const yKpc = yPc * KPC_PER_PC;
 
     for (let ix = 0; ix < dims.nx; ix++) {
-      const xKpc = voxelCoord(boundsKpc.xMin, dxKpc, ix);
-      const xPc = xKpc * 1000;
-      const rXYKpc = Math.hypot(xKpc, yKpc);
-      const rXYPc = rXYKpc * 1000;
+      const xPc = voxelCoord(bounds.xMin, dxPc, ix);
+      const xKpc = xPc * KPC_PER_PC;
+      const rXYPc = Math.hypot(xPc, yPc);
       const farModelColumn = evaluateFarDiscColumnXY(xKpc, yKpc);
 
       for (let iz = 0; iz < dims.nz; iz++) {
-        const zKpc = zCoords[iz] ?? 0;
-        const zPc = zKpc * 1000;
+        const zPc = zCoordsPc[iz] ?? 0;
+        const zKpc = zPc * KPC_PER_PC;
         const idx = ix + dims.nx * (iy + dims.ny * iz);
 
-        const rSolKpc = Math.hypot(rXYKpc, zKpc);
-        const rSolPc = rSolKpc * 1000;
+        const rSolPc = Math.hypot(rXYPc, zPc);
+        const rSolKpc = rSolPc * KPC_PER_PC;
         const farModelWeight = smoothstep(3.5, 5.5, rSolKpc);
 
         const modelEval = evaluateFarDiscAtZ(farModelColumn, zKpc);
@@ -720,8 +721,8 @@ function synthesizeGridVoxels(grid: GridBuffers, data: EmpiricalDatasetsBundle):
 }
 
 /**
- * Builds both CRC32-verified GALX v2 dual-LOD volumetric fields (`macro-disc-density` and
- * `local-tomography-density`) directly from the 13 empirical surveys and peer-reviewed far-disc models.
+ * Builds both CRC32-verified GALX v3 dual-LOD volumetric fields (`macro-disc-density` and
+ * `local-tomography-density`) in parsecs directly from the 13 empirical surveys and far-disc models.
  */
 export interface BuildEmpiricalGalaxyFieldsOptions {
   readonly macroDims?: GalaxyFieldDims;
@@ -769,8 +770,8 @@ export function buildEmpiricalGalaxyFields(
 
   const macroDims = options?.macroDims ?? MACRO_FIELD_DIMS;
   const localDims = options?.localDims ?? LOCAL_FIELD_DIMS;
-  const macroGrid = createGridBuffers(macroDims, MACRO_FIELD_BOUNDS_KPC);
-  const localGrid = createGridBuffers(localDims, LOCAL_FIELD_BOUNDS_KPC);
+  const macroGrid = createGridBuffers(macroDims, MACRO_FIELD_BOUNDS_PC);
+  const localGrid = createGridBuffers(localDims, LOCAL_FIELD_BOUNDS_PC);
 
   withEdenhoferHealpixSampler(paths.edenhofer1kpcPath, (sampler1kpc) => {
     populateEdenhoferForGrid(macroGrid, sampler1kpc, macroGrid.eden1Density, 1300);
@@ -815,7 +816,7 @@ export function buildEmpiricalGalaxyFields(
   const macroBuffer = encodeGalaxyField({
     flags,
     dims: macroDims,
-    boundsKpc: MACRO_FIELD_BOUNDS_KPC,
+    bounds: MACRO_FIELD_BOUNDS_PC,
     sourceDigestBitmask,
     voxels: macroVoxels,
   });
@@ -823,7 +824,7 @@ export function buildEmpiricalGalaxyFields(
   const localBuffer = encodeGalaxyField({
     flags,
     dims: localDims,
-    boundsKpc: LOCAL_FIELD_BOUNDS_KPC,
+    bounds: LOCAL_FIELD_BOUNDS_PC,
     sourceDigestBitmask,
     voxels: localVoxels,
   });

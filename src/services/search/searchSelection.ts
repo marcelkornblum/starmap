@@ -1,5 +1,4 @@
 import type { SpatialEntityDefinition } from '../../types/spatial';
-import { isBulkGalacticStructureId } from '../../types/galaxyShards';
 import { SEARCH_CATEGORIES } from '../../types/search';
 import type { CompactSearchEntry } from '../../utils/compactDataTypes';
 import { computeDistance3D } from '../../utils/spatialMath';
@@ -247,7 +246,7 @@ export const resolveFocusedEntityFromCorpus = (
     id: targetSlug,
     name: formatSlugFallbackTitle(targetSlug),
     position: [0, 0, 0],
-    classification: isBulkGalacticStructureId(targetSlug) ? 'stellar-cluster' : 'stellar-system',
+    classification: 'stellar-system',
     data: { isPlaceholder: true },
   };
 };

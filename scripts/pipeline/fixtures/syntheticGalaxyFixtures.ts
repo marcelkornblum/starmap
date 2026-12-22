@@ -2,11 +2,14 @@ import {
   GALACTIC_CENTRE_DISTANCE_PC,
   GALAXY_CONFIDENCE_CONFIRMED,
   GALAXY_CONFIDENCE_PROJECTED,
-  KPC_PER_PC,
-  PC_PER_KPC,
 } from '../../../src/config/galacticConstants';
 import type { GalacticStructureRecord } from '../../../src/types/astroStructures';
-import type { GalaxyShardsIndexManifest } from '../../../src/types/galaxyShards';
+import {
+  MAX_RENDERABLE_ELLIPSOID_SEMI_AXIS_PC,
+  isStructureSymbolType,
+  type GalaxyShardsIndexManifest,
+} from '../../../src/types/galaxyShards';
+import { resolveStructureReticleType } from '../../../src/utils/astroPrecalculation';
 import {
   GALAXY_FIELD_FLAG_EMPIRICAL_INNER,
   GALAXY_FIELD_FLAG_SYMMETRIC_MIDPLANE,
@@ -14,10 +17,10 @@ import {
   encodeGalaxyField,
 } from '../../../src/utils/galaxyFieldCodec';
 import {
-  GALAXY_TILE_MIN_SEMI_AXIS_KPC,
+  GALAXY_TILE_MIN_SEMI_AXIS_PC,
   GalaxyHullKindCode,
 } from '../../../src/utils/galaxyTileCodec';
-import { LOCAL_FIELD_BOUNDS_KPC, MACRO_FIELD_BOUNDS_KPC } from '../galaxyField';
+import { LOCAL_FIELD_BOUNDS_PC, MACRO_FIELD_BOUNDS_PC } from '../galaxyField';
 import {
   buildGalaxySpatialShards,
   resolveStructureHullKindCode,
@@ -27,7 +30,7 @@ import { nsideToNpix } from '../healpix';
 import { buildLocalBubbleMeshFromHealpixShell } from '../surveys/oneill2024';
 
 /**
- * Generates deterministic small synthetic GALX v2 fields and LOD 0/1/2 GTIL shards
+ * Generates deterministic small synthetic GALX v3 fields and LOD 0/1/2 GTIL v2 shards (pc)
  * strictly for isolated `fixtureMode: true` builds (`npm run data:fixture`) without reading `data/raw/`.
  */
 export function buildSyntheticFixtureGalaxyArtifacts(options: {
@@ -45,24 +48,24 @@ export function buildSyntheticFixtureGalaxyArtifacts(options: {
   const macroDims = { nx: 32, ny: 32, nz: 8 };
   const macroVoxels = new Uint8Array(macroDims.nx * macroDims.ny * macroDims.nz * 4);
   for (let iz = 0; iz < macroDims.nz; iz++) {
-    const zKpc =
-      MACRO_FIELD_BOUNDS_KPC.zMin +
-      (iz / (macroDims.nz - 1)) * (MACRO_FIELD_BOUNDS_KPC.zMax - MACRO_FIELD_BOUNDS_KPC.zMin);
+    const zPc =
+      MACRO_FIELD_BOUNDS_PC.zMin +
+      (iz / (macroDims.nz - 1)) * (MACRO_FIELD_BOUNDS_PC.zMax - MACRO_FIELD_BOUNDS_PC.zMin);
     for (let iy = 0; iy < macroDims.ny; iy++) {
-      const yKpc =
-        MACRO_FIELD_BOUNDS_KPC.yMin +
-        (iy / (macroDims.ny - 1)) * (MACRO_FIELD_BOUNDS_KPC.yMax - MACRO_FIELD_BOUNDS_KPC.yMin);
+      const yPc =
+        MACRO_FIELD_BOUNDS_PC.yMin +
+        (iy / (macroDims.ny - 1)) * (MACRO_FIELD_BOUNDS_PC.yMax - MACRO_FIELD_BOUNDS_PC.yMin);
       for (let ix = 0; ix < macroDims.nx; ix++) {
-        const xKpc =
-          MACRO_FIELD_BOUNDS_KPC.xMin +
-          (ix / (macroDims.nx - 1)) * (MACRO_FIELD_BOUNDS_KPC.xMax - MACRO_FIELD_BOUNDS_KPC.xMin);
-        const rGal = Math.hypot(xKpc - GALACTIC_CENTRE_DISTANCE_PC / PC_PER_KPC, yKpc);
-        const rSol = Math.hypot(xKpc, yKpc, zKpc);
-        const disc = Math.exp(-rGal / 3.0) * Math.exp(-Math.abs(zKpc) / 0.35);
+        const xPc =
+          MACRO_FIELD_BOUNDS_PC.xMin +
+          (ix / (macroDims.nx - 1)) * (MACRO_FIELD_BOUNDS_PC.xMax - MACRO_FIELD_BOUNDS_PC.xMin);
+        const rGal = Math.hypot(xPc - GALACTIC_CENTRE_DISTANCE_PC, yPc);
+        const rSol = Math.hypot(xPc, yPc, zPc);
+        const disc = Math.exp(-rGal / 3_000) * Math.exp(-Math.abs(zPc) / 350);
         const starVal = Math.min(255, Math.round(disc * 220));
         const gasVal = Math.min(255, Math.round(disc * 140));
-        const cavVal = rSol <= 0.2 ? 200 : 0;
-        const confVal = rSol <= 3.5 ? GALAXY_CONFIDENCE_CONFIRMED : GALAXY_CONFIDENCE_PROJECTED;
+        const cavVal = rSol <= 200 ? 200 : 0;
+        const confVal = rSol <= 3_500 ? GALAXY_CONFIDENCE_CONFIRMED : GALAXY_CONFIDENCE_PROJECTED;
         const outIdx = (ix + macroDims.nx * (iy + macroDims.ny * iz)) * 4;
         macroVoxels[outIdx] = starVal;
         macroVoxels[outIdx + 1] = gasVal;
@@ -75,21 +78,21 @@ export function buildSyntheticFixtureGalaxyArtifacts(options: {
   const localDims = { nx: 16, ny: 16, nz: 8 };
   const localVoxels = new Uint8Array(localDims.nx * localDims.ny * localDims.nz * 4);
   for (let iz = 0; iz < localDims.nz; iz++) {
-    const zKpc =
-      LOCAL_FIELD_BOUNDS_KPC.zMin +
-      (iz / (localDims.nz - 1)) * (LOCAL_FIELD_BOUNDS_KPC.zMax - LOCAL_FIELD_BOUNDS_KPC.zMin);
+    const zPc =
+      LOCAL_FIELD_BOUNDS_PC.zMin +
+      (iz / (localDims.nz - 1)) * (LOCAL_FIELD_BOUNDS_PC.zMax - LOCAL_FIELD_BOUNDS_PC.zMin);
     for (let iy = 0; iy < localDims.ny; iy++) {
-      const yKpc =
-        LOCAL_FIELD_BOUNDS_KPC.yMin +
-        (iy / (localDims.ny - 1)) * (LOCAL_FIELD_BOUNDS_KPC.yMax - LOCAL_FIELD_BOUNDS_KPC.yMin);
+      const yPc =
+        LOCAL_FIELD_BOUNDS_PC.yMin +
+        (iy / (localDims.ny - 1)) * (LOCAL_FIELD_BOUNDS_PC.yMax - LOCAL_FIELD_BOUNDS_PC.yMin);
       for (let ix = 0; ix < localDims.nx; ix++) {
-        const xKpc =
-          LOCAL_FIELD_BOUNDS_KPC.xMin +
-          (ix / (localDims.nx - 1)) * (LOCAL_FIELD_BOUNDS_KPC.xMax - LOCAL_FIELD_BOUNDS_KPC.xMin);
-        const rSol = Math.hypot(xKpc, yKpc, zKpc);
-        const starVal = Math.min(255, Math.round(Math.exp(-rSol / 2.0) * 180));
-        const gasVal = Math.min(255, Math.round(Math.exp(-Math.abs(zKpc) / 0.25) * 110));
-        const cavVal = rSol <= 0.165 ? 210 : 0;
+        const xPc =
+          LOCAL_FIELD_BOUNDS_PC.xMin +
+          (ix / (localDims.nx - 1)) * (LOCAL_FIELD_BOUNDS_PC.xMax - LOCAL_FIELD_BOUNDS_PC.xMin);
+        const rSol = Math.hypot(xPc, yPc, zPc);
+        const starVal = Math.min(255, Math.round(Math.exp(-rSol / 2_000) * 180));
+        const gasVal = Math.min(255, Math.round(Math.exp(-Math.abs(zPc) / 250) * 110));
+        const cavVal = rSol <= 165 ? 210 : 0;
         const outIdx = (ix + localDims.nx * (iy + localDims.ny * iz)) * 4;
         localVoxels[outIdx] = starVal;
         localVoxels[outIdx + 1] = gasVal;
@@ -102,14 +105,14 @@ export function buildSyntheticFixtureGalaxyArtifacts(options: {
   const macroBuffer = encodeGalaxyField({
     flags,
     dims: macroDims,
-    boundsKpc: MACRO_FIELD_BOUNDS_KPC,
+    bounds: MACRO_FIELD_BOUNDS_PC,
     sourceDigestBitmask,
     voxels: macroVoxels,
   });
   const localBuffer = encodeGalaxyField({
     flags,
     dims: localDims,
-    boundsKpc: LOCAL_FIELD_BOUNDS_KPC,
+    bounds: LOCAL_FIELD_BOUNDS_PC,
     sourceDigestBitmask,
     voxels: localVoxels,
   });
@@ -128,29 +131,29 @@ export function buildSyntheticFixtureGalaxyArtifacts(options: {
     confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
   });
 
-  const bubbleOffsetX = (seedBubble?.x ?? 20) * KPC_PER_PC;
-  const bubbleOffsetY = (seedBubble?.y ?? 10) * KPC_PER_PC;
-  const bubbleOffsetZ = (seedBubble?.z ?? 20) * KPC_PER_PC;
-  for (let i = 0; i + 2 < localBubbleMesh.positionsKpc.length; i += 3) {
-    localBubbleMesh.positionsKpc[i] = (localBubbleMesh.positionsKpc[i] ?? 0) + bubbleOffsetX;
-    localBubbleMesh.positionsKpc[i + 1] = (localBubbleMesh.positionsKpc[i + 1] ?? 0) + bubbleOffsetY;
-    localBubbleMesh.positionsKpc[i + 2] = (localBubbleMesh.positionsKpc[i + 2] ?? 0) + bubbleOffsetZ;
+  const bubbleOffsetX = seedBubble?.x ?? 20;
+  const bubbleOffsetY = seedBubble?.y ?? 10;
+  const bubbleOffsetZ = seedBubble?.z ?? 20;
+  for (let i = 0; i + 2 < localBubbleMesh.positions.length; i += 3) {
+    localBubbleMesh.positions[i] = (localBubbleMesh.positions[i] ?? 0) + bubbleOffsetX;
+    localBubbleMesh.positions[i + 1] = (localBubbleMesh.positions[i + 1] ?? 0) + bubbleOffsetY;
+    localBubbleMesh.positions[i + 2] = (localBubbleMesh.positions[i + 2] ?? 0) + bubbleOffsetZ;
   }
-  const shiftedCenterKpc: readonly [number, number, number] = [
-    localBubbleMesh.centerKpc[0] + bubbleOffsetX,
-    localBubbleMesh.centerKpc[1] + bubbleOffsetY,
-    localBubbleMesh.centerKpc[2] + bubbleOffsetZ,
+  const shiftedCenter: readonly [number, number, number] = [
+    localBubbleMesh.center[0] + bubbleOffsetX,
+    localBubbleMesh.center[1] + bubbleOffsetY,
+    localBubbleMesh.center[2] + bubbleOffsetZ,
   ];
   const shiftedLocalBubbleMesh = {
     ...localBubbleMesh,
-    centerKpc: shiftedCenterKpc,
+    center: shiftedCenter,
   };
 
   const hulls: ConsolidatedGalacticHullEntry[] = [
     {
       entityId: 'local-bubble',
       characteristicRadiusPc: shiftedLocalBubbleMesh.characteristicRadiusPc,
-      centerKpc: shiftedCenterKpc,
+      center: shiftedCenter,
       isCanonicalSeed: true,
       mesh: shiftedLocalBubbleMesh,
     },
@@ -160,12 +163,9 @@ export function buildSyntheticFixtureGalaxyArtifacts(options: {
     if (struct.id === 'local-bubble') continue;
     const radiusPc = struct.radiusPc ?? 0;
     if (radiusPc <= 0) continue;
-    const radiusKpc = Math.max(radiusPc * KPC_PER_PC, GALAXY_TILE_MIN_SEMI_AXIS_KPC);
-    const centerKpc = [
-      struct.x * KPC_PER_PC,
-      struct.y * KPC_PER_PC,
-      struct.z * KPC_PER_PC,
-    ] as const;
+    const clampedRadiusPc = Math.max(radiusPc, GALAXY_TILE_MIN_SEMI_AXIS_PC);
+    const center = [struct.x, struct.y, struct.z] as const;
+    const kindCode = resolveStructureHullKindCode(struct.type);
 
     const treatAsCanonicalLod0 =
       radiusPc >= 150 ||
@@ -175,17 +175,25 @@ export function buildSyntheticFixtureGalaxyArtifacts(options: {
     hulls.push({
       entityId: struct.id,
       characteristicRadiusPc: radiusPc,
-      centerKpc,
+      center,
       isCanonicalSeed: treatAsCanonicalLod0,
       memberCount: struct.memberCount,
       ellipsoid: {
         entityId: struct.id,
         name: struct.name,
-        kindCode: resolveStructureHullKindCode(struct.type),
+        kindCode,
         confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+        reticleType:
+          struct.reticleType && isStructureSymbolType(struct.reticleType)
+            ? struct.reticleType
+            : resolveStructureReticleType(struct.type),
+        isLandmark: struct.isLandmark ?? treatAsCanonicalLod0,
+        isRenderEligible:
+          kindCode !== GalaxyHullKindCode.StellarCluster &&
+          clampedRadiusPc <= MAX_RENDERABLE_ELLIPSOID_SEMI_AXIS_PC,
         characteristicRadiusPc: radiusPc,
-        centerKpc,
-        semiAxesKpc: [radiusKpc, radiusKpc, radiusKpc],
+        center,
+        semiAxes: [clampedRadiusPc, clampedRadiusPc, clampedRadiusPc],
         quaternion: [0, 0, 0, 1],
       },
     });
@@ -193,33 +201,36 @@ export function buildSyntheticFixtureGalaxyArtifacts(options: {
 
   const syntheticArmRegionCount = 96;
   const syntheticArmRadiusPc = 100;
-  const syntheticArmRadiusKpc = syntheticArmRadiusPc * KPC_PER_PC;
-  const quadrantCenterX = 0.4;
-  const quadrantCenterY = 0.2;
+  const quadrantCenterX = 400;
+  const quadrantCenterY = 200;
   for (let i = 0; i < syntheticArmRegionCount; i++) {
     const seq = String(i + 1).padStart(3, '0');
     const entityId = `fixture-arm-region-${seq}`;
     const angle = (i / syntheticArmRegionCount) * Math.PI * 2;
-    const radialKpc = 1.25 + ((i % 16) / 15) * 1.5;
-    const zKpc = (((i % 7) - 3) / 3) * 0.08;
-    const centerKpc: readonly [number, number, number] = [
-      quadrantCenterX + radialKpc * Math.cos(angle),
-      quadrantCenterY + radialKpc * Math.sin(angle),
-      zKpc,
+    const radialPc = 1_250 + ((i % 16) / 15) * 1_500;
+    const zPc = (((i % 7) - 3) / 3) * 80;
+    const center: readonly [number, number, number] = [
+      quadrantCenterX + radialPc * Math.cos(angle),
+      quadrantCenterY + radialPc * Math.sin(angle),
+      zPc,
     ];
+    const kindCode = i % 2 === 0 ? GalaxyHullKindCode.HiiRegion : GalaxyHullKindCode.MolecularCloud;
     hulls.push({
       entityId,
       characteristicRadiusPc: syntheticArmRadiusPc,
-      centerKpc,
+      center,
       isCanonicalSeed: true,
       ellipsoid: {
         entityId,
         name: `Fixture Arm Region ${seq}`,
-        kindCode: i % 2 === 0 ? GalaxyHullKindCode.HiiRegion : GalaxyHullKindCode.MolecularCloud,
+        kindCode,
         confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+        reticleType: kindCode === GalaxyHullKindCode.HiiRegion ? 'nebula' : 'ism',
+        isLandmark: false,
+        isRenderEligible: true,
         characteristicRadiusPc: syntheticArmRadiusPc,
-        centerKpc,
-        semiAxesKpc: [syntheticArmRadiusKpc, syntheticArmRadiusKpc, syntheticArmRadiusKpc],
+        center,
+        semiAxes: [syntheticArmRadiusPc, syntheticArmRadiusPc, syntheticArmRadiusPc],
         quaternion: [0, 0, 0, 1],
       },
     });
@@ -227,30 +238,32 @@ export function buildSyntheticFixtureGalaxyArtifacts(options: {
 
   const lod1FixtureCount = 16;
   const lod1FixtureRadiusPc = 30;
-  const lod1FixtureRadiusKpc = lod1FixtureRadiusPc * KPC_PER_PC;
   for (let i = 0; i < lod1FixtureCount; i++) {
     const seq = String(i + 1).padStart(3, '0');
     const entityId = `fixture-lod1-region-${seq}`;
     const angle = (i / lod1FixtureCount) * Math.PI * 2;
-    const radialKpc = i < 2 ? 0.2 + i * 0.1 : 0.48 + ((i - 2) / 13) * 0.1;
-    const centerKpc: readonly [number, number, number] = [
-      quadrantCenterX + radialKpc * Math.cos(angle),
-      quadrantCenterY + radialKpc * Math.sin(angle),
-      (((i % 5) - 2) / 2) * 0.04,
+    const radialPc = i < 2 ? 200 + i * 100 : 480 + ((i - 2) / 13) * 100;
+    const center: readonly [number, number, number] = [
+      quadrantCenterX + radialPc * Math.cos(angle),
+      quadrantCenterY + radialPc * Math.sin(angle),
+      (((i % 5) - 2) / 2) * 40,
     ];
     hulls.push({
       entityId,
       characteristicRadiusPc: lod1FixtureRadiusPc,
-      centerKpc,
+      center,
       isCanonicalSeed: false,
       ellipsoid: {
         entityId,
         name: `Fixture Quadrant Cloud ${seq}`,
         kindCode: GalaxyHullKindCode.HiiRegion,
         confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+        reticleType: 'nebula',
+        isLandmark: false,
+        isRenderEligible: true,
         characteristicRadiusPc: lod1FixtureRadiusPc,
-        centerKpc,
-        semiAxesKpc: [lod1FixtureRadiusKpc, lod1FixtureRadiusKpc, lod1FixtureRadiusKpc],
+        center,
+        semiAxes: [lod1FixtureRadiusPc, lod1FixtureRadiusPc, lod1FixtureRadiusPc],
         quaternion: [0, 0, 0, 1],
       },
     });

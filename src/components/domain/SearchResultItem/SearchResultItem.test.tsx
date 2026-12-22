@@ -354,9 +354,9 @@ describe('<SearchResultItem />', () => {
 
     fireEvent.click(screen.getByRole('link', { name: /sagittarius a\*/i }));
     expect(spatialStore.getState().entities['sagittarius-a-star']?.position).toEqual([
-      1.2,
-      -3.4,
-      -8.178,
+      1200,
+      -3400,
+      -8178,
     ]);
     expect(focusFromSearchSpy).toHaveBeenCalledWith('sagittarius-a');
     expect(spatialStore.getState().focusedId).toBe('sagittarius-a-star');

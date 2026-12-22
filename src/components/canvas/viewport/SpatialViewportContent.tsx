@@ -17,6 +17,8 @@ import { CartographicInstrument } from '../instrument/CartographicInstrument';
 import { CartographicLighting } from '../instrument/CartographicLighting';
 import { useCameraTransition } from '../instrument/useCameraTransition';
 import { useCanvasStageStore } from '../../../stores/useCanvasStageStore';
+import { scaleEntityDataToWorld } from '../../../utils/frameScale';
+import { useSpatialFrameSafe } from '../instrument/spatialFrameContext';
 import { useViewportStoreSync } from './useViewportStoreSync';
 import { useViewportPointerHandlers } from './useViewportPointerHandlers';
 import { consumeEntityPointerActive } from '../entity/bodyMarkerHelpers';
@@ -53,6 +55,8 @@ export const SpatialViewportContent: React.FC<SpatialViewportContentProps> = Rea
   journeyLegs,
   activeJourneyMethod,
 }) => {
+  const frameCtx = useSpatialFrameSafe();
+  const activeFrame = frameCtx?.frame;
   const storeApi = useSpatialEntityStoreApi();
   const occlusionManager = useOcclusionManager();
   const invalidate = useThree((s) => s.invalidate);
@@ -60,6 +64,11 @@ export const SpatialViewportContent: React.FC<SpatialViewportContentProps> = Rea
   const { transitionTo } = useCameraTransition();
   const prevEntityIdsRef = useRef<Set<string>>(new Set());
   const dotsBatchRegistry = useMemo(() => createEntityDotsBatchRegistry(), []);
+
+  const worldEntities = useMemo(() => {
+    if (!activeFrame || activeFrame.worldUnitsPerPc === 1) return entities;
+    return entities.map((entity) => scaleEntityDataToWorld(entity, activeFrame));
+  }, [entities, activeFrame]);
 
   useIsomorphicLayoutEffect(() => {
     useCanvasStageStore.getState().setActiveSceneStore(storeApi);
@@ -72,7 +81,7 @@ export const SpatialViewportContent: React.FC<SpatialViewportContentProps> = Rea
 
   useIsomorphicLayoutEffect(() => {
     const nextIds = new Set<string>();
-    for (const ent of entities) {
+    for (const ent of worldEntities) {
       nextIds.add(ent.id);
     }
     const removedIds: string[] = [];
@@ -87,15 +96,16 @@ export const SpatialViewportContent: React.FC<SpatialViewportContentProps> = Rea
     if (removedIds.length > 0) {
       store.unregisterEntities(removedIds);
     }
-    if (entities.length > 0) {
-      store.registerEntities(entities);
+    if (worldEntities.length > 0) {
+      store.registerEntities(worldEntities);
     }
     invalidate();
-  }, [entities, storeApi, invalidate]);
+  }, [worldEntities, storeApi, invalidate]);
 
   useViewportStoreSync({
     storeApi,
     outerStore,
+    frame: activeFrame,
     initialSelectedId,
   });
 
@@ -204,7 +214,7 @@ export const SpatialViewportContent: React.FC<SpatialViewportContentProps> = Rea
 
         {showInstrument && <CartographicInstrument showPlanarFootprint={showPlanarFootprint} />}
 
-        {entities.map((entity) => (
+        {worldEntities.map((entity) => (
           <CelestialEntity
             key={entity.id}
             {...entity}

@@ -1,11 +1,11 @@
 import React, { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useIsomorphicLayoutEffect } from '../../../hooks/useIsomorphicLayoutEffect';
-import { useLazyRef } from '../../../hooks/useLazyRef';
 import type { ApertureCandidateSource } from '../../../services/aperture/apertureTypes';
 import { buildBodyApertureCandidates } from '../../../services/aperture/suppliers/bodyApertureSupplier';
 import { useApertureStore } from '../../../stores/useApertureStore';
 import type { SpatialEntityDefinition } from '../../../types/spatial';
+import { scaleScalarWorldToData, writeVector3WorldToData } from '../../../utils/frameScale';
 import { ApertureEngineController } from '../aperture/ApertureEngineController';
 import { FRAME_PRIORITY } from '../engineConfig';
 import { useSpatialFrameSafe } from '../instrument/spatialFrameContext';
@@ -69,7 +69,7 @@ export const ApertureEvaluator: React.FC<ApertureEvaluatorProps> = ({
   const storeApi = useSpatialEntityStoreApi();
   const invalidate = useThree((s) => s.invalidate);
   const getThreeState = useThree((s) => s.get);
-  const scratchFocusRef = useLazyRef<[number, number, number]>(() => [0, 0, 0]);
+  const scratchFocusRef = useRef<[number, number, number]>([0, 0, 0]);
   const activeFallbackEntities = candidateSource === undefined ? fallbackEntities : undefined;
   const controllerRef = useRef<ApertureEngineController | null>(null);
   const revisionRef = useRef(sourceRevision);
@@ -134,9 +134,13 @@ export const ApertureEvaluator: React.FC<ApertureEvaluatorProps> = ({
 
     const frameState = refs.frameCtx?.frameRef?.current;
     if (refs.candidateSource === undefined && frameState) {
-      const fp = frameState.focusPoint;
       const r3fWidth = typeof refs.getThreeState === 'function' ? refs.getThreeState()?.size?.width : undefined;
-      controller.seedInitial([fp.x, fp.y, fp.z], frameState.apertureRadius, resolveViewportWidthPx(r3fWidth));
+      const focusTuple = writeVector3WorldToData(scratchFocusRef.current, frameState.focusPoint, refs.frameCtx?.frame);
+      controller.seedInitial(
+        focusTuple,
+        scaleScalarWorldToData(frameState.apertureRadius, refs.frameCtx?.frame),
+        resolveViewportWidthPx(r3fWidth),
+      );
     }
 
     return () => {
@@ -176,9 +180,13 @@ export const ApertureEvaluator: React.FC<ApertureEvaluatorProps> = ({
 
     const frameState = refs.frameCtx?.frameRef?.current;
     if (candidateSource === undefined && frameState) {
-      const fp = frameState.focusPoint;
       const r3fWidth = typeof refs.getThreeState === 'function' ? refs.getThreeState()?.size?.width : undefined;
-      controller.seedInitial([fp.x, fp.y, fp.z], frameState.apertureRadius, resolveViewportWidthPx(r3fWidth));
+      const focusTuple = writeVector3WorldToData(scratchFocusRef.current, frameState.focusPoint, refs.frameCtx?.frame);
+      controller.seedInitial(
+        focusTuple,
+        scaleScalarWorldToData(frameState.apertureRadius, refs.frameCtx?.frame),
+        resolveViewportWidthPx(r3fWidth),
+      );
     } else {
       invalidate?.();
     }
@@ -199,9 +207,13 @@ export const ApertureEvaluator: React.FC<ApertureEvaluatorProps> = ({
         );
         const frameState = refs.frameCtx?.frameRef?.current;
         if (frameState) {
-          const fp = frameState.focusPoint;
           const r3fWidth = typeof refs.getThreeState === 'function' ? refs.getThreeState()?.size?.width : undefined;
-          controller.seedInitial([fp.x, fp.y, fp.z], frameState.apertureRadius, resolveViewportWidthPx(r3fWidth));
+          const focusTuple = writeVector3WorldToData(scratchFocusRef.current, frameState.focusPoint, refs.frameCtx?.frame);
+          controller.seedInitial(
+            focusTuple,
+            scaleScalarWorldToData(frameState.apertureRadius, refs.frameCtx?.frame),
+            resolveViewportWidthPx(r3fWidth),
+          );
         }
         return;
       }
@@ -238,17 +250,17 @@ export const ApertureEvaluator: React.FC<ApertureEvaluatorProps> = ({
     const frameState = frameCtx?.frameRef?.current;
     const controller = controllerRef.current;
     if (!frameState || !controller) return;
-    const fp = frameState.focusPoint;
-    const focusTuple = scratchFocusRef.current;
-    focusTuple[0] = fp.x;
-    focusTuple[1] = fp.y;
-    focusTuple[2] = fp.z;
+    const focusTuple = writeVector3WorldToData(
+      scratchFocusRef.current,
+      frameState.focusPoint,
+      frameCtx?.frame,
+    );
     const storeState = storeApi.getState();
     const overrideEntity = useApertureStore.getState().focusedOverrideEntity;
     const pinnedFocusedId = overrideEntity ? overrideEntity.id : storeState.focusedId;
     controller.tickFrame(
       focusTuple,
-      frameState.apertureRadius,
+      scaleScalarWorldToData(frameState.apertureRadius, frameCtx?.frame),
       resolveViewportWidthPx(r3fState?.size?.width),
       pinnedFocusedId,
       storeState.selectedIds,

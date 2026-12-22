@@ -732,7 +732,7 @@ describe('CrossScaleStageHost', () => {
       .mockResolvedValue(undefined);
 
     await preloadSystemData('alpha-centauri', true);
-    expect(fetchDetailSpy).toHaveBeenCalledWith('alpha-centauri');
+    expect(fetchDetailSpy).toHaveBeenCalledWith({ id: 'alpha-centauri', kind: 'system' });
     expect(fetchSummarySpy).toHaveBeenCalledWith('alpha-centauri');
   });
 

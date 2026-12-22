@@ -186,12 +186,12 @@ describe('minimapHudHelpers', () => {
       const basis = buildCameraBasis([-3.8, -24, 12], [4.2, 0, 0], [0, 0, 1]);
 
       const galaxyOnPlane = buildMinimapProjection(
-        makeOrientation({ scope: 'galaxy', coordinatesPc: [4.2, 0, 0], planeInclinationDeg: 60.19 }),
+        makeOrientation({ scope: 'galaxy', coordinatesPc: [4_200, 0, 0], planeInclinationDeg: 60.19 }),
         basis,
         28,
       );
       const neighbourhoodOnPlane = buildMinimapProjection(
-        makeOrientation({ scope: 'neighbourhood', coordinatesPc: [4.2, 0, 0] }),
+        makeOrientation({ scope: 'neighbourhood', coordinatesPc: [4_200, 0, 0] }),
         basis,
         28,
       );
@@ -199,7 +199,7 @@ describe('minimapHudHelpers', () => {
       expect(galaxyOnPlane.hasPlaneZOffset).toBe(false);
 
       const galaxyOffset = buildMinimapProjection(
-        makeOrientation({ scope: 'galaxy', coordinatesPc: [0, 0, 0.3] }),
+        makeOrientation({ scope: 'galaxy', coordinatesPc: [0, 0, 300] }),
         basis,
         28,
       );
@@ -207,7 +207,7 @@ describe('minimapHudHelpers', () => {
       expect(galaxyOffset.observerPlaneFootprint.y).toBeGreaterThan(galaxyOffset.observerPos.y);
 
       const galaxyExtremeOffset = buildMinimapProjection(
-        makeOrientation({ scope: 'galaxy', coordinatesPc: [0, 0, 1.5] }),
+        makeOrientation({ scope: 'galaxy', coordinatesPc: [0, 0, 1_500] }),
         basis,
         28,
       );

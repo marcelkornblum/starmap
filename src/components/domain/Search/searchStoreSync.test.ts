@@ -242,7 +242,7 @@ describe('searchStoreSync', () => {
 
       const state = galaxyStore.getState();
       expect(state.selectedIds.has('sagittarius-a-star')).toBe(true);
-      expect(state.entities['sagittarius-a-star']?.position).toEqual([0, 0, -8.178]);
+      expect(state.entities['sagittarius-a-star']?.position).toEqual([0, 0, -8178]);
     });
   });
 
@@ -299,7 +299,7 @@ describe('searchStoreSync', () => {
       expect(state.entities['gliese-581'].position).toEqual([20, 1, 0]);
     });
 
-    it('scales corpus focus entity coordinates to kpc when activeScope is galaxy', () => {
+    it('keeps corpus focus entity coordinates natively in pc on galaxy', () => {
       const galaxyCorpus: readonly CompactSearchEntry[] = [
         ...TEST_CORPUS,
         {
@@ -319,12 +319,11 @@ describe('searchStoreSync', () => {
         galaxyCorpus,
         undefined,
         '',
-        'galaxy',
       );
 
       const state = store.getState();
       expect(state.focusedId).toBe('sagittarius-a-star');
-      expect(state.entities['sagittarius-a-star']?.position).toEqual([0, 0, -8.178]);
+      expect(state.entities['sagittarius-a-star']?.position).toEqual([0, 0, -8178]);
     });
   });
 });

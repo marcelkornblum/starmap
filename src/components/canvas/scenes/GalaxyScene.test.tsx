@@ -208,7 +208,7 @@ describe('GalaxyScene', () => {
     const sgrA = capturedEntities.find((e) => e.id === GALACTIC_CENTRE_TARGET_ID);
     expect(sol?.name).toBe('Sol');
     expect(sgrA?.name).toBe('Sagittarius A* (Galactic Center)');
-    expect(sgrA?.position).toEqual([8.178, 0, 0]);
+    expect(sgrA?.position).toEqual([8178, 0, 0]);
     expect(sgrA?.classification).toBe('stellar-cluster');
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -256,9 +256,12 @@ describe('GalaxyScene', () => {
       name: 'Cloud 12',
       kindCode: GalaxyHullKindCode.MolecularCloud,
       confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+      reticleType: 'ism',
+      isLandmark: false,
+      isRenderEligible: true,
       characteristicRadiusPc: 250,
-      centerKpc: [1.2, 0.3, -0.1],
-      semiAxesKpc: [0.3, 0.2, 0.2],
+      center: [1200, 300, -100],
+      semiAxes: [300, 200, 200],
       quaternion: [0, 0, 0, 1],
     };
 
@@ -296,7 +299,7 @@ describe('GalaxyScene', () => {
       useApertureStore.getState().setFocusedOverrideEntity({
         id: DEFAULT_GUIDE_BENCHMARKS.stellarBenchmarkId,
         name: 'Nearby Benchmark',
-        position: [0.003, 0.001, -0.003],
+        position: [3, 1, -3],
         classification: 'stellar-system',
       });
     });

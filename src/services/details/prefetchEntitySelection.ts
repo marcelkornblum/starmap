@@ -50,7 +50,7 @@ export function prefetchEntitySelection(
   const sysIds = Array.from(new Set([rawSys, toUrlSlug(rawSys)].filter(Boolean)));
   for (const id of sysIds) {
     if (!getCachedDetailRecord(id)) {
-      void fetchDetailRecord(id).catch(() => undefined);
+      void fetchDetailRecord({ id }).catch(() => undefined);
     }
     if (!getCachedSummaryNode(id)) {
       void fetchSummaryNode(id).catch(() => undefined);
@@ -58,7 +58,7 @@ export function prefetchEntitySelection(
   }
 
   if (rawTarget && rawTarget !== rawSys && !getCachedDetailRecord(rawTarget)) {
-    void fetchDetailRecord(rawTarget).catch(() => undefined);
+    void fetchDetailRecord({ id: rawTarget }).catch(() => undefined);
   }
 
   const lookupIds = [

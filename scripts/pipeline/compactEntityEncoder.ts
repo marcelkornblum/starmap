@@ -35,6 +35,7 @@ import {
   precalculateSolarSystemBodyFlags,
   resolveDefaultStructureDescription,
   resolvePlanetReticleType,
+  resolveStructureReticleType,
 } from '../../src/utils/astroPrecalculation';
 
 export function encodeOrbitTuple(orbit: KeplerianOrbit): OrbitTuple;
@@ -223,7 +224,8 @@ export function encodeGalacticStructure(
     if (code !== 1) compact.C = code;
   }
   if (struct.projectedFlags && struct.projectedFlags > 0) compact.f = struct.projectedFlags;
-  if (struct.reticleType) compact.rt = struct.reticleType;
+  compact.rt = struct.reticleType ?? resolveStructureReticleType(struct.type);
+  if (struct.isLandmark === true) compact.l = 1;
   return compact;
 }
 

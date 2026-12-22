@@ -9,7 +9,6 @@ import {
   GALACTIC_DISC_RADIUS_PC,
   GALAXY_CONFIDENCE_CANDIDATE,
   GALAXY_CONFIDENCE_SOLID_THRESHOLD,
-  PC_PER_KPC,
 } from '../../../config/galacticConstants';
 import { GALACTIC_FRAME } from '../../../config/referenceFrames';
 import {
@@ -38,7 +37,7 @@ import {
 import { CONTOUR_ISOLINE_GLSL } from '../materials/volumetricPatternGlsl';
 
 function createMacroField(
-  boundsKpc: GalaxyFieldPayload['boundsKpc'],
+  bounds: GalaxyFieldPayload['bounds'],
   dims: GalaxyFieldPayload['dims'],
   rgba: readonly [number, number, number, number],
 ): GalaxyFieldPayload {
@@ -50,11 +49,11 @@ function createMacroField(
     voxels[i + 3] = rgba[3];
   }
   return {
-    version: 2,
+    version: 3,
     channels: 4,
     flags: GALAXY_FIELD_FLAG_SYMMETRIC_MIDPLANE,
     dims,
-    boundsKpc,
+    bounds,
     sourceDigestBitmask: GALAXY_SOURCE_BIT_GAIA_DR3_STAR_GRID,
     payloadCrc32: 0x05060708,
     voxels,
@@ -86,6 +85,7 @@ describe('OuterGalaxyContourLayer', () => {
     const expectedTypes: Record<string, string> = {
       uMidplaneTex: 'sampler2D',
       uHasSlice: 'float',
+      uInvModelMatrix: 'mat4',
       uBoundsMin: 'vec2',
       uBoundsMax: 'vec2',
       uGalacticCenterXY: 'vec2',
@@ -122,8 +122,8 @@ describe('OuterGalaxyContourLayer', () => {
     expect(OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER).toContain('0.58');
     expect(OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER).toContain('uBearingCoreColor');
     expect(OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER).toContain('smoothstep(0.35, 1.15, dist)');
-    expect(OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER).toContain('smoothstep(15.2, 17.6, rGc)');
-    const expectedCutoffSq = ((GALACTIC_DISC_RADIUS_PC / PC_PER_KPC) ** 2).toFixed(2);
+    expect(OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER).toContain('smoothstep(15200.0, 17600.0, rGc)');
+    const expectedCutoffSq = (GALACTIC_DISC_RADIUS_PC ** 2).toFixed(2);
     expect(OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER).toContain(
       `#define CONTOUR_DISC_CUTOFF_RADIUS_SQ ${expectedCutoffSq}`,
     );
@@ -139,7 +139,7 @@ describe('OuterGalaxyContourLayer', () => {
 
   it('extracts a 256x256 Z=0 midplane DataTexture from macroField prop, attaches NOOP_RAYCAST, and disposes resources on unmount', async () => {
     const macro = createMacroField(
-      { xMin: -25, xMax: 25, yMin: -25, yMax: 25, zMin: -1.5, zMax: 1.5 },
+      { xMin: -25_000, xMax: 25_000, yMin: -25_000, yMax: 25_000, zMin: -1_500, zMax: 1_500 },
       { nx: 4, ny: 4, nz: 3 },
       [128, 64, 110, GALAXY_CONFIDENCE_CANDIDATE],
     );
@@ -154,10 +154,11 @@ describe('OuterGalaxyContourLayer', () => {
     expect(meshNode.props.raycast).toBe(NOOP_RAYCAST);
 
     const mesh = meshNode.instance as THREE.Mesh;
+    expect(mesh.visible).toBe(true);
     expect(mesh.geometry).toBeInstanceOf(THREE.PlaneGeometry);
     expect(mesh.position.z).toBe(0);
-    expect(mesh.scale.x).toBeCloseTo(50);
-    expect(mesh.scale.y).toBeCloseTo(50);
+    expect(mesh.scale.x).toBeCloseTo(50_000);
+    expect(mesh.scale.y).toBeCloseTo(50_000);
 
     const mat = mesh.material as THREE.ShaderMaterial;
     expect(mat.transparent).toBe(true);
@@ -166,7 +167,7 @@ describe('OuterGalaxyContourLayer', () => {
     expect(mat.uniforms.uHasSlice.value).toBe(1);
 
     const galCenter = mat.uniforms.uGalacticCenterXY.value as THREE.Vector2;
-    expect(galCenter.x).toBeCloseTo(8.178);
+    expect(galCenter.x).toBeCloseTo(8_178);
     expect(galCenter.y).toBe(0);
 
     const tex = mat.uniforms.uMidplaneTex.value as THREE.DataTexture;
@@ -194,7 +195,7 @@ describe('OuterGalaxyContourLayer', () => {
 
   it('applies asynchronously supplied macroField prop, disposes replaced texture, and updates token colours in-place', async () => {
     const macro = createMacroField(
-      { xMin: -10, xMax: 26.5, yMin: -19, yMax: 19, zMin: -1.5, zMax: 1.5 },
+      { xMin: -10_000, xMax: 26_500, yMin: -19_000, yMax: 19_000, zMin: -1_500, zMax: 1_500 },
       { nx: 2, ny: 2, nz: 2 },
       [115, 115, 115, 115],
     );
@@ -208,6 +209,7 @@ describe('OuterGalaxyContourLayer', () => {
     const mesh = renderer.scene.find((node) => node.props.name === 'galaxy-outer-contour-layer').instance as THREE.Mesh;
     const mat = mesh.material as THREE.ShaderMaterial;
     const initialVersion = mat.version;
+    expect(mesh.visible).toBe(false);
     expect(mat.uniforms.uHasSlice.value).toBe(0);
 
     await ReactThreeTest.act(async () => {
@@ -218,10 +220,11 @@ describe('OuterGalaxyContourLayer', () => {
       );
     });
 
+    expect(mesh.visible).toBe(true);
     expect(mat.uniforms.uHasSlice.value).toBe(1);
-    expect(mesh.position.x).toBeCloseTo(8.25);
-    expect(mesh.scale.x).toBeCloseTo(36.5);
-    expect(mesh.scale.y).toBeCloseTo(38);
+    expect(mesh.position.x).toBeCloseTo(8_250);
+    expect(mesh.scale.x).toBeCloseTo(36_500);
+    expect(mesh.scale.y).toBeCloseTo(38_000);
 
     await ReactThreeTest.act(async () => {
       const currentTokens = useThreeTokenStore.getState().tokens;
@@ -274,7 +277,7 @@ describe('OuterGalaxyContourLayer', () => {
       });
 
     const macro = createMacroField(
-      { xMin: -10, xMax: 26.5, yMin: -19, yMax: 19, zMin: -1.5, zMax: 1.5 },
+      { xMin: -10_000, xMax: 26_500, yMin: -19_000, yMax: 19_000, zMin: -1_500, zMax: 1_500 },
       { nx: 4, ny: 4, nz: 3 },
       [130, 70, 105, GALAXY_CONFIDENCE_CANDIDATE],
     );
@@ -315,9 +318,9 @@ describe('OuterGalaxyContourLayer', () => {
     expect(mesh.geometry).toBeInstanceOf(THREE.PlaneGeometry);
     expect(mat.uniforms.uHasSlice.value).toBe(1);
     expect(mat.uniforms.uOpacity.value).toBeCloseTo(0.65);
-    expect(mesh.position.x).toBeCloseTo(8.25);
-    expect(mesh.scale.x).toBeCloseTo(36.5);
-    expect(mesh.scale.y).toBeCloseTo(38);
+    expect(mesh.position.x).toBeCloseTo(8_250);
+    expect(mesh.scale.x).toBeCloseTo(36_500);
+    expect(mesh.scale.y).toBeCloseTo(38_000);
 
     const geomDisposeSpy = vi.spyOn(mesh.geometry, 'dispose');
     const matDisposeSpy = vi.spyOn(mat, 'dispose');
@@ -341,9 +344,9 @@ describe('OuterGalaxyContourLayer', () => {
 
     expect(nextInvalidate).toHaveBeenCalled();
     expect(mat.uniforms.uOpacity.value).toBeCloseTo(0.35);
-    expect(mesh.position.x).toBeCloseTo(8.25);
-    expect(mesh.scale.x).toBeCloseTo(36.5);
-    expect(mesh.scale.y).toBeCloseTo(38);
+    expect(mesh.position.x).toBeCloseTo(8_250);
+    expect(mesh.scale.x).toBeCloseTo(36_500);
+    expect(mesh.scale.y).toBeCloseTo(38_000);
     expect(geomDisposeSpy).not.toHaveBeenCalled();
     expect(matDisposeSpy).not.toHaveBeenCalled();
     expect(texDisposeSpy).not.toHaveBeenCalled();
@@ -354,10 +357,10 @@ describe('OuterGalaxyContourLayer', () => {
     expect(texDisposeSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('uses NearestFilter, CONSTRAINED_CONTOUR_GPU define, and 35.7x35.7 clamped bounds when SwiftShader GPU telemetry is registered', async () => {
+  it('uses NearestFilter, CONSTRAINED_CONTOUR_GPU define, and 35700x35700 clamped bounds when SwiftShader GPU telemetry is registered', async () => {
     registerWebGLGpuTelemetry({ gpuRenderer: 'Google SwiftShader' });
     const macro = createMacroField(
-      { xMin: -25, xMax: 27, yMin: -25, yMax: 25, zMin: -1.5, zMax: 1.5 },
+      { xMin: -25_000, xMax: 27_000, yMin: -25_000, yMax: 25_000, zMin: -1_500, zMax: 1_500 },
       { nx: 4, ny: 4, nz: 3 },
       [128, 64, 110, GALAXY_CONFIDENCE_CANDIDATE],
     );
@@ -376,10 +379,10 @@ describe('OuterGalaxyContourLayer', () => {
     expect(tex.minFilter).toBe(THREE.NearestFilter);
     expect(tex.magFilter).toBe(THREE.NearestFilter);
     expect(mat.defines?.CONSTRAINED_CONTOUR_GPU).toBe(1);
-    expect(mesh.position.x).toBeCloseTo(8.178);
+    expect(mesh.position.x).toBeCloseTo(8_178);
     expect(mesh.position.y).toBeCloseTo(0);
-    expect(mesh.scale.x).toBeCloseTo(35.7);
-    expect(mesh.scale.y).toBeCloseTo(35.7);
+    expect(mesh.scale.x).toBeCloseTo(35_700);
+    expect(mesh.scale.y).toBeCloseTo(35_700);
 
     await renderer.unmount();
   });

@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useRef } from 'react';
-import type { SpatialEntityDefinition } from '../../../types/spatial';
+import type { ReferenceFrame, SpatialEntityDefinition } from '../../../types/spatial';
+import { scaleEntityDataToWorld, scaleEntityWorldToData } from '../../../utils/frameScale';
 import { areSetsEqual, type SpatialEntityStore } from '../entity';
 
 export interface ViewportStoreSyncOptions {
   readonly storeApi: SpatialEntityStore;
   readonly outerStore?: SpatialEntityStore;
+  readonly frame?: ReferenceFrame;
   readonly initialSelectedId?: string | null;
 }
 
 export function useViewportStoreSync({
   storeApi,
   outerStore,
+  frame,
   initialSelectedId,
 }: ViewportStoreSyncOptions): void {
   const isApplyingFromOuterRef = useRef(false);
@@ -55,7 +58,7 @@ export function useViewportStoreSync({
         if (resolved) {
           resolvedLocalId = resolved;
         } else if (outerEntity && !localState.entities[outerEntity.id]) {
-          entityToRegister = outerEntity;
+          entityToRegister = scaleEntityDataToWorld(outerEntity, frame);
         }
       }
 
@@ -75,7 +78,7 @@ export function useViewportStoreSync({
         isApplyingFromOuterRef.current = false;
       }
     },
-    [outerStore, storeApi],
+    [outerStore, storeApi, frame],
   );
 
   useEffect(() => {
@@ -174,7 +177,7 @@ export function useViewportStoreSync({
           for (const id of state.selectedIds) {
             const entity = state.entities[id];
             if (entity) {
-              outerStore.getState().registerEntity(entity);
+              outerStore.getState().registerEntity(scaleEntityWorldToData(entity, frame));
             }
           }
           if (!areSetsEqual(outerStore.getState().selectedIds, state.selectedIds)) {
@@ -191,7 +194,7 @@ export function useViewportStoreSync({
           for (const id of state.focusedIds) {
             const entity = state.entities[id];
             if (entity) {
-              outerStore.getState().registerEntity(entity);
+              outerStore.getState().registerEntity(scaleEntityWorldToData(entity, frame));
             }
           }
           if (!areSetsEqual(outerStore.getState().focusedIds, state.focusedIds)) {
@@ -200,5 +203,5 @@ export function useViewportStoreSync({
         }
       }
     });
-  }, [storeApi, outerStore, applyOuterSelection, applyOuterFocus]);
+  }, [storeApi, outerStore, frame, applyOuterSelection, applyOuterFocus]);
 }

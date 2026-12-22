@@ -193,16 +193,16 @@ describe('oneill2024', () => {
       expect(mesh.indices.length / 3).toBeGreaterThanOrEqual(1000);
       expect(mesh.characteristicRadiusPc).toBeGreaterThan(100);
       expect(mesh.characteristicRadiusPc).toBeLessThan(300);
-      assertValidUnitNormalsAndIndices(mesh.positionsKpc, mesh.normals, mesh.indices);
+      assertValidUnitNormalsAndIndices(mesh.positions, mesh.normals, mesh.indices);
 
-      // Coordinates are in kpc (~0.12..0.28 kpc) and normals point outward away from Sol [0, 0, 0]
+      // Coordinates are in pc (~80..350 pc) and normals point outward away from Sol [0, 0, 0]
       let maxR = 0;
       let minR = Infinity;
       let maxAbsSinB = 0;
-      for (let v = 0; v < mesh.positionsKpc.length / 3; v++) {
-        const x = mesh.positionsKpc[v * 3]!;
-        const y = mesh.positionsKpc[v * 3 + 1]!;
-        const z = mesh.positionsKpc[v * 3 + 2]!;
+      for (let v = 0; v < mesh.positions.length / 3; v++) {
+        const x = mesh.positions[v * 3]!;
+        const y = mesh.positions[v * 3 + 1]!;
+        const z = mesh.positions[v * 3 + 2]!;
         const r = Math.hypot(x, y, z);
         maxR = Math.max(maxR, r);
         minR = Math.min(minR, r);
@@ -210,8 +210,8 @@ describe('oneill2024', () => {
         const dot = x * mesh.normals[v * 3]! + y * mesh.normals[v * 3 + 1]! + z * mesh.normals[v * 3 + 2]!;
         expect(dot).toBeGreaterThan(0);
       }
-      expect(minR).toBeGreaterThan(0.08);
-      expect(maxR).toBeLessThan(0.35);
+      expect(minR).toBeGreaterThan(80);
+      expect(maxR).toBeLessThan(350);
       // Open polar chimneys: no vertices remain deep inside |b| >= 72 deg
       expect(maxAbsSinB).toBeLessThan(Math.sin(72 * DEG_TO_RAD));
 

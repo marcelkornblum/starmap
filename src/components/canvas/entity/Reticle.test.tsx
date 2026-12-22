@@ -84,6 +84,7 @@ describe('Reticle Primitive (Layer 2: Tactical Geometric Reticle)', () => {
       'brown-dwarf',
       'white-dwarf',
       'neutron-star',
+      'pulsar',
       'black-hole',
       'terrestrial',
       'gas-giant',

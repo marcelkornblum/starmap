@@ -2,14 +2,16 @@ import {
   GALAXY_CONFIDENCE_CANDIDATE,
   GALAXY_CONFIDENCE_CONFIRMED,
   GALAXY_CONFIDENCE_PROJECTED,
-  PC_PER_KPC,
 } from '../../config/galacticConstants';
 import type { CelestialSymbolType, DataConfidence } from '../../types/astro';
-import { isBulkGalacticStructureId } from '../../types/galaxyShards';
 import type { InteractionTier } from '../../types/spatial';
 import { toUrlSlug } from '../../utils/datasetLayerSlugs';
-import { GalaxyHullKindCode } from '../../utils/galaxyTileCodec';
 import { computeEuclideanDistance3D } from '../../utils/transitDynamics';
+import {
+  DISTANCE_KPC_DISPLAY_THRESHOLD_PC,
+  RADIUS_KPC_DISPLAY_THRESHOLD_PC,
+  formatDistancePc,
+} from '../../utils/unitsFormatter';
 import type { ApertureCandidate, RankedApertureItem } from '../aperture/apertureTypes';
 import { resolveHullKindClassification } from '../galaxy/hullKindClassification';
 import type {
@@ -18,19 +20,14 @@ import type {
   StructuredMetricQuantity,
 } from './detailsHierarchyTypes';
 
-const DISTANCE_KPC_THRESHOLD = 0.5;
-const RADIUS_KPC_THRESHOLD = 1.0;
-const TWO_DECIMAL_SCALE = 100;
-const ZERO_DISTANCE_EPSILON_KPC = 1e-6;
-
-/** Input parameters for building a `/galaxy` `GalaxyBodiesSummary` from `useApertureStore`. */
+/** Input parameters for building a `/galaxy` `GalaxyBodiesSummary` from `useApertureStore` (pc). */
 export interface ExtractGalaxyBodiesInput {
   readonly rankedItems: readonly RankedApertureItem[];
-  readonly focusPointKpc: readonly [number, number, number];
-  readonly apertureRadiusKpc: number;
+  readonly focusPointPc: readonly [number, number, number];
+  readonly apertureRadiusPc: number;
   readonly centerId: string;
   readonly centerName: string;
-  readonly centerCoordinatesKpc?: readonly [number, number, number];
+  readonly centerCoordinatesPc?: readonly [number, number, number];
   readonly focusedEntityId?: string | null;
   readonly focusedEntityName?: string;
   readonly selectedEntityIds?: readonly string[];
@@ -59,47 +56,22 @@ const CLASSIFICATION_LABELS: ReadonlyMap<CelestialSymbolType, string> = new Map(
   ['barycentre', 'Spiral Arm / Landmark'],
 ]);
 
-function roundTwoDecimals(value: number): number {
-  return Math.round(value * TWO_DECIMAL_SCALE) / TWO_DECIMAL_SCALE;
-}
-
-function formatDistanceFromFocus(distKpc: number): StructuredMetricQuantity {
-  if (!Number.isFinite(distKpc) || distKpc <= ZERO_DISTANCE_EPSILON_KPC) {
-    return { value: 0, unit: 'kpc' };
-  }
-  if (distKpc >= DISTANCE_KPC_THRESHOLD) {
-    return { value: roundTwoDecimals(distKpc), unit: 'kpc' };
-  }
-  return { value: Math.round(distKpc * PC_PER_KPC), unit: 'pc' };
-}
-
 function formatCharacteristicRadius(
-  radiusKpc: number | undefined,
+  radiusPc: number | undefined,
 ): StructuredMetricQuantity | undefined {
-  if (radiusKpc === undefined || !Number.isFinite(radiusKpc) || radiusKpc <= 0) {
+  if (radiusPc === undefined || !Number.isFinite(radiusPc) || radiusPc <= 0) {
     return undefined;
   }
-  if (radiusKpc >= RADIUS_KPC_THRESHOLD) {
-    return { value: roundTwoDecimals(radiusKpc), unit: 'kpc' };
-  }
-  return { value: Math.round(radiusKpc * PC_PER_KPC), unit: 'pc' };
+  return formatDistancePc(radiusPc, {
+    thresholdPc: RADIUS_KPC_DISPLAY_THRESHOLD_PC,
+    decimals: radiusPc >= RADIUS_KPC_DISPLAY_THRESHOLD_PC ? 2 : 0,
+  });
 }
 
 function resolveRegionClassification(candidate: ApertureCandidate): ClassificationResolution {
-  const isCanonicalLandmark =
-    Boolean(candidate.isLandmark) && !isBulkGalacticStructureId(candidate.id);
-  if (
-    isCanonicalLandmark &&
-    candidate.classification !== 'stellar-cluster' &&
-    (candidate.classification === 'barycentre' ||
-      candidate.kindCode === GalaxyHullKindCode.StellarCluster)
-  ) {
-    return {
-      reticleType: candidate.classification ?? 'barycentre',
-      categoryLabel: 'Galactic Landmark',
-    };
+  if (candidate.isLandmark && candidate.classification === 'barycentre') {
+    return { reticleType: 'barycentre', categoryLabel: 'Galactic Landmark' };
   }
-
   const fromKind = resolveHullKindClassification(candidate.kindCode);
   if (fromKind) {
     return {
@@ -107,13 +79,11 @@ function resolveRegionClassification(candidate: ApertureCandidate): Classificati
       categoryLabel: fromKind.categoryLabel,
     };
   }
-
   const reticleType: CelestialSymbolType = candidate.classification ?? 'barycentre';
   const categoryLabel =
     (candidate.isLandmark && !candidate.classification
       ? 'Spiral Arm / Landmark'
       : CLASSIFICATION_LABELS.get(reticleType)) ?? 'Spiral Arm / Landmark';
-
   return { reticleType, categoryLabel };
 }
 
@@ -141,15 +111,15 @@ function matchesEntityId(
   return targetSlug.length > 0 && candidateSlug === targetSlug;
 }
 
-/** Extracts a `GalaxyBodiesSummary` from unified `RankedApertureItem` snapshot items preserving prominence order. */
+/** Extracts a `GalaxyBodiesSummary` (pc) from unified `RankedApertureItem` snapshot items. */
 export function extractGalaxyBodies(input: ExtractGalaxyBodiesInput): GalaxyBodiesSummary {
   const {
     rankedItems,
-    focusPointKpc,
-    apertureRadiusKpc,
+    focusPointPc,
+    apertureRadiusPc,
     centerId,
     centerName,
-    centerCoordinatesKpc = focusPointKpc,
+    centerCoordinatesPc = focusPointPc,
     focusedEntityId,
     focusedEntityName,
     selectedEntityIds,
@@ -171,8 +141,12 @@ export function extractGalaxyBodies(input: ExtractGalaxyBodiesInput): GalaxyBodi
 
   for (const ranked of rankedItems) {
     const candidate = ranked.item;
-    const rawDistKpc = computeEuclideanDistance3D(focusPointKpc, candidate.position).distance;
-    const distanceFromFocus = formatDistanceFromFocus(rawDistKpc);
+    const rawDistPc = computeEuclideanDistance3D(focusPointPc, candidate.position).distance;
+    const distanceFromFocus = formatDistancePc(rawDistPc, {
+      thresholdPc: DISTANCE_KPC_DISPLAY_THRESHOLD_PC,
+      decimals: rawDistPc >= DISTANCE_KPC_DISPLAY_THRESHOLD_PC ? 2 : 0,
+      zeroUnit: 'kpc',
+    });
     const characteristicRadius = formatCharacteristicRadius(candidate.characteristicRadius);
     const { reticleType, categoryLabel } = resolveRegionClassification(candidate);
     const confidence = resolveRegionConfidence(candidate);
@@ -209,8 +183,8 @@ export function extractGalaxyBodies(input: ExtractGalaxyBodiesInput): GalaxyBodi
     scope: 'galaxy',
     centerId,
     centerName,
-    centerCoordinatesKpc,
-    apertureRadiusKpc,
+    centerCoordinatesPc,
+    apertureRadiusPc,
     ...(focusedEntityId ? { focusedEntityId } : {}),
     ...(focusedEntityName ? { focusedEntityName } : {}),
     ...(selectedEntityIds && selectedEntityIds.length > 0 ? { selectedEntityIds } : {}),

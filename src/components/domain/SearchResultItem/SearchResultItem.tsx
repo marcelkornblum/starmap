@@ -12,7 +12,6 @@ import {
 import { useSearchContext } from '../Search/SearchContext';
 import { useOptionalSpatialEntityStoreApi } from '../../canvas/entity/SpatialEntityContext';
 import { useCameraStore } from '../../../stores/useCameraStore';
-import { PC_PER_KPC } from '../../../config/galacticConstants';
 import type { SpatialEntityDefinition } from '../../../types/spatial';
 import { resolveAppHref } from '../../../utils/url';
 import { toUrlSlug } from '../../../utils/datasetLayerSlugs';
@@ -131,7 +130,6 @@ function dispatchFocusFromSearch(focusSlug: string, hasCenter: boolean): void {
 function registerInPlaceSearchTarget(
   spatialStore: ReturnType<typeof useOptionalSpatialEntityStoreApi>,
   result: SearchResultItemModel,
-  divisor: number,
 ): void {
   if (!spatialStore || !result.position) {
     return;
@@ -146,11 +144,7 @@ function registerInPlaceSearchTarget(
     state.registerEntity({
       id: result.id,
       name: result.name,
-      position: [
-        result.position[0] / divisor,
-        result.position[1] / divisor,
-        result.position[2] / divisor,
-      ],
+      position: [result.position[0], result.position[1], result.position[2]],
       classification: result.reticleType,
       ...(result.spectralType ? { spectralType: result.spectralType } : {}),
     });
@@ -210,11 +204,7 @@ export const SearchResultItem = ({ result, onSelect }: SearchResultItemProps) =>
       isIntraViewNeighbourhood || isIntraViewGalaxy;
 
     if (shouldRegisterAndFocusInPlace) {
-      registerInPlaceSearchTarget(
-        spatialStore,
-        result,
-        isIntraViewGalaxy ? PC_PER_KPC : 1,
-      );
+      registerInPlaceSearchTarget(spatialStore, result);
       dispatchFocusFromSearch(focusSlug, parsedHref.hasCenter);
     } else if (isIntraViewSystemOrPlanet) {
       if (focusSlug) {

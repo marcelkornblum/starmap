@@ -121,7 +121,9 @@ describe('useGalaxyViewModel', () => {
       },
     );
 
-    expect(result.current.resolvedCenterCoordinates).toEqual([1.4, 0, 0]);
+    expect(result.current.resolvedCenterCoordinates?.[0]).toBeCloseTo(1.4, 12);
+    expect(result.current.resolvedCenterCoordinates?.[1]).toBe(0);
+    expect(result.current.resolvedCenterCoordinates?.[2]).toBe(0);
 
     act(() => {
       result.current.handleInspectEntity('sys-alpha');

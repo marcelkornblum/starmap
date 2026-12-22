@@ -311,7 +311,7 @@ describe('cahlon2023', () => {
       expect(mesh.confidenceCode).toBe(GALAXY_CONFIDENCE_CONFIRMED);
       expect(mesh.indices.length / 3).toBeGreaterThan(20);
       expect(mesh.indices.length / 3).toBeLessThanOrEqual(320);
-      assertValidUnitNormalsAndIndices(mesh.positionsKpc, mesh.normals, mesh.indices);
+      assertValidUnitNormalsAndIndices(mesh.positions, mesh.normals, mesh.indices);
       const topo = countBoundaryAndNonManifoldEdges(mesh.indices);
       expect(topo.boundaryEdges).toBe(0);
       expect(topo.nonManifoldEdges).toBe(0);

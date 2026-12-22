@@ -188,8 +188,8 @@ describe('gaiaArtifactWriter', () => {
 
     const macroBytes = fs.readFileSync(path.join(dataDir, manifest.files['galaxy/macro-disc-density.bin']!));
     const localBytes = fs.readFileSync(path.join(dataDir, manifest.files['galaxy/local-tomography-density.bin']!));
-    expect(decodeGalaxyField(macroBytes).version).toBe(2);
-    expect(decodeGalaxyField(localBytes).version).toBe(2);
+    expect(decodeGalaxyField(macroBytes).version).toBe(3);
+    expect(decodeGalaxyField(localBytes).version).toBe(3);
 
     const shardsManifest = JSON.parse(
       fs.readFileSync(path.join(dataDir, manifest.files['galaxy/shards/index.json']!), 'utf8'),

@@ -105,12 +105,13 @@ export function computeIntraSystemBrachistochroneTransit(
   readonly deltaVKms: number;
   readonly turnaroundDistanceAu: number;
 } {
-  const distanceMeters = Math.max(0, distanceAu) * AU_TO_KM * 1000;
+  const METRES_PER_KM = 1_000;
+  const distanceMeters = Math.max(0, distanceAu) * AU_TO_KM * METRES_PER_KM;
   const accelMps2 = Math.max(1e-6, accelerationG) * STANDARD_G_MPS2;
   const timeSeconds = 2 * Math.sqrt(distanceMeters / accelMps2);
   const transitHours = timeSeconds / 3600;
   const transitDays = timeSeconds / 86400;
-  const peakVelocityKms = Math.sqrt(accelMps2 * distanceMeters) / 1000;
+  const peakVelocityKms = Math.sqrt(accelMps2 * distanceMeters) / METRES_PER_KM;
   const deltaVKms = 2 * peakVelocityKms;
   const turnaroundDistanceAu = distanceAu / 2;
   return {

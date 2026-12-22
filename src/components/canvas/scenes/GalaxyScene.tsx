@@ -113,15 +113,17 @@ export const GalaxyScene: React.FC<GalaxySceneProps> = React.memo(({
       onFocusChange={onFocusChange}
       debugHitarea={debugHitarea}
     >
-      <RelativeVolumetricLayer
-        macroField={galaxySceneData?.macroField}
-        localField={galaxySceneData?.localField}
-      />
-      <GalaxyTileHullsLayer onActiveEntitiesChange={handleActiveTileEntitiesChange} />
-      <OuterGalaxyContourLayer
-        macroField={galaxySceneData?.macroField}
-        midplaneSlice={galaxySceneData?.midplaneSlice}
-      />
+      <group name="galaxy-data-space-group" scale={MACRO_GALAXY_FRAME.worldUnitsPerPc}>
+        <RelativeVolumetricLayer
+          macroField={galaxySceneData?.macroField}
+          localField={galaxySceneData?.localField}
+        />
+        <GalaxyTileHullsLayer onActiveEntitiesChange={handleActiveTileEntitiesChange} />
+        <OuterGalaxyContourLayer
+          macroField={galaxySceneData?.macroField}
+          midplaneSlice={galaxySceneData?.midplaneSlice}
+        />
+      </group>
     </SpatialViewport>
   );
 });

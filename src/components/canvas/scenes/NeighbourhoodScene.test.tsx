@@ -3,7 +3,7 @@ import React from 'react';
 import { render, act } from '@testing-library/react';
 import { GALAXY_CONFIDENCE_CONFIRMED } from '../../../config/galacticConstants';
 import type { ApertureCandidateSpatialIndex } from '../../../services/aperture/apertureTypes';
-import type { NeighbourhoodIsmBatchSnapshot } from '../../../services/galaxy/neighbourhoodIsmPacker';
+import type { GalaxyHullBatchSnapshot } from '../../../services/galaxy/galaxyTileBatching';
 import { GalaxySpatialHashGrid } from '../../../services/galaxy/galaxySpatialHash';
 import { GalaxyHullKindCode } from '../../../utils/galaxyTileCodec';
 import type { SpatialEntityDefinition } from '../entity';
@@ -25,7 +25,7 @@ let capturedViewportProps: {
   maxCameraDistance?: number;
 } = {};
 let triggerHydration: ((summaries: readonly SystemSummaryNode[]) => void) | undefined;
-let triggerIsmBatch: ((batch: NeighbourhoodIsmBatchSnapshot) => void) | undefined;
+let triggerIsmBatch: ((batch: GalaxyHullBatchSnapshot) => void) | undefined;
 
 vi.mock('../viewport/SpatialViewport', () => ({
   SpatialViewport: ({
@@ -68,11 +68,11 @@ vi.mock('../entity/SectorPointCloud', () => ({
   },
 }));
 
-vi.mock('../galaxy/NeighbourhoodIsmHullsLayer', () => ({
-  NeighbourhoodIsmHullsLayer: ({
+vi.mock('../galaxy/GalaxyTileHullsLayer', () => ({
+  GalaxyTileHullsLayer: ({
     onBatchSnapshotChange,
   }: {
-    onBatchSnapshotChange?: (batch: NeighbourhoodIsmBatchSnapshot) => void;
+    onBatchSnapshotChange?: (batch: GalaxyHullBatchSnapshot) => void;
   }) => {
     triggerIsmBatch = onBatchSnapshotChange;
     return <div data-testid="neighbourhood-ism-hulls-layer" />;
@@ -147,24 +147,31 @@ describe('NeighbourhoodScene - Unified Aperture Source', () => {
     expect(capturedViewportProps.apertureSource?.itemCount).toBe(2);
     expect(capturedViewportProps.apertureSource?.resolveByIdOrSlug('hip-8102')?.entity?.planets).toHaveLength(2);
 
-    const ismBatch: NeighbourhoodIsmBatchSnapshot = {
+    const ismBatch: GalaxyHullBatchSnapshot = {
       revision: 1,
+      totalDrawCalls: 0,
+      lodBuckets: [
+        { lod: 0, revision: 1, drawCalls: 0, meshChunks: [], ellipsoidBatches: [], activeEntities: [], ownedMeshIds: [], ownedEllipsoidIds: [] },
+        { lod: 1, revision: 1, drawCalls: 0, meshChunks: [], ellipsoidBatches: [], activeEntities: [], ownedMeshIds: [], ownedEllipsoidIds: [] },
+        { lod: 2, revision: 1, drawCalls: 0, meshChunks: [], ellipsoidBatches: [], activeEntities: [], ownedMeshIds: [], ownedEllipsoidIds: [] },
+      ],
+      dirtyLods: [],
       meshChunks: [],
       ellipsoidBatches: [],
-      activeIsmEntities: [],
-      spatialGridPc: new GalaxySpatialHashGrid([
+      activeEntities: [],
+      spatialGrid: new GalaxySpatialHashGrid([
         {
           entityId: 'local-bubble',
           name: 'Local Bubble',
           kindCode: GalaxyHullKindCode.CavityBubble,
+          reticleType: 'ism',
           confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
-          centerKpc: [12, 0, 0],
-          characteristicRadiusKpc: 150,
-          aabbKpc: [-138, -150, -150, 162, 150, 150],
+          center: [12, 0, 0],
+          characteristicRadius: 150,
+          aabb: [-138, -150, -150, 162, 150, 150],
           isLandmark: true,
         },
       ], 80),
-      totalDrawCalls: 0,
     };
 
     act(() => {

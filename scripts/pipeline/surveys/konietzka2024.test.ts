@@ -72,12 +72,12 @@ describe('konietzka2024', () => {
     expect(mesh.kindCode).toBe(GalaxyHullKindCode.RadcliffeSpine);
     expect(mesh.confidenceCode).toBe(GALAXY_CONFIDENCE_CONFIRMED);
     expect(mesh.indices.length / 3).toBe(960);
-    assertValidUnitNormalsAndIndices(mesh.positionsKpc, mesh.normals, mesh.indices);
+    assertValidUnitNormalsAndIndices(mesh.positions, mesh.normals, mesh.indices);
 
     const topo = countBoundaryAndNonManifoldEdges(mesh.indices);
     expect(topo.boundaryEdges).toBe(0);
     expect(topo.nonManifoldEdges).toBe(0);
-    expect(computeMeshSignedVolume(mesh.positionsKpc, mesh.indices)).toBeGreaterThan(0);
+    expect(computeMeshSignedVolume(mesh.positions, mesh.indices)).toBeGreaterThan(0);
 
     // Every undirected edge has opposing directed half-edges (u->v) and (v->u),
     // and both end-cap pole normals point outward along -T_0 and +T_end

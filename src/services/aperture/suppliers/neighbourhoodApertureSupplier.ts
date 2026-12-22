@@ -3,10 +3,11 @@ import type { SystemSummaryNode } from '../../../types/astro';
 import type { PlanetCensusEntry, SpatialEntityDefinition } from '../../../types/spatial';
 import { toUrlSlug } from '../../../utils/datasetLayerSlugs';
 import type { GalaxySpatialIndexItem } from '../../galaxy/galaxySpatialHash';
-import { NEIGHBOURHOOD_ISM_CELL_SIZE_PC } from '../../galaxy/neighbourhoodIsmPacker';
 import { ApertureSpatialIndex } from '../apertureSpatialIndex';
 import type { ApertureCandidate } from '../apertureTypes';
 import { galaxyIndexItemToApertureCandidate } from './galaxyApertureSupplier';
+
+const DEFAULT_NEIGHBOURHOOD_CELL_SIZE_PC = 80;
 
 const SUMMARY_ENTITY_CACHE = new WeakMap<SystemSummaryNode, SpatialEntityDefinition>();
 
@@ -71,7 +72,7 @@ export function buildNeighbourhoodApertureSource({
   streamedSummaries,
   additionalEntities,
   ismItems,
-  cellSizePc = NEIGHBOURHOOD_ISM_CELL_SIZE_PC,
+  cellSizePc = DEFAULT_NEIGHBOURHOOD_CELL_SIZE_PC,
 }: BuildNeighbourhoodApertureSourceParams): ApertureSpatialIndex {
   const candidates: ApertureCandidate[] = [];
   const seen = new Set<string>();

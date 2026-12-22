@@ -35,13 +35,13 @@ function makeFieldBytes(seedByte: number, dims = { nx: 2, ny: 2, nz: 3 }): Uint8
   const input: GalaxyFieldEncodeInput = {
     flags: GALAXY_FIELD_FLAG_SYMMETRIC_MIDPLANE | GALAXY_FIELD_FLAG_EMPIRICAL_INNER,
     dims,
-    boundsKpc: {
-      xMin: -20,
-      xMax: 20,
-      yMin: -20,
-      yMax: 20,
-      zMin: -4,
-      zMax: 4,
+    bounds: {
+      xMin: -20_000,
+      xMax: 20_000,
+      yMin: -20_000,
+      yMax: 20_000,
+      zMin: -4_000,
+      zMax: 4_000,
     },
     sourceDigestBitmask:
       GALAXY_SOURCE_BIT_GAIA_DR3_STAR_GRID | GALAXY_SOURCE_BIT_EDENHOFER_1KPC,
@@ -54,17 +54,17 @@ function makeFieldPayload(seedByte: number, dims = { nx: 2, ny: 2, nz: 3 }): Gal
   const voxels = new Uint8Array(dims.nx * dims.ny * dims.nz * 4);
   voxels.fill(seedByte);
   return {
-    version: 2,
+    version: 3,
     channels: 4,
     flags: GALAXY_FIELD_FLAG_SYMMETRIC_MIDPLANE,
     dims,
-    boundsKpc: {
-      xMin: -16,
-      xMax: 16,
-      yMin: -16,
-      yMax: 16,
-      zMin: -2,
-      zMax: 2,
+    bounds: {
+      xMin: -16_000,
+      xMax: 16_000,
+      yMin: -16_000,
+      yMax: 16_000,
+      zMin: -2_000,
+      zMax: 2_000,
     },
     sourceDigestBitmask: GALAXY_SOURCE_BIT_GAIA_DR3_STAR_GRID,
     payloadCrc32: 0x12345678,
@@ -127,8 +127,8 @@ describe('galaxyRepository', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(macroA).toBe(macroB);
     expect(localA).toBe(localB);
-    expect(macroA.version).toBe(2);
-    expect(localA.version).toBe(2);
+    expect(macroA.version).toBe(3);
+    expect(localA.version).toBe(3);
     expect(getCachedMacroGalaxyField()).toBe(macroA);
     expect(getCachedLocalGalaxyField()).toBe(localA);
 
@@ -183,7 +183,7 @@ describe('galaxyRepository', () => {
     expect(getCachedLocalGalaxyField()).toBeUndefined();
 
     const recovered = await fetchLocalGalaxyField(fetchMock);
-    expect(recovered.version).toBe(2);
+    expect(recovered.version).toBe(3);
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
@@ -225,7 +225,7 @@ describe('galaxyRepository', () => {
 
     resolveSharedFetch?.(new Response(toArrayBuffer(macroBytes), { status: 200 }));
     const secondResult = await secondCall;
-    expect(secondResult.version).toBe(2);
+    expect(secondResult.version).toBe(3);
     expect(sharedFetch).toHaveBeenCalledTimes(1);
 
     clearGalaxyRepositoryCache();
@@ -255,7 +255,7 @@ describe('galaxyRepository', () => {
     await expect(soleCall).rejects.toThrow(/aborted/i);
 
     const recovered = await fetchMacroGalaxyField(abortableSoleFetch);
-    expect(recovered.version).toBe(2);
+    expect(recovered.version).toBe(3);
     expect(abortableSoleFetch).toHaveBeenCalledTimes(2);
   });
 

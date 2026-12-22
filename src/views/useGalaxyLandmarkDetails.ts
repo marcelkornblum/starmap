@@ -35,13 +35,13 @@ export function useGalaxyLandmarkDetails(): GalaxyLandmarkDetailsData {
     }
     const controller = new AbortController();
     if (needSolDetail) {
-      void fetchDetailRecord(SOL_REFERENCE_TARGET.id, fetch, controller.signal).catch(() => undefined);
+      void fetchDetailRecord({ id: SOL_REFERENCE_TARGET.id, kind: 'system' }, fetch, controller.signal).catch(() => undefined);
     }
     if (needSolPrimary) {
       void fetchSolPrimaryShard(fetch, controller.signal).catch(() => false);
     }
     if (needGalacticCentre) {
-      void fetchDetailRecord(GALACTIC_CENTRE_TARGET_ID, fetch, controller.signal).catch(() => undefined);
+      void fetchDetailRecord({ id: GALACTIC_CENTRE_TARGET_ID, kind: 'structure' }, fetch, controller.signal).catch(() => undefined);
     }
     return () => {
       controller.abort();

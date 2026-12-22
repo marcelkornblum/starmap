@@ -5,7 +5,7 @@ import type {
 import type { GalacticStructureRecord } from '../../src/types/astroStructures';
 import type { CelestialClassification } from '../../src/types/spatial';
 import { NEIGHBOURHOOD_HORIZON_CEILING_PC } from '../../src/config/galaxyPoseConstants';
-import { isBulkGalacticStructureId } from '../../src/types/galaxyShards';
+import { isBulkGalacticStructureId } from './bulkIdPrefixes';
 import type {
   CompactSearchEntry,
   SearchSummaryTuple,
@@ -212,24 +212,17 @@ function resolveStructureSearchClassification(
     case 'black-hole':
       return 'black-hole';
     case 'pulsar':
+      return 'pulsar';
     case 'supernova-remnant':
-    case 'hazard':
-      return 'hazard';
+      return 'supernova-remnant';
+    case 'ism':
+      return 'ism';
+    case 'nebula':
+      return 'nebula';
     case 'neutron-star':
       return 'neutron-star';
-    case 'white-dwarf':
-      return 'white-dwarf';
-    case 'brown-dwarf':
-      return 'brown-dwarf';
     case 'barycentre':
       return 'barycentre';
-    case 'construct':
-      return 'construct';
-    case 'stellar-system':
-      return 'stellar-system';
-    case 'star':
-      return 'star';
-    case 'nebula':
     case 'stellar-cluster':
     default:
       return 'stellar-cluster';

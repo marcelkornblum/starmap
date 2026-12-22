@@ -1,22 +1,39 @@
-import {
-  GALAXY_CONFIDENCE_CANDIDATE,
-  GALAXY_CONFIDENCE_CONFIRMED,
-  GALAXY_CONFIDENCE_PROJECTED,
-} from '../config/galacticConstants';
+import type { GalaxyTileLod } from '../types/galaxyShards';
 import { computeCrc32 } from './galaxyFieldCodec';
+import {
+  ELLIPSOID_RECORD_BYTES,
+  ENTITY_HEADER_BYTES,
+  GALAXY_TILE_MAX_VERTICES,
+  GALAXY_TILE_MIN_SEMI_AXIS_PC,
+  MESH_HEADER_BYTES,
+  align4,
+  assertValidMetadata,
+  clampSemiAxes,
+  internString,
+  isKindCode,
+  isLod,
+  normalizeQuaternion,
+  readEntityHeader,
+  toByteView,
+  validateMeshBlock,
+  writeEntityHeader,
+  writeMeshBlock,
+  type GalaxyTileEntityMetadata,
+  type GalaxyTileMeshBlock,
+} from './galaxyTileCodecHelpers';
+
+export { GALAXY_TILE_MAX_VERTICES, GALAXY_TILE_MIN_SEMI_AXIS_PC };
+export type { GalaxyTileEntityMetadata, GalaxyTileLod, GalaxyTileMeshBlock };
 
 export const GALAXY_TILE_MAGIC = 'GTIL';
-export const GALAXY_TILE_VERSION = 1;
+export const GALAXY_TILE_VERSION = 2;
 export const GALAXY_TILE_HEADER_BYTES = 24;
-export const GALAXY_TILE_MIN_SEMI_AXIS_KPC = 1e-4;
-export const GALAXY_TILE_MAX_VERTICES = 65_535;
 
 /** Canonical string identifiers for volumetric hull and ellipsoid structure categories. */
 export type GalaxyHullKind =
   | 'molecular-cloud' | 'hii-region' | 'cavity-bubble' | 'supernova-remnant'
   | 'stellar-cluster' | 'radcliffe-spine' | 'local-ism-cloud';
 
-/** Numeric hull classification codes stored in GTIL binary mesh and ellipsoid records. */
 export type GalaxyHullKindCode = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
 export const GalaxyHullKindCode: {
@@ -32,33 +49,13 @@ const HULL_KIND_TO_CODE: Record<GalaxyHullKind, GalaxyHullKindCode> = {
   'molecular-cloud': 0, 'hii-region': 1, 'cavity-bubble': 2, 'supernova-remnant': 3, 'stellar-cluster': 4, 'radcliffe-spine': 5, 'local-ism-cloud': 6,
 };
 
-import type { GalaxyTileLod } from '../types/galaxyShards';
-export type { GalaxyTileLod } from '../types/galaxyShards';
-
-/** Shared entity metadata carried by both mesh blocks and ellipsoid records inside a GTIL tile. */
-export interface GalaxyTileEntityMetadata {
-  readonly entityId: string;
-  readonly name: string;
-  readonly kindCode: number;
-  readonly confidenceCode: number;
-  readonly characteristicRadiusPc: number;
-  readonly centerKpc: readonly [number, number, number];
-}
-
-/** Decoded or encodable Taubin-smoothed triangle mesh block inside a GTIL tile. */
-export interface GalaxyTileMeshBlock<TIndices extends Uint16Array | Uint32Array = Uint32Array> extends GalaxyTileEntityMetadata {
-  readonly positionsKpc: Float32Array;
-  readonly normals: Float32Array;
-  readonly indices: TIndices;
-}
-
-/** Decoded or encodable 3D-oriented analytical ellipsoid descriptor inside a GTIL tile. */
+/** Decoded or encodable 3D-oriented analytical ellipsoid descriptor inside a GTIL v2 tile (pc). */
 export interface GalaxyTileEllipsoidRecord extends GalaxyTileEntityMetadata {
-  readonly semiAxesKpc: readonly [number, number, number];
+  readonly semiAxes: readonly [number, number, number];
   readonly quaternion: readonly [number, number, number, number];
 }
 
-/** Input structure required to encode a GTIL v1 binary spatial tile shard. */
+/** Input structure required to encode a GTIL v2 binary spatial tile shard (pc). */
 export interface GalaxyTileEncodeInput {
   readonly lod: GalaxyTileLod;
   readonly flags?: number;
@@ -67,7 +64,7 @@ export interface GalaxyTileEncodeInput {
   readonly ellipsoids: readonly GalaxyTileEllipsoidRecord[];
 }
 
-/** Decoded GTIL v1 binary spatial tile payload with integrity-verified geometry and metadata. */
+/** Decoded GTIL v2 binary spatial tile payload with integrity-verified geometry and metadata (pc). */
 export interface GalaxyTilePayload {
   readonly version: number;
   readonly lod: GalaxyTileLod;
@@ -78,86 +75,7 @@ export interface GalaxyTilePayload {
   readonly ellipsoids: readonly GalaxyTileEllipsoidRecord[];
 }
 
-const ENTITY_HEADER_BYTES = 28;
-const MESH_HEADER_BYTES = 36;
-const ELLIPSOID_RECORD_BYTES = 56;
-const TEXT_ENCODER = new TextEncoder();
 const TEXT_DECODER = new TextDecoder('utf-8', { fatal: true });
-
-const align4 = (n: number): number => Math.ceil(n / 4) * 4;
-const isLod = (v: number): v is GalaxyTileLod => v === 0 || v === 1 || v === 2;
-const isKindCode = (v: number): v is GalaxyHullKindCode => Number.isInteger(v) && v >= 0 && v <= 6;
-
-function toByteView(buffer: ArrayBufferLike | Uint8Array): Uint8Array {
-  return ArrayBuffer.isView(buffer)
-    ? new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength)
-    : new Uint8Array(buffer);
-}
-
-function assertAllFinite(values: ArrayLike<number>, label: string): void {
-  for (let i = 0; i < values.length; i++) {
-    if (!Number.isFinite(values[i])) throw new Error(`Invalid GTIL ${label}: non-finite value`);
-  }
-}
-
-function assertValidMetadata(meta: GalaxyTileEntityMetadata): void {
-  if (!isKindCode(meta.kindCode)) throw new Error(`Invalid GTIL kindCode: ${meta.kindCode}`);
-  if (
-    meta.confidenceCode !== GALAXY_CONFIDENCE_CONFIRMED &&
-    meta.confidenceCode !== GALAXY_CONFIDENCE_CANDIDATE &&
-    meta.confidenceCode !== GALAXY_CONFIDENCE_PROJECTED
-  ) {
-    throw new Error(`Invalid GTIL confidenceCode: ${meta.confidenceCode}`);
-  }
-  if (!Number.isFinite(meta.characteristicRadiusPc) || meta.characteristicRadiusPc < 0) {
-    throw new Error(`Invalid GTIL characteristicRadiusPc: ${meta.characteristicRadiusPc}`);
-  }
-  assertAllFinite(meta.centerKpc, 'centerKpc');
-}
-
-function clampSemiAxes(axes: readonly [number, number, number]): readonly [number, number, number] {
-  assertAllFinite(axes, 'semiAxesKpc');
-  const m = GALAXY_TILE_MIN_SEMI_AXIS_KPC;
-  return [Math.max(axes[0], m), Math.max(axes[1], m), Math.max(axes[2], m)];
-}
-
-function normalizeQuaternion(q: readonly [number, number, number, number]): readonly [number, number, number, number] {
-  assertAllFinite(q, 'quaternion');
-  const norm = Math.hypot(q[0], q[1], q[2], q[3]);
-  return norm <= 1e-8 ? [0, 0, 0, 1] : [q[0] / norm, q[1] / norm, q[2] / norm, q[3] / norm];
-}
-
-function writeEntityHeader(view: DataView, offset: number, idIdx: number, nameIdx: number, meta: GalaxyTileEntityMetadata): void {
-  view.setUint32(offset, idIdx, true);
-  view.setUint32(offset + 4, nameIdx, true);
-  view.setUint8(offset + 8, meta.kindCode);
-  view.setUint8(offset + 9, meta.confidenceCode);
-  view.setUint16(offset + 10, 0, true);
-  view.setFloat32(offset + 12, meta.characteristicRadiusPc, true);
-  meta.centerKpc.forEach((v, i) => view.setFloat32(offset + 16 + i * 4, v, true));
-}
-
-function readEntityHeader(view: DataView, offset: number, strings: readonly string[]): GalaxyTileEntityMetadata {
-  const entityId = strings[view.getUint32(offset, true)];
-  const name = strings[view.getUint32(offset + 4, true)];
-  if (entityId === undefined || name === undefined) throw new Error('Invalid GTIL string index');
-  const meta: GalaxyTileEntityMetadata = {
-    entityId, name, kindCode: view.getUint8(offset + 8), confidenceCode: view.getUint8(offset + 9),
-    characteristicRadiusPc: view.getFloat32(offset + 12, true),
-    centerKpc: [view.getFloat32(offset + 16, true), view.getFloat32(offset + 20, true), view.getFloat32(offset + 24, true)],
-  };
-  assertValidMetadata(meta);
-  return meta;
-}
-
-function internString(value: string, map: Map<string, number>, list: Uint8Array[]): number {
-  const existing = map.get(value);
-  if (existing !== undefined) return existing;
-  const index = list.length;
-  map.set(value, index);
-  list.push(TEXT_ENCODER.encode(value));
-  return index;
-}
 
 /** Converts a canonical hull kind string into its compact GTIL numeric code. */
 export function galaxyHullKindToCode(kind: GalaxyHullKind): GalaxyHullKindCode {
@@ -171,42 +89,7 @@ export function codeToGalaxyHullKind(code: number): GalaxyHullKind {
   return kind;
 }
 
-function validateMeshBlock(mesh: GalaxyTileMeshBlock<Uint16Array | Uint32Array>): number {
-  assertValidMetadata(mesh);
-  if (mesh.positionsKpc.length % 3 !== 0 || mesh.normals.length !== mesh.positionsKpc.length || mesh.indices.length % 3 !== 0) {
-    throw new Error('Invalid GTIL mesh buffer lengths');
-  }
-  const vertexCount = mesh.positionsKpc.length / 3;
-  if (vertexCount > GALAXY_TILE_MAX_VERTICES) throw new Error(`Invalid GTIL mesh vertex count ${vertexCount} > ${GALAXY_TILE_MAX_VERTICES}`);
-  assertAllFinite(mesh.positionsKpc, 'positionsKpc');
-  assertAllFinite(mesh.normals, 'normals');
-  for (let i = 0; i < mesh.indices.length; i++) {
-    const index = mesh.indices[i];
-    if (index === undefined || !Number.isInteger(index) || index < 0 || index >= vertexCount) {
-      throw new Error(`Invalid GTIL mesh index ${String(index)} for vertexCount ${vertexCount}`);
-    }
-  }
-  return vertexCount;
-}
-
-function writeMeshBlock(
-  view: DataView,
-  startOffset: number,
-  mesh: GalaxyTileMeshBlock<Uint16Array | Uint32Array>,
-  meta: { readonly idIdx: number; readonly nameIdx: number; readonly vertexCount: number },
-): number {
-  let offset = startOffset;
-  writeEntityHeader(view, offset, meta.idIdx, meta.nameIdx, mesh);
-  view.setUint32(offset + 28, meta.vertexCount, true);
-  view.setUint32(offset + 32, mesh.indices.length, true);
-  offset += MESH_HEADER_BYTES;
-  for (let i = 0; i < mesh.positionsKpc.length; i++) { view.setFloat32(offset, mesh.positionsKpc[i] ?? 0, true); offset += 4; }
-  for (let i = 0; i < mesh.normals.length; i++) { view.setFloat32(offset, mesh.normals[i] ?? 0, true); offset += 4; }
-  for (let i = 0; i < mesh.indices.length; i++) { view.setUint16(offset, mesh.indices[i] ?? 0, true); offset += 2; }
-  return startOffset + MESH_HEADER_BYTES + mesh.positionsKpc.length * 8 + align4(mesh.indices.length * 2);
-}
-
-/** Encodes Taubin-smoothed meshes and 3D-oriented ellipsoids into a 4-byte aligned GTIL v1 tile. */
+/** Encodes Taubin-smoothed meshes and 3D-oriented ellipsoids into a 4-byte aligned GTIL v2 tile (pc). */
 export function encodeGalaxyTile(input: GalaxyTileEncodeInput): Uint8Array {
   const { lod, sourceDigestBitmask, meshes, ellipsoids } = input;
   const flags = input.flags ?? 0;
@@ -219,20 +102,28 @@ export function encodeGalaxyTile(input: GalaxyTileEncodeInput): Uint8Array {
 
   const meshMeta = meshes.map((mesh) => {
     const vertexCount = validateMeshBlock(mesh);
-    geometryBytes += MESH_HEADER_BYTES + mesh.positionsKpc.length * 8 + align4(mesh.indices.length * 2);
-    return { idIdx: internString(mesh.entityId, strMap, strBytes), nameIdx: internString(mesh.name, strMap, strBytes), vertexCount };
+    geometryBytes += MESH_HEADER_BYTES + mesh.positions.length * 8 + align4(mesh.indices.length * 2);
+    return {
+      idIdx: internString(mesh.entityId, strMap, strBytes),
+      nameIdx: internString(mesh.name, strMap, strBytes),
+      vertexCount,
+    };
   });
 
   const ellMeta = ellipsoids.map((ell) => {
     assertValidMetadata(ell);
     return {
-      idIdx: internString(ell.entityId, strMap, strBytes), nameIdx: internString(ell.name, strMap, strBytes),
-      semiAxes: clampSemiAxes(ell.semiAxesKpc), quaternion: normalizeQuaternion(ell.quaternion),
+      idIdx: internString(ell.entityId, strMap, strBytes),
+      nameIdx: internString(ell.name, strMap, strBytes),
+      semiAxes: clampSemiAxes(ell.semiAxes),
+      quaternion: normalizeQuaternion(ell.quaternion),
     };
   });
 
   const stringSectionBytes = align4(4 + strBytes.length * 4 + strBytes.reduce((s, b) => s + b.byteLength, 0));
-  const out = new Uint8Array(GALAXY_TILE_HEADER_BYTES + stringSectionBytes + geometryBytes + ellipsoids.length * ELLIPSOID_RECORD_BYTES);
+  const out = new Uint8Array(
+    GALAXY_TILE_HEADER_BYTES + stringSectionBytes + geometryBytes + ellipsoids.length * ELLIPSOID_RECORD_BYTES,
+  );
   const view = new DataView(out.buffer, out.byteOffset, out.byteLength);
 
   let offset = GALAXY_TILE_HEADER_BYTES;
@@ -266,7 +157,7 @@ export function encodeGalaxyTile(input: GalaxyTileEncodeInput): Uint8Array {
   return out;
 }
 
-/** Decodes and integrity-checks a GTIL v1 binary spatial tile shard. */
+/** Decodes and integrity-checks a GTIL v2 binary spatial tile shard (pc). */
 export function decodeGalaxyTile(buffer: ArrayBufferLike | Uint8Array): GalaxyTilePayload {
   const bytes = toByteView(buffer);
   if (bytes.byteLength < GALAXY_TILE_HEADER_BYTES + 4) throw new Error(`Invalid GTIL buffer: ${bytes.byteLength} bytes`);
@@ -321,13 +212,13 @@ export function decodeGalaxyTile(buffer: ArrayBufferLike | Uint8Array): GalaxyTi
     if (indexCount % 3 !== 0 || floatCount * 8 > remainingBytes || paddedIndexBytes > remainingBytes - floatCount * 8) {
       throw new Error(`Invalid or truncated GTIL mesh geometry at ${i}`);
     }
-    const positionsKpc = new Float32Array(floatCount);
+    const positions = new Float32Array(floatCount);
     const normals = new Float32Array(floatCount);
     for (let j = 0; j < floatCount; j++) {
       const pos = view.getFloat32(offset + j * 4, true);
       const norm = view.getFloat32(offset + floatCount * 4 + j * 4, true);
       if (!Number.isFinite(pos) || !Number.isFinite(norm)) throw new Error(`Invalid GTIL mesh float at ${i}`);
-      positionsKpc[j] = pos;
+      positions[j] = pos;
       normals[j] = norm;
     }
     offset += floatCount * 8;
@@ -338,15 +229,21 @@ export function decodeGalaxyTile(buffer: ArrayBufferLike | Uint8Array): GalaxyTi
       indices[j] = idx;
     }
     offset += paddedIndexBytes;
-    meshes.push({ ...meta, positionsKpc, normals, indices });
+    meshes.push({ ...meta, positions, normals, indices });
   }
 
-  if (ellipsoidCount * ELLIPSOID_RECORD_BYTES !== bytes.byteLength - offset) throw new Error('Invalid GTIL payload length for ellipsoid records');
+  if (ellipsoidCount * ELLIPSOID_RECORD_BYTES !== bytes.byteLength - offset) {
+    throw new Error('Invalid GTIL payload length for ellipsoid records');
+  }
   const ellipsoids: GalaxyTileEllipsoidRecord[] = [];
   for (let i = 0; i < ellipsoidCount; i++) {
     const meta = readEntityHeader(view, offset, strings);
     const f = (byteOff: number): number => view.getFloat32(offset + byteOff, true);
-    ellipsoids.push({ ...meta, semiAxesKpc: clampSemiAxes([f(ENTITY_HEADER_BYTES), f(32), f(36)]), quaternion: normalizeQuaternion([f(40), f(44), f(48), f(52)]) });
+    ellipsoids.push({
+      ...meta,
+      semiAxes: clampSemiAxes([f(ENTITY_HEADER_BYTES), f(32), f(36)]),
+      quaternion: normalizeQuaternion([f(40), f(44), f(48), f(52)]),
+    });
     offset += ELLIPSOID_RECORD_BYTES;
   }
   return { version, lod, flags, sourceDigestBitmask, payloadCrc32, meshes, ellipsoids };

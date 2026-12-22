@@ -6,37 +6,36 @@ import {
   type GalaxyTileEntityMetadata,
   type GalaxyTileMeshBlock,
 } from '../../utils/galaxyTileCodec';
-import {
-  resetDeviceTierRuntimeState,
-} from '../deviceTierService';
+import { resetDeviceTierRuntimeState } from '../deviceTierService';
 import {
   GalaxySpatialHashGrid,
-  MAX_BULK_CLUSTER_RADIUS_KPC,
+  MAX_BULK_CLUSTER_RADIUS_PC,
   buildSpatialIndexItemsFromTileEntities,
-  computeOrientedEllipsoidAabbKpc,
-  intersectsSphereAabbKpc,
-  intersectsSphereOrientedEllipsoidKpc,
+  computeOrientedEllipsoidAabb,
+  intersectsSphereAabb,
+  intersectsSphereOrientedEllipsoid,
   type GalaxySpatialIndexItem,
 } from './galaxySpatialHash';
-import { MAX_RENDERABLE_ELLIPSOID_SEMI_AXIS_KPC } from './galaxyTileMeshPacker';
+import { MAX_RENDERABLE_ELLIPSOID_SEMI_AXIS_PC } from './galaxyTileMeshPacker';
 
 function makePointItem(
   entityId: string,
-  centerKpc: readonly [number, number, number],
-  characteristicRadiusKpc: number,
-  isLandmark?: boolean,
+  center: readonly [number, number, number],
+  characteristicRadius: number,
+  isLandmark: boolean,
 ): GalaxySpatialIndexItem {
-  const [cx, cy, cz] = centerKpc;
-  const r = Math.max(0, characteristicRadiusKpc);
+  const [cx, cy, cz] = center;
+  const r = Math.max(0, characteristicRadius);
   return {
     entityId,
     name: entityId.toUpperCase(),
     kindCode: GalaxyHullKindCode.StellarCluster,
+    reticleType: isLandmark ? 'barycentre' : 'stellar-cluster',
     confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
-    centerKpc,
-    characteristicRadiusKpc: r,
-    aabbKpc: [cx - r, cy - r, cz - r, cx + r, cy + r, cz + r],
-    isLandmark: isLandmark ?? !entityId.startsWith('cluster-'),
+    center,
+    characteristicRadius: r,
+    aabb: [cx - r, cy - r, cz - r, cx + r, cy + r, cz + r],
+    isLandmark,
   };
 }
 
@@ -48,17 +47,19 @@ describe('galaxySpatialHash', () => {
   });
 
   describe('buildSpatialIndexItemsFromTileEntities', () => {
-    it('derives exact oriented-ellipsoid world AABBs, mesh AABBs, and landmark flags', () => {
-      const angleRad = Math.PI / 4;
-      const halfAngle = angleRad / 2;
+    it('derives exact oriented-ellipsoid AABBs, mesh AABBs, reticleType, and landmark flags in pc', () => {
+      const halfAngle = Math.PI / 8;
       const ellipsoid: GalaxyTileEllipsoidRecord = {
         entityId: 'co-miville-12',
         name: 'Cloud 12',
         kindCode: GalaxyHullKindCode.MolecularCloud,
         confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+        reticleType: 'nebula',
+        isLandmark: false,
+        isRenderEligible: true,
         characteristicRadiusPc: 400,
-        centerKpc: [2, 3, -1],
-        semiAxesKpc: [0.4, 0.2, 0.2],
+        center: [2_000, 3_000, -1_000],
+        semiAxes: [400, 200, 200],
         quaternion: [0, 0, Math.sin(halfAngle), Math.cos(halfAngle)],
       };
 
@@ -67,9 +68,12 @@ describe('galaxySpatialHash', () => {
         name: 'Radcliffe Spine',
         kindCode: GalaxyHullKindCode.RadcliffeSpine,
         confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+        reticleType: 'ism',
+        isLandmark: false,
+        isRenderEligible: true,
         characteristicRadiusPc: 350,
-        centerKpc: [0, -1, 0],
-        positionsKpc: new Float32Array([-1.2, -2.0, -0.3, 1.4, 0.2, 0.5, 0.1, -1.0, 0.0]),
+        center: [0, -1_000, 0],
+        positions: new Float32Array([-1_200, -2_000, -300, 1_400, 200, 500, 100, -1_000, 0]),
         normals: new Float32Array(9),
         indices: new Uint16Array([0, 1, 2]),
       };
@@ -79,53 +83,57 @@ describe('galaxySpatialHash', () => {
         name: 'Galactic Centre',
         kindCode: GalaxyHullKindCode.StellarCluster,
         confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+        reticleType: 'barycentre',
+        isLandmark: true,
+        isRenderEligible: false,
         characteristicRadiusPc: 150,
-        centerKpc: [8.178, 0, 0],
+        center: [8_178, 0, 0],
       };
 
       const items = buildSpatialIndexItemsFromTileEntities([ellipsoid, mesh, landmarkMeta]);
       expect(items).toHaveLength(3);
 
-      const expectedHalfExtent = Math.hypot(0.4 * Math.SQRT1_2, 0.2 * Math.SQRT1_2);
+      const expectedHalfExtent = Math.hypot(400 * Math.SQRT1_2, 200 * Math.SQRT1_2);
       const ellItem = items[0];
       expect(ellItem?.isLandmark).toBe(false);
+      expect(ellItem?.reticleType).toBe('nebula');
       expect(ellItem?.ellipsoid).toEqual({
-        semiAxesKpc: ellipsoid.semiAxesKpc,
+        semiAxes: ellipsoid.semiAxes,
         quaternion: ellipsoid.quaternion,
       });
-      expect(ellItem?.aabbKpc[0]).toBeCloseTo(2 - expectedHalfExtent, 5);
-      expect(ellItem?.aabbKpc[3]).toBeCloseTo(2 + expectedHalfExtent, 5);
-      expect(ellItem?.aabbKpc[1]).toBeCloseTo(3 - expectedHalfExtent, 5);
-      expect(ellItem?.aabbKpc[4]).toBeCloseTo(3 + expectedHalfExtent, 5);
-      expect(ellItem?.aabbKpc[2]).toBeCloseTo(-1.2, 5);
-      expect(ellItem?.aabbKpc[5]).toBeCloseTo(-0.8, 5);
+      expect(ellItem?.aabb[0]).toBeCloseTo(2_000 - expectedHalfExtent, 3);
+      expect(ellItem?.aabb[3]).toBeCloseTo(2_000 + expectedHalfExtent, 3);
+      expect(ellItem?.aabb[1]).toBeCloseTo(3_000 - expectedHalfExtent, 3);
+      expect(ellItem?.aabb[4]).toBeCloseTo(3_000 + expectedHalfExtent, 3);
+      expect(ellItem?.aabb[2]).toBeCloseTo(-1_200, 3);
+      expect(ellItem?.aabb[5]).toBeCloseTo(-800, 3);
 
       const meshItem = items[1];
       expect(meshItem?.isLandmark).toBe(false);
-      expect(meshItem?.meshPositions).toBe(mesh.positionsKpc);
+      expect(meshItem?.reticleType).toBe('ism');
+      expect(meshItem?.meshPositions).toBe(mesh.positions);
       expect(meshItem?.meshIndices).toBe(mesh.indices);
-      expect(meshItem?.aabbKpc[0]).toBeCloseTo(-1.2, 5);
-      expect(meshItem?.aabbKpc[1]).toBeCloseTo(-2.0, 5);
-      expect(meshItem?.aabbKpc[2]).toBeCloseTo(-0.3, 5);
-      expect(meshItem?.aabbKpc[3]).toBeCloseTo(1.4, 5);
-      expect(meshItem?.aabbKpc[4]).toBeCloseTo(0.2, 5);
-      expect(meshItem?.aabbKpc[5]).toBeCloseTo(0.5, 5);
+      expect(meshItem?.aabb).toEqual([-1_200, -2_000, -300, 1_400, 200, 500]);
 
       const landmarkItem = items[2];
       expect(landmarkItem?.isLandmark).toBe(true);
-      expect(landmarkItem?.characteristicRadiusKpc).toBeCloseTo(0.15, 6);
-      expect(landmarkItem?.aabbKpc[0]).toBeCloseTo(8.028, 6);
-      expect(landmarkItem?.aabbKpc[3]).toBeCloseTo(8.328, 6);
+      expect(landmarkItem?.reticleType).toBe('barycentre');
+      expect(landmarkItem?.characteristicRadius).toBeCloseTo(150, 4);
+      expect(landmarkItem?.aabb[0]).toBeCloseTo(8_028, 4);
+      expect(landmarkItem?.aabb[3]).toBeCloseTo(8_328, 4);
     });
 
-    it('clamps bulk ngc-* cluster radii to 0.05 kpc and bulk gas ellipsoids to 0.45 kpc while preserving landmarks', () => {
+    it('clamps non-landmark cluster radii to 50 pc and gas ellipsoids to 450 pc while preserving landmarks', () => {
       const ngcCluster: GalaxyTileEntityMetadata = {
         entityId: 'ngc-2244',
         name: 'NGC 2244',
         kindCode: GalaxyHullKindCode.StellarCluster,
         confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
-        characteristicRadiusPc: 5500,
-        centerKpc: [1.5, -0.5, 0.1],
+        reticleType: 'stellar-cluster',
+        isLandmark: false,
+        isRenderEligible: false,
+        characteristicRadiusPc: 5_500,
+        center: [1_500, -500, 100],
       };
 
       const ngcEllipsoidCluster: GalaxyTileEllipsoidRecord = {
@@ -133,9 +141,12 @@ describe('galaxySpatialHash', () => {
         name: 'NGC Outlier Ellipsoid',
         kindCode: GalaxyHullKindCode.StellarCluster,
         confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
-        characteristicRadiusPc: 4200,
-        centerKpc: [3.0, 1.0, 0.0],
-        semiAxesKpc: [4.2, 1.5, 0.02],
+        reticleType: 'stellar-cluster',
+        isLandmark: false,
+        isRenderEligible: false,
+        characteristicRadiusPc: 4_200,
+        center: [3_000, 1_000, 0],
+        semiAxes: [4_200, 1_500, 20],
         quaternion: [0, 0, 0, 1],
       };
 
@@ -144,9 +155,12 @@ describe('galaxySpatialHash', () => {
         name: 'Outlier Cloud',
         kindCode: GalaxyHullKindCode.MolecularCloud,
         confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
-        characteristicRadiusPc: 2500,
-        centerKpc: [-2.0, 1.0, 0.0],
-        semiAxesKpc: [2.5, 0.9, 0.2],
+        reticleType: 'nebula',
+        isLandmark: false,
+        isRenderEligible: false,
+        characteristicRadiusPc: 2_500,
+        center: [-2_000, 1_000, 0],
+        semiAxes: [2_500, 900, 200],
         quaternion: [0, 0, 0, 1],
       };
 
@@ -155,8 +169,11 @@ describe('galaxySpatialHash', () => {
         name: 'Outlier HII',
         kindCode: GalaxyHullKindCode.HiiRegion,
         confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
-        characteristicRadiusPc: 1800,
-        centerKpc: [0.5, 2.0, 0.0],
+        reticleType: 'nebula',
+        isLandmark: false,
+        isRenderEligible: true,
+        characteristicRadiusPc: 1_800,
+        center: [500, 2_000, 0],
       };
 
       const canonicalLandmark: GalaxyTileEntityMetadata = {
@@ -164,8 +181,11 @@ describe('galaxySpatialHash', () => {
         name: 'Perseus Arm',
         kindCode: GalaxyHullKindCode.StellarCluster,
         confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
-        characteristicRadiusPc: 3200,
-        centerKpc: [2.2, 0.0, 0.0],
+        reticleType: 'barycentre',
+        isLandmark: true,
+        isRenderEligible: false,
+        characteristicRadiusPc: 3_200,
+        center: [2_200, 0, 0],
       };
 
       const items = buildSpatialIndexItemsFromTileEntities([
@@ -176,204 +196,160 @@ describe('galaxySpatialHash', () => {
         canonicalLandmark,
       ]);
 
-      expect(MAX_BULK_CLUSTER_RADIUS_KPC).toBe(0.05);
-      expect(MAX_RENDERABLE_ELLIPSOID_SEMI_AXIS_KPC).toBe(0.45);
+      expect(MAX_BULK_CLUSTER_RADIUS_PC).toBe(50);
+      expect(MAX_RENDERABLE_ELLIPSOID_SEMI_AXIS_PC).toBe(450);
 
-      const clusterItem = items[0];
-      expect(clusterItem?.isLandmark).toBe(false);
-      expect(clusterItem?.characteristicRadiusKpc).toBeCloseTo(0.05, 6);
-      expect(clusterItem?.aabbKpc[0]).toBeCloseTo(1.5 - 0.05, 6);
-      expect(clusterItem?.aabbKpc[3]).toBeCloseTo(1.5 + 0.05, 6);
+      expect(items[0]?.characteristicRadius).toBeCloseTo(50, 4);
+      expect(items[0]?.aabb[0]).toBeCloseTo(1_450, 4);
+      expect(items[0]?.aabb[3]).toBeCloseTo(1_550, 4);
 
-      const clusterEllItem = items[1];
-      expect(clusterEllItem?.characteristicRadiusKpc).toBeCloseTo(0.05, 6);
-      expect(clusterEllItem?.ellipsoid?.semiAxesKpc).toEqual([0.05, 0.05, 0.02]);
-      expect(clusterEllItem?.aabbKpc[0]).toBeCloseTo(3.0 - 0.05, 6);
-      expect(clusterEllItem?.aabbKpc[3]).toBeCloseTo(3.0 + 0.05, 6);
+      expect(items[1]?.characteristicRadius).toBeCloseTo(50, 4);
+      expect(items[1]?.ellipsoid?.semiAxes).toEqual([50, 50, 20]);
 
-      const gasEllItem = items[2];
-      expect(gasEllItem?.characteristicRadiusKpc).toBeCloseTo(0.45, 6);
-      expect(gasEllItem?.ellipsoid?.semiAxesKpc).toEqual([0.45, 0.45, 0.2]);
-      expect(gasEllItem?.aabbKpc[0]).toBeCloseTo(-2.0 - 0.45, 6);
-      expect(gasEllItem?.aabbKpc[3]).toBeCloseTo(-2.0 + 0.45, 6);
+      expect(items[2]?.characteristicRadius).toBeCloseTo(450, 4);
+      expect(items[2]?.ellipsoid?.semiAxes).toEqual([450, 450, 200]);
 
-      const gasPointItem = items[3];
-      expect(gasPointItem?.characteristicRadiusKpc).toBeCloseTo(0.45, 6);
-      expect(gasPointItem?.aabbKpc[0]).toBeCloseTo(0.5 - 0.45, 6);
-      expect(gasPointItem?.aabbKpc[3]).toBeCloseTo(0.5 + 0.45, 6);
+      expect(items[3]?.characteristicRadius).toBeCloseTo(450, 4);
+      expect(items[3]?.aabb[0]).toBeCloseTo(50, 4);
+      expect(items[3]?.aabb[3]).toBeCloseTo(950, 4);
 
-      const landmark = items[4];
-      expect(landmark?.isLandmark).toBe(true);
-      expect(landmark?.characteristicRadiusKpc).toBeCloseTo(3.2, 6);
-      expect(landmark?.aabbKpc[0]).toBeCloseTo(2.2 - 3.2, 6);
-      expect(landmark?.aabbKpc[3]).toBeCloseTo(2.2 + 3.2, 6);
+      expect(items[4]?.isLandmark).toBe(true);
+      expect(items[4]?.characteristicRadius).toBeCloseTo(3_200, 4);
+      expect(items[4]?.aabb[0]).toBeCloseTo(-1_000, 4);
+      expect(items[4]?.aabb[3]).toBeCloseTo(5_400, 4);
     });
   });
 
   describe('GalaxySpatialHashGrid spatial lookup & deduplication', () => {
     it('deduplicates multi-cell items without scanning unrelated distant cells', () => {
-      const multiCellItem = makePointItem('cluster-wide', [1.5, 1.5, 1.5], 3.0, false);
-      const distantItem = makePointItem('cluster-far', [40, 40, 40], 1.0, false);
+      const multiCellItem = makePointItem('cluster-wide', [1_500, 1_500, 1_500], 3_000, false);
+      const distantItem = makePointItem('cluster-far', [40_000, 40_000, 40_000], 1_000, false);
       const items: GalaxySpatialIndexItem[] = [multiCellItem, distantItem];
       for (let i = 0; i < 200; i++) {
-        items.push(makePointItem(`cluster-bg-${i}`, [25 + i, 25, 25], 0.25, false));
+        items.push(makePointItem(`cluster-bg-${i}`, [25_000 + i * 1_000, 25_000, 25_000], 250, false));
       }
 
-      const grid = new GalaxySpatialHashGrid(items, 2.0);
+      const grid = new GalaxySpatialHashGrid(items, 2_000);
       const outIndices: number[] = [];
-      const hitCount = grid.querySphere(0, 0, 0, 2.0, outIndices);
-
-      expect(hitCount).toBe(1);
+      expect(grid.querySphere(0, 0, 0, 2_000, outIndices)).toBe(1);
       expect(outIndices).toEqual([0]);
-
-      const secondCount = grid.querySphere(0, 0, 0, 2.0, outIndices);
-      expect(secondCount).toBe(1);
+      expect(grid.querySphere(0, 0, 0, 2_000, outIndices)).toBe(1);
       expect(outIndices).toEqual([0]);
     });
 
     it('handles exact sphere-AABB interior, face, and corner intersection boundaries', () => {
-      const aabb: readonly [number, number, number, number, number, number] = [1, 1, 1, 3, 3, 3];
-      expect(intersectsSphereAabbKpc(2, 2, 2, 0.01, aabb)).toBe(true);
-      expect(intersectsSphereAabbKpc(0.5, 2, 2, 0.5 * 0.5, aabb)).toBe(true);
-      expect(intersectsSphereAabbKpc(0.49, 2, 2, 0.5 * 0.5, aabb)).toBe(false);
-      expect(intersectsSphereAabbKpc(0, 0, 0, 3.0, aabb)).toBe(true);
-      expect(intersectsSphereAabbKpc(0, 0, 0, 2.99, aabb)).toBe(false);
+      const aabb: readonly [number, number, number, number, number, number] = [1_000, 1_000, 1_000, 3_000, 3_000, 3_000];
+      expect(intersectsSphereAabb(2_000, 2_000, 2_000, 100, aabb)).toBe(true);
+      expect(intersectsSphereAabb(500, 2_000, 2_000, 500 * 500, aabb)).toBe(true);
+      expect(intersectsSphereAabb(490, 2_000, 2_000, 500 * 500, aabb)).toBe(false);
+      expect(intersectsSphereAabb(0, 0, 0, 3_000_000, aabb)).toBe(true);
+      expect(intersectsSphereAabb(0, 0, 0, 2_999_000, aabb)).toBe(false);
     });
 
     it('performs exact rotated sphere-oriented-ellipsoid intersection beyond AABB overlap', () => {
       const halfAngle = Math.PI / 8;
       const ellipsoid = {
-        semiAxesKpc: [4, 0.2, 0.2] as const,
+        semiAxes: [4_000, 200, 200] as const,
         quaternion: [0, 0, Math.sin(halfAngle), Math.cos(halfAngle)] as const,
       };
       const center = [0, 0, 0] as const;
-      const aabb = computeOrientedEllipsoidAabbKpc(center, ellipsoid.semiAxesKpc, ellipsoid.quaternion);
+      const aabb = computeOrientedEllipsoidAabb(center, ellipsoid.semiAxes, ellipsoid.quaternion);
 
-      const cornerSphereCenter: readonly [number, number, number] = [-2.5, 2.5, 0];
-      const testRadius = 0.5;
+      const cornerSphereCenter: readonly [number, number, number] = [-2_500, 2_500, 0];
+      const testRadius = 500;
       expect(
-        intersectsSphereAabbKpc(
-          cornerSphereCenter[0],
-          cornerSphereCenter[1],
-          cornerSphereCenter[2],
-          testRadius * testRadius,
-          aabb,
-        ),
+        intersectsSphereAabb(cornerSphereCenter[0], cornerSphereCenter[1], cornerSphereCenter[2], testRadius * testRadius, aabb),
       ).toBe(true);
       expect(
-        intersectsSphereOrientedEllipsoidKpc(
-          cornerSphereCenter[0],
-          cornerSphereCenter[1],
-          cornerSphereCenter[2],
-          testRadius,
-          center,
-          ellipsoid,
-        ),
+        intersectsSphereOrientedEllipsoid(cornerSphereCenter[0], cornerSphereCenter[1], cornerSphereCenter[2], testRadius, center, ellipsoid),
       ).toBe(false);
 
       const item: GalaxySpatialIndexItem = {
         entityId: 'co-miville-rotated',
         name: 'Rotated Filament',
         kindCode: GalaxyHullKindCode.MolecularCloud,
+        reticleType: 'nebula',
         confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
-        centerKpc: center,
-        characteristicRadiusKpc: 4.0,
-        aabbKpc: aabb,
+        center,
+        characteristicRadius: 4_000,
+        aabb,
         ellipsoid,
         isLandmark: false,
       };
 
-      const grid = new GalaxySpatialHashGrid([item], 1.0);
+      const grid = new GalaxySpatialHashGrid([item], 1_000);
       const out: number[] = [];
 
       expect(grid.querySphere(cornerSphereCenter[0], cornerSphereCenter[1], cornerSphereCenter[2], testRadius, out)).toBe(0);
       expect(grid.queryAabbOverlappingSphereIndices(cornerSphereCenter, testRadius, out)).toBe(1);
       expect(out).toEqual([0]);
-      expect(grid.querySphere(2.0, 2.0, 0, 0.1, out)).toBe(1);
-      expect(grid.querySphere(1.5, 1.5 + 0.35, 0, 0.2, out)).toBe(1);
-      expect(grid.querySphere(1.5, 1.5 + 0.6, 0, 0.2, out)).toBe(0);
+      expect(grid.querySphere(2_000, 2_000, 0, 100, out)).toBe(1);
+      expect(grid.querySphere(1_500, 1_850, 0, 200, out)).toBe(1);
+      expect(grid.querySphere(1_500, 2_100, 0, 200, out)).toBe(0);
     });
 
-    it('normalises unnormalised 3D-rotated quaternions accurately without heap allocation and handles degenerate quaternions', () => {
+    it('normalises unnormalised 3D quaternions and handles degenerate quaternions and NaN axes', () => {
       const ellipsoid = {
-        semiAxesKpc: [3.0, 0.2, 0.2] as const,
+        semiAxes: [3_000, 200, 200] as const,
         quaternion: [0, 0, 2 * Math.SQRT1_2, 2 * Math.SQRT1_2] as const,
       };
-      const center = [1, 2, -1] as const;
+      const center = [1_000, 2_000, -1_000] as const;
 
-      expect(intersectsSphereOrientedEllipsoidKpc(1, 4.5, -1, 0.1, center, ellipsoid)).toBe(true);
-      expect(intersectsSphereOrientedEllipsoidKpc(3.5, 2, -1, 0.1, center, ellipsoid)).toBe(false);
+      expect(intersectsSphereOrientedEllipsoid(1_000, 4_500, -1_000, 100, center, ellipsoid)).toBe(true);
+      expect(intersectsSphereOrientedEllipsoid(3_500, 2_000, -1_000, 100, center, ellipsoid)).toBe(false);
 
-      const multiAxisEllipsoid = {
-        semiAxesKpc: [2.0, 0.25, 0.25] as const,
-        quaternion: [1, 1, 1, 1] as const,
-      };
-      expect(intersectsSphereOrientedEllipsoidKpc(1, 2 + 1.5, -1, 0.15, center, multiAxisEllipsoid)).toBe(true);
-      expect(intersectsSphereOrientedEllipsoidKpc(1 + 1.5, 2, -1, 0.15, center, multiAxisEllipsoid)).toBe(false);
+      const multiAxisEllipsoid = { semiAxes: [2_000, 250, 250] as const, quaternion: [1, 1, 1, 1] as const };
+      expect(intersectsSphereOrientedEllipsoid(1_000, 3_500, -1_000, 150, center, multiAxisEllipsoid)).toBe(true);
+      expect(intersectsSphereOrientedEllipsoid(2_500, 2_000, -1_000, 150, center, multiAxisEllipsoid)).toBe(false);
 
-      const zeroQuatEllipsoid = {
-        semiAxesKpc: [2.0, 0.25, 0.25] as const,
-        quaternion: [0, 0, 0, 0] as const,
-      };
-      expect(intersectsSphereOrientedEllipsoidKpc(2.5, 2, -1, 0.1, center, zeroQuatEllipsoid)).toBe(true);
-      expect(intersectsSphereOrientedEllipsoidKpc(1, 3.0, -1, 0.1, center, zeroQuatEllipsoid)).toBe(false);
+      const zeroQuatEllipsoid = { semiAxes: [2_000, 250, 250] as const, quaternion: [0, 0, 0, 0] as const };
+      expect(intersectsSphereOrientedEllipsoid(2_500, 2_000, -1_000, 100, center, zeroQuatEllipsoid)).toBe(true);
+      expect(intersectsSphereOrientedEllipsoid(1_000, 3_000, -1_000, 100, center, zeroQuatEllipsoid)).toBe(false);
 
-      const nanEllipsoid = {
-        semiAxesKpc: [Number.NaN, 0.25, Number.POSITIVE_INFINITY] as const,
-        quaternion: [0, 0, 0, 1] as const,
-      };
-      const nanAabb = computeOrientedEllipsoidAabbKpc(center, nanEllipsoid.semiAxesKpc, nanEllipsoid.quaternion);
+      const nanEllipsoid = { semiAxes: [Number.NaN, 250, Number.POSITIVE_INFINITY] as const, quaternion: [0, 0, 0, 1] as const };
+      const nanAabb = computeOrientedEllipsoidAabb(center, nanEllipsoid.semiAxes, nanEllipsoid.quaternion);
       expect(nanAabb.every(Number.isFinite)).toBe(true);
-      expect(intersectsSphereOrientedEllipsoidKpc(1, 2, -1, 0.1, center, nanEllipsoid)).toBe(true);
+      expect(intersectsSphereOrientedEllipsoid(1_000, 2_000, -1_000, 100, center, nanEllipsoid)).toBe(true);
     });
 
-    it('queryCentersInSphere excludes overlapping ellipsoids and AABBs whose centerKpc lies outside radiusKpc and deduplicates multi-cell hits', () => {
+    it('queryCentersInSphere excludes overlapping ellipsoids and AABBs whose center lies outside radiusPc', () => {
       const overlappingEllipsoid: GalaxySpatialIndexItem = {
         entityId: 'ell-overlapping',
         name: 'Overlapping Ellipsoid',
         kindCode: GalaxyHullKindCode.MolecularCloud,
+        reticleType: 'nebula',
         confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
-        centerKpc: [3.0, 0, 0],
-        characteristicRadiusKpc: 2.5,
-        aabbKpc: [0.5, -1, -1, 5.5, 1, 1],
-        ellipsoid: { semiAxesKpc: [2.5, 1.0, 1.0], quaternion: [0, 0, 0, 1] },
+        center: [3_000, 0, 0],
+        characteristicRadius: 2_500,
+        aabb: [500, -1_000, -1_000, 5_500, 1_000, 1_000],
+        ellipsoid: { semiAxes: [2_500, 1_000, 1_000], quaternion: [0, 0, 0, 1] },
         isLandmark: false,
       };
       const overlappingAabb: GalaxySpatialIndexItem = {
         entityId: 'aabb-overlapping',
         name: 'Overlapping AABB',
         kindCode: GalaxyHullKindCode.CavityBubble,
+        reticleType: 'ism',
         confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
-        centerKpc: [0, 2.5, 0],
-        characteristicRadiusKpc: 2.0,
-        aabbKpc: [-2, 0.5, -2, 2, 4.5, 2],
+        center: [0, 2_500, 0],
+        characteristicRadius: 2_000,
+        aabb: [-2_000, 500, -2_000, 2_000, 4_500, 2_000],
         isLandmark: true,
       };
-      const boundaryHit = makePointItem('boundary-hit', [0, 0, 2.0], 0.5, false);
-      const interiorMultiCell = makePointItem('interior-multi', [1.0, 1.0, 0], 3.0, true);
+      const boundaryHit = makePointItem('boundary-hit', [0, 0, 2_000], 500, false);
+      const interiorMultiCell = makePointItem('interior-multi', [1_000, 1_000, 0], 3_000, true);
 
-      const grid = new GalaxySpatialHashGrid(
-        [overlappingEllipsoid, overlappingAabb, boundaryHit, interiorMultiCell],
-        1.0,
-      );
-
+      const grid = new GalaxySpatialHashGrid([overlappingEllipsoid, overlappingAabb, boundaryHit, interiorMultiCell], 1_000);
       const outIndices: number[] = [];
-      expect(grid.querySphere(0, 0, 0, 2.0, outIndices)).toBe(4);
+      expect(grid.querySphere(0, 0, 0, 2_000, outIndices)).toBe(4);
 
-      const centerHits = grid.queryCentersInSphere([0, 0, 0], 2.0);
-      expect(centerHits.map((item) => item.entityId).sort()).toEqual([
-        'boundary-hit',
-        'interior-multi',
-      ]);
+      const centerHits = grid.queryCentersInSphere([0, 0, 0], 2_000);
+      expect(centerHits.map((item) => item.entityId).sort()).toEqual(['boundary-hit', 'interior-multi']);
       expect(grid.queryCentersInSphere([0, 0, 0], -1)).toEqual([]);
 
       const centerIndices: number[] = [999, 998, 997];
-      expect(grid.queryCenterIndicesInSphere([0, 0, 0], 2.0, centerIndices)).toBe(2);
-      expect(centerIndices).toHaveLength(2);
-      expect(centerIndices.map((idx) => grid.items[idx]?.entityId).sort()).toEqual([
-        'boundary-hit',
-        'interior-multi',
-      ]);
+      expect(grid.queryCenterIndicesInSphere([0, 0, 0], 2_000, centerIndices)).toBe(2);
+      expect(centerIndices.map((idx) => grid.items[idx]?.entityId).sort()).toEqual(['boundary-hit', 'interior-multi']);
       expect(grid.queryCenterIndicesInSphere([0, 0, 0], -1, centerIndices)).toBe(0);
       expect(centerIndices).toEqual([]);
     });

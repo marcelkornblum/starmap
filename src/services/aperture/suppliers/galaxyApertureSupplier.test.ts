@@ -12,8 +12,11 @@ describe('galaxyApertureSupplier', () => {
       kindCode: GalaxyHullKindCode.CavityBubble,
       confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
       characteristicRadiusPc: 150,
-      centerKpc: [0.01, 0, 0],
-      semiAxesKpc: [0.15, 0.15, 0.1],
+      reticleType: 'ism',
+      isLandmark: true,
+      isRenderEligible: true,
+      center: [10, 0, 0],
+      semiAxes: [150, 150, 100],
       quaternion: [0, 0, 0, 1],
     };
     const source = buildGalaxyApertureSource(
@@ -24,6 +27,7 @@ describe('galaxyApertureSupplier', () => {
           name: 'Sol',
           position: [0, 0, 0],
           classification: 'stellar-system',
+          data: { isLandmark: true },
         },
         {
           id: 'local-bubble',

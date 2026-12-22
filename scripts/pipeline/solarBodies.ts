@@ -29,6 +29,7 @@ export function loadAllSolarSystemBodies(paths?: SolarBodySourcePaths): {
     precalculateSolarSystemBodyFlags({
       ...b,
       confidence: 'confirmed' as const,
+      isCoreSearch: true,
     }),
   );
 
@@ -75,6 +76,7 @@ export function loadAllSolarSystemBodies(paths?: SolarBodySourcePaths): {
               tags: ['PHA', 'NEO', 'MinorPlanetCenter'],
               confidence: !isNaN(uCode) && uCode >= 3 ? 'candidate' : 'confirmed',
               projectedFlags: 1,
+              isCoreSearch: false,
             }),
           );
         }
@@ -125,6 +127,7 @@ export function loadAllSolarSystemBodies(paths?: SolarBodySourcePaths): {
               tags: ['OuterSolarSystem', 'CentaurOrTNO', 'MinorPlanetCenter'],
               confidence: !isNaN(uCode) && uCode >= 3 ? 'candidate' : 'confirmed',
               projectedFlags: 1,
+              isCoreSearch: false,
             }),
           );
         }
@@ -172,6 +175,7 @@ export function loadAllSolarSystemBodies(paths?: SolarBodySourcePaths): {
               tags: ['Comet', 'MinorPlanetCenter'],
               confidence: 'confirmed',
               projectedFlags: 1,
+              isCoreSearch: false,
             }),
           );
         }

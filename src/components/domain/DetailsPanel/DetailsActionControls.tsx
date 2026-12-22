@@ -1,9 +1,10 @@
 import { memo, useCallback, useSyncExternalStore } from 'react';
-import { PC_PER_KPC } from '../../../config/galacticConstants';
+import { MACRO_GALAXY_FRAME } from '../../../config/referenceFrames';
 import { useCameraStore } from '../../../stores/useCameraStore';
 import { useCanvasStageStore } from '../../../stores/useCanvasStageStore';
 import type { SpatialEntityDefinition } from '../../../types/spatial';
 import { toUrlSlug } from '../../../utils/datasetLayerSlugs';
+import { scaleTupleDataToWorld } from '../../../utils/frameScale';
 import { parseSpatialRouteTarget } from '../../../utils/spatialRoute';
 import { useOptionalSpatialEntityStoreApi } from '../../canvas/entity/SpatialEntityContext';
 import { Button, Cluster } from '../../interface';
@@ -71,11 +72,7 @@ function resolveFallbackEntityCoordinates(
     return coordinatesPc;
   }
   if (parsed.scope === 'galaxy' && coordinatesPc) {
-    return [
-      coordinatesPc[0] / PC_PER_KPC,
-      coordinatesPc[1] / PC_PER_KPC,
-      coordinatesPc[2] / PC_PER_KPC,
-    ];
+    return scaleTupleDataToWorld(coordinatesPc, MACRO_GALAXY_FRAME);
   }
   return undefined;
 }
@@ -132,13 +129,15 @@ export const DetailsActionControls = memo(function DetailsActionControls({
     EMPTY_ENTITY_SNAPSHOT,
   );
 
+  const rawStorePosition = extractTrueTupleFromEntity(storeEntity);
+  const isGalaxyScope = Boolean(centerHref && parseSpatialRouteTarget(centerHref)?.scope === 'galaxy');
   const entityPosition =
-    extractTrueTupleFromEntity(storeEntity) ??
-    resolveFallbackEntityCoordinates(id, centerHref, coordinatesPc);
-  const centerTolerance =
-    centerHref && parseSpatialRouteTarget(centerHref)?.scope === 'galaxy'
-      ? GALAXY_CENTER_TOLERANCE_KPC
-      : CENTER_TOLERANCE;
+    (rawStorePosition
+      ? (!activeSceneStore && isGalaxyScope
+          ? scaleTupleDataToWorld(rawStorePosition, MACRO_GALAXY_FRAME)
+          : rawStorePosition)
+      : undefined) ?? resolveFallbackEntityCoordinates(id, centerHref, coordinatesPc);
+  const centerTolerance = isGalaxyScope ? GALAXY_CENTER_TOLERANCE_KPC : CENTER_TOLERANCE;
 
   const isOffCenter = useCameraStore((s) => {
     if (!entityPosition) return true;

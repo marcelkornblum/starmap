@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   clearDetailsRepositoryCache,
   getCachedDetailRecord,
-  isBulkMinorBodyId,
   seedDetailRecord,
 } from '../../data/detailsRepository';
 import type { CompactSearchEntry } from '../../utils/compactDataTypes';
@@ -102,14 +101,8 @@ describe('orbitalSchematicBuilder', () => {
     clearDetailsRepositoryCache();
   });
 
-  it('exports MINOR_ORBITER_TOGGLE_THRESHOLD = 3 and detects bulk minor body IDs', () => {
+  it('exports MINOR_ORBITER_TOGGLE_THRESHOLD = 3', () => {
     expect(MINOR_ORBITER_TOGGLE_THRESHOLD).toBe(3);
-    expect(isBulkMinorBodyId('pha-99942')).toBe(true);
-    expect(isBulkMinorBodyId('distant-90377')).toBe(true);
-    expect(isBulkMinorBodyId('comet-1p')).toBe(true);
-    expect(isBulkMinorBodyId('halley')).toBe(false);
-    expect(isBulkMinorBodyId('ceres')).toBe(false);
-    expect(isBulkMinorBodyId('voyager-1')).toBe(false);
   });
 
   it('returns null for null, belt, structure, or empty schematics', () => {
@@ -195,7 +188,7 @@ describe('orbitalSchematicBuilder', () => {
       { i: 'voyager-1', n: 'Voyager 1', s: 'sol', k: 6, u: 'construct', A: 163.0 },
       { i: 'oumuamua', n: "1I/'Oumuamua", s: 'sol', k: 6 },
       { i: 'unpositioned-asteroid', n: 'Lost Rock', s: 'sol', k: 6 },
-      { i: 'pha-99942', n: '99942 Apophis', s: 'sol', k: 6, A: 0.92 },
+      { i: 'pha-99942', n: '99942 Apophis', s: 'sol', k: 6, A: 0.92, B: 1 },
     ];
 
     const starDetails: FocusedStarEntityDetails = {
@@ -343,7 +336,7 @@ describe('orbitalSchematicBuilder', () => {
       { i: 'mimas', n: 'Mimas', s: 'sol', o: 'saturn', k: 3, A: 0.00124 },
       { i: 'titan', n: 'Titan', s: 'sol', o: 'Saturn', k: 3, A: 0.00817 },
       { i: 'cassini', n: 'Cassini', s: 'sol', o: 'saturn', k: 6, u: 'construct', A: 0.0007 },
-      { i: 'pha-saturn', n: 'Ignored Shard', s: 'sol', o: 'saturn', k: 6, A: 0.002 },
+      { i: 'pha-saturn', n: 'Ignored Shard', s: 'sol', o: 'saturn', k: 6, A: 0.002, B: 1 },
     ];
 
     const summary = buildOrbitalSchematic({

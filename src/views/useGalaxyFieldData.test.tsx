@@ -22,11 +22,11 @@ import { useGalaxyFieldData } from './useGalaxyFieldData';
 
 function makeField(fillValue: number): GalaxyFieldPayload {
   return {
-    version: 2,
+    version: 3,
     channels: 4,
     flags: GALAXY_FIELD_FLAG_SYMMETRIC_MIDPLANE,
     dims: { nx: 2, ny: 2, nz: 2 },
-    boundsKpc: { xMin: -10, xMax: 26, yMin: -18, yMax: 18, zMin: -1.5, zMax: 1.5 },
+    bounds: { xMin: -10_000, xMax: 26_000, yMin: -18_000, yMax: 18_000, zMin: -1_500, zMax: 1_500 },
     sourceDigestBitmask: GALAXY_SOURCE_BIT_GAIA_DR3_STAR_GRID,
     payloadCrc32: 0x01020304,
     voxels: new Uint8Array(2 * 2 * 2 * 4).fill(fillValue),
@@ -77,14 +77,14 @@ describe('useGalaxyFieldData', () => {
     const macroBytes = encodeGalaxyField({
       flags: GALAXY_FIELD_FLAG_SYMMETRIC_MIDPLANE,
       dims: { nx: 2, ny: 2, nz: 2 },
-      boundsKpc: { xMin: -10, xMax: 26, yMin: -18, yMax: 18, zMin: -1.5, zMax: 1.5 },
+      bounds: { xMin: -10_000, xMax: 26_000, yMin: -18_000, yMax: 18_000, zMin: -1_500, zMax: 1_500 },
       sourceDigestBitmask: GALAXY_SOURCE_BIT_GAIA_DR3_STAR_GRID,
       voxels: new Uint8Array(32).fill(90),
     });
     const localBytes = encodeGalaxyField({
       flags: GALAXY_FIELD_FLAG_EMPIRICAL_INNER,
       dims: { nx: 2, ny: 2, nz: 2 },
-      boundsKpc: { xMin: -3, xMax: 3, yMin: -3, yMax: 3, zMin: -0.75, zMax: 0.75 },
+      bounds: { xMin: -3_000, xMax: 3_000, yMin: -3_000, yMax: 3_000, zMin: -750, zMax: 750 },
       sourceDigestBitmask: GALAXY_SOURCE_BIT_GAIA_DR3_STAR_GRID,
       voxels: new Uint8Array(32).fill(150),
     });

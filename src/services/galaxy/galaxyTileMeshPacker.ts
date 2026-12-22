@@ -5,6 +5,7 @@ import {
   GALAXY_CONFIDENCE_FLOAT_CONFIRMED,
   GALAXY_CONFIDENCE_FLOAT_PROJECTED,
 } from '../../config/galacticConstants';
+import { MAX_RENDERABLE_ELLIPSOID_SEMI_AXIS_PC } from '../../types/galaxyShards';
 import {
   GALAXY_TILE_MAX_VERTICES,
   GalaxyHullKindCode,
@@ -12,7 +13,8 @@ import {
   type GalaxyTileMeshBlock,
 } from '../../utils/galaxyTileCodec';
 
-export const MAX_RENDERABLE_ELLIPSOID_SEMI_AXIS_KPC = 0.45;
+export { MAX_RENDERABLE_ELLIPSOID_SEMI_AXIS_PC };
+
 const QUATERNION_EPSILON_SQ = 1e-12;
 
 export type GalaxyHullPatternMode = 'cloud-hachure' | 'cavity-hatch';
@@ -24,7 +26,7 @@ export interface GalaxyMergedMeshChunk {
   readonly confidence: number;
   readonly vertexCount: number;
   readonly indexCount: number;
-  readonly positionsKpc: Float32Array;
+  readonly positions: Float32Array;
   readonly normals: Float32Array;
   readonly indices: Uint16Array | Uint32Array;
   readonly aConfidence: Float32Array;
@@ -42,12 +44,16 @@ export function isRenderableVolumetricHullKind(kindCode: number): boolean {
   return kindCode !== GalaxyHullKindCode.StellarCluster;
 }
 
-/** Filters analytical ellipsoids to volumetric ISM/cavity kinds within physical cloud radius bounds. */
+/** Filters analytical ellipsoids using the precalculated render-eligible flag and finite pc bounds. */
 export function isRenderableVolumetricEllipsoid(ell: GalaxyTileEllipsoidRecord): boolean {
-  if (!isRenderableVolumetricHullKind(ell.kindCode)) return false;
-  const [sx, sy, sz] = ell.semiAxesKpc;
+  if (!ell.isRenderEligible) return false;
+  const [sx, sy, sz] = ell.semiAxes;
   const maxSemiAxis = Math.max(sx, sy, sz);
-  return Number.isFinite(maxSemiAxis) && maxSemiAxis > 0 && maxSemiAxis <= MAX_RENDERABLE_ELLIPSOID_SEMI_AXIS_KPC;
+  return (
+    Number.isFinite(maxSemiAxis) &&
+    maxSemiAxis > 0 &&
+    maxSemiAxis <= MAX_RENDERABLE_ELLIPSOID_SEMI_AXIS_PC
+  );
 }
 
 /** Classifies a GTIL hull kind code into `'cavity-hatch'` or `'cloud-hachure'`. */
@@ -83,7 +89,7 @@ export function mergeMeshList(
   for (let i = 0; i < meshes.length; i++) {
     const mesh = meshes[i];
     if (!mesh) continue;
-    totalVertices += mesh.positionsKpc.length / 3;
+    totalVertices += mesh.positions.length / 3;
     totalIndices += mesh.indices.length;
     const tier = mapConfidenceCodeToTier(mesh.confidenceCode);
     if (uniformTier === null) uniformTier = tier;
@@ -91,7 +97,7 @@ export function mergeMeshList(
   }
 
   const confidenceTier: GalaxyConfidenceTier | 'mixed' = uniformTier ?? 'confirmed';
-  const positionsKpc = new Float32Array(totalVertices * 3);
+  const positions = new Float32Array(totalVertices * 3);
   const normals = new Float32Array(totalVertices * 3);
   const aConfidence = new Float32Array(totalVertices);
   const indices = useUint32 ? new Uint32Array(totalIndices) : new Uint16Array(totalIndices);
@@ -101,8 +107,8 @@ export function mergeMeshList(
   for (let i = 0; i < meshes.length; i++) {
     const mesh = meshes[i];
     if (!mesh) continue;
-    const vCount = mesh.positionsKpc.length / 3;
-    positionsKpc.set(mesh.positionsKpc, vertexOffset * 3);
+    const vCount = mesh.positions.length / 3;
+    positions.set(mesh.positions, vertexOffset * 3);
     normals.set(mesh.normals, vertexOffset * 3);
     aConfidence.fill(
       mapConfidenceCodeToFloat(mesh.confidenceCode),
@@ -128,7 +134,7 @@ export function mergeMeshList(
     confidence,
     vertexCount: totalVertices,
     indexCount: totalIndices,
-    positionsKpc,
+    positions,
     normals,
     indices,
     aConfidence,
@@ -146,7 +152,7 @@ function packMeshesIntoChunks(
   for (let i = 0; i < meshes.length; i++) {
     const mesh = meshes[i];
     if (!mesh) continue;
-    const vCount = mesh.positionsKpc.length / 3;
+    const vCount = mesh.positions.length / 3;
     if (currentGroup.length > 0 && currentVertices + vCount > GALAXY_TILE_MAX_VERTICES) {
       chunks.push(mergeMeshList(currentGroup, patternMode, false));
       currentGroup = [];
@@ -189,7 +195,7 @@ function writeEllipsoidTrsMatrix(
   const wx = qw * x2;
   const wy = qw * y2;
   const wz = qw * z2;
-  const [sx, sy, sz] = ell.semiAxesKpc;
+  const [sx, sy, sz] = ell.semiAxes;
 
   out[offset] = (1 - (yy + zz)) * sx;
   out[offset + 1] = (xy + wz) * sx;
@@ -203,9 +209,9 @@ function writeEllipsoidTrsMatrix(
   out[offset + 9] = (yz - wx) * sz;
   out[offset + 10] = (1 - (xx + yy)) * sz;
   out[offset + 11] = 0;
-  out[offset + 12] = ell.centerKpc[0];
-  out[offset + 13] = ell.centerKpc[1];
-  out[offset + 14] = ell.centerKpc[2];
+  out[offset + 12] = ell.center[0];
+  out[offset + 13] = ell.center[1];
+  out[offset + 14] = ell.center[2];
   out[offset + 15] = 1;
 }
 

@@ -159,6 +159,7 @@ export interface CompactGalacticStructure {
   C?: 2 | 3 | 4;
   f?: number;
   rt?: CelestialSymbolType;
+  l?: 1;
 }
 
 export interface CompactSolarSystemBody {
@@ -238,6 +239,8 @@ export interface CompactSearchEntry {
   c?: string;
   /** Precalculated macro scale discriminator (`'g'` = `targetView: 'galaxy'`; omitted for `'neighbourhood'`). */
   V?: 'g';
+  /** Precalculated bulk MPC minor-body flag (`1` for bulk minor-body shard routing). */
+  B?: 1;
 }
 
 export interface SearchIndexEnvelope {
@@ -269,4 +272,5 @@ export interface DecodedSearchEntry {
   reticleType?: CelestialSymbolType;
   semiMajorAxisAu?: number;
   targetView?: 'galaxy' | 'neighbourhood';
+  isBulkMinorBody?: boolean;
 }

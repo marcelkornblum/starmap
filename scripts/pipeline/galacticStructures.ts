@@ -8,6 +8,7 @@ import {
   resolveDefaultStructureDescription,
   resolveStructureReticleType,
 } from '../../src/utils/astroPrecalculation';
+import { isBulkGalacticStructureId } from './bulkIdPrefixes';
 import {
   parseSexagesimalDeg,
   parseSexagesimalHours,
@@ -84,6 +85,7 @@ export function loadAllGalacticStructures(paths?: GalacticStructureSourcePaths):
       confidence: 'confirmed',
       description: seed.description || resolveDefaultStructureDescription(seed.type),
       reticleType: resolveStructureReticleType(seed.type),
+      isLandmark: !isBulkGalacticStructureId(seed.id),
     }),
   );
 
@@ -140,6 +142,7 @@ export function loadAllGalacticStructures(paths?: GalacticStructureSourcePaths):
       description: resolveDefaultStructureDescription('OpenCluster'),
       confidence: 'confirmed',
       reticleType: resolveStructureReticleType('OpenCluster'),
+      isLandmark: false,
     });
   };
 
@@ -175,6 +178,7 @@ export function loadAllGalacticStructures(paths?: GalacticStructureSourcePaths):
       description: resolveDefaultStructureDescription('GlobularCluster'),
       confidence: 'confirmed',
       reticleType: resolveStructureReticleType('GlobularCluster'),
+      isLandmark: false,
     });
   };
 
@@ -203,6 +207,7 @@ export function loadAllGalacticStructures(paths?: GalacticStructureSourcePaths):
       description: resolveDefaultStructureDescription('Pulsar'),
       confidence: 'confirmed',
       reticleType: resolveStructureReticleType('Pulsar'),
+      isLandmark: false,
     });
   };
 
@@ -412,6 +417,7 @@ export function loadAllGalacticStructures(paths?: GalacticStructureSourcePaths):
         description: resolveDefaultStructureDescription(structType),
         confidence: 'confirmed',
         reticleType: resolveStructureReticleType(structType),
+        isLandmark: false,
       });
     }
   }

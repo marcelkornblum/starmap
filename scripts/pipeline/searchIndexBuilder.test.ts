@@ -253,7 +253,7 @@ describe('searchIndexBuilder', () => {
     expect(vesta?.e).toBe('belt');
 
     const crab = indices.structures.d.find((e) => e.i === 'crab-nebula');
-    expect(crab?.u).toBe('hazard');
+    expect(crab?.u).toBe('supernova-remnant');
   });
 
   it('matches referencedLayerIds against entry.i, toUrlSlug(entry.i), toUrlSlug(entry.n), and raw alias tokens before stripping', () => {
