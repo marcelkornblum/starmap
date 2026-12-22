@@ -147,7 +147,7 @@ Use expand → switch → contract. The old codecs, streamers and controllers ar
   - `routing-and-state.md`;
   - `layering-and-guardrails.md`: 90 MiB, new guards;
   - the Track 06 plan's Phase 5 values.
-- [ ] Add the backlog entry "Data-failure UX & silent-catch remediation (all 64 sites)" to `conductor/backlog.md`.
+- [x] Add the backlog entry "Data-failure UX & silent-catch remediation (all 64 sites)" to `conductor/backlog.md`.
 - [ ] Phase checkpoint.
 
 ## Phase 8: Review and delivery
