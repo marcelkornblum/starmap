@@ -757,4 +757,40 @@ describe('BodyMarker Component & Interaction (AUD-115, AUD-116)', () => {
 
     await renderer.unmount();
   });
+
+  it('restores hitarea scale > 0 after interactive toggles true -> false -> true on a stationary camera', async () => {
+    const renderer = await ReactThreeTest.create(
+      <SpatialEntityProvider>
+        <SpatialFrameProvider frame={GALACTIC_FRAME}>
+          <BodyMarker id="toggle-star" position={[0, 0, 0]} interactive={true} />
+        </SpatialFrameProvider>
+      </SpatialEntityProvider>,
+    );
+
+    await renderer.advanceFrames(1, 0.016);
+    const initialHitarea = renderer.scene.find((node) => node.props.name === 'celestial-hitarea').instance as THREE.Mesh;
+    expect(initialHitarea.scale.x).toBeGreaterThan(0);
+
+    await renderer.update(
+      <SpatialEntityProvider>
+        <SpatialFrameProvider frame={GALACTIC_FRAME}>
+          <BodyMarker id="toggle-star" position={[0, 0, 0]} interactive={false} />
+        </SpatialFrameProvider>
+      </SpatialEntityProvider>,
+    );
+    expect(renderer.scene.findAll((node) => node.props.name === 'celestial-hitarea')).toHaveLength(0);
+
+    await renderer.update(
+      <SpatialEntityProvider>
+        <SpatialFrameProvider frame={GALACTIC_FRAME}>
+          <BodyMarker id="toggle-star" position={[0, 0, 0]} interactive={true} />
+        </SpatialFrameProvider>
+      </SpatialEntityProvider>,
+    );
+    await renderer.advanceFrames(1, 0.016);
+    const remountedHitarea = renderer.scene.find((node) => node.props.name === 'celestial-hitarea').instance as THREE.Mesh;
+    expect(remountedHitarea.scale.x).toBeGreaterThan(0);
+
+    await renderer.unmount();
+  });
 });

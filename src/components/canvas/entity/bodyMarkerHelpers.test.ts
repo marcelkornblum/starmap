@@ -5,6 +5,7 @@ import {
   computeMarkerDotWorldScale,
   getPointerCoord,
   getThreePointerDetail,
+  invalidateBillboardSyncState,
   syncBodyMarkerHitareaTransform,
   captureThreePointer,
   releaseThreePointer,
@@ -74,6 +75,82 @@ describe('bodyMarkerHelpers', () => {
     expect(hitarea.scale.x).toBeGreaterThan(0);
     expect(hitarea.position.x).toBeGreaterThan(0);
     expect(hitarea.position.y).toBeGreaterThan(0);
+  });
+
+  it('re-applies hitarea scale and billboard quaternion when sync state is invalidated on a stationary camera', () => {
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 1000);
+    camera.position.set(0, 0, 10);
+    camera.updateMatrixWorld();
+
+    const billboard = new THREE.Group();
+    const hitarea = new THREE.Mesh();
+    const lastSync: BillboardSyncState = {
+      qx: Number.NaN,
+      qy: Number.NaN,
+      qz: Number.NaN,
+      qw: Number.NaN,
+      scale: Number.NaN,
+      hx: Number.NaN,
+      hy: Number.NaN,
+    };
+
+    syncBodyMarkerHitareaTransform(
+      camera, 10, 800, new THREE.Vector3(0, 0, 0), undefined, undefined, undefined, undefined,
+      false, 0, 0, billboard, hitarea, lastSync,
+    );
+    const syncedScale = hitarea.scale.x;
+    expect(syncedScale).toBeGreaterThan(0);
+
+    // Simulate a remounted hitarea reset to scale 0 after partial NaN invalidation (qx only)
+    hitarea.scale.set(0, 0, 1);
+    lastSync.qx = Number.NaN;
+    syncBodyMarkerHitareaTransform(
+      camera, 10, 800, new THREE.Vector3(0, 0, 0), undefined, undefined, undefined, undefined,
+      false, 0, 0, billboard, hitarea, lastSync,
+    );
+    expect(hitarea.scale.x).toBeCloseTo(syncedScale, 6);
+
+    // Simulate invalidateBillboardSyncState helper resetting all fields to NaN
+    hitarea.scale.set(0, 0, 1);
+    invalidateBillboardSyncState(lastSync);
+    syncBodyMarkerHitareaTransform(
+      camera, 10, 800, new THREE.Vector3(0, 0, 0), undefined, undefined, undefined, undefined,
+      false, 0, 0, billboard, hitarea, lastSync,
+    );
+    expect(hitarea.scale.x).toBeCloseTo(syncedScale, 6);
+  });
+
+  it('updates stale ancestor matrixWorld before updating billboard and hitarea matrices', () => {
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 1000);
+    camera.position.set(0, 0, 10);
+    camera.updateMatrixWorld();
+
+    const parentGroup = new THREE.Group();
+    parentGroup.position.set(5, -3, 2);
+    const billboard = new THREE.Group();
+    const hitarea = new THREE.Mesh();
+    billboard.add(hitarea);
+    parentGroup.add(billboard);
+
+    const lastSync: BillboardSyncState = {
+      qx: Number.NaN,
+      qy: Number.NaN,
+      qz: Number.NaN,
+      qw: Number.NaN,
+      scale: Number.NaN,
+      hx: Number.NaN,
+      hy: Number.NaN,
+    };
+
+    syncBodyMarkerHitareaTransform(
+      camera, 10, 800, new THREE.Vector3(5, -3, 2), undefined, undefined, undefined, undefined,
+      false, 0, 0, billboard, hitarea, lastSync,
+    );
+
+    const worldPos = new THREE.Vector3().setFromMatrixPosition(hitarea.matrixWorld);
+    expect(worldPos.x).toBeCloseTo(5, 5);
+    expect(worldPos.y).toBeCloseTo(-3, 5);
+    expect(worldPos.z).toBeCloseTo(2, 5);
   });
 
   it('safely captures and releases ThreeEvent pointers with try/catch fallback', () => {

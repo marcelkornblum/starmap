@@ -30,6 +30,16 @@ export interface BillboardSyncState {
   hy: number;
 }
 
+export function invalidateBillboardSyncState(state: BillboardSyncState): void {
+  state.qx = Number.NaN;
+  state.qy = Number.NaN;
+  state.qz = Number.NaN;
+  state.qw = Number.NaN;
+  state.scale = Number.NaN;
+  state.hx = Number.NaN;
+  state.hy = Number.NaN;
+}
+
 export const DOUBLE_CLICK_WINDOW_MS = 350;
 
 export interface LastMarkerClickState {
@@ -201,6 +211,9 @@ export function syncBodyMarkerHitareaTransform(
 
   const cq = camera.quaternion;
   const quatChanged =
+    Number.isNaN(lastSync.qx) ||
+    Number.isNaN(lastSync.qy) ||
+    Number.isNaN(lastSync.qz) ||
     Number.isNaN(lastSync.qw) ||
     Math.abs(lastSync.qx - cq.x) > 1e-6 ||
     Math.abs(lastSync.qy - cq.y) > 1e-6 ||
@@ -211,6 +224,7 @@ export function syncBodyMarkerHitareaTransform(
     Math.abs(lastSync.scale - effectiveHitRadius) > 1e-6;
   const hitChanged =
     Number.isNaN(lastSync.hx) ||
+    Number.isNaN(lastSync.hy) ||
     Math.abs(lastSync.hx - localHitX) > 1e-6 ||
     Math.abs(lastSync.hy - localHitY) > 1e-6;
 
@@ -218,6 +232,7 @@ export function syncBodyMarkerHitareaTransform(
     billboard.quaternion.copy(cq);
     hitarea.scale.set(effectiveHitRadius, effectiveHitRadius, 1);
     hitarea.position.set(localHitX, localHitY, 0);
+    billboard.parent?.updateWorldMatrix(true, false);
     billboard.updateMatrixWorld(true);
 
     lastSync.qx = cq.x;

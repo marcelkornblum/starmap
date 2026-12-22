@@ -189,7 +189,7 @@ export const SpatialViewportContent: React.FC<SpatialViewportContentProps> = Rea
           candidateSource={apertureSource}
           sourceRevision={apertureSourceRevision}
           isHydrated={isApertureHydrated}
-          fallbackEntities={entities}
+          fallbackEntities={apertureSource ? undefined : entities}
           outerStore={outerStore}
           onCommittedActiveEntities={onCommittedActiveEntities}
         />

@@ -70,13 +70,20 @@ export const ApertureEvaluator: React.FC<ApertureEvaluatorProps> = ({
   const invalidate = useThree((s) => s.invalidate);
   const getThreeState = useThree((s) => s.get);
   const scratchFocusRef = useLazyRef<[number, number, number]>(() => [0, 0, 0]);
+  const activeFallbackEntities = candidateSource === undefined ? fallbackEntities : undefined;
   const controllerRef = useRef<ApertureEngineController | null>(null);
   const revisionRef = useRef(sourceRevision);
+  const lastAppliedSourceRef = useRef<{
+    candidateSource: ApertureCandidateSource | undefined;
+    sourceRevision: number;
+    isHydrated: boolean;
+    activeFallbackEntities: readonly SpatialEntityDefinition[] | undefined;
+  } | null>(null);
   const latestRef = useRef({
     candidateSource,
     sourceRevision,
     isHydrated,
-    fallbackEntities,
+    fallbackEntities: activeFallbackEntities,
     outerStore,
     onCommittedActiveEntities,
     invalidate,
@@ -91,7 +98,7 @@ export const ApertureEvaluator: React.FC<ApertureEvaluatorProps> = ({
       candidateSource,
       sourceRevision,
       isHydrated,
-      fallbackEntities,
+      fallbackEntities: activeFallbackEntities,
       outerStore,
       onCommittedActiveEntities,
       invalidate,
@@ -118,9 +125,15 @@ export const ApertureEvaluator: React.FC<ApertureEvaluatorProps> = ({
       onInvalidate: refs.invalidate,
     });
     controllerRef.current = controller;
+    lastAppliedSourceRef.current = {
+      candidateSource: refs.candidateSource,
+      sourceRevision: refs.sourceRevision,
+      isHydrated: refs.isHydrated,
+      activeFallbackEntities: refs.fallbackEntities,
+    };
 
     const frameState = refs.frameCtx?.frameRef?.current;
-    if (frameState) {
+    if (refs.candidateSource === undefined && frameState) {
       const fp = frameState.focusPoint;
       const r3fWidth = typeof refs.getThreeState === 'function' ? refs.getThreeState()?.size?.width : undefined;
       controller.seedInitial([fp.x, fp.y, fp.z], frameState.apertureRadius, resolveViewportWidthPx(r3fWidth));
@@ -128,18 +141,37 @@ export const ApertureEvaluator: React.FC<ApertureEvaluatorProps> = ({
 
     return () => {
       controller.dispose();
-      if (controllerRef.current === controller) controllerRef.current = null;
+      if (controllerRef.current === controller) {
+        controllerRef.current = null;
+        lastAppliedSourceRef.current = null;
+      }
     };
   }, [storeApi]);
 
   useEffect(() => {
     const controller = controllerRef.current;
     if (!controller) return;
+    const last = lastAppliedSourceRef.current;
+    if (
+      last &&
+      last.candidateSource === candidateSource &&
+      last.sourceRevision === sourceRevision &&
+      last.isHydrated === isHydrated &&
+      last.activeFallbackEntities === activeFallbackEntities
+    ) {
+      return;
+    }
+    lastAppliedSourceRef.current = {
+      candidateSource,
+      sourceRevision,
+      isHydrated,
+      activeFallbackEntities,
+    };
     const refs = latestRef.current;
     const nextRevision = sourceRevision > 0 ? sourceRevision : (revisionRef.current + 1);
     revisionRef.current = nextRevision;
     const nextSource =
-      candidateSource ?? buildFallbackBodySource(storeApi.getState().entities, fallbackEntities);
+      candidateSource ?? buildFallbackBodySource(storeApi.getState().entities, activeFallbackEntities);
     controller.updateSource(nextSource, nextRevision, isHydrated);
 
     const frameState = refs.frameCtx?.frameRef?.current;
@@ -150,7 +182,7 @@ export const ApertureEvaluator: React.FC<ApertureEvaluatorProps> = ({
     } else {
       invalidate?.();
     }
-  }, [candidateSource, sourceRevision, isHydrated, fallbackEntities, storeApi, invalidate]);
+  }, [candidateSource, sourceRevision, isHydrated, activeFallbackEntities, storeApi, invalidate]);
 
   useEffect(() => {
     return storeApi.subscribe((state, prev) => {

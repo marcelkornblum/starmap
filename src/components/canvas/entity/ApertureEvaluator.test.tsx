@@ -190,6 +190,52 @@ describe('ApertureEvaluator & Unified Aperture Engine', () => {
     await renderer.unmount();
   });
 
+  it('does not prematurely seed useApertureStore on mount or re-evaluate when fallbackEntities changes alongside candidateSource', async () => {
+    const source = buildNeighbourhoodApertureSource({
+      streamedSummaries: [makeStar('star-a', 0.2)],
+    });
+    const store = createSpatialEntityStore();
+    const onCommitted = vi.fn();
+
+    const renderer = await ReactThreeTest.create(
+      <SpatialFrameProviderWrapper store={store} frame={GALACTIC_FRAME}>
+        <ApertureEvaluator
+          candidateSource={source}
+          isHydrated={true}
+          fallbackEntities={[{ id: 'fb-1', name: 'FB 1', position: [0, 0, 0], classification: 'star' }]}
+          onCommittedActiveEntities={onCommitted}
+        />
+      </SpatialFrameProviderWrapper>,
+      { width: 1280, height: 800 },
+    );
+
+    // Must not seed before Frame 1 evaluates the actual SpatialFrameProvider state
+    expect(useApertureStore.getState().rankedItems).toHaveLength(0);
+    expect(onCommitted).not.toHaveBeenCalled();
+
+    await renderer.advanceFrames(1, 0.016);
+    expect(store.getState().apertureIds.has('star-a')).toBe(true);
+    const revisionAfterFrame1 = useApertureStore.getState().revision;
+    const commitsAfterFrame1 = onCommitted.mock.calls.length;
+    expect(commitsAfterFrame1).toBeGreaterThanOrEqual(1);
+
+    await renderer.update(
+      <SpatialFrameProviderWrapper store={store} frame={GALACTIC_FRAME}>
+        <ApertureEvaluator
+          candidateSource={source}
+          isHydrated={true}
+          fallbackEntities={[{ id: 'fb-2', name: 'FB 2', position: [1, 0, 0], classification: 'star' }]}
+          onCommittedActiveEntities={onCommitted}
+        />
+      </SpatialFrameProviderWrapper>,
+    );
+    await renderer.advanceFrames(1, 0.016);
+    expect(useApertureStore.getState().revision).toBe(revisionAfterFrame1);
+    expect(onCommitted).toHaveBeenCalledTimes(commitsAfterFrame1);
+
+    await renderer.unmount();
+  });
+
   describe('mergeActiveStarsIntoCorpus', () => {
     it('returns the original corpus when there are no streamed active stars', () => {
       expect(mergeActiveStarsIntoCorpus(CORPUS, [])).toBe(CORPUS);
