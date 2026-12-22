@@ -71,7 +71,7 @@ Phases marked **[visual]** also need `npm run capture:views -- --routes=/galaxy,
 - [x] Add the `single-aperture-writer` guard rule with fixture tests (`scripts/audit-guards.ts`, `audit-guards.test.ts`, `docs/architecture/layering-and-guardrails.md`).
 - [x] Add tests showing panel and reticle sets are identical at 390, 768 and 1440 px (`src/components/canvas/aperture/apertureBreakpointParity.test.tsx`).
 - [x] Amend GV-008 in `conductor/archive/initiatives/galaxy-view/decision-log.md` and in `docs/` (`docs/architecture/routing-and-state.md`, `docs/design/3d-spatial-architecture.md`).
-- [ ] Phase checkpoint, including visual review and the existing aperture/label E2E journeys.
+- [x] Phase checkpoint, including visual review and the existing aperture/label E2E journeys (all 7 gates green: `lint` 0/0, `typecheck`, `audit:guards`, `audit:ui` 0, `audit:r3f` 0, `audit:budgets`, `test:coverage` 501/501 files / 3,470 tests / 94.61% lines; E2E 3/3 real-data neighbourhood & 10/10 CI fixture parity; 15 screenshots verified with zero unintended visual differences).
 
 ## Phase 5: Data contracts, unit cutover and unified streaming (C1, M1, M3, M9, H1, M4, L1, L2) [visual]
 Use expand → switch → contract. The old codecs, streamers and controllers are gone by the checkpoint.
