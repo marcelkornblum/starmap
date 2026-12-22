@@ -70,7 +70,7 @@ export class GalaxyTileHullsController {
       ...options,
       maxDrawCalls: config.maxDrawCalls,
       spatialHashCellSizePc: config.spatialHashCellSizePc,
-      volumetricOnly: config.volumetricOnly,
+      includeActiveEntity: config.includeActiveEntity,
       selectionEpsilonPc: config.selectionEpsilonPc,
       maxSelectionRadiusPc: config.maxSelectionRadiusPc,
       getMaxResidentTiles: config.getMaxResidentTiles,

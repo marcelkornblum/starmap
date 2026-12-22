@@ -263,7 +263,7 @@ describe('GalaxyTileHullsLayer', () => {
     await renderer.unmount();
   });
 
-  it('supports NEIGHBOURHOOD_TILE_HULLS_CONFIG with volumetricOnly spatial grid, maxDrawCalls 4, and pc fade ranges', async () => {
+  it('supports NEIGHBOURHOOD_TILE_HULLS_CONFIG with render-eligible spatial grid predicate, maxDrawCalls 4, and pc fade ranges', async () => {
     const desc = makeDescriptor('nb-tile', [-200, -200, -100, 200, 200, 100], 2);
     seedGalaxyTile(
       desc.logicalPath,

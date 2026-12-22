@@ -4,7 +4,11 @@ import {
   DEFAULT_GALAXY_HASH_CELL_SIZE_PC,
   type GalaxySpatialHashGrid,
 } from '../../../services/galaxy/galaxySpatialHash';
-import { MAX_GALAXY_HULL_DRAW_CALLS } from '../../../services/galaxy/galaxyTileBatching';
+import {
+  MAX_GALAXY_HULL_DRAW_CALLS,
+  isGalaxyActiveTileEntity,
+  type ActiveTileEntityPredicate,
+} from '../../../services/galaxy/galaxyTileBatching';
 
 export const MAX_NEIGHBOURHOOD_HULL_DRAW_CALLS = 4;
 export const NEIGHBOURHOOD_ISM_CELL_SIZE_PC = 80;
@@ -34,7 +38,7 @@ export interface TileHullsSceneConfig {
   readonly constrainedSphereHeightSegments: number;
   readonly maxDrawCalls: number;
   readonly spatialHashCellSizePc: number;
-  readonly volumetricOnly: boolean;
+  readonly includeActiveEntity: ActiveTileEntityPredicate;
   readonly selectionEpsilonPc: number;
   readonly maxSelectionRadiusPc?: number;
   readonly getMaxResidentTiles?: () => number;
@@ -77,7 +81,7 @@ export const GALAXY_TILE_HULLS_CONFIG: TileHullsSceneConfig = {
   constrainedSphereHeightSegments: 6,
   maxDrawCalls: MAX_GALAXY_HULL_DRAW_CALLS,
   spatialHashCellSizePc: DEFAULT_GALAXY_HASH_CELL_SIZE_PC,
-  volumetricOnly: false,
+  includeActiveEntity: isGalaxyActiveTileEntity,
   selectionEpsilonPc: 20,
   deferInvalidateDuringTransition: false,
   shouldHideInstancedEllipsoids: (camDistPc) => camDistPc >= 22_000,
@@ -99,7 +103,7 @@ export const NEIGHBOURHOOD_TILE_HULLS_CONFIG: TileHullsSceneConfig = {
   constrainedSphereHeightSegments: 6,
   maxDrawCalls: MAX_NEIGHBOURHOOD_HULL_DRAW_CALLS,
   spatialHashCellSizePc: NEIGHBOURHOOD_ISM_CELL_SIZE_PC,
-  volumetricOnly: true,
+  includeActiveEntity: ({ isRenderEligible }) => isRenderEligible,
   selectionEpsilonPc: 0.25,
   maxSelectionRadiusPc: NEIGHBOURHOOD_HORIZON_CEILING_PC * HORIZON_BUFFER_MULTIPLIER,
   getMaxResidentTiles: () => getDeviceTierBudget().lruCacheMaxSectors,

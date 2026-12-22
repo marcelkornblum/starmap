@@ -13,7 +13,7 @@ import {
   buildSpatialIndexItemsFromTileEntities,
   type GalaxySpatialIndexItem,
 } from './galaxySpatialHash';
-import { MAX_RENDERABLE_ELLIPSOID_SEMI_AXIS_PC } from './galaxyTileMeshPacker';
+import { MAX_RENDERABLE_ELLIPSOID_SEMI_AXIS_PC } from '../../types/galaxyShards';
 
 function makePointItem(
   entityId: string,

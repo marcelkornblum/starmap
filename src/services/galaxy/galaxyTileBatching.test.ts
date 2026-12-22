@@ -7,6 +7,7 @@ import {
   GALAXY_CONFIDENCE_FLOAT_PROJECTED,
   GALAXY_CONFIDENCE_PROJECTED,
 } from '../../config/galacticConstants';
+import { MAX_RENDERABLE_ELLIPSOID_SEMI_AXIS_PC } from '../../types/galaxyShards';
 import { GALAXY_SOURCE_BIT_MIVILLE_2017_CO } from '../../utils/galaxyFieldCodec';
 import {
   GALAXY_TILE_VERSION,
@@ -24,7 +25,6 @@ import {
 import {
   classifyHullPatternMode,
   mapConfidenceCodeToFloat,
-  MAX_RENDERABLE_ELLIPSOID_SEMI_AXIS_PC,
 } from './galaxyTileMeshPacker';
 
 function makeMesh(
@@ -209,7 +209,7 @@ describe('galaxyTileBatching', () => {
     expect(snap2.lodBuckets[2].ownedEllipsoidIds).toEqual(['hii-wise-tiny']);
   });
 
-  it('filters out non-render-eligible clusters in volumetricOnly mode and coalesces across LODs to respect maxDrawCalls: 4', () => {
+  it('filters out non-render-eligible clusters via includeActiveEntity and coalesces across LODs to respect maxDrawCalls: 4', () => {
     const tri = new Float32Array([0, 0, 0, 10, 0, 0, 0, 10, 0]);
     const resident = new Map<string, GalaxyTilePayload>([
       ['t0', { version: GALAXY_TILE_VERSION, lod: 0, flags: 0, sourceDigestBitmask: GALAXY_SOURCE_BIT_MIVILLE_2017_CO, payloadCrc32: 1, meshes: [makeMesh('cloud-0', GalaxyHullKindCode.MolecularCloud, GALAXY_CONFIDENCE_CONFIRMED, tri)], ellipsoids: [makeEll('cluster-0', GalaxyHullKindCode.StellarCluster, [15, 10, 10]), makeEll('ell-0', GalaxyHullKindCode.HiiRegion, [120, 60, 40])] }],
@@ -220,7 +220,7 @@ describe('galaxyTileBatching', () => {
     const snapshot = buildHullBatchSnapshot(resident, 1, {
       maxDrawCalls: 4,
       spatialHashCellSizePc: 80,
-      volumetricOnly: true,
+      includeActiveEntity: ({ isRenderEligible }) => isRenderEligible,
     });
 
     expect(snapshot.totalDrawCalls).toBeLessThanOrEqual(4);

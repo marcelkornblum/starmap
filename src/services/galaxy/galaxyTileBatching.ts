@@ -11,7 +11,6 @@ import {
   buildSpatialIndexItemsFromTileEntities,
 } from './galaxySpatialHash';
 import {
-  MAX_RENDERABLE_ELLIPSOID_SEMI_AXIS_PC,
   classifyHullPatternMode,
   isRenderableVolumetricEllipsoid,
   packLodBatches,
@@ -20,11 +19,33 @@ import {
 } from './galaxyTileMeshPacker';
 
 export const MAX_GALAXY_HULL_DRAW_CALLS = 24;
-export const MAX_DRAW_CALLS_PER_LOD = 8;
 export const MIN_LOD0_ELLIPSOID_SEMI_AXIS_PC = 100;
 export const MIN_LOD1_ELLIPSOID_SEMI_AXIS_PC = 20;
 const MIN_LOD1_BULK_ELLIPSOID_AXIS_PC = 25;
 const LOD_LEVELS: readonly GalaxyTileLod[] = [0, 1, 2];
+
+export interface ActiveTileEntityContext {
+  readonly lod: GalaxyTileLod;
+  readonly geometryKind: 'mesh' | 'ellipsoid';
+  readonly entity: GalaxyTileEntityMetadata;
+  readonly isRenderEligible: boolean;
+  readonly maxAxisPc: number;
+  readonly hasLod1Tiles: boolean;
+  readonly hasLod2Tiles: boolean;
+}
+
+export type ActiveTileEntityPredicate = (context: ActiveTileEntityContext) => boolean;
+
+/** Default `/galaxy` active-entity gating preserving landmarks and LOD-backed sub-scale entities. */
+export function isGalaxyActiveTileEntity(ctx: ActiveTileEntityContext): boolean {
+  if (ctx.geometryKind === 'mesh') return true;
+  return (
+    ctx.lod !== 0 ||
+    ctx.maxAxisPc >= MIN_LOD0_ELLIPSOID_SEMI_AXIS_PC ||
+    ctx.entity.isLandmark ||
+    (ctx.maxAxisPc < MIN_LOD1_BULK_ELLIPSOID_AXIS_PC ? ctx.hasLod2Tiles : ctx.hasLod1Tiles)
+  );
+}
 
 export interface GalaxyLodHullBucket {
   readonly lod: GalaxyTileLod;
@@ -53,7 +74,7 @@ export interface GalaxyHullBatchBuildOptions {
   readonly dirtyLods?: ReadonlySet<GalaxyTileLod>;
   readonly maxDrawCalls?: number;
   readonly spatialHashCellSizePc?: number;
-  readonly volumetricOnly?: boolean;
+  readonly includeActiveEntity?: ActiveTileEntityPredicate;
 }
 
 const EMPTY_SPATIAL_GRID = new GalaxySpatialHashGrid([], DEFAULT_GALAXY_HASH_CELL_SIZE_PC);
@@ -102,7 +123,7 @@ function collectLodEntities(
   seenEllipsoids: Set<string>,
   hasLod1Tiles: boolean,
   hasLod2Tiles: boolean,
-  volumetricOnly: boolean,
+  includeActiveEntity: ActiveTileEntityPredicate,
 ): CollectedLodEntities {
   const cloudMeshes: GalaxyTileMeshBlock<Uint16Array>[] = [];
   const cavityMeshes: GalaxyTileMeshBlock<Uint16Array>[] = [];
@@ -120,7 +141,16 @@ function collectLodEntities(
       const mesh = payload.meshes[m];
       if (!mesh || seenMeshes.has(mesh.entityId)) continue;
       seenMeshes.add(mesh.entityId);
-      if ((!volumetricOnly || mesh.isRenderEligible) && !seenLodEntities.has(mesh.entityId)) {
+      const includeMesh = includeActiveEntity({
+        lod,
+        geometryKind: 'mesh',
+        entity: mesh,
+        isRenderEligible: mesh.isRenderEligible,
+        maxAxisPc: mesh.characteristicRadiusPc,
+        hasLod1Tiles,
+        hasLod2Tiles,
+      });
+      if (includeMesh && !seenLodEntities.has(mesh.entityId)) {
         seenLodEntities.add(mesh.entityId);
         activeEntities.push(mesh);
       }
@@ -133,12 +163,15 @@ function collectLodEntities(
       if (!ell || seenEllipsoids.has(ell.entityId)) continue;
       const maxAxis = Math.max(ell.semiAxes[0], ell.semiAxes[1], ell.semiAxes[2]);
       const renderableEll = isRenderableVolumetricEllipsoid(ell);
-      const includeActive = volumetricOnly
-        ? renderableEll
-        : lod !== 0 ||
-          maxAxis >= MIN_LOD0_ELLIPSOID_SEMI_AXIS_PC ||
-          ell.isLandmark ||
-          (maxAxis < MIN_LOD1_BULK_ELLIPSOID_AXIS_PC ? hasLod2Tiles : hasLod1Tiles);
+      const includeActive = includeActiveEntity({
+        lod,
+        geometryKind: 'ellipsoid',
+        entity: ell,
+        isRenderEligible: renderableEll,
+        maxAxisPc: maxAxis,
+        hasLod1Tiles,
+        hasLod2Tiles,
+      });
       if (includeActive && !seenLodEntities.has(ell.entityId)) {
         seenLodEntities.add(ell.entityId);
         activeEntities.push(ell);
@@ -201,7 +234,7 @@ export function buildHullBatchSnapshot(
 ): GalaxyHullBatchSnapshot {
   const maxDrawCalls = options?.maxDrawCalls ?? MAX_GALAXY_HULL_DRAW_CALLS;
   const cellSizePc = options?.spatialHashCellSizePc ?? DEFAULT_GALAXY_HASH_CELL_SIZE_PC;
-  const volumetricOnly = options?.volumetricOnly ?? false;
+  const includeActiveEntity = options?.includeActiveEntity ?? isGalaxyActiveTileEntity;
   const prevSnapshot = options?.previousSnapshot;
   if (residentTiles.size === 0 && !prevSnapshot) {
     return {
@@ -226,9 +259,9 @@ export function buildHullBatchSnapshot(
   const hasLod1Tiles = tilesByLod[1].length > 0;
   const hasLod2Tiles = tilesByLod[2].length > 0;
   const collectedByLod: [CollectedLodEntities, CollectedLodEntities, CollectedLodEntities] = [
-    collectLodEntities(0, tilesByLod[0], seenMeshes, seenEllipsoids, hasLod1Tiles, hasLod2Tiles, volumetricOnly),
-    collectLodEntities(1, tilesByLod[1], seenMeshes, seenEllipsoids, hasLod1Tiles, hasLod2Tiles, volumetricOnly),
-    collectLodEntities(2, tilesByLod[2], seenMeshes, seenEllipsoids, hasLod1Tiles, hasLod2Tiles, volumetricOnly),
+    collectLodEntities(0, tilesByLod[0], seenMeshes, seenEllipsoids, hasLod1Tiles, hasLod2Tiles, includeActiveEntity),
+    collectLodEntities(1, tilesByLod[1], seenMeshes, seenEllipsoids, hasLod1Tiles, hasLod2Tiles, includeActiveEntity),
+    collectLodEntities(2, tilesByLod[2], seenMeshes, seenEllipsoids, hasLod1Tiles, hasLod2Tiles, includeActiveEntity),
   ];
 
   const perLodCap = maxDrawCalls >= 12 ? Math.floor(maxDrawCalls / 3) : maxDrawCalls;
@@ -284,5 +317,3 @@ export function buildHullBatchSnapshot(
   const spatialGrid = new GalaxySpatialHashGrid(buildSpatialIndexItemsFromTileEntities(activeEntities), cellSizePc);
   return { revision, totalDrawCalls, lodBuckets, dirtyLods, meshChunks, ellipsoidBatches, activeEntities, spatialGrid };
 }
-
-export { MAX_RENDERABLE_ELLIPSOID_SEMI_AXIS_PC };

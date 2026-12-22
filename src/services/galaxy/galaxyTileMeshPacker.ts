@@ -13,8 +13,6 @@ import {
   type GalaxyTileMeshBlock,
 } from '../../utils/galaxyTileCodec';
 
-export { MAX_RENDERABLE_ELLIPSOID_SEMI_AXIS_PC };
-
 const QUATERNION_EPSILON_SQ = 1e-12;
 
 export type GalaxyHullPatternMode = 'cloud-hachure' | 'cavity-hatch';

@@ -3,7 +3,13 @@ import type { GalaxyShardsIndexManifest, GalaxyShardTileDescriptor, GalaxyTileLo
 import type { GalaxyTilePayload } from '../../utils/galaxyTileCodec';
 import { getDeviceTierBudget } from '../deviceTierService';
 import { DEFAULT_GALAXY_HASH_CELL_SIZE_PC } from './galaxySpatialHash';
-import { EMPTY_GALAXY_BATCH_SNAPSHOT, MAX_GALAXY_HULL_DRAW_CALLS, buildHullBatchSnapshot, type GalaxyHullBatchSnapshot } from './galaxyTileBatching';
+import {
+  EMPTY_GALAXY_BATCH_SNAPSHOT,
+  MAX_GALAXY_HULL_DRAW_CALLS,
+  buildHullBatchSnapshot,
+  type ActiveTileEntityPredicate,
+  type GalaxyHullBatchSnapshot,
+} from './galaxyTileBatching';
 import { distanceToAabb, selectActiveTileIds, trimDesiredTilesToCap, type GalaxyLodBandState } from './galaxyTileSelection';
 
 const DEFAULT_MAX_BUCKET_REBUILDS_PER_FRAME = 1;
@@ -16,7 +22,7 @@ export interface GalaxyTileStreamerOptions {
   readonly getMaxResidentTiles?: () => number;
   readonly maxDrawCalls?: number;
   readonly spatialHashCellSizePc?: number;
-  readonly volumetricOnly?: boolean;
+  readonly includeActiveEntity?: ActiveTileEntityPredicate;
   readonly selectionEpsilonPc?: number;
   readonly maxSelectionRadiusPc?: number;
   readonly onQueueReady?: () => void;
@@ -42,7 +48,7 @@ export class GalaxyTileStreamer {
   private readonly getMaxResidentTiles?: () => number;
   private readonly maxDrawCalls: number;
   private readonly spatialHashCellSizePc: number;
-  private readonly volumetricOnly: boolean;
+  private readonly includeActiveEntity?: ActiveTileEntityPredicate;
   private readonly selectionEpsilonPc: number;
   private readonly maxSelectionRadiusPc?: number;
   private readonly onQueueReady?: () => void;
@@ -105,7 +111,7 @@ export class GalaxyTileStreamer {
     this.getMaxResidentTiles = options.getMaxResidentTiles;
     this.maxDrawCalls = options.maxDrawCalls ?? MAX_GALAXY_HULL_DRAW_CALLS;
     this.spatialHashCellSizePc = options.spatialHashCellSizePc ?? DEFAULT_GALAXY_HASH_CELL_SIZE_PC;
-    this.volumetricOnly = options.volumetricOnly ?? false;
+    this.includeActiveEntity = options.includeActiveEntity;
     this.selectionEpsilonPc = options.selectionEpsilonPc ?? DEFAULT_SELECTION_EPSILON_PC;
     this.maxSelectionRadiusPc = options.maxSelectionRadiusPc;
     this.onQueueReady = options.onQueueReady;
@@ -160,7 +166,7 @@ export class GalaxyTileStreamer {
         dirtyLods: this.scratchDirtyLods,
         maxDrawCalls: this.maxDrawCalls,
         spatialHashCellSizePc: this.spatialHashCellSizePc,
-        volumetricOnly: this.volumetricOnly,
+        includeActiveEntity: this.includeActiveEntity,
       });
       if (this.scratchEvictedIds.length > 0) this.onEvict?.(this.scratchEvictedIds);
     }
