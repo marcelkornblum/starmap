@@ -746,14 +746,24 @@ describe('test', () => { it('works', () => expect(true).toBe(true)); });
       const reexpDiags = auditNoFetchInCanvasContent('src/components/canvas/galaxy/ReexpLayer.tsx', reexp);
       expect(reexpDiags).toHaveLength(1);
       expect(reexpDiags[0]?.ruleId).toBe('no-fetch-in-canvas');
+
+      const loadPreload = `import { loadSummarySector, preloadSummarySectors } from '../../../data/detailsRepository';\nexport const x = [loadSummarySector, preloadSummarySectors];\n`;
+      expect(auditNoFetchInCanvasContent('src/components/canvas/galaxy/LoadLayer.tsx', loadPreload)).toHaveLength(2);
+
+      const starReexp = `export * from '../../../data/galaxyRepository';\n`;
+      expect(auditNoFetchInCanvasContent('src/components/canvas/galaxy/StarReexp.ts', starReexp)).toHaveLength(1);
+
+      const computedNs = `import * as repo from '../../../data/galaxyRepository';\nexport const run = () => [repo['fetchLocalGalaxyField'](), repo[\`loadSummarySector\`]()];\n`;
+      expect(auditNoFetchInCanvasContent('src/components/canvas/galaxy/ComputedNs.ts', computedNs)).toHaveLength(2);
     });
 
-    it('allows getCached* reads, static data imports, type-only imports, tests, and non-canvas files', () => {
+    it('allows getCached* reads, static data imports, type-only imports, type-only export *, tests, and non-canvas files', () => {
       const allowed = [
         `import { getCachedDetailRecord } from '../../../data/detailsRepository';\nexport const x = getCachedDetailRecord;\n`,
         `import { getClassificationPalette } from '../../../data/planetPalettes';\nexport const p = getClassificationPalette;\n`,
         `import type { DecodedDetailRecord } from '../../../data/detailsRepository';\nexport type T = DecodedDetailRecord;\n`,
         `import { type fetchMacroGalaxyField } from '../../../data/galaxyRepository';\nexport type F = typeof fetchMacroGalaxyField;\n`,
+        `export type * from '../../../data/galaxyRepository';\n`,
       ].join('\n');
       expect(auditNoFetchInCanvasContent('src/components/canvas/scenes/GoodResolver.ts', allowed)).toEqual([]);
 
@@ -793,6 +803,33 @@ describe('test', () => { it('works', () => expect(true).toBe(true)); });
       const updaterDiags = auditSingleApertureWriterContent('src/components/canvas/viewport/BadUpdater.tsx', updaterInit);
       expect(updaterDiags).toHaveLength(2);
       expect(updaterDiags.every((d) => d.ruleId === 'single-aperture-writer')).toBe(true);
+
+      const bypasses = `
+        export const computedKey = (store: { setState: (v: Record<string, Set<string>>) => void }) => {
+          store.setState({ ['apertureIds']: new Set() });
+          store['setState']({ [\`apertureIds\`]: new Set() });
+        };
+        export const mutateSet = (store: { getState: () => { apertureIds: Set<string> } }) => {
+          store.getState().apertureIds.add('x');
+          store.getState().apertureIds.delete('x');
+          store.getState().apertureIds.clear();
+          store.getState()['apertureIds'].add('y');
+        };
+        export const directAssign = (state: { apertureIds: Set<string> }) => {
+          state.apertureIds = new Set();
+          state['apertureIds'] = new Set();
+        };
+        export const aliasSetter = (store: { setApertureIds: (s: Set<string>) => void }) => {
+          const fn = store.setApertureIds;
+          const computed = store['setApertureIds'];
+          const { setApertureIds } = store;
+          store['setApertureIds'](new Set());
+          return [fn, computed, setApertureIds];
+        };
+      `;
+      const bypassDiags = auditSingleApertureWriterContent('src/components/canvas/viewport/Bypass.tsx', bypasses);
+      expect(bypassDiags).toHaveLength(12);
+      expect(bypassDiags.every((d) => d.ruleId === 'single-aperture-writer')).toBe(true);
     });
 
     it('allows ApertureEngineController, SpatialEntityStore, read-only deriveEntityTier inputs, and tests', () => {
@@ -836,6 +873,28 @@ describe('test', () => { it('works', () => expect(true).toBe(true)); });
       const symDiags = auditNoRouterInCanvasContent('src/components/canvas/scenes/BadIndirect.ts', indirectSymbol);
       expect(symDiags).toHaveLength(1);
       expect(symDiags[0]?.ruleId).toBe('no-router-in-canvas');
+
+      const reexports = [
+        `export * from '../../../hooks/useSpaLocation';`,
+        `export { useOptionalRouter } from './localReexport';`,
+        `export { router } from '@/router/index';`,
+      ].join('\n');
+      expect(auditNoRouterInCanvasContent('src/components/canvas/scenes/BadReexp.ts', reexports)).toHaveLength(3);
+
+      const nsAndDefault = [
+        `import * as helpers from './localReexport';`,
+        `import routerDefault from './otherReexport';`,
+        `export const a = helpers.useOptionalRouter;`,
+        `export const b = helpers['useNavigate'];`,
+        `export const c = routerDefault.navigateSpa;`,
+      ].join('\n');
+      expect(auditNoRouterInCanvasContent('src/components/canvas/scenes/BadNs.ts', nsAndDefault)).toHaveLength(3);
+
+      const nonRelative = [
+        `import { r } from 'src/router/routes';`,
+        `import { u } from '~/hooks/useSpaLocation';`,
+      ].join('\n');
+      expect(auditNoRouterInCanvasContent('src/components/canvas/scenes/BadAlias.ts', nonRelative)).toHaveLength(2);
     });
 
     it('allows non-canvas files, tests, stories, non-router canvas hooks/stores, and reasoned suppressions', () => {
