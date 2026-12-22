@@ -105,32 +105,32 @@ Use expand → switch → contract. The old codecs, streamers and controllers ar
     - `SUB_KPC_ORIGIN_OVERLAP_RADIUS_KPC` → `SUB_KPC_ORIGIN_OVERLAP_RADIUS_PC` (`250`)
     - `DISTANCE_KPC_THRESHOLD` → moved into `src/utils/unitsFormatter.ts` (`DISTANCE_KPC_DISPLAY_THRESHOLD_PC = 500`)
     - `DEFAULT_MACRO_BOUNDS_KPC`, `DEFAULT_LOCAL_BOUNDS_KPC`, `DEFAULT_CONTOUR_BOUNDS_XY` → deleted.
-- [~] **Classification.** Complete `resolveStructureReticleType` (every `StructureSymbolType`). Precalculate `reticleType`, `isLandmark` and render eligibility on structure and details records.
-- [ ] **New formats.** Encoders and decoders for GTIL v2, GALX vN+1 and the shards index vN+1:
+- [x] **Classification.** Complete `resolveStructureReticleType` (every `StructureSymbolType`). Precalculate `reticleType`, `isLandmark` and render eligibility on structure and details records (`src/utils/astroPrecalculation.ts`, `src/types/galaxyShards.ts`, `scripts/pipeline/galaxyShards.ts`).
+- [x] **New formats.** Encoders and decoders for GTIL v2, GALX v3 and the shards index v2:
   - all values in pc;
   - unit-neutral names;
   - per-entity `Uint16` holding flags (landmark, render-eligible) and a `reticleType` code from a shared table in `src/types/`.
   
-  Add round-trip tests and tests that previous versions are rejected.
-- [ ] **Pipeline.** Emit the new formats. Delete `isLocalNeighbourhoodIsmHull` (size-based LOD only). Move the bulk-prefix lists into `scripts/`. Regenerate fixtures, rebuild real data locally, and check `audit:budgets`.
-- [ ] **Frame scale.** Add `ReferenceFrame.worldUnitsPerPc` and a frame world↔data helper. `SpatialViewport` converts entity positions at registration. `GalaxyScene` wraps data-space content in one group at `worldUnitsPerPc`.
-- [ ] **Shaders in data space.** Convert the volumetric, contour and hull shaders to data space: inverse-model-matrix camera, focus and ray transforms; all length constants in pc; ellipsoid culling scaled by the model matrix. Add tests for the uniform values and the culling threshold.
-- [ ] **Runtime constants.** Re-express the kpc runtime constants listed in spec FR-1.5. Delete the placeholder bounds and read them from the GALX header.
-- [ ] **Unified streaming.** Merge selection (shared constants, plus a per-scene horizon clamp and resident-tile cap), the snapshot builder (with spatial hash), `TileStreamer` and `TileHullsController` (per-scene config: draw-call cap and fade ranges). Batching respects the scene draw-call cap across LODs. Delete:
+  Add round-trip tests and tests that previous versions are rejected (`src/utils/galaxyTileCodec.ts`, `galaxyTileCodecHelpers.ts`, `galaxyFieldCodec.ts`, `src/data/galaxyTileRepository.ts`).
+- [x] **Pipeline.** Emit the new formats. Delete `isLocalNeighbourhoodIsmHull` (size-based LOD only). Move the bulk-prefix lists into `scripts/`. Regenerate fixtures, rebuild real data locally, and check `audit:budgets` (`scripts/pipeline/bulkIdPrefixes.ts`, `galaxyShards.ts`, `galaxyField.ts`, `fixtures/syntheticGalaxyFixtures.ts`; real `public/data/` manifest 68,349,902 B).
+- [x] **Frame scale.** Add `ReferenceFrame.worldUnitsPerPc` and a frame world↔data helper. `SpatialViewport` converts entity positions at registration. `GalaxyScene` wraps data-space content in one group at `worldUnitsPerPc` (`src/config/referenceFrames.ts`, `src/utils/frameScale.ts`, `src/components/canvas/viewport/SpatialViewportContent.tsx`, `src/components/canvas/scenes/GalaxyScene.tsx`).
+- [x] **Shaders in data space.** Convert the volumetric, contour and hull shaders to data space: inverse-model-matrix camera, focus and ray transforms; all length constants in pc; ellipsoid culling scaled by the model matrix. Add tests for the uniform values and the culling threshold (`src/components/canvas/materials/{relativeVolumetric,outerGalaxyContour,cartographicHull}Shaders.ts`).
+- [x] **Runtime constants.** Re-express the kpc runtime constants listed in spec FR-1.5. Delete the placeholder bounds and read them from the GALX header (`src/services/galaxy/`, `src/components/canvas/galaxy/`, `src/utils/unitsFormatter.ts`).
+- [x] **Unified streaming.** Merge selection (shared constants, plus a per-scene horizon clamp and resident-tile cap), the snapshot builder (with spatial hash), `TileStreamer` and `TileHullsController` (per-scene config: draw-call cap and fade ranges). Batching respects the scene draw-call cap across LODs. Delete:
   - the `NeighbourhoodIsm*` streamer, controller, packer, commit-output, helper and material modules;
   - the `galaxyTileStreamer` re-export barrel;
-  - `trackGpuResource` and `DisposableGpuResource`.
-- [ ] **Rebuild budget.** The tier budget caps bucket rebuilds per frame. Delete `TILES_PER_GPU_BUCKET_UPLOAD`.
-- [ ] **Units formatter.** Fix `MinimapOrientationSummary` to carry pc. Route all pc/kpc display through the formatter. Remove the ad-hoc conversions in search, view models and details.
-- [ ] **Kind and landmark at runtime.**
+  - `trackGpuResource` and `DisposableGpuResource` (`src/services/galaxy/galaxyTile{Streamer,Selection,Batching,MeshPacker}.ts`, `src/components/canvas/galaxy/{GalaxyTileHullsLayer,galaxyTileHullsController,tileHullsConfig}.ts`).
+- [x] **Rebuild budget.** The tier budget caps bucket rebuilds per frame. Delete `TILES_PER_GPU_BUCKET_UPLOAD` (`src/services/galaxy/galaxyTileStreamer.ts`, `src/components/canvas/galaxy/GalaxyTileHullsLayer.tsx`).
+- [x] **Units formatter.** Fix `MinimapOrientationSummary` to carry pc. Route all pc/kpc display through the formatter. Remove the ad-hoc conversions in search, view models and details (`src/utils/unitsFormatter.ts`, `src/services/details/galaxyMinimap.ts`, `galaxyBodiesExtractor.ts`).
+- [x] **Kind and landmark at runtime.**
   - Landmark status and render eligibility come from the GTIL flags and the records.
   - Kind comes from payloads and search entries.
   - `detailsRepository` lookup is keyed by `{ id, kind }`.
   - Slug-only cold links resolve the kind via `galactic-catalog.<bucket>` (structures) or `search/minor-bodies` (minor bodies).
-  - Delete `isBulk*`, the prefix list in `src/`, the `detailsRepository` re-export, `resolveStructureSymbolType`, the `galaxyBodiesExtractor` classification and the duplicated `SYMBOL_TYPES` sets.
-- [ ] **Baseline.** Add a `/neighbourhood` `maxGeometryDeltaPerFrame` entry and recalibrate `maxDrawCalls` in `scripts/guards/frame-time-baseline.json`. Run the E2E baseline.
-- [ ] **Fixtures and expectations.** Update any Storybook, E2E or fixture expectations that carry kpc minimap values or the old ISM set.
-- [ ] Phase checkpoint, including visual review, `e2e/url-contracts.spec.ts` and cold deep links (structure slug, minor-body slug).
+  - Delete `isBulk*`, the prefix list in `src/`, the `detailsRepository` re-export, `resolveStructureSymbolType`, the `galaxyBodiesExtractor` classification and the duplicated `SYMBOL_TYPES` sets (`src/data/detailsRepository.ts`, `src/data/detailsShardResolver.ts`, `src/services/details/focusedTargetResolver.ts`, `src/views/useResolvedSystemDetails.ts`, `useSystemOutOfScopeGuard.ts`, `useSystemData.ts`, `useSystemViewModel.ts`).
+- [x] **Baseline.** Add a `/neighbourhood` `maxGeometryDeltaPerFrame` entry and recalibrate `maxDrawCalls` in `scripts/guards/frame-time-baseline.json`. Run the E2E baseline (`maxDrawCalls: 45`, `maxGeometryDeltaPerFrame: 8`; measured 60.3 FPS, 39 draw calls, 2 geo delta, 0 long tasks).
+- [x] **Fixtures and expectations.** Update any Storybook, E2E or fixture expectations that carry kpc minimap values or the old ISM set (including `e2e/url-contracts.spec.ts` Test 16 lazy cold deep-link checks for `pha-01566` and `crab-nebula`).
+- [x] Phase checkpoint, including visual review, `e2e/url-contracts.spec.ts` and cold deep links (structure slug, minor-body slug) — all 7 gates green (`lint` 0/0, `typecheck`, `audit:guards`, `audit:ui` 0, `audit:r3f` 0, `audit:budgets`, `test:coverage` 497/497 files / 3,467 tests / 94.47% lines); E2E real data (`neighbourhood-ui-sync` 3/3, `url-contracts` 16/16, `frame-time-baseline` 4/4) & CI fixture (`galaxy-view` 8/8, `url-contracts` 16/16); 15 screenshots verified with ≤ 0.72% delta and zero unintended visual differences.
 
 ## Phase 6: Camera consolidation and router ownership (M6) [visual]
 - [ ] Merge `GalaxyCameraController`, `GalacticCameraController` and their helpers into one map camera controller with per-scale config. Delete `OrbitControlsLike.enableDamping`.
