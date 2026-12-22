@@ -15,6 +15,7 @@ export interface UseSystemDataResult {
   readonly systemDetail: DecodedDetailRecord | undefined;
   readonly focusedDetail: DecodedDetailRecord | undefined;
   readonly isLoading: boolean;
+  readonly isFocusedLoading: boolean;
   readonly detailsVersion?: number;
 }
 
@@ -55,13 +56,15 @@ export function useSystemData(
   }, [systemId, detailsVersion]);
 
   const focusedDetail = needsDistinctFocused ? distinctFocusedDetail : systemDetail;
-  const isLoading = isSystemLoading || (needsDistinctFocused && isFocusedLoading);
+  const distinctFocusedPending = needsDistinctFocused && isFocusedLoading;
+  const isLoading = isSystemLoading || distinctFocusedPending;
 
   return {
     systemSummary,
     systemDetail,
     focusedDetail,
     isLoading,
+    isFocusedLoading: distinctFocusedPending,
     detailsVersion,
   };
 }

@@ -13,6 +13,7 @@ import {
 import { useSystemData } from '../hooks/useSystemData';
 import { useSearchCorpus } from '../hooks/useSearchCorpus';
 import { buildFocusedEntityDetails } from '../services/details/focusedEntityDetails';
+import { resolveCelestialClassification } from '../services/galaxy/hullKindClassification';
 import { buildPreservedContextSearch } from '../services/details/detailsCamera';
 import type { FocusedEntityDetails } from '../services/details/detailsEntityTypes';
 import { useParams, useSearch } from '@tanstack/react-router';
@@ -48,6 +49,7 @@ export interface ResolvedSystemDetailsResult {
   readonly systemDetail: DecodedDetailRecord | undefined;
   readonly detailsVersion?: number;
   readonly isFocusInThisSystem: boolean;
+  readonly isFocusLookupPending: boolean;
   readonly targetSystemId: string;
   readonly isStartupLoading: boolean;
 }
@@ -116,54 +118,69 @@ export function useResolvedSystemDetails(
     [urlSystemEntry, urlSystemSlug],
   );
 
-  const { systemSummary, systemDetail, focusedDetail, detailsVersion } = useSystemData(
+  const { systemSummary, systemDetail, focusedDetail, isFocusedLoading, detailsVersion } = useSystemData(
     targetSystemId,
     urlFocusSlug ?? '',
   );
+  const isFocusLookupPending = Boolean(urlFocusSlug && isFocusedLoading && !focusedDetail);
 
   const isFocusInThisSystem = useMemo(() => {
     if (!urlFocusSlug) return false;
-    if (urlFocusSlug === urlSystemSlug || urlFocusSlug === toUrlSlug(targetSystemId)) {
-      return true;
-    }
+    if (urlFocusSlug === urlSystemSlug || urlFocusSlug === toUrlSlug(targetSystemId)) return true;
+    const matchesSolarBody =
+      focusedDetail?.kind === 'solar-body' &&
+      (focusedDetail.record.targetStarId === targetSystemId ||
+        toUrlSlug(focusedDetail.record.targetStarId ?? '') === urlSystemSlug ||
+        focusedDetail.record.parentBodyId === targetSystemId ||
+        toUrlSlug(focusedDetail.record.parentBodyId ?? '') === urlSystemSlug ||
+        (systemDetail?.kind === 'system' &&
+          systemDetail.record.planets.some(
+            (p) =>
+              p.id === focusedDetail.record.parentBodyId ||
+              toUrlSlug(p.id) === toUrlSlug(focusedDetail.record.parentBodyId ?? ''),
+          )));
+    if (matchesSolarBody) return true;
     if (systemDetail?.kind === 'system') {
       const rec = systemDetail.record;
-      if (
+      return (
         toUrlSlug(rec.id) === urlFocusSlug ||
         toUrlSlug(rec.name) === urlFocusSlug ||
         rec.stars.some((s) => s.id === urlFocusSlug || toUrlSlug(s.id) === urlFocusSlug || toUrlSlug(s.name) === urlFocusSlug) ||
         rec.planets.some((p) => p.id === urlFocusSlug || toUrlSlug(p.id) === urlFocusSlug || toUrlSlug(p.name) === urlFocusSlug) ||
         rec.planets.some((p) => p.satellites?.some((sat) => sat.id === urlFocusSlug || toUrlSlug(sat.id) === urlFocusSlug || toUrlSlug(sat.name) === urlFocusSlug)) ||
-        rec.disks?.some((d) => d.id === urlFocusSlug || toUrlSlug(d.id) === urlFocusSlug || toUrlSlug(d.name) === urlFocusSlug)
-      ) {
-        return true;
-      }
-      return false;
+        Boolean(rec.disks?.some((d) => d.id === urlFocusSlug || toUrlSlug(d.id) === urlFocusSlug || toUrlSlug(d.name) === urlFocusSlug))
+      );
     }
     if (activeCorpus.length > 0) {
       const entry = findFocusedEntryInCorpus(urlFocusSlug, activeCorpus);
-      if (entry) {
-        if (
-          entry.i === targetSystemId ||
-          toUrlSlug(entry.i) === urlSystemSlug ||
-          entry.s === targetSystemId ||
-          (entry.s && toUrlSlug(entry.s) === urlSystemSlug)
-        ) {
-          return true;
-        }
-      }
-      return false;
+      return Boolean(
+        entry &&
+          (entry.i === targetSystemId ||
+            toUrlSlug(entry.i) === urlSystemSlug ||
+            entry.s === targetSystemId ||
+            (entry.s && toUrlSlug(entry.s) === urlSystemSlug)),
+      );
     }
     return true;
-  }, [urlFocusSlug, urlSystemSlug, targetSystemId, activeCorpus, systemDetail]);
+  }, [urlFocusSlug, urlSystemSlug, targetSystemId, activeCorpus, systemDetail, focusedDetail]);
 
-  const urlFocusEntity = useMemo(
-    () =>
-      urlFocusSlug && isFocusInThisSystem
-        ? resolveFocusedEntityFromCorpus(urlFocusSlug, activeCorpus)
-        : null,
-    [urlFocusSlug, isFocusInThisSystem, activeCorpus],
-  );
+  const urlFocusEntity = useMemo((): SpatialEntityDefinition | null => {
+    if (!urlFocusSlug || !isFocusInThisSystem) return null;
+    const corpusEntity = resolveFocusedEntityFromCorpus(urlFocusSlug, activeCorpus);
+    if (corpusEntity) return corpusEntity;
+    if (focusedDetail?.kind === 'solar-body') {
+      const rec = focusedDetail.record;
+      return {
+        id: rec.id,
+        name: rec.name,
+        position: [0, 0, 0],
+        classification: resolveCelestialClassification(rec.reticleType, 'terrestrial'),
+        parentBodyId: rec.parentBodyId ?? targetSystemId,
+        ...(rec.reticleType ? { data: { reticleType: rec.reticleType } } : {}),
+      };
+    }
+    return null;
+  }, [urlFocusSlug, isFocusInThisSystem, activeCorpus, focusedDetail, targetSystemId]);
 
   const rawStoreFocused = focusedId
     ? (storeApi.getState().entities[focusedId] ?? null)
@@ -275,6 +292,7 @@ export function useResolvedSystemDetails(
     systemDetail,
     detailsVersion,
     isFocusInThisSystem,
+    isFocusLookupPending,
     targetSystemId,
     isStartupLoading,
   };

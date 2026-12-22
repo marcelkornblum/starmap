@@ -12,6 +12,7 @@ export interface UseSystemOutOfScopeGuardParams {
   readonly activeCorpus: readonly CompactSearchEntry[];
   readonly urlFocusSlug: string | null;
   readonly isFocusInThisSystem: boolean;
+  readonly isFocusLookupPending?: boolean;
   readonly center?: string;
   readonly targetSystemId: string;
   readonly systemDetail?: DecodedDetailRecord;
@@ -23,6 +24,7 @@ export function useSystemOutOfScopeGuard({
   activeCorpus,
   urlFocusSlug,
   isFocusInThisSystem,
+  isFocusLookupPending = false,
   center,
   targetSystemId,
   systemDetail,
@@ -34,7 +36,7 @@ export function useSystemOutOfScopeGuard({
     if (!urlSystemSlug) return;
     if (activeCorpus.length === 0 && !systemDetail) return;
 
-    const stripFocus = Boolean(urlFocusSlug && !isFocusInThisSystem);
+    const stripFocus = Boolean(urlFocusSlug && !isFocusInThisSystem && !isFocusLookupPending);
     let stripCenter = false;
 
     if (center && !parseCenterCoordinatesString(center)) {
@@ -112,6 +114,7 @@ export function useSystemOutOfScopeGuard({
     activeCorpus,
     urlFocusSlug,
     isFocusInThisSystem,
+    isFocusLookupPending,
     center,
     targetSystemId,
     systemDetail,

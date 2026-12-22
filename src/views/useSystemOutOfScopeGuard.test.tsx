@@ -296,4 +296,23 @@ describe('useSystemOutOfScopeGuard', () => {
     expect(navigateSpy).toHaveBeenCalledTimes(1);
     expect(navigateSpy.mock.calls[0][0].to).toBe('/discover/system/$systemId');
   });
+
+  it('defers stripping out-of-scope focus while isFocusLookupPending is true', () => {
+    const { rerender } = renderHook(
+      ({ isFocusLookupPending }: { isFocusLookupPending: boolean }) =>
+        useSystemOutOfScopeGuard({
+          urlSystemSlug: 'sol',
+          activeCorpus: dummyCorpus,
+          urlFocusSlug: 'pha-01566',
+          isFocusInThisSystem: false,
+          isFocusLookupPending,
+          targetSystemId: 'sol',
+        }),
+      { initialProps: { isFocusLookupPending: true } },
+    );
+    expect(navigateSpy).not.toHaveBeenCalled();
+
+    rerender({ isFocusLookupPending: false });
+    expect(navigateSpy).toHaveBeenCalledTimes(1);
+  });
 });

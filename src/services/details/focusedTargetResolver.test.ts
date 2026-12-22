@@ -112,4 +112,34 @@ describe('focusedTargetResolver', () => {
     expect(recordTarget.systemName).toBe('Orion Nebula');
     expect(recordTarget.resolvedName).toBe('Orion Nebula');
   });
+
+  it('classifies cold deep-linked solarBodyRecord minor bodies as minor-body even when absent from corpus', () => {
+    const target = resolveFocusedTarget({
+      focusedEntity: {
+        id: 'pha-01566',
+        name: '(1566) Icarus',
+        position: [0, 0, 0],
+        classification: 'terrestrial',
+        parentBodyId: 'sol',
+      },
+      entityDetail: {
+        kind: 'solar-body',
+        record: {
+          id: 'pha-01566',
+          name: '(1566) Icarus',
+          classification: 'AsteroidNEO',
+          parentBodyId: 'sol',
+          targetStarId: 'sol',
+          meanRadiusKm: 0.7,
+          reticleType: 'asteroid',
+        },
+      },
+      urlSystemSlug: 'sol',
+      urlFocusSlug: 'pha-01566',
+      hasExplicitFocus: true,
+      viewScope: 'system',
+    });
+    expect(target.focusedKind).toBe('minor-body');
+    expect(target.resolvedName).toBe('(1566) Icarus');
+  });
 });

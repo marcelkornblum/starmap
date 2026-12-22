@@ -274,4 +274,52 @@ describe('useResolvedSystemDetails', () => {
     expect(hookResult.result.current.isFocusInThisSystem).toBe(true);
     expect(hookResult.result.current.systemContextDetails).toBeTruthy();
   });
+
+  it('resolves an in-scope cached solar-body minor body absent from corpus and rejects it on another system', async () => {
+    seedDetailRecord('pha-01566', {
+      kind: 'solar-body',
+      record: {
+        id: 'pha-01566',
+        name: '(1566) Icarus',
+        classification: 'AsteroidNEO',
+        parentBodyId: 'sol',
+        targetStarId: 'sol',
+        meanRadiusKm: 0.7,
+        reticleType: 'asteroid',
+      },
+    });
+    const store = createSpatialEntityStore();
+    let solResult!: ReturnType<typeof renderHook<ReturnType<typeof useResolvedSystemDetails>, unknown>>;
+    await act(async () => {
+      solResult = renderHook(
+        () =>
+          useResolvedSystemDetails({
+            systemId: 'sol',
+            initialCorpus: corpus,
+            locationPathname: '/system/sol',
+            locationSearch: '?focus=pha-01566',
+          }),
+        { wrapper: createWrapper(store) },
+      );
+    });
+    expect(solResult.result.current.isFocusInThisSystem).toBe(true);
+    expect(solResult.result.current.isFocusLookupPending).toBe(false);
+    expect(solResult.result.current.focusedEntity?.id).toBe('pha-01566');
+    expect(solResult.result.current.focusedDetails?.focusedKind).toBe('minor-body');
+
+    let tauResult!: ReturnType<typeof renderHook<ReturnType<typeof useResolvedSystemDetails>, unknown>>;
+    await act(async () => {
+      tauResult = renderHook(
+        () =>
+          useResolvedSystemDetails({
+            systemId: 'tau-ceti',
+            initialCorpus: corpus,
+            locationPathname: '/system/tau-ceti',
+            locationSearch: '?focus=pha-01566',
+          }),
+        { wrapper: createWrapper(store) },
+      );
+    });
+    expect(tauResult.result.current.isFocusInThisSystem).toBe(false);
+  });
 });

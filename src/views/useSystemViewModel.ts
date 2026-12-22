@@ -64,6 +64,7 @@ export function useSystemViewModel(props: UseResolvedSystemDetailsProps) {
     systemDetail,
     detailsVersion,
     isFocusInThisSystem,
+    isFocusLookupPending,
     targetSystemId,
     isStartupLoading,
   } = useResolvedSystemDetails(props, true);
@@ -204,6 +205,7 @@ export function useSystemViewModel(props: UseResolvedSystemDetailsProps) {
     activeCorpus,
     urlFocusSlug,
     isFocusInThisSystem,
+    isFocusLookupPending,
     center,
     targetSystemId,
     systemDetail,

@@ -372,6 +372,7 @@ describe('SystemScene orbital element resolution (AUD-024 / DEC-R019)', () => {
         },
         focusedDetail: undefined,
         isLoading: false,
+        isFocusedLoading: false,
       });
 
       const renderer = await ReactThreeTest.create(
