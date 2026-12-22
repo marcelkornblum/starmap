@@ -1,212 +1,227 @@
-import React from 'react';
-import * as THREE from 'three';
-import { useFrame } from '@react-three/fiber';
+import React, { useEffect, useRef } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import { useIsomorphicLayoutEffect } from '../../../hooks/useIsomorphicLayoutEffect';
 import { useLazyRef } from '../../../hooks/useLazyRef';
-import {
-  type SpatialEntityState,
-} from './SpatialEntityStore';
-import { useSpatialFrameSafe } from '../instrument/spatialFrameContext';
+import type { ApertureCandidateSource } from '../../../services/aperture/apertureTypes';
+import { buildBodyApertureCandidates } from '../../../services/aperture/suppliers/bodyApertureSupplier';
+import { useApertureStore } from '../../../stores/useApertureStore';
+import type { SpatialEntityDefinition } from '../../../types/spatial';
+import { ApertureEngineController } from '../aperture/ApertureEngineController';
 import { FRAME_PRIORITY } from '../engineConfig';
-import { getApertureActiveCutoff } from '../../../services/deviceTierService';
-import { useActiveStarsStore } from '../../../stores/useActiveStarsStore';
-import { useNeighbourhoodIsmStore } from '../../../stores/useNeighbourhoodIsmStore';
+import { useSpatialFrameSafe } from '../instrument/spatialFrameContext';
 import { useSpatialEntityStoreApi } from './SpatialEntityContext';
+import type { SpatialEntityStore } from './SpatialEntityStore';
 
-const APERTURE_EPSILON = 0.05;
-const APERTURE_FRAME_EVAL_EPSILON = 1e-4;
+const FALLBACK_VIEWPORT_WIDTH_PX = 1440;
 
-interface LastApertureEvalSnapshot {
-  hasEvaluated: boolean;
-  fx: number;
-  fy: number;
-  fz: number;
-  radius: number;
-  cutoff: number;
-  isHydrated: boolean;
-  streamedCount: number;
-  ismCount: number;
-  entities: SpatialEntityState['entities'] | null;
-  apertureIds: SpatialEntityState['apertureIds'] | null;
+export interface ApertureEvaluatorProps {
+  readonly candidateSource?: ApertureCandidateSource;
+  readonly sourceRevision?: number;
+  readonly isHydrated?: boolean;
+  readonly fallbackEntities?: readonly SpatialEntityDefinition[];
+  readonly outerStore?: SpatialEntityStore;
+  readonly onCommittedActiveEntities?: (entities: SpatialEntityDefinition[]) => void;
 }
 
-function commitApertureState(
-  state: SpatialEntityState,
-  idsChanged: boolean,
-  scratchIds: readonly string[],
-  scratchCount: number,
-  frameChanged: boolean,
-  fx: number,
-  fy: number,
-  fz: number,
-  radius: number,
-): void {
-  if (idsChanged) {
-    const nextIds = new Set<string>();
-    for (let i = 0; i < scratchCount; i++) {
-      const id = scratchIds[i];
-      if (id !== undefined) nextIds.add(id);
-    }
-    state.setApertureIds(nextIds);
+function resolveViewportWidthPx(r3fWidth: number | undefined): number {
+  if (typeof r3fWidth === 'number' && Number.isFinite(r3fWidth) && r3fWidth > 0) {
+    return r3fWidth;
   }
-  if (frameChanged) {
-    state.setApertureFrame([fx, fy, fz], radius);
+  if (typeof window !== 'undefined' && Number.isFinite(window.innerWidth) && window.innerWidth > 0) {
+    return window.innerWidth;
   }
+  return FALLBACK_VIEWPORT_WIDTH_PX;
+}
+
+function buildFallbackBodySource(
+  storeEntities: Readonly<Record<string, SpatialEntityDefinition>>,
+  fallbackEntities?: readonly SpatialEntityDefinition[],
+): ApertureCandidateSource {
+  if (!fallbackEntities || fallbackEntities.length === 0) {
+    return buildBodyApertureCandidates(storeEntities);
+  }
+  const merged: Record<string, SpatialEntityDefinition> = {};
+  for (let i = 0; i < fallbackEntities.length; i++) {
+    const ent = fallbackEntities[i];
+    if (ent) merged[ent.id] = ent;
+  }
+  for (const id in storeEntities) {
+    if (!Object.prototype.hasOwnProperty.call(storeEntities, id)) continue;
+    const ent = storeEntities[id];
+    if (ent) merged[id] = ent;
+  }
+  return buildBodyApertureCandidates(merged);
 }
 
 /**
- * ApertureEvaluator (§2.1 / §2.2):
- * Runs at FRAME_PRIORITY.entityAperture, right after SpatialFrameProvider computes
- * focusPoint and apertureRadius.
- * Evaluates spatial proximity across all registered entities in the store in a single
- * centralised pass and updates store.apertureIds atomically.
+ * Thin R3F host wrapping `ApertureEngineController` across every scale (`galaxy`, `galactic`,
+ * `system`, `planet`). Contains zero `frame.id` branches and zero scene-specific store imports.
  */
-export const ApertureEvaluator: React.FC = () => {
+export const ApertureEvaluator: React.FC<ApertureEvaluatorProps> = ({
+  candidateSource,
+  sourceRevision = 0,
+  isHydrated = true,
+  fallbackEntities,
+  outerStore,
+  onCommittedActiveEntities,
+}) => {
   const frameCtx = useSpatialFrameSafe();
-  const store = useSpatialEntityStoreApi();
-  const scratchIdsRef = useLazyRef<string[]>(() => []);
-  const lastEvalRef = useLazyRef<LastApertureEvalSnapshot>(() => ({
-    hasEvaluated: false,
-    fx: 0,
-    fy: 0,
-    fz: 0,
-    radius: 0,
-    cutoff: -1,
-    isHydrated: false,
-    streamedCount: -1,
-    ismCount: -1,
-    entities: null,
-    apertureIds: null,
-  }));
+  const storeApi = useSpatialEntityStoreApi();
+  const invalidate = useThree((s) => s.invalidate);
+  const getThreeState = useThree((s) => s.get);
+  const scratchFocusRef = useLazyRef<[number, number, number]>(() => [0, 0, 0]);
+  const controllerRef = useRef<ApertureEngineController | null>(null);
+  const revisionRef = useRef(sourceRevision);
+  const latestRef = useRef({
+    candidateSource,
+    sourceRevision,
+    isHydrated,
+    fallbackEntities,
+    outerStore,
+    onCommittedActiveEntities,
+    invalidate,
+    getThreeState,
+    scope: frameCtx?.frame.id ?? 'default',
+    frameCtx,
+    storeApi,
+  });
+
+  useIsomorphicLayoutEffect(() => {
+    latestRef.current = {
+      candidateSource,
+      sourceRevision,
+      isHydrated,
+      fallbackEntities,
+      outerStore,
+      onCommittedActiveEntities,
+      invalidate,
+      getThreeState,
+      scope: frameCtx?.frame.id ?? 'default',
+      frameCtx,
+      storeApi,
+    };
+    controllerRef.current?.syncRefs(storeApi, outerStore, onCommittedActiveEntities, invalidate);
+  });
+
+  useIsomorphicLayoutEffect(() => {
+    const refs = latestRef.current;
+    const initialSource =
+      refs.candidateSource ?? buildFallbackBodySource(refs.storeApi.getState().entities, refs.fallbackEntities);
+    const controller = new ApertureEngineController({
+      scope: refs.scope,
+      source: initialSource,
+      storeApi: refs.storeApi,
+      outerStore: refs.outerStore,
+      sourceRevision: refs.sourceRevision,
+      isHydrated: refs.isHydrated,
+      onCommittedActiveEntities: refs.onCommittedActiveEntities,
+      onInvalidate: refs.invalidate,
+    });
+    controllerRef.current = controller;
+
+    const frameState = refs.frameCtx?.frameRef?.current;
+    if (frameState) {
+      const fp = frameState.focusPoint;
+      const r3fWidth = typeof refs.getThreeState === 'function' ? refs.getThreeState()?.size?.width : undefined;
+      controller.seedInitial([fp.x, fp.y, fp.z], frameState.apertureRadius, resolveViewportWidthPx(r3fWidth));
+    }
+
+    return () => {
+      controller.dispose();
+      if (controllerRef.current === controller) controllerRef.current = null;
+    };
+  }, [storeApi]);
+
+  useEffect(() => {
+    const controller = controllerRef.current;
+    if (!controller) return;
+    const refs = latestRef.current;
+    const nextRevision = sourceRevision > 0 ? sourceRevision : (revisionRef.current + 1);
+    revisionRef.current = nextRevision;
+    const nextSource =
+      candidateSource ?? buildFallbackBodySource(storeApi.getState().entities, fallbackEntities);
+    controller.updateSource(nextSource, nextRevision, isHydrated);
+
+    const frameState = refs.frameCtx?.frameRef?.current;
+    if (candidateSource === undefined && frameState) {
+      const fp = frameState.focusPoint;
+      const r3fWidth = typeof refs.getThreeState === 'function' ? refs.getThreeState()?.size?.width : undefined;
+      controller.seedInitial([fp.x, fp.y, fp.z], frameState.apertureRadius, resolveViewportWidthPx(r3fWidth));
+    } else {
+      invalidate?.();
+    }
+  }, [candidateSource, sourceRevision, isHydrated, fallbackEntities, storeApi, invalidate]);
+
+  useEffect(() => {
+    return storeApi.subscribe((state, prev) => {
+      const controller = controllerRef.current;
+      if (!controller) return;
+      const refs = latestRef.current;
+
+      if (refs.candidateSource === undefined && state.entities !== prev.entities) {
+        revisionRef.current += 1;
+        controller.updateSource(
+          buildFallbackBodySource(state.entities, refs.fallbackEntities),
+          revisionRef.current,
+          refs.isHydrated,
+        );
+        const frameState = refs.frameCtx?.frameRef?.current;
+        if (frameState) {
+          const fp = frameState.focusPoint;
+          const r3fWidth = typeof refs.getThreeState === 'function' ? refs.getThreeState()?.size?.width : undefined;
+          controller.seedInitial([fp.x, fp.y, fp.z], frameState.apertureRadius, resolveViewportWidthPx(r3fWidth));
+        }
+        return;
+      }
+
+      if (
+        state.focusedId !== prev.focusedId ||
+        state.selectedIds !== prev.selectedIds ||
+        state.hoveredId !== prev.hoveredId
+      ) {
+        controller.rebuildActiveEntities();
+      }
+
+      if (
+        state.apertureIds !== prev.apertureIds &&
+        !controller.matchesCommittedApertureIds(state.apertureIds)
+      ) {
+        controller.resyncIfOutOfSync();
+        refs.invalidate?.();
+      }
+    });
+  }, [storeApi]);
+
+  useEffect(() => {
+    let prevOverride = useApertureStore.getState().focusedOverrideEntity;
+    return useApertureStore.subscribe((state) => {
+      if (state.focusedOverrideEntity === prevOverride) return;
+      prevOverride = state.focusedOverrideEntity;
+      controllerRef.current?.rebuildActiveEntities();
+      latestRef.current.invalidate?.();
+    });
+  }, []);
 
   useFrame((r3fState) => {
-    if (!frameCtx?.frameRef?.current || frameCtx.frameRef.current.frame.id === 'galaxy') return;
-    const { focusPoint, apertureRadius } = frameCtx.frameRef.current;
-    const state = store.getState();
-    const activeCutoff = getApertureActiveCutoff(r3fState?.size?.width ?? 0);
-    const isGalactic = frameCtx.frameRef.current.frame.id === 'galactic';
-    const starsState = useActiveStarsStore.getState();
-    const isHydrated = isGalactic ? starsState.isHydrated : true;
-    const streamedInApertureCount = isGalactic ? starsState.summaries.length : 0;
-    const ismInApertureCount = isGalactic
-      ? useNeighbourhoodIsmStore.getState().totalInApertureIsmCount
-      : 0;
-    const prevEval = lastEvalRef.current;
-    if (
-      prevEval.hasEvaluated &&
-      state.apertureCenter !== null &&
-      state.apertureRadius !== null &&
-      prevEval.entities === state.entities &&
-      prevEval.apertureIds === state.apertureIds &&
-      prevEval.cutoff === activeCutoff &&
-      prevEval.isHydrated === isHydrated &&
-      prevEval.streamedCount === streamedInApertureCount &&
-      prevEval.ismCount === ismInApertureCount &&
-      Math.abs(focusPoint.x - prevEval.fx) <= APERTURE_FRAME_EVAL_EPSILON &&
-      Math.abs(focusPoint.y - prevEval.fy) <= APERTURE_FRAME_EVAL_EPSILON &&
-      Math.abs(focusPoint.z - prevEval.fz) <= APERTURE_FRAME_EVAL_EPSILON &&
-      Math.abs(apertureRadius - prevEval.radius) <= APERTURE_FRAME_EVAL_EPSILON
-    ) {
-      return;
-    }
-
-    const rSq = apertureRadius * apertureRadius;
-    const currentAperture = state.apertureIds;
-    let idsChanged = false;
-    const scratchIds = scratchIdsRef.current;
-    let scratchCount = 0;
-
-    if (isHydrated) {
-      const entities = state.entities;
-      let ismInStoreCount = 0;
-      let nonIsmInStoreCount = 0;
-      for (const id in entities) {
-        if (!Object.prototype.hasOwnProperty.call(entities, id)) continue;
-        const entity = entities[id];
-        if (!entity) continue;
-        const pos = entity.position;
-        let x = 0;
-        let y = 0;
-        let z = 0;
-        if (pos instanceof THREE.Vector3) {
-          x = pos.x;
-          y = pos.y;
-          z = pos.z;
-        } else if (Array.isArray(pos)) {
-          x = pos[0];
-          y = pos[1];
-          z = pos[2];
-        }
-        const dx = x - focusPoint.x;
-        const dy = y - focusPoint.y;
-        const dz = z - focusPoint.z;
-        const dSq = dx * dx + dy * dy + dz * dz;
-        if (dSq <= rSq) {
-          scratchIds[scratchCount] = id;
-          scratchCount += 1;
-          if (entity.data?.isIsmStructure === true) {
-            ismInStoreCount += 1;
-          } else {
-            nonIsmInStoreCount += 1;
-          }
-        }
-      }
-
-      const combinedInApertureCount =
-        Math.max(streamedInApertureCount, nonIsmInStoreCount) +
-        Math.max(ismInApertureCount, ismInStoreCount);
-      if (combinedInApertureCount > activeCutoff) {
-        scratchCount = 0;
-      }
-    }
-
-    if (scratchCount !== currentAperture.size) {
-      idsChanged = true;
-    } else {
-      for (let i = 0; i < scratchCount; i++) {
-        const id = scratchIds[i];
-        if (id === undefined || !currentAperture.has(id)) {
-          idsChanged = true;
-          break;
-        }
-      }
-    }
-
-    const prevCenter = state.apertureCenter;
-    const prevRadius = state.apertureRadius;
-    const frameChanged =
-      prevCenter === null ||
-      prevRadius === null ||
-      Math.abs(prevCenter[0] - focusPoint.x) > APERTURE_EPSILON ||
-      Math.abs(prevCenter[1] - focusPoint.y) > APERTURE_EPSILON ||
-      Math.abs(prevCenter[2] - focusPoint.z) > APERTURE_EPSILON ||
-      Math.abs(prevRadius - apertureRadius) > APERTURE_EPSILON;
-
-    if (idsChanged || frameChanged) {
-      commitApertureState(
-        state,
-        idsChanged,
-        scratchIds,
-        scratchCount,
-        frameChanged,
-        focusPoint.x,
-        focusPoint.y,
-        focusPoint.z,
-        apertureRadius,
-      );
-    }
-
-    const nextState = idsChanged || frameChanged ? store.getState() : state;
-    prevEval.hasEvaluated = true;
-    prevEval.fx = focusPoint.x;
-    prevEval.fy = focusPoint.y;
-    prevEval.fz = focusPoint.z;
-    prevEval.radius = apertureRadius;
-    prevEval.cutoff = activeCutoff;
-    prevEval.isHydrated = isHydrated;
-    prevEval.streamedCount = streamedInApertureCount;
-    prevEval.ismCount = ismInApertureCount;
-    prevEval.entities = nextState.entities;
-    prevEval.apertureIds = nextState.apertureIds;
+    const frameState = frameCtx?.frameRef?.current;
+    const controller = controllerRef.current;
+    if (!frameState || !controller) return;
+    const fp = frameState.focusPoint;
+    const focusTuple = scratchFocusRef.current;
+    focusTuple[0] = fp.x;
+    focusTuple[1] = fp.y;
+    focusTuple[2] = fp.z;
+    const storeState = storeApi.getState();
+    const overrideEntity = useApertureStore.getState().focusedOverrideEntity;
+    const pinnedFocusedId = overrideEntity ? overrideEntity.id : storeState.focusedId;
+    controller.tickFrame(
+      focusTuple,
+      frameState.apertureRadius,
+      resolveViewportWidthPx(r3fState?.size?.width),
+      pinnedFocusedId,
+      storeState.selectedIds,
+      storeState.hoveredId,
+    );
   }, FRAME_PRIORITY.entityAperture);
 
   return null;

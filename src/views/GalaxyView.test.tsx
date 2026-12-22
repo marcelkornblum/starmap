@@ -19,9 +19,9 @@ import {
   seedSummaryNode,
 } from '../data/detailsRepository';
 import { getStageCallbacks } from '../stores/canvasStageCallbacks';
+import { useApertureStore } from '../stores/useApertureStore';
 import { useCameraStore } from '../stores/useCameraStore';
 import { useCanvasStageStore } from '../stores/useCanvasStageStore';
-import { useGalaxyApertureStore } from '../stores/useGalaxyApertureStore';
 import { useUIStore } from '../stores/useUIStore';
 import type { CompactSearchEntry } from '../utils/compactDataTypes';
 import { getShardKey } from '../utils/compactDataCodec';
@@ -47,7 +47,7 @@ describe('<GalaxyView />', () => {
     clearDataManifestCache();
     useCameraStore.getState().reset();
     useCanvasStageStore.getState().resetCanvasStageStore();
-    useGalaxyApertureStore.getState().resetGalaxyApertureStore();
+    useApertureStore.getState().resetApertureStore();
     useUIStore.getState().resetUI();
   });
 
@@ -55,7 +55,7 @@ describe('<GalaxyView />', () => {
     vi.unstubAllGlobals();
     clearDetailsRepositoryCache();
     clearDataManifestCache();
-    useGalaxyApertureStore.getState().resetGalaxyApertureStore();
+    useApertureStore.getState().resetApertureStore();
     useUIStore.getState().resetUI();
   });
 
@@ -427,9 +427,9 @@ describe('<GalaxyView />', () => {
     });
 
     expect(useUIStore.getState().detailsDetent).toBe('peek');
-    expect(useGalaxyApertureStore.getState().focusedOverrideEntity?.id).toBe('radcliffe-wave');
-    expect(useGalaxyApertureStore.getState().focusedOverrideEntity?.position).toEqual([0.1, -0.4, 0.02]);
-    expect(useGalaxyApertureStore.getState().focusedOverrideEntity?.data?.reticleType).toBe('ism');
+    expect(useApertureStore.getState().focusedOverrideEntity?.id).toBe('radcliffe-wave');
+    expect(useApertureStore.getState().focusedOverrideEntity?.position).toEqual([0.1, -0.4, 0.02]);
+    expect(useApertureStore.getState().focusedOverrideEntity?.data?.reticleType).toBe('ism');
     expect(screen.getByTestId('canvas-layer-slot').getAttribute('data-center-coords')).toBe('0.1,-0.4,0.02');
     expect(entityStore.getState().focusedId).toBe('radcliffe-wave');
     expect(entityStore.getState().entities['radcliffe-wave']?.position).toEqual([0.1, -0.4, 0.02]);
@@ -544,7 +544,7 @@ describe('<GalaxyView />', () => {
     expect(zoomCta.textContent).toBe('Zoom to Neighbourhood');
     expect(zoomCta.getAttribute('href')).toBe(`/neighbourhood?center=${tauId}&focus=${tauId}`);
 
-    const override = useGalaxyApertureStore.getState().focusedOverrideEntity;
+    const override = useApertureStore.getState().focusedOverrideEntity;
     expect(override?.id).toBe(tauId);
     expect(override?.position).toEqual([0.0031, 0.0015, -0.001]);
     expect(shouldSuppressSolOriginLandmark(override)).toBe(true);
@@ -578,30 +578,60 @@ describe('<GalaxyView />', () => {
     });
 
     await act(async () => {
-      useGalaxyApertureStore.getState().commitApertureSnapshot({
-        rankedCandidates: [
+      useApertureStore.getState().commitApertureSnapshot({
+        scope: 'galaxy',
+        rankedItems: [
           {
-            id: 'radcliffe-wave',
-            name: 'Radcliffe Wave',
-            positionKpc: [0.1, -0.4, 0.02],
-            characteristicRadiusKpc: 0.42,
-            kindCode: GalaxyHullKindCode.RadcliffeSpine,
-            confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
-            isLandmark: true,
+            item: {
+              id: 'radcliffe-wave',
+              name: 'Radcliffe Wave',
+              sourceKind: 'structure',
+              position: [0.1, -0.4, 0.02],
+              characteristicRadius: 0.42,
+              aabb: [-0.32, -0.82, -0.4, 0.52, 0.02, 0.44],
+              geometry: { kind: 'sphere', radius: 0.42 },
+              kindCode: GalaxyHullKindCode.RadcliffeSpine,
+              confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+              isLandmark: true,
+            },
+            distanceSq: 0.1,
+            centerDistanceSq: 0.1,
+            distanceToFocus: 0.3,
+            anchorPosition: [0.1, -0.4, 0.02],
+            isAnchorClamped: false,
+            score: 1,
           },
           {
-            id: 'co-miville-12',
-            name: 'Cloud 12',
-            positionKpc: [1.2, 0.3, -0.05],
-            characteristicRadiusKpc: 0.2,
-            kindCode: GalaxyHullKindCode.MolecularCloud,
-            confidenceCode: GALAXY_CONFIDENCE_CANDIDATE,
-            isLandmark: false,
+            item: {
+              id: 'co-miville-12',
+              name: 'Cloud 12',
+              sourceKind: 'structure',
+              position: [1.2, 0.3, -0.05],
+              characteristicRadius: 0.2,
+              aabb: [1.0, 0.1, -0.25, 1.4, 0.5, 0.15],
+              geometry: { kind: 'sphere', radius: 0.2 },
+              kindCode: GalaxyHullKindCode.MolecularCloud,
+              confidenceCode: GALAXY_CONFIDENCE_CANDIDATE,
+              isLandmark: false,
+            },
+            distanceSq: 0.6,
+            centerDistanceSq: 0.6,
+            distanceToFocus: 0.8,
+            anchorPosition: [1.2, 0.3, -0.05],
+            isAnchorClamped: false,
+            score: 0.5,
           },
         ],
         activeOrderedIds: ['radcliffe-wave', 'co-miville-12'],
-        focusPointKpc: [0.4, 0.2, 0],
-        apertureRadiusKpc: 4.5,
+        activeSpatialEntities: [],
+        pinnedSpatialEntities: [],
+        totalInApertureCount: 2,
+        effectiveCutoff: 96,
+        viewportWidthPx: 1440,
+        focusPoint: [0.4, 0.2, 0],
+        apertureRadius: 4.5,
+        revision: 1,
+        isHydrated: true,
       });
     });
 

@@ -13,9 +13,9 @@ import {
   clearDetailsRepositoryCache,
   seedDetailRecord,
 } from '../../../data/detailsRepository';
-import { GalaxySpatialHashGrid } from '../../../services/galaxy/galaxySpatialHash';
+import type { ApertureCandidateSpatialIndex } from '../../../services/aperture/apertureTypes';
+import { useApertureStore } from '../../../stores/useApertureStore';
 import { useCameraStore } from '../../../stores/useCameraStore';
-import { useGalaxyApertureStore } from '../../../stores/useGalaxyApertureStore';
 import {
   GalaxyHullKindCode,
   type GalaxyTileEllipsoidRecord,
@@ -25,13 +25,11 @@ import type { SpatialEntityDefinition } from '../entity';
 
 let capturedEntities: SpatialEntityDefinition[] = [];
 let capturedTileEntitiesCallback: ((entities: readonly GalaxyTileEntityMetadata[]) => void) | undefined;
-let capturedSyncProps: {
-  grid?: GalaxySpatialHashGrid;
-  landmarkById?: ReadonlyMap<string, SpatialEntityDefinition>;
-  onCommittedActiveEntities?: (entities: SpatialEntityDefinition[]) => void;
-} = {};
 let capturedViewportProps: {
   frame?: typeof MACRO_GALAXY_FRAME;
+  apertureSource?: ApertureCandidateSpatialIndex;
+  isApertureHydrated?: boolean;
+  onCommittedActiveEntities?: (entities: SpatialEntityDefinition[]) => void;
   minCameraDistance?: number;
   maxCameraDistance?: number;
   initialSelectedId?: string | null;
@@ -44,6 +42,9 @@ vi.mock('../viewport/SpatialViewport', () => ({
   SpatialViewport: ({
     frame,
     entities = [],
+    apertureSource,
+    isApertureHydrated,
+    onCommittedActiveEntities,
     children,
     minCameraDistance,
     maxCameraDistance,
@@ -54,6 +55,9 @@ vi.mock('../viewport/SpatialViewport', () => ({
   }: {
     frame?: typeof MACRO_GALAXY_FRAME;
     entities?: SpatialEntityDefinition[];
+    apertureSource?: ApertureCandidateSpatialIndex;
+    isApertureHydrated?: boolean;
+    onCommittedActiveEntities?: (entities: SpatialEntityDefinition[]) => void;
     children?: React.ReactNode;
     minCameraDistance?: number;
     maxCameraDistance?: number;
@@ -65,6 +69,9 @@ vi.mock('../viewport/SpatialViewport', () => ({
     capturedEntities = entities;
     capturedViewportProps = {
       frame,
+      apertureSource,
+      isApertureHydrated,
+      onCommittedActiveEntities,
       minCameraDistance,
       maxCameraDistance,
       initialSelectedId,
@@ -91,17 +98,6 @@ vi.mock('../galaxy/GalaxyTileHullsLayer', () => ({
   },
 }));
 
-vi.mock('./GalaxyApertureSync', () => ({
-  GalaxyApertureSync: (props: {
-    grid: GalaxySpatialHashGrid;
-    landmarkById: ReadonlyMap<string, SpatialEntityDefinition>;
-    onCommittedActiveEntities?: (entities: SpatialEntityDefinition[]) => void;
-  }) => {
-    capturedSyncProps = props;
-    return <div data-testid="galaxy-aperture-sync" />;
-  },
-}));
-
 vi.mock('../galaxy/OuterGalaxyContourLayer', () => ({
   OuterGalaxyContourLayer: () => <div data-testid="outer-galaxy-contour-layer" />,
 }));
@@ -112,12 +108,11 @@ describe('GalaxyScene', () => {
   beforeEach(() => {
     capturedEntities = [];
     capturedTileEntitiesCallback = undefined;
-    capturedSyncProps = {};
     capturedViewportProps = {};
     clearDetailsRepositoryCache();
     clearDataManifestCache();
     useCameraStore.getState().reset();
-    useGalaxyApertureStore.getState().resetGalaxyApertureStore();
+    useApertureStore.getState().resetApertureStore();
   });
 
   afterEach(() => {
@@ -126,7 +121,7 @@ describe('GalaxyScene', () => {
     vi.restoreAllMocks();
     clearDetailsRepositoryCache();
     clearDataManifestCache();
-    useGalaxyApertureStore.getState().resetGalaxyApertureStore();
+    useApertureStore.getState().resetApertureStore();
   });
 
   it('mounts SpatialViewport with MACRO_GALAXY_FRAME, volumetric, tile hulls, and outer contour layers', () => {
@@ -135,10 +130,7 @@ describe('GalaxyScene', () => {
       record: {
         id: SOL_REFERENCE_TARGET.id,
         name: 'Sol',
-        x: 0,
-        y: 0,
-        z: 0,
-        dist: 0,
+        x: 0, y: 0, z: 0, dist: 0,
         sectorId: 'sector_+000_+000_+000',
         stars: [{ id: 'sol-A', name: 'Sol', componentDesignation: 'A', spectralType: 'G2V', mag: -26.74, absmag: 4.83, reticleType: 'stellar-system' }],
         planets: [],
@@ -150,10 +142,7 @@ describe('GalaxyScene', () => {
         id: GALACTIC_CENTRE_TARGET_ID,
         name: 'Sagittarius A* (Galactic Center)',
         type: 'DeepSkyLandmark',
-        x: 8178,
-        y: 0,
-        z: 0,
-        dist: 8178,
+        x: 8178, y: 0, z: 0, dist: 8178,
         designations: ['Sagittarius A*'],
         description: 'Galactic center',
         reticleType: 'stellar-cluster',
@@ -163,12 +152,12 @@ describe('GalaxyScene', () => {
     const { getByTestId, queryByRole } = render(<GalaxyScene />);
 
     expect(capturedViewportProps.frame).toBe(MACRO_GALAXY_FRAME);
+    expect(capturedViewportProps.isApertureHydrated).toBe(true);
     expect(capturedViewportProps.minCameraDistance).toBe(MACRO_GALAXY_FRAME.camera.minDistance);
     expect(capturedViewportProps.maxCameraDistance).toBe(MACRO_GALAXY_FRAME.camera.maxDistance);
     expect(getByTestId('relative-volumetric-layer')).toBeInTheDocument();
     expect(getByTestId('galaxy-tile-hulls-layer')).toBeInTheDocument();
     expect(getByTestId('outer-galaxy-contour-layer')).toBeInTheDocument();
-    // Zero extra display sliders or toggles
     expect(queryByRole('slider')).toBeNull();
     expect(queryByRole('switch')).toBeNull();
   });
@@ -179,7 +168,6 @@ describe('GalaxyScene', () => {
 
     const { rerender } = render(<GalaxyScene />);
 
-    // Structural uppercase fallback prior to landmarkDetails hydration
     expect(capturedEntities.find((e) => e.id === SOL_REFERENCE_TARGET.id)?.name).toBe('SOL');
     expect(capturedEntities.find((e) => e.id === SOL_REFERENCE_TARGET.id)?.position).toEqual([0, 0, 0]);
     expect(fetchMock).not.toHaveBeenCalled();
@@ -193,10 +181,7 @@ describe('GalaxyScene', () => {
               record: {
                 id: SOL_REFERENCE_TARGET.id,
                 name: 'Sol',
-                x: 0,
-                y: 0,
-                z: 0,
-                dist: 0,
+                x: 0, y: 0, z: 0, dist: 0,
                 sectorId: 'sector_+000_+000_+000',
                 stars: [{ id: 'sol-A', name: 'Sol', componentDesignation: 'A', spectralType: 'G2V', mag: -26.74, absmag: 4.83, reticleType: 'stellar-system' }],
                 planets: [],
@@ -208,10 +193,7 @@ describe('GalaxyScene', () => {
                 id: GALACTIC_CENTRE_TARGET_ID,
                 name: 'Sagittarius A* (Galactic Center)',
                 type: 'DeepSkyLandmark',
-                x: 8178,
-                y: 0,
-                z: 0,
-                dist: 8178,
+                x: 8178, y: 0, z: 0, dist: 8178,
                 designations: ['Sagittarius A*'],
                 description: 'Galactic center',
                 reticleType: 'stellar-cluster',
@@ -232,36 +214,6 @@ describe('GalaxyScene', () => {
   });
 
   it('delegates inspect callbacks cleanly without mutating savedNeighbourhoodCamera directly in GalaxyScene', () => {
-    seedDetailRecord(SOL_REFERENCE_TARGET.id, {
-      kind: 'system',
-      record: {
-        id: SOL_REFERENCE_TARGET.id,
-        name: 'Sol',
-        x: 0,
-        y: 0,
-        z: 0,
-        dist: 0,
-        sectorId: 'sector_+000_+000_+000',
-        stars: [{ id: 'sol-A', name: 'Sol', componentDesignation: 'A', spectralType: 'G2V', mag: -26.74, absmag: 4.83, reticleType: 'stellar-system' }],
-        planets: [],
-      },
-    });
-    seedDetailRecord(GALACTIC_CENTRE_TARGET_ID, {
-      kind: 'structure',
-      record: {
-        id: GALACTIC_CENTRE_TARGET_ID,
-        name: 'Sagittarius A* (Galactic Center)',
-        type: 'DeepSkyLandmark',
-        x: 8178,
-        y: 0,
-        z: 0,
-        dist: 8178,
-        designations: ['Sagittarius A*'],
-        description: 'Galactic center',
-        reticleType: 'stellar-cluster',
-      },
-    });
-
     const stalePose = {
       position: [10, -20, 15] as [number, number, number],
       target: [10, 5, 0] as [number, number, number],
@@ -297,7 +249,7 @@ describe('GalaxyScene', () => {
     expect(onInspectEntity).toHaveBeenCalledWith(SOL_REFERENCE_TARGET.id);
   });
 
-  it('indexes streamed tile entities with landmarks, mounts GalaxyApertureSync, and updates active entities on commit', () => {
+  it('supplies unified apertureSource combining tile entities with landmarks and updates active entities on commit', () => {
     const externalOnTileEntities = vi.fn();
     const tileCloud: GalaxyTileEllipsoidRecord = {
       entityId: 'co-miville-12',
@@ -310,19 +262,16 @@ describe('GalaxyScene', () => {
       quaternion: [0, 0, 0, 1],
     };
 
-    const { getByTestId } = render(
-      <GalaxyScene onActiveTileEntitiesChange={externalOnTileEntities} />,
-    );
+    render(<GalaxyScene onActiveTileEntitiesChange={externalOnTileEntities} />);
 
-    expect(getByTestId('galaxy-aperture-sync')).toBeInTheDocument();
-    expect(capturedSyncProps.grid?.getItemIndexById(SOL_REFERENCE_TARGET.id)).toBeDefined();
+    expect(capturedViewportProps.apertureSource?.getItemIndexById(SOL_REFERENCE_TARGET.id)).toBeDefined();
 
     act(() => {
       capturedTileEntitiesCallback?.([tileCloud]);
     });
 
     expect(externalOnTileEntities).toHaveBeenCalledWith([tileCloud]);
-    expect(capturedSyncProps.grid?.getItemIndexById('co-miville-12')).toBeDefined();
+    expect(capturedViewportProps.apertureSource?.getItemIndexById('co-miville-12')).toBeDefined();
 
     const committed: SpatialEntityDefinition[] = [
       {
@@ -333,33 +282,18 @@ describe('GalaxyScene', () => {
       },
     ];
     act(() => {
-      capturedSyncProps.onCommittedActiveEntities?.(committed);
+      capturedViewportProps.onCommittedActiveEntities?.(committed);
     });
 
     expect(capturedEntities).toEqual(committed);
   });
 
-  it('suppresses Sol origin landmark when a sub-kiloparsec benchmark star is focused via useGalaxyApertureStore', () => {
-    seedDetailRecord(SOL_REFERENCE_TARGET.id, {
-      kind: 'system',
-      record: {
-        id: SOL_REFERENCE_TARGET.id,
-        name: 'Origin Star',
-        x: 0,
-        y: 0,
-        z: 0,
-        dist: 0,
-        sectorId: 'sector_+000_+000_+000',
-        stars: [{ id: 'sol-A', name: 'Origin Star', componentDesignation: 'A', spectralType: 'G2V', mag: -26.74, absmag: 4.83, reticleType: 'stellar-system' }],
-        planets: [],
-      },
-    });
-
+  it('suppresses Sol origin landmark when a sub-kiloparsec benchmark star is focused via useApertureStore', () => {
     render(<GalaxyScene />);
     expect(capturedEntities.some((e) => e.id === SOL_REFERENCE_TARGET.id)).toBe(true);
 
     act(() => {
-      useGalaxyApertureStore.getState().setFocusedOverrideEntity({
+      useApertureStore.getState().setFocusedOverrideEntity({
         id: DEFAULT_GUIDE_BENCHMARKS.stellarBenchmarkId,
         name: 'Nearby Benchmark',
         position: [0.003, 0.001, -0.003],
@@ -371,13 +305,13 @@ describe('GalaxyScene', () => {
     expect(
       capturedEntities.some((e) => e.id === DEFAULT_GUIDE_BENCHMARKS.stellarBenchmarkId),
     ).toBe(true);
-    expect(capturedSyncProps.grid?.getItemIndexById(SOL_REFERENCE_TARGET.id)).toBeUndefined();
+    expect(capturedViewportProps.apertureSource?.getItemIndexById(SOL_REFERENCE_TARGET.id)).toBeUndefined();
     expect(
-      capturedSyncProps.grid?.getItemIndexById(DEFAULT_GUIDE_BENCHMARKS.stellarBenchmarkId),
+      capturedViewportProps.apertureSource?.getItemIndexById(DEFAULT_GUIDE_BENCHMARKS.stellarBenchmarkId),
     ).toBeDefined();
   });
 
-  it('preserves committedApertureEntities array reference identity and resets useGalaxyApertureStore on unmount', () => {
+  it('preserves committedApertureEntities reference identity and resets galaxy-scoped useApertureStore on unmount', () => {
     const { unmount } = render(<GalaxyScene />);
     const committed: SpatialEntityDefinition[] = [
       {
@@ -389,27 +323,48 @@ describe('GalaxyScene', () => {
     ];
 
     act(() => {
-      capturedSyncProps.onCommittedActiveEntities?.(committed);
-      useGalaxyApertureStore.getState().commitApertureSnapshot({
-        rankedCandidates: [
+      capturedViewportProps.onCommittedActiveEntities?.(committed);
+      useApertureStore.getState().commitApertureSnapshot({
+        scope: 'galaxy',
+        rankedItems: [
           {
-            id: 'co-miville-12',
-            name: 'Cloud 12',
-            positionKpc: [1.2, 0.3, -0.1],
-            isLandmark: false,
+            item: {
+              id: 'co-miville-12',
+              name: 'Cloud 12',
+              sourceKind: 'structure',
+              position: [1.2, 0.3, -0.1],
+              characteristicRadius: 0.25,
+              aabb: [0.95, 0.05, -0.35, 1.45, 0.55, 0.15],
+              geometry: { kind: 'sphere', radius: 0.25 },
+              isLandmark: false,
+              confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+            },
+            distanceSq: 1,
+            centerDistanceSq: 1,
+            distanceToFocus: 1,
+            anchorPosition: [1.2, 0.3, -0.1],
+            isAnchorClamped: false,
+            score: 1,
           },
         ],
         activeOrderedIds: ['co-miville-12'],
-        focusPointKpc: [0, 0, 0],
-        apertureRadiusKpc: 4,
+        activeSpatialEntities: committed,
+        pinnedSpatialEntities: [],
+        totalInApertureCount: 1,
+        effectiveCutoff: 96,
+        viewportWidthPx: 1440,
+        focusPoint: [0, 0, 0],
+        apertureRadius: 4,
+        revision: 1,
+        isHydrated: true,
       });
     });
 
     expect(capturedEntities).toBe(committed);
-    expect(useGalaxyApertureStore.getState().rankedCandidates).toHaveLength(1);
+    expect(useApertureStore.getState().rankedItems).toHaveLength(1);
 
     unmount();
-    expect(useGalaxyApertureStore.getState().rankedCandidates).toEqual([]);
-    expect(useGalaxyApertureStore.getState().activeOrderedIds).toEqual([]);
+    expect(useApertureStore.getState().rankedItems).toEqual([]);
+    expect(useApertureStore.getState().activeOrderedIds).toEqual([]);
   });
 });

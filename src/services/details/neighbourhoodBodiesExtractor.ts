@@ -3,41 +3,30 @@ import {
   GALAXY_CONFIDENCE_CONFIRMED,
   GALAXY_CONFIDENCE_PROJECTED,
 } from '../../config/galacticConstants';
-import { deriveEntityTier } from '../../utils/spatialMath';
-import {
-  PARSEC_TO_LY,
-  computeEuclideanDistance3D,
-} from '../../utils/transitDynamics';
-import type { CompactSearchEntry } from '../../utils/compactDataTypes';
+import { buildMetricGuideHref, buildStarTypeGuideHref } from '../../content/guide';
 import type { DataConfidence } from '../../types/astro';
-import type { InteractionTier } from '../../types/spatial';
+import type { CelestialClassification, InteractionTier } from '../../types/spatial';
+import { toUrlSlug } from '../../utils/datasetLayerSlugs';
+import { PARSEC_TO_LY, computeEuclideanDistance3D } from '../../utils/transitDynamics';
+import type { RankedApertureItem } from '../aperture/apertureTypes';
 import {
   DEFAULT_ISM_HULL_CLASSIFICATION,
   resolveHullKindClassification,
 } from '../galaxy/hullKindClassification';
-import {
-  buildMetricGuideHref,
-  buildStarTypeGuideHref,
-} from '../../content/guide';
+import { findFocusedEntryInCorpus, resolveReticleType } from '../search/searchCorpusHelpers';
 import { buildTagNeighbourhoodHref } from '../search/searchUrls';
-import {
-  findFocusedEntryInCorpus,
-  resolveReticleType,
-} from '../search/searchCorpusHelpers';
-import { toUrlSlug } from '../../utils/datasetLayerSlugs';
-import { getApertureActiveCutoff } from '../deviceTierService';
+import { getOrBuildCorpusStarSystems } from './corpusStarSystems';
 import { decodeSystemHazards } from './detailsHazards';
-import { buildNeighbourhoodSystemNavigationHref } from './detailsNavigation';
-import { resolveGalacticInstrumentAperture } from './galacticAperture';
-import { resolveNeighbourhoodFocusContext } from './neighbourhoodFocusResolver';
 import type {
   GalaxyBodyRegionItem,
   NeighbourhoodBodiesSummary,
   NeighbourhoodBodySystemItem,
-  NeighbourhoodIsmCandidateInput,
   StructuredMetricQuantity,
 } from './detailsHierarchyTypes';
+import { buildNeighbourhoodSystemNavigationHref } from './detailsNavigation';
 import type { ExtractNeighbourhoodBodiesInput } from './detailsNavigationTypes';
+import { resolveGalacticApertureCenterMetadata } from './galacticAperture';
+import { resolveNeighbourhoodFocusContext } from './neighbourhoodFocusResolver';
 
 function resolveIsmConfidence(confidenceCode: number | undefined): DataConfidence {
   if (confidenceCode === GALAXY_CONFIDENCE_CONFIRMED) return 'confirmed';
@@ -51,7 +40,7 @@ function roundPcMetric(value: number): number {
 }
 
 function buildIsmRegionItems(params: {
-  readonly ismCandidates: readonly NeighbourhoodIsmCandidateInput[];
+  readonly ismRanked: readonly RankedApertureItem[];
   readonly excludedIds: ReadonlySet<string>;
   readonly referenceOrigin: readonly [number, number, number];
   readonly focusedSystemId?: string;
@@ -59,26 +48,31 @@ function buildIsmRegionItems(params: {
   readonly selectedSet: ReadonlySet<string>;
   readonly currentSearch: string;
 }): readonly GalaxyBodyRegionItem[] {
-  const { ismCandidates, excludedIds, referenceOrigin, focusedSystemId, focusedSysSlug, selectedSet, currentSearch } = params;
-  if (ismCandidates.length === 0) return [];
+  const { ismRanked, excludedIds, referenceOrigin, focusedSystemId, focusedSysSlug, selectedSet, currentSearch } = params;
+  if (ismRanked.length === 0) return [];
 
   let focusedOrigin: GalaxyBodyRegionItem | null = null;
   const remainingItems: GalaxyBodyRegionItem[] = [];
 
-  for (const candidate of ismCandidates) {
+  for (const ranked of ismRanked) {
+    const candidate = ranked.item;
     const candidateSlug = toUrlSlug(candidate.id);
     if (excludedIds.has(candidate.id) || (candidateSlug && excludedIds.has(candidateSlug))) continue;
 
-    const rawDistPc = computeEuclideanDistance3D(referenceOrigin, candidate.positionPc).distance;
+    const rawDistPc = computeEuclideanDistance3D(referenceOrigin, candidate.position).distance;
     const distValue = rawDistPc <= 1e-3 ? 0 : roundPcMetric(rawDistPc);
-    const isFocused = Boolean(focusedSystemId && (candidate.id === focusedSystemId || candidateSlug === focusedSysSlug));
-    const isSelected = selectedSet.has(candidate.id) || (candidateSlug ? selectedSet.has(candidateSlug) : false);
+    const isFocused = Boolean(
+      focusedSystemId && (candidate.id === focusedSystemId || candidateSlug === focusedSysSlug),
+    );
+    const isSelected =
+      selectedSet.has(candidate.id) || (candidateSlug ? selectedSet.has(candidateSlug) : false);
     const tier: InteractionTier = isFocused ? 'focused' : isSelected ? 'selected' : 'active';
     const isFocusedOrigin = isFocused && distValue === 0 ? true : undefined;
-    const { reticleType, categoryLabel } = resolveHullKindClassification(candidate.kindCode) ?? DEFAULT_ISM_HULL_CLASSIFICATION;
+    const { reticleType, categoryLabel } =
+      resolveHullKindClassification(candidate.kindCode) ?? DEFAULT_ISM_HULL_CLASSIFICATION;
     const characteristicRadius: StructuredMetricQuantity | undefined =
-      candidate.characteristicRadiusPc !== undefined && Number.isFinite(candidate.characteristicRadiusPc) && candidate.characteristicRadiusPc > 0
-        ? { value: roundPcMetric(candidate.characteristicRadiusPc), unit: 'pc' }
+      Number.isFinite(candidate.characteristicRadius) && candidate.characteristicRadius > 0
+        ? { value: roundPcMetric(candidate.characteristicRadius), unit: 'pc' }
         : undefined;
 
     const item: GalaxyBodyRegionItem = {
@@ -94,29 +88,45 @@ function buildIsmRegionItems(params: {
       ...(isFocusedOrigin ? { isFocusedOrigin } : {}),
     };
 
-    if (isFocusedOrigin && focusedOrigin === null) {
-      focusedOrigin = item;
-    } else {
-      remainingItems.push(item);
-    }
+    if (isFocusedOrigin && focusedOrigin === null) focusedOrigin = item;
+    else remainingItems.push(item);
   }
 
   return focusedOrigin ? [focusedOrigin, ...remainingItems] : remainingItems;
 }
 
+/**
+ * Projects the unified aperture engine's committed `rankedItems` snapshot directly into
+ * `<BodiesPanel scope="neighbourhood" />` without recomputing aperture membership or cutoffs.
+ */
 export function extractNeighbourhoodBodies(
   input: ExtractNeighbourhoodBodiesInput,
 ): NeighbourhoodBodiesSummary {
-  const { corpus = [], focusedEntity, selectedEntities = [], hoveredEntityId, cameraState, centerEntity, urlSystemSlug, currentSearch = '', aperture } = input;
-  const instrumentAperture = aperture ?? resolveGalacticInstrumentAperture({ cameraState, corpus, focusedEntity, centerEntity, urlSystemSlug, maxActiveEntities: input.maxActiveEntities });
-  const { focusedSystemId, focusedSystemName, focusedSystemCoords, focusedSysSlug } = resolveNeighbourhoodFocusContext(focusedEntity, urlSystemSlug, corpus);
+  const {
+    rankedItems = [],
+    focusPointPc,
+    apertureRadiusPc,
+    corpus = [],
+    focusedEntity,
+    selectedEntities = [],
+    hoveredEntityId,
+    cameraState,
+    centerEntity,
+    urlSystemSlug,
+    currentSearch = '',
+  } = input;
 
-  const effectiveMaxActive = input.maxActiveEntities ?? getApertureActiveCutoff(0);
-  const effectiveIsmCount = input.totalInApertureIsmCount ?? (input.ismCandidates?.length ?? 0);
-  const isHydrated = input.isHydrated ?? true;
-  const isWithinCutoff =
-    isHydrated &&
-    instrumentAperture.inApertureStarCount + effectiveIsmCount <= effectiveMaxActive;
+  const centerMeta = resolveGalacticApertureCenterMetadata({
+    cameraState,
+    corpus,
+    focusedEntity,
+    centerEntity,
+    urlSystemSlug,
+    liveApertureCenterPc: focusPointPc ?? null,
+    liveApertureRadiusPc: apertureRadiusPc ?? null,
+  });
+  const { focusedSystemId, focusedSystemName, focusedSystemCoords, focusedSysSlug } =
+    resolveNeighbourhoodFocusContext(focusedEntity, urlSystemSlug, corpus);
 
   const selectedSet = new Set<string>();
   for (const sel of selectedEntities) {
@@ -128,70 +138,74 @@ export function extractNeighbourhoodBodies(
     selectedSet.add(toUrlSlug(sel.id));
   }
 
-  const candidateMap = new Map<
-    string,
-    {
-      readonly id: string;
-      readonly name: string;
-      readonly coordinatesPc: readonly [number, number, number];
-      readonly entry: CompactSearchEntry;
-    }
-  >();
-
-  if (isWithinCutoff) {
-    for (const id of instrumentAperture.apertureIds) {
-      const sysSlug = instrumentAperture.systemsById.has(id) ? id : toUrlSlug(id);
-      const sysData = instrumentAperture.systemsById.get(sysSlug);
-      if (sysData) {
-        candidateMap.set(sysSlug, sysData);
-      }
-    }
-  }
-
-  const referenceOrigin =
-    focusedSystemCoords ?? instrumentAperture.centerCoordinatesPc;
+  const { systemsById } = getOrBuildCorpusStarSystems(corpus);
+  const referenceOrigin = focusedSystemCoords ?? centerMeta.centerCoordinatesPc;
   const sortDistanceById = new Map<string, number>();
+  const excludedIsmIds = new Set<string>();
   const systems: NeighbourhoodBodySystemItem[] = [];
+  const ismRanked: RankedApertureItem[] = [];
 
-  for (const [sysSlug, sysData] of candidateMap.entries()) {
-    const rawTier = deriveEntityTier(sysSlug, {
-      focusedId: focusedSysSlug ?? null,
-      selectedIds: selectedSet,
-      apertureIds: instrumentAperture.apertureIds,
-    });
-
-    const tier =
-      rawTier === 'passive' &&
-      (sysData.id === focusedSystemId || selectedSet.has(sysData.id))
-        ? deriveEntityTier(sysData.id, {
-            focusedId: focusedSystemId ?? null,
-            selectedIds: selectedSet,
-            apertureIds: instrumentAperture.apertureIds,
-          })
-        : rawTier;
-
-    if (tier === 'passive') {
+  for (let i = 0; i < rankedItems.length; i++) {
+    const ranked = rankedItems[i];
+    if (!ranked) continue;
+    const candidate = ranked.item;
+    if (candidate.sourceKind === 'ism') {
+      ismRanked.push(ranked);
       continue;
     }
 
-    const entry = sysData.entry;
-    const reticleType = resolveReticleType(entry);
-    const spectralType = entry.m?.[1] && entry.m[1] !== 'Unknown' ? entry.m[1] : undefined;
-    const starTypeGuideHref = spectralType ? buildStarTypeGuideHref(spectralType) : undefined;
-    const planetCount =
-      entry.m?.[2] ?? (entry.b ? (entry.b[0] ?? 0) + (entry.b[1] ?? 0) + (entry.b[2] ?? 0) + (entry.b[3] ?? 0) : 0);
-    const hasHabitableCandidate = Boolean(
-      entry.m?.[3] === 1 || entry.z === 1 || (entry.g !== undefined && (entry.g & 16) !== 0),
-    );
-    const habitableZoneGuideHref = hasHabitableCandidate ? buildTagNeighbourhoodHref('HabitableCandidate') : undefined;
+    const idSlug = toUrlSlug(candidate.id);
+    const nameSlug = candidate.name ? toUrlSlug(candidate.name) : '';
+    const sysData =
+      systemsById.get(candidate.id) ??
+      (idSlug ? systemsById.get(idSlug) : undefined) ??
+      (nameSlug ? systemsById.get(nameSlug) : undefined);
 
-    const hazards = decodeSystemHazards(entry.H ?? 0);
+    excludedIsmIds.add(candidate.id);
+    if (idSlug) excludedIsmIds.add(idSlug);
+    if (sysData) excludedIsmIds.add(sysData.id);
+
+    const isFocused = Boolean(
+      (focusedSystemId && (candidate.id === focusedSystemId || sysData?.id === focusedSystemId)) ||
+        (focusedSysSlug && (idSlug === focusedSysSlug || toUrlSlug(sysData?.id ?? '') === focusedSysSlug)),
+    );
+    const isSelected =
+      selectedSet.has(candidate.id) ||
+      (idSlug ? selectedSet.has(idSlug) : false) ||
+      (sysData ? selectedSet.has(sysData.id) : false);
+    const tier: 'focused' | 'selected' | 'active' = isFocused
+      ? 'focused'
+      : isSelected
+        ? 'selected'
+        : 'active';
+
+    const entry = sysData?.entry;
+    const reticleType: CelestialClassification = entry
+      ? resolveReticleType(entry)
+      : (candidate.classification ?? candidate.entity?.classification ?? 'star');
+    const spectralType = entry?.m?.[1] && entry.m[1] !== 'Unknown'
+      ? entry.m[1]
+      : candidate.entity?.spectralType;
+    const starTypeGuideHref = spectralType ? buildStarTypeGuideHref(spectralType) : undefined;
+    const planetCount = entry
+      ? (entry.m?.[2] ?? (entry.b ? (entry.b[0] ?? 0) + (entry.b[1] ?? 0) + (entry.b[2] ?? 0) + (entry.b[3] ?? 0) : 0))
+      : (candidate.entity?.planets?.length ?? 0);
+    const hasHabitableCandidate = entry
+      ? Boolean(entry.m?.[3] === 1 || entry.z === 1 || (entry.g !== undefined && (entry.g & 16) !== 0))
+      : false;
+    const habitableZoneGuideHref = hasHabitableCandidate
+      ? buildTagNeighbourhoodHref('HabitableCandidate')
+      : undefined;
+
+    const hazards = entry ? decodeSystemHazards(entry.H ?? 0) : [];
     const hazardCount = hazards.length;
-    const hazardSummaryLabel = hazardCount <= 0 ? '0 hazards' : `${hazardCount} ${hazardCount === 1 ? 'hazard' : 'hazards'}`;
+    const hazardSummaryLabel =
+      hazardCount <= 0 ? '0 hazards' : `${hazardCount} ${hazardCount === 1 ? 'hazard' : 'hazards'}`;
     const hasCriticalHazard = hazards.some((h) => h.severity === 'critical');
 
-    const rawSortDist = computeEuclideanDistance3D(referenceOrigin, sysData.coordinatesPc).distance;
-    sortDistanceById.set(sysData.id, rawSortDist);
+    const coords = sysData?.coordinatesPc ?? candidate.position;
+    const rawSortDist = computeEuclideanDistance3D(referenceOrigin, coords).distance;
+    sortDistanceById.set(candidate.id, rawSortDist);
 
     let distanceFromFocusPc: number | undefined;
     let distanceFromFocusLy: number | undefined;
@@ -199,16 +213,15 @@ export function extractNeighbourhoodBodies(
 
     if (focusedSystemId && focusedSystemCoords) {
       const distPc = Math.round(rawSortDist * 100) / 100;
-      const distLy = Math.round(distPc * PARSEC_TO_LY * 10) / 10;
       distanceFromFocusPc = distPc;
-      distanceFromFocusLy = distLy;
-      distanceGuideHref = buildMetricGuideHref('distance', sysData.id);
+      distanceFromFocusLy = Math.round(distPc * PARSEC_TO_LY * 10) / 10;
+      distanceGuideHref = buildMetricGuideHref('distance', candidate.id);
     }
 
     systems.push({
-      id: sysData.id,
-      name: sysData.name,
-      href: buildNeighbourhoodSystemNavigationHref(sysData.id, currentSearch),
+      id: candidate.id,
+      name: sysData?.name ?? candidate.name,
+      href: buildNeighbourhoodSystemNavigationHref(candidate.id, currentSearch),
       tier,
       reticleType,
       ...(spectralType ? { spectralType } : {}),
@@ -228,36 +241,27 @@ export function extractNeighbourhoodBodies(
   systems.sort((a, b) => {
     const distA = sortDistanceById.get(a.id) ?? 0;
     const distB = sortDistanceById.get(b.id) ?? 0;
-    if (Math.abs(distA - distB) > 1e-5) {
-      return distA - distB;
-    }
+    if (Math.abs(distA - distB) > 1e-5) return distA - distB;
     return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
   });
 
-  const excludedIsmIds = new Set<string>();
-  for (const [slug, sysData] of candidateMap.entries()) {
-    excludedIsmIds.add(slug);
-    excludedIsmIds.add(sysData.id);
-  }
-  const ismRegions = isWithinCutoff
-    ? buildIsmRegionItems({
-        ismCandidates: input.ismCandidates ?? [],
-        excludedIds: excludedIsmIds,
-        referenceOrigin,
-        focusedSystemId,
-        focusedSysSlug,
-        selectedSet,
-        currentSearch,
-      })
-    : [];
+  const ismRegions = buildIsmRegionItems({
+    ismRanked,
+    excludedIds: excludedIsmIds,
+    referenceOrigin,
+    focusedSystemId,
+    focusedSysSlug,
+    selectedSet,
+    currentSearch,
+  });
 
   return {
     scope: 'neighbourhood',
-    centerId: instrumentAperture.centerId,
-    centerName: instrumentAperture.centerName,
-    centerCoordinatesPc: instrumentAperture.centerCoordinatesPc,
-    apertureRadiusPc: instrumentAperture.apertureRadiusPc,
-    apertureRadiusLy: instrumentAperture.apertureRadiusLy,
+    centerId: centerMeta.centerId,
+    centerName: centerMeta.centerName,
+    centerCoordinatesPc: centerMeta.centerCoordinatesPc,
+    apertureRadiusPc: centerMeta.apertureRadiusPc,
+    apertureRadiusLy: centerMeta.apertureRadiusLy,
     ...(focusedSystemId ? { focusedSystemId } : {}),
     ...(focusedSystemName ? { focusedSystemName } : {}),
     ...(selectedEntities.length > 0 ? { selectedEntityIds: selectedEntities.map((e) => e.id) } : {}),

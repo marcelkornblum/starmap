@@ -8,7 +8,8 @@ import type { FocusedEntityDetails } from '../services/details/detailsEntityType
 import type { GalaxyBodiesSummary } from '../services/details/detailsHierarchyTypes';
 import type { FocusedPreviewSummary } from '../services/details/detailsNavigationTypes';
 import { buildFocusedEntityDetails } from '../services/details/focusedEntityDetails';
-import { extractGalaxyBodies, type GalaxyApertureBodyCandidate } from '../services/details/galaxyBodiesExtractor';
+import type { RankedApertureItem } from '../services/aperture/apertureTypes';
+import { extractGalaxyBodies } from '../services/details/galaxyBodiesExtractor';
 import { buildOrbitalSchematic } from '../services/details/orbitalSchematicBuilder';
 import { resolveCelestialClassification } from '../services/galaxy/hullKindClassification';
 import { findFocusedEntryInCorpus, resolveResultDisplayTitle, resolveReticleType } from '../services/search/searchCorpusHelpers';
@@ -132,14 +133,15 @@ export function resolveGalaxyFocusedEntity(params: {
   readonly lookupSlug: string | null;
   readonly activeSceneStore: ActiveSceneEntityStoreReader | null;
   readonly outerStore: ActiveSceneEntityStoreReader;
-  readonly rankedCandidates: readonly GalaxyApertureBodyCandidate[];
+  readonly rankedItems: readonly RankedApertureItem[];
   readonly activeCorpus: readonly CompactSearchEntry[];
 }): SpatialEntityDefinition | null {
-  const { lookupSlug, activeSceneStore, outerStore, rankedCandidates, activeCorpus } = params;
+  const { lookupSlug, activeSceneStore, outerStore, rankedItems, activeCorpus } = params;
   if (!lookupSlug) return null;
   const targetSlug = toUrlSlug(lookupSlug) || lookupSlug;
 
-  const candidate = rankedCandidates.find((c) => c.id === lookupSlug || toUrlSlug(c.id) === targetSlug || toUrlSlug(c.name) === targetSlug);
+  const rankedMatch = rankedItems.find((r) => r.item.id === lookupSlug || toUrlSlug(r.item.id) === targetSlug || toUrlSlug(r.item.name) === targetSlug);
+  const candidate = rankedMatch?.item;
   const matchedEntry = findFocusedEntryInCorpus(lookupSlug, activeCorpus);
   const canonicalId = candidate?.id ?? matchedEntry?.i ?? targetSlug;
   const detail = getCachedDetailRecord(canonicalId) ?? getCachedDetailRecord(targetSlug);
@@ -157,7 +159,7 @@ export function resolveGalaxyFocusedEntity(params: {
   if (candidate) {
     return {
       id: candidate.id, name: candidate.name,
-      position: [candidate.positionKpc[0], candidate.positionKpc[1], candidate.positionKpc[2]],
+      position: [candidate.position[0], candidate.position[1], candidate.position[2]],
       classification: resolveCelestialClassification(candidate.classification, candidate.isLandmark ? 'barycentre' : 'stellar-cluster'),
       ...(candidate.classification ? { data: { reticleType: candidate.classification } } : {}),
     };
@@ -231,7 +233,7 @@ export function buildGalaxyFocusedPanelData(params: {
 
 /** Builds `<BodiesPanel scope="galaxy" />` summary from active aperture candidates and focus metadata. */
 export function buildGalaxyBodiesPanelSummary(params: {
-  readonly rankedCandidates: readonly GalaxyApertureBodyCandidate[];
+  readonly rankedItems: readonly RankedApertureItem[];
   readonly apertureFocusPointKpc: readonly [number, number, number];
   readonly apertureRadiusKpc: number;
   readonly effectiveCenterId: string | undefined;
@@ -244,11 +246,11 @@ export function buildGalaxyBodiesPanelSummary(params: {
   readonly storeHoveredId: string | null;
 }): GalaxyBodiesSummary {
   const {
-    rankedCandidates, apertureFocusPointKpc, apertureRadiusKpc, effectiveCenterId, poseMode,
+    rankedItems, apertureFocusPointKpc, apertureRadiusKpc, effectiveCenterId, poseMode,
     resolvedCenterCoordinates, focusedEntity, urlFocusSlug, focusedDetailsName, storeSelected, storeHoveredId,
   } = params;
   return extractGalaxyBodies({
-    candidates: rankedCandidates, focusPointKpc: apertureFocusPointKpc, apertureRadiusKpc,
+    rankedItems, focusPointKpc: apertureFocusPointKpc, apertureRadiusKpc,
     centerId: effectiveCenterId ?? (poseMode === 'solar-quadrant' ? poseMode : MACRO_GALAXY_FRAME.id),
     centerName: effectiveCenterId
       ? formatSlugFallbackTitle(effectiveCenterId)

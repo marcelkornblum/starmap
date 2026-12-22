@@ -18,8 +18,6 @@ describe('useNeighbourhoodStoreSync', () => {
     focusedEntity: null,
     urlSelectedEntities: [],
     hasExplicitSelection: false,
-    apertureIds: new Set(),
-    liveApertureRadius: null,
     pathname: '/neighbourhood',
     search: '?search=test',
     isExplicitLocation: false,
@@ -216,21 +214,6 @@ describe('useNeighbourhoodStoreSync', () => {
       'register:gaia-3195919528989223040',
       'setSelectedIds',
     ]);
-  });
-
-  it('syncs apertureIds when liveApertureRadius is null', () => {
-    const store = createSpatialEntityStore();
-    const apertureIds = new Set(['entity-1', 'entity-2']);
-
-    renderHook(() =>
-      useNeighbourhoodStoreSync({
-        ...createParams(store),
-        apertureIds,
-        liveApertureRadius: null,
-      }),
-    );
-
-    expect(store.getState().apertureIds).toEqual(apertureIds);
   });
 
   it('preserves pendingCenterSlug across URL sync for GalacticCameraController, and clears it when focus clears from truthy to null', () => {

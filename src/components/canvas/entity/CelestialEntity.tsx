@@ -9,19 +9,14 @@ import { DropStalk } from './DropStalk';
 import { KinematicVector } from './KinematicVector';
 import { OrbitPath } from './OrbitPath';
 import { EntityLabel } from './EntityLabel';
-import { useSpatialFrameSafe } from '../instrument/spatialFrameContext';
 import { getCrossScaleSceneScale } from '../instrument/crossScaleVisualState';
-import { useActiveStarsStore } from '../../../stores/useActiveStarsStore';
-import { useGalaxyApertureStore } from '../../../stores/useGalaxyApertureStore';
-import { useNeighbourhoodIsmStore } from '../../../stores/useNeighbourhoodIsmStore';
-import { getApertureActiveCutoff } from '../../../services/deviceTierService';
 import { DEFAULT_RETICLE_SIZE } from '../engineConfig';
 import {
   projectedPixelDiameter, nodeVisibility, DEFAULT_BODY_MIN_PIXEL_SIZE, DEFAULT_BODY_FADE_RANGE, CROSSFADE_VISIBILITY_EPSILON,
 } from '../math/bodyCrossfade';
 import type { SpatialEntityDefinition, CelestialInteractionState } from '../../../types/spatial';
 import {
-  areCelestialEntityPropsEqual, countInApertureEntitiesForMount, resolvePrimaryEntityPosition,
+  areCelestialEntityPropsEqual, resolvePrimaryEntityPosition,
   resolveKeplerianEntityPosition, resolveEntityVelocity, calculateOrbitOffset,
 } from './celestialEntityHelpers';
 import { useCelestialEntityInteractions } from './useCelestialEntityInteractions';
@@ -94,7 +89,6 @@ const CelestialEntityComponent: React.FC<CelestialEntityProps> = ({
   const storeApi = useSpatialEntityStoreApi();
   const occlusionManager = useOcclusionManager();
   const invalidate = useThree((s) => s.invalidate);
-  const getThreeState = useThree((s) => s.get);
   const nodeGroupRef = useRef<THREE.Group>(null);
   const nodeAlphaRef = useRef(1);
   const hasBodyCrossfade = bodyRadius !== undefined && bodyRadius > 0;
@@ -114,45 +108,6 @@ const CelestialEntityComponent: React.FC<CelestialEntityProps> = ({
     [position, orbit, resolvedPrimaryPos],
   );
 
-  const frameCtx = useSpatialFrameSafe();
-
-  useEffect(() => {
-    if (frameCtx?.frameRef?.current && frameCtx.frame.id !== 'galaxy') {
-      const r3fWidth = typeof getThreeState === 'function' ? getThreeState()?.size?.width : undefined;
-      const activeCutoff = getApertureActiveCutoff(r3fWidth ?? 0);
-      const isGalactic = frameCtx.frame.id === 'galactic';
-      const starsState = useActiveStarsStore.getState();
-      const isHydrated = isGalactic ? starsState.isHydrated : true;
-      const streamedCount = isGalactic ? starsState.summaries.length : 0;
-      if (!isHydrated) return;
-      const ismInApertureCount = isGalactic
-        ? useNeighbourhoodIsmStore.getState().totalInApertureIsmCount
-        : 0;
-      const { focusPoint, apertureRadius } = frameCtx.frameRef.current;
-      const storeState = storeApi.getState();
-      const { selfInAperture, nonIsmInEntities, ismInEntities } = countInApertureEntitiesForMount(
-        storeState.entities,
-        id,
-        resolvedPos,
-        data?.isIsmStructure === true,
-        focusPoint,
-        apertureRadius,
-      );
-      const combinedInApertureCount =
-        Math.max(streamedCount, nonIsmInEntities) +
-        Math.max(ismInApertureCount, ismInEntities);
-      if (combinedInApertureCount > activeCutoff) {
-        if (storeState.apertureIds.size > 0) {
-          storeState.setApertureIds(new Set());
-        }
-        return;
-      }
-      if (selfInAperture && !storeState.apertureIds.has(id)) {
-        storeState.setEntityInAperture(id, true);
-      }
-    }
-  }, [frameCtx, resolvedPos, id, data?.isIsmStructure, storeApi, getThreeState]);
-
   const storeTier = useEntityTier(id);
   const activeState = stateOverride ?? storeTier;
   const suppressActiveLabels = useSpatialEntityStore((s) => s.apertureIds.size > 10);
@@ -160,26 +115,9 @@ const CelestialEntityComponent: React.FC<CelestialEntityProps> = ({
   const resolvedVelocity = useMemo(() => resolveEntityVelocity(velocity, orbit), [velocity, orbit]);
   const orbitOffset = useMemo(() => calculateOrbitOffset(resolvedPrimaryPos, resolvedPos), [resolvedPrimaryPos, resolvedPos]);
 
-  const strictModeApertureRestoreIdRef = useRef<{ id: string; storeApi: typeof storeApi } | null>(null);
-  useEffect(() => {
-    const saved = strictModeApertureRestoreIdRef.current;
-    strictModeApertureRestoreIdRef.current = null;
-    if (
-      saved?.id === id &&
-      saved.storeApi === storeApi &&
-      frameCtx?.frame.id === 'galaxy' &&
-      useGalaxyApertureStore.getState().activeOrderedIds.includes(id)
-    ) {
-      storeApi.getState().setEntityInAperture(id, true);
-    }
-    return () => {
-      const storeState = storeApi.getState();
-      strictModeApertureRestoreIdRef.current = storeState.apertureIds.has(id)
-        ? { id, storeApi }
-        : null;
-      storeState.unregisterEntity(id);
-    };
-  }, [storeApi, id, frameCtx?.frame.id]);
+  useEffect(() => () => {
+    storeApi.getState().unregisterEntity(id);
+  }, [storeApi, id]);
 
   useEffect(() => {
     const store = storeApi.getState();

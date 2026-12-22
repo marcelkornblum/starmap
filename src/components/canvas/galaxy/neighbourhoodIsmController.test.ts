@@ -10,12 +10,9 @@ import {
   registerWebGLGpuTelemetry,
   resetDeviceTierRuntimeState,
 } from '../../../services/deviceTierService';
-import { useNeighbourhoodIsmStore } from '../../../stores/useNeighbourhoodIsmStore';
 import { useUIStore } from '../../../stores/useUIStore';
 import type { GalaxyShardsIndexManifest } from '../../../types/galaxyShards';
-import {
-  GALAXY_SOURCE_BIT_ONEILL_LOCAL_BUBBLE,
-} from '../../../utils/galaxyFieldCodec';
+import { GALAXY_SOURCE_BIT_ONEILL_LOCAL_BUBBLE } from '../../../utils/galaxyFieldCodec';
 import { GalaxyHullKindCode, type GalaxyTilePayload } from '../../../utils/galaxyTileCodec';
 import { NeighbourhoodIsmController } from './neighbourhoodIsmController';
 
@@ -71,52 +68,43 @@ function seedSingleEllipsoidManifest(
 
 describe('NeighbourhoodIsmController', () => {
   beforeEach(() => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
     clearGalaxyTileRepositoryCache();
-    useNeighbourhoodIsmStore.getState().resetNeighbourhoodIsmStore();
     useUIStore.getState().resetUI();
     resetDeviceTierRuntimeState();
   });
 
   afterEach(() => {
-    vi.useRealTimers();
     vi.restoreAllMocks();
     clearGalaxyTileRepositoryCache();
-    useNeighbourhoodIsmStore.getState().resetNeighbourhoodIsmStore();
     useUIStore.getState().resetUI();
     resetDeviceTierRuntimeState();
   });
 
-  it('defers store commits and entity callbacks out of tickFrame via queueMicrotask and disposes cleanly', async () => {
+  it('emits batch snapshots and active entities out of tickFrame via queueMicrotask and disposes cleanly', async () => {
     const manifest = seedSingleEllipsoidManifest('cloud-alpha', 'Cloud Alpha', [0.014, 0, 0]);
     const controller = new NeighbourhoodIsmController({ getMaxUploadsPerFrame: () => 4 });
     controller.setManifest(manifest);
     const onActiveChange = vi.fn();
+    const onBatchChange = vi.fn();
     controller.setOnActiveEntitiesChange(onActiveChange);
+    controller.setOnBatchSnapshotChange(onBatchChange);
     const invalidate = vi.fn();
 
     const group = new THREE.Group();
     const focus = new THREE.Vector3(0, 0, 0);
-    controller.tickFrame(group, focus, 10, 35, 1, 1440, null, null, null, invalidate);
+    controller.tickFrame(group, focus, 10, 35, 1, null, null, null, invalidate);
 
     expect(group.children.length).toBeGreaterThan(0);
-    expect(useNeighbourhoodIsmStore.getState().activeOrderedIsmIds).toEqual([]);
     expect(onActiveChange).not.toHaveBeenCalled();
+    expect(onBatchChange).not.toHaveBeenCalled();
 
     await Promise.resolve();
 
     expect(onActiveChange).toHaveBeenCalledTimes(1);
-    expect(useNeighbourhoodIsmStore.getState().activeOrderedIsmIds).toEqual(['cloud-alpha']);
-    const initialEntity = useNeighbourhoodIsmStore.getState().activeIsmSpatialEntities[0];
-    expect(Array.isArray(initialEntity?.position) ? initialEntity.position[0] : undefined).toBeCloseTo(6.8, 4);
+    expect(onBatchChange).toHaveBeenCalledTimes(1);
+    expect(onBatchChange.mock.calls[0]?.[0]?.spatialGridPc.items.map((i: { entityId: string }) => i.entityId)).toEqual(['cloud-alpha']);
 
-    vi.advanceTimersByTime(80);
-    controller.tickFrame(group, new THREE.Vector3(1.5, 0, 0), 10, 35, 1, 1440, null, null, null, invalidate);
     controller.dispose();
-    await Promise.resolve();
-
-    expect(useNeighbourhoodIsmStore.getState().focusPointPc).toEqual([0, 0, 0]);
     expect(group.children).toHaveLength(0);
   });
 
@@ -129,13 +117,13 @@ describe('NeighbourhoodIsmController', () => {
     const group = new THREE.Group();
     const focus = new THREE.Vector3(0, 0, 0);
 
-    controller.tickFrame(group, focus, 10, 6.0, 1, 1440, null, null, null);
+    controller.tickFrame(group, focus, 10, 6.0, 1, null, null, null);
     await Promise.resolve();
     const instMesh = group.children.find((c): c is THREE.InstancedMesh => c instanceof THREE.InstancedMesh);
     expect(instMesh).toBeDefined();
     expect(instMesh?.visible).toBe(false);
 
-    controller.tickFrame(group, focus, 10, 6.0, 1, 1440, 'orion-cloud', null, null);
+    controller.tickFrame(group, focus, 10, 6.0, 1, 'orion-cloud', null, null);
     await Promise.resolve();
     expect(instMesh?.visible).toBe(true);
 

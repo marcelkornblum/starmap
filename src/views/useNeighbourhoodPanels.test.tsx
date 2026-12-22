@@ -12,7 +12,6 @@ import {
 } from '../data/detailsRepository';
 import type { SystemManifest, SystemSummaryNode } from '../types/astro';
 import type { DatasetLayerManifest } from '../types/datasetLayers';
-import type { GalacticInstrumentApertureResult } from '../services/details/detailsNavigationTypes';
 
 const TAU_CETI_FIXTURE: SystemManifest = {
   id: 'gaia-2452378776434477184',
@@ -76,18 +75,6 @@ const TAU_CETI_SUMMARY: SystemSummaryNode = {
   sectorId: 'sector_+000_+000_-025',
 };
 
-const dummyAperture: GalacticInstrumentApertureResult = {
-  centerId: 'sol',
-  centerName: 'Sol',
-  centerCoordinatesPc: [0, 0, 0],
-  rawAperturePc: 50,
-  apertureRadiusPc: 50,
-  apertureRadiusLy: 163,
-  apertureIds: new Set<string>(),
-  inApertureStarCount: 0,
-  systemsById: new Map(),
-};
-
 describe('useNeighbourhoodPanels', () => {
   beforeEach(() => {
     clearDetailsRepositoryCache();
@@ -107,7 +94,6 @@ describe('useNeighbourhoodPanels', () => {
     cameraState: {},
     centerEntity: null,
     selectedEntities: [],
-    instrumentAperture: dummyAperture,
   };
 
   it('computes empty panels safely when no entity is focused', async () => {

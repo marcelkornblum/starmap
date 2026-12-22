@@ -9,7 +9,7 @@ import type {
 } from '../../../services/aperture/apertureTypes';
 import { useApertureStore, type ApertureSnapshotPayload } from '../../../stores/useApertureStore';
 import type { SpatialEntityDefinition } from '../../../types/spatial';
-import { areSetsEqual } from '../entity';
+import { areSetsEqual } from '../entity/spatialEntityReducers';
 
 export const DEFAULT_EVAL_EPSILON = 1e-4;
 export const DEFAULT_FRAME_EPSILON_RATIO = 0.015;

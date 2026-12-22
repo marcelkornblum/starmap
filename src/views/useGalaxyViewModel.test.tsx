@@ -5,9 +5,9 @@ import { SpatialEntityProvider } from '../components/canvas/entity/SpatialEntity
 import { createSpatialEntityStore } from '../components/canvas/entity/SpatialEntityStore';
 import { SOL_REFERENCE_TARGET } from '../config/referenceTargets';
 import { clearDetailsRepositoryCache, seedDetailRecord } from '../data/detailsRepository';
+import { useApertureStore } from '../stores/useApertureStore';
 import { useCameraStore } from '../stores/useCameraStore';
 import { useCanvasStageStore } from '../stores/useCanvasStageStore';
-import { useGalaxyApertureStore } from '../stores/useGalaxyApertureStore';
 import { useUIStore } from '../stores/useUIStore';
 import type { CompactSearchEntry } from '../utils/compactDataTypes';
 import { useGalaxyViewModel } from './useGalaxyViewModel';
@@ -31,7 +31,7 @@ describe('useGalaxyViewModel', () => {
     clearDetailsRepositoryCache();
     useCameraStore.getState().reset();
     useCanvasStageStore.getState().resetCanvasStageStore();
-    useGalaxyApertureStore.getState().resetGalaxyApertureStore();
+    useApertureStore.getState().resetApertureStore();
     useUIStore.getState().resetUI();
   });
 
@@ -40,7 +40,7 @@ describe('useGalaxyViewModel', () => {
     clearDetailsRepositoryCache();
     useCameraStore.getState().reset();
     useCanvasStageStore.getState().resetCanvasStageStore();
-    useGalaxyApertureStore.getState().resetGalaxyApertureStore();
+    useApertureStore.getState().resetApertureStore();
     useUIStore.getState().resetUI();
   });
 
@@ -87,7 +87,7 @@ describe('useGalaxyViewModel', () => {
     expect(result.current.poseMode).toBe('solar-quadrant');
     expect(result.current.focusedDetails?.id).toBe('co-miville-99');
     expect(result.current.resolvedCenterCoordinates).toBeUndefined();
-    expect(useGalaxyApertureStore.getState().focusedOverrideEntity?.id).toBe('co-miville-99');
+    expect(useApertureStore.getState().focusedOverrideEntity?.id).toBe('co-miville-99');
 
     const sceneStore = createSpatialEntityStore();
     act(() => {
@@ -101,7 +101,7 @@ describe('useGalaxyViewModel', () => {
     expect(sceneStore.getState().hoveredId).toBe('co-miville-99');
 
     unmount();
-    expect(useGalaxyApertureStore.getState().focusedOverrideEntity).toBeNull();
+    expect(useApertureStore.getState().focusedOverrideEntity).toBeNull();
   });
 
   it('routes star-system inspections to /neighbourhood and structure inspections to /galaxy?focus=', () => {

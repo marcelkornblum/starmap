@@ -33,6 +33,20 @@ export class ApertureThrottleController<
     this.now = now;
   }
 
+  /** Commits immediately on mount seed without consuming the throttle leading edge. */
+  commitImmediate(snapshot: T): void {
+    if (this.disposed) return;
+    if (this.trailingTimer !== null) {
+      clearTimeout(this.trailingTimer);
+      this.trailingTimer = null;
+    }
+    this.pendingCandidate = null;
+    this.pendingForce = false;
+    this.lastCommittedIds = snapshot.orderedIds;
+    this.lastCommitTimeMs = null;
+    this.onCommit(snapshot);
+  }
+
   /** Submits an evaluation snapshot, committing immediately on leading edge or scheduling trailing flush. */
   submit(snapshot: T, force = false): boolean {
     if (this.disposed) return false;

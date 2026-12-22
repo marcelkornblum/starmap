@@ -4,7 +4,7 @@ import { findFocusedEntryInCorpus } from '../services/search/searchCorpusHelpers
 import { resolveFocusedEntityFromCorpus } from '../services/search/searchSelection';
 import { resolveSelectedSystemsFromUrlSelect } from '../services/search/searchUrlSelectionResolvers';
 import { SOL_REFERENCE_TARGET } from '../config/referenceTargets';
-import { useNeighbourhoodIsmStore } from '../stores/useNeighbourhoodIsmStore';
+import { useApertureStore } from '../stores/useApertureStore';
 import { toUrlSlug } from '../utils/datasetLayerSlugs';
 import type { DatasetLayerIndexEntry, DatasetLayerManifest } from '../types/datasetLayers';
 import type { CompactSearchEntry } from '../utils/compactDataTypes';
@@ -50,8 +50,12 @@ export function useNeighbourhoodFocusAndSelection({
   loadedLayers,
   selectQuery,
 }: UseNeighbourhoodFocusAndSelectionParams) {
-  const activeIsmEntities = useNeighbourhoodIsmStore((s) => s.activeIsmSpatialEntities);
-  const pinnedIsmEntities = useNeighbourhoodIsmStore((s) => s.pinnedIsmSpatialEntities);
+  const activeEntities = useApertureStore((s) =>
+    s.scope === 'galactic' ? s.activeSpatialEntities : EMPTY_ENTITIES,
+  );
+  const pinnedEntities = useApertureStore((s) =>
+    s.scope === 'galactic' ? s.pinnedSpatialEntities : EMPTY_ENTITIES,
+  );
 
   const urlFocusEntity = useMemo(() => {
     if (!urlFocusSlug) return null;
@@ -61,13 +65,13 @@ export function useNeighbourhoodFocusAndSelection({
         e.id === urlFocusSlug ||
         toUrlSlug(e.id) === urlFocusSlug ||
         toUrlSlug(e.name) === urlFocusSlug;
-      const ismMatch = activeIsmEntities.find(matchFn) ?? pinnedIsmEntities.find(matchFn);
-      if (ismMatch) {
-        return unwrapTruePosition(ismMatch);
+      const snapshotMatch = activeEntities.find(matchFn) ?? pinnedEntities.find(matchFn);
+      if (snapshotMatch) {
+        return unwrapTruePosition(snapshotMatch);
       }
     }
     return corpusEntity;
-  }, [urlFocusSlug, apertureCorpus, activeIsmEntities, pinnedIsmEntities]);
+  }, [urlFocusSlug, apertureCorpus, activeEntities, pinnedEntities]);
 
   const focusedEntity = useMemo(() => {
     if (!urlFocusSlug) return storeFocusedEntity ? unwrapTruePosition(storeFocusedEntity) : null;

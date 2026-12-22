@@ -1,5 +1,4 @@
 import React, { useLayoutEffect, useEffect, useMemo, useRef } from 'react';
-import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
 import {
   useSpatialEntityStoreApi,
@@ -17,11 +16,7 @@ import { CameraRig } from '../instrument/CameraRig';
 import { CartographicInstrument } from '../instrument/CartographicInstrument';
 import { CartographicLighting } from '../instrument/CartographicLighting';
 import { useCameraTransition } from '../instrument/useCameraTransition';
-import { useSpatialFrameSafe } from '../instrument/spatialFrameContext';
-import { useActiveStarsStore } from '../../../stores/useActiveStarsStore';
 import { useCanvasStageStore } from '../../../stores/useCanvasStageStore';
-import { useNeighbourhoodIsmStore } from '../../../stores/useNeighbourhoodIsmStore';
-import { getApertureActiveCutoff } from '../../../services/deviceTierService';
 import { useViewportStoreSync } from './useViewportStoreSync';
 import { useViewportPointerHandlers } from './useViewportPointerHandlers';
 import { consumeEntityPointerActive } from '../entity/bodyMarkerHelpers';
@@ -36,6 +31,10 @@ const useIsomorphicLayoutEffect =
 
 export const SpatialViewportContent: React.FC<SpatialViewportContentProps> = React.memo(({
   entities = [],
+  apertureSource,
+  apertureSourceRevision,
+  isApertureHydrated,
+  onCommittedActiveEntities,
   mode = 'explore',
   onInspect,
   onSelect,
@@ -58,10 +57,8 @@ export const SpatialViewportContent: React.FC<SpatialViewportContentProps> = Rea
   const occlusionManager = useOcclusionManager();
   const invalidate = useThree((s) => s.invalidate);
   const gl = useThree((s) => s.gl);
-  const getThreeState = useThree((s) => s.get);
   const { transitionTo } = useCameraTransition();
   const prevEntityIdsRef = useRef<Set<string>>(new Set());
-  const frameCtx = useSpatialFrameSafe();
   const dotsBatchRegistry = useMemo(() => createEntityDotsBatchRegistry(), []);
 
   useIsomorphicLayoutEffect(() => {
@@ -93,52 +90,8 @@ export const SpatialViewportContent: React.FC<SpatialViewportContentProps> = Rea
     if (entities.length > 0) {
       store.registerEntities(entities);
     }
-
-    if (frameCtx?.frameRef?.current && frameCtx.frame.id !== 'galaxy') {
-      const isGalactic = frameCtx.frame.id === 'galactic';
-      const starsState = useActiveStarsStore.getState();
-      const isHydrated = isGalactic ? starsState.isHydrated : true;
-      const streamedCount = isGalactic ? starsState.summaries.length : 0;
-      const r3fWidth = typeof getThreeState === 'function' ? getThreeState()?.size?.width : undefined;
-      const activeCutoff = getApertureActiveCutoff(r3fWidth ?? 0);
-      const ismStoreCount = isGalactic ? useNeighbourhoodIsmStore.getState().totalInApertureIsmCount : 0;
-      const nextAperture = new Set<string>();
-      if (isHydrated) {
-        const { focusPoint, apertureRadius } = frameCtx.frameRef.current;
-        const rSq = apertureRadius * apertureRadius;
-        let ismInEntitiesCount = 0;
-        let nonIsmInEntitiesCount = 0;
-        for (const ent of entities) {
-          const p = ent.position;
-          let x = 0, y = 0, z = 0;
-          if (p instanceof THREE.Vector3) {
-            x = p.x; y = p.y; z = p.z;
-          } else if (Array.isArray(p)) {
-            x = p[0]; y = p[1]; z = p[2];
-          }
-          const dx = x - focusPoint.x;
-          const dy = y - focusPoint.y;
-          const dz = z - focusPoint.z;
-          if (dx * dx + dy * dy + dz * dz <= rSq) {
-            nextAperture.add(ent.id);
-            if (ent.data?.isIsmStructure === true) {
-              ismInEntitiesCount += 1;
-            } else {
-              nonIsmInEntitiesCount += 1;
-            }
-          }
-        }
-        const combinedInApertureCount =
-          Math.max(streamedCount, nonIsmInEntitiesCount) +
-          Math.max(ismStoreCount, ismInEntitiesCount);
-        if (combinedInApertureCount > activeCutoff) {
-          nextAperture.clear();
-        }
-      }
-      store.setApertureIds(nextAperture);
-    }
     invalidate();
-  }, [entities, storeApi, frameCtx, invalidate, getThreeState]);
+  }, [entities, storeApi, invalidate]);
 
   useViewportStoreSync({
     storeApi,
@@ -232,7 +185,14 @@ export const SpatialViewportContent: React.FC<SpatialViewportContentProps> = Rea
         onPointerMissed={handlePointerMissed}
       >
         <OcclusionPass enabled={true} />
-        <ApertureEvaluator />
+        <ApertureEvaluator
+          candidateSource={apertureSource}
+          sourceRevision={apertureSourceRevision}
+          isHydrated={isApertureHydrated}
+          fallbackEntities={entities}
+          outerStore={outerStore}
+          onCommittedActiveEntities={onCommittedActiveEntities}
+        />
         <EntityDotsBatch />
 
         <CameraRig />

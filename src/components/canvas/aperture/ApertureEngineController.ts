@@ -5,7 +5,8 @@ import { getApertureActiveCutoff } from '../../../services/deviceTierService';
 import { useApertureStore } from '../../../stores/useApertureStore';
 import { useUIStore } from '../../../stores/useUIStore';
 import type { SpatialEntityDefinition } from '../../../types/spatial';
-import { areSetsEqual, type SpatialEntityStore } from '../entity';
+import { areSetsEqual } from '../entity/spatialEntityReducers';
+import type { SpatialEntityStore } from '../entity/SpatialEntityStore';
 import {
   DEFAULT_EVAL_EPSILON, EMPTY_ID_SET, areEntityIdListsEqual, arePinnedInputsUnchanged,
   buildAndTrackCommitOutputs, computeCommitTrigger, createCommitSnapshot, createEmptyEvaluation,
@@ -156,7 +157,9 @@ export class ApertureEngineController {
     const cutoff = getApertureActiveCutoff(viewportWidthPx);
     this.recordEvalState(focus, apertureRadius, cutoff, this.getPinnedIds(), false);
     const evaluation = this.evaluateForFrame(focus, apertureRadius, viewportWidthPx);
-    this.throttle.submit(createCommitSnapshot(evaluation, focus, apertureRadius, viewportWidthPx, this.sourceRevision, this.isHydrated), true);
+    this.throttle.commitImmediate(
+      createCommitSnapshot(evaluation, focus, apertureRadius, viewportWidthPx, this.sourceRevision, this.isHydrated),
+    );
   }
 
   /** Evaluates aperture membership in `useFrame` with zero steady-state allocations and microtask commits. */

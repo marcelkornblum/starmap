@@ -1,38 +1,58 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React from 'react';
 import { render, act } from '@testing-library/react';
+import { GALAXY_CONFIDENCE_CONFIRMED } from '../../../config/galacticConstants';
+import type { ApertureCandidateSpatialIndex } from '../../../services/aperture/apertureTypes';
+import type { NeighbourhoodIsmBatchSnapshot } from '../../../services/galaxy/neighbourhoodIsmPacker';
+import { GalaxySpatialHashGrid } from '../../../services/galaxy/galaxySpatialHash';
+import { GalaxyHullKindCode } from '../../../utils/galaxyTileCodec';
 import type { SpatialEntityDefinition } from '../entity';
 import type { SystemSummaryNode } from '../../../types/astro';
 import {
   getDeviceTierBudget,
   registerWebGLGpuTelemetry,
   resetDeviceTierRuntimeState,
-  setRuntimeCutoffMultiplier,
 } from '../../../services/deviceTierService';
 import { useActiveStarsStore } from '../../../stores/useActiveStarsStore';
-import { useNeighbourhoodIsmStore } from '../../../stores/useNeighbourhoodIsmStore';
+import { useApertureStore } from '../../../stores/useApertureStore';
 
 let capturedEntities: SpatialEntityDefinition[] = [];
 let capturedViewportProps: {
+  apertureSource?: ApertureCandidateSpatialIndex;
+  isApertureHydrated?: boolean;
+  onCommittedActiveEntities?: (entities: SpatialEntityDefinition[]) => void;
   minCameraDistance?: number;
   maxCameraDistance?: number;
 } = {};
 let triggerHydration: ((summaries: readonly SystemSummaryNode[]) => void) | undefined;
+let triggerIsmBatch: ((batch: NeighbourhoodIsmBatchSnapshot) => void) | undefined;
 
 vi.mock('../viewport/SpatialViewport', () => ({
   SpatialViewport: ({
     entities,
+    apertureSource,
+    isApertureHydrated,
+    onCommittedActiveEntities,
     children,
     minCameraDistance,
     maxCameraDistance,
   }: {
     entities: SpatialEntityDefinition[];
+    apertureSource?: ApertureCandidateSpatialIndex;
+    isApertureHydrated?: boolean;
+    onCommittedActiveEntities?: (entities: SpatialEntityDefinition[]) => void;
     children: React.ReactNode;
     minCameraDistance?: number;
     maxCameraDistance?: number;
   }) => {
     capturedEntities = entities;
-    capturedViewportProps = { minCameraDistance, maxCameraDistance };
+    capturedViewportProps = {
+      apertureSource,
+      isApertureHydrated,
+      onCommittedActiveEntities,
+      minCameraDistance,
+      maxCameraDistance,
+    };
     return <div data-testid="spatial-viewport">{children}</div>;
   },
 }));
@@ -49,36 +69,37 @@ vi.mock('../entity/SectorPointCloud', () => ({
 }));
 
 vi.mock('../galaxy/NeighbourhoodIsmHullsLayer', () => ({
-  NeighbourhoodIsmHullsLayer: () => <div data-testid="neighbourhood-ism-hulls-layer" />,
+  NeighbourhoodIsmHullsLayer: ({
+    onBatchSnapshotChange,
+  }: {
+    onBatchSnapshotChange?: (batch: NeighbourhoodIsmBatchSnapshot) => void;
+  }) => {
+    triggerIsmBatch = onBatchSnapshotChange;
+    return <div data-testid="neighbourhood-ism-hulls-layer" />;
+  },
 }));
 
-import { NeighbourhoodScene, NEIGHBOURHOOD_SCENE_MAX_STREAMED_ENTITIES } from './NeighbourhoodScene';
-import { buildStreamedEntitiesIndex, mergeNeighbourhoodEntities } from './neighbourhoodEntityMerge';
+import {
+  NeighbourhoodScene,
+  NEIGHBOURHOOD_SCENE_MAX_STREAMED_ENTITIES,
+} from './NeighbourhoodScene';
 
-describe('NeighbourhoodScene - Streamed Stars Deduplication & Classification Derivation', () => {
+describe('NeighbourhoodScene - Unified Aperture Source', () => {
   beforeEach(() => {
     capturedEntities = [];
     capturedViewportProps = {};
     triggerHydration = undefined;
+    triggerIsmBatch = undefined;
     useActiveStarsStore.getState().clear();
-    useNeighbourhoodIsmStore.getState().resetNeighbourhoodIsmStore();
+    useApertureStore.getState().resetApertureStore();
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
     resetDeviceTierRuntimeState();
     useActiveStarsStore.getState().clear();
-    useNeighbourhoodIsmStore.getState().resetNeighbourhoodIsmStore();
+    useApertureStore.getState().resetApertureStore();
   });
-
-  const baseEntity: SpatialEntityDefinition = {
-    id: 'alpha-centauri',
-    name: 'Alpha Centauri',
-    classification: 'star',
-    spectralType: 'G2V',
-    position: [-0.495, -0.414, -1.157],
-    multiplicity: 1,
-  };
 
   const makeStreamedSummary = (
     id: string,
@@ -89,351 +110,72 @@ describe('NeighbourhoodScene - Streamed Stars Deduplication & Classification Der
     starCount: number = 1,
     overrides: Partial<SystemSummaryNode> = {},
   ): SystemSummaryNode => ({
-    id,
-    name,
-    x,
-    y,
-    z,
-    dist: Math.hypot(x, y, z),
-    mag: 0,
-    absmag: 4,
-    spect: 'G2V',
-    starCount,
-    planetCount: 0,
-    hasHabitableCandidate: false,
-    sectorId: 'sector_+000_+000_+000',
+    id, name, x, y, z, dist: Math.hypot(x, y, z), mag: 0, absmag: 4, spect: 'G2V',
+    starCount, planetCount: 0, hasHabitableCandidate: false, sectorId: 'sector_+000_+000_+000',
     ...overrides,
   });
 
-  it('exports 1.5x expanded NEIGHBOURHOOD_SCENE_MAX_STREAMED_ENTITIES = 1200', () => {
+  it('exports NEIGHBOURHOOD_SCENE_MAX_STREAMED_ENTITIES = 1200', () => {
     expect(NEIGHBOURHOOD_SCENE_MAX_STREAMED_ENTITIES).toBe(1200);
   });
 
-  it('deduplicates streamed stars matching additionalEntities by canonical ID', () => {
-    render(<NeighbourhoodScene additionalEntities={[baseEntity]} />);
-    expect(capturedEntities).toHaveLength(1);
-    expect(capturedEntities[0]?.id).toBe('alpha-centauri');
-    expect(capturedEntities[0]?.multiplicity).toBe(1);
+  it('builds a unified apertureSource combining hydrated stars, additionalEntities, and ISM batch items', () => {
+    const baseEntity: SpatialEntityDefinition = {
+      id: 'alpha-centauri',
+      name: 'Alpha Centauri',
+      classification: 'star',
+      spectralType: 'G2V',
+      position: [-0.495, -0.414, -1.157],
+      multiplicity: 1,
+    };
+    const { getByTestId } = render(<NeighbourhoodScene additionalEntities={[baseEntity]} />);
+    expect(getByTestId('sector-point-cloud')).toBeInTheDocument();
+    expect(getByTestId('neighbourhood-ism-hulls-layer')).toBeInTheDocument();
+    expect(capturedViewportProps.isApertureHydrated).toBe(false);
+    expect(capturedViewportProps.apertureSource?.resolveByIdOrSlug('alpha-centauri')).toBeDefined();
 
-    // Stream a star with matching ID "alpha-centauri"
     act(() => {
       triggerHydration?.([
         makeStreamedSummary('alpha-centauri', 'Alpha Centauri', -0.495, -0.414, -1.157, 3),
-      ]);
-    });
-
-    expect(capturedEntities).toHaveLength(1);
-    expect(capturedEntities[0]?.id).toBe('alpha-centauri');
-  });
-
-  it('pushes streamed stars as new reticle entities when their canonical ID does not match additionalEntities', () => {
-    render(<NeighbourhoodScene additionalEntities={[baseEntity]} />);
-    expect(capturedEntities).toHaveLength(1);
-
-    // Stream a star with a distinct canonical ID
-    act(() => {
-      triggerHydration?.([
-        makeStreamedSummary('hip-8102', 'Tau Ceti', 3.156, 1.54, -1.003, 1),
-      ]);
-    });
-
-    expect(capturedEntities).toHaveLength(2);
-    expect(capturedEntities.map((e) => e.id)).toEqual(['alpha-centauri', 'hip-8102']);
-  });
-
-  it('reads precalculated classification and maps planetCensus into planets list', () => {
-    render(<NeighbourhoodScene additionalEntities={[]} />);
-
-    act(() => {
-      triggerHydration?.([
-        makeStreamedSummary('wd-1', 'Sirius B', -0.494, 2.477, -0.759, 1, {
-          spect: 'DA2',
-          classification: 'white-dwarf',
-        }),
-        makeStreamedSummary('bd-1', 'Luhman 16 A', -1.137, 0.362, -1.602, 1, {
-          spect: 'L7.5',
-          classification: 'brown-dwarf',
-        }),
-        makeStreamedSummary('psr-1', 'Vela Pulsar', 10.0, 5.0, 2.0, 1, {
-          spect: 'PSR B0833-45',
-          classification: 'neutron-star',
-        }),
-        makeStreamedSummary('exo-1', 'Trappist-1', 12.0, 2.0, 1.0, 1, {
-          spect: 'M8V',
-          classification: 'star',
+        makeStreamedSummary('hip-8102', 'Tau Ceti', 3.156, 1.54, -1.003, 1, {
           planetCensus: ['terrestrial', 'super-earth'],
         }),
       ]);
     });
 
-    expect(capturedEntities).toHaveLength(4);
-    const byId = new Map(capturedEntities.map((e) => [e.id, e]));
-    expect(byId.get('wd-1')?.classification).toBe('white-dwarf');
-    expect(byId.get('bd-1')?.classification).toBe('brown-dwarf');
-    expect(byId.get('psr-1')?.classification).toBe('neutron-star');
-    const exo = byId.get('exo-1');
-    expect(exo?.classification).toBe('star');
-    expect(exo?.planets).toHaveLength(2);
-    expect(exo?.planets?.[0]?.classification).toBe('terrestrial');
-    expect(exo?.planets?.[1]?.classification).toBe('super-earth');
-  });
+    expect(capturedViewportProps.isApertureHydrated).toBe(true);
+    expect(capturedViewportProps.apertureSource?.itemCount).toBe(2);
+    expect(capturedViewportProps.apertureSource?.resolveByIdOrSlug('hip-8102')?.entity?.planets).toHaveLength(2);
 
-  it('stabilises entity references via WeakMap cache and activates fast-path when additionalEntities match by slug', () => {
-    const summary = makeStreamedSummary('hip-8102', 'Tau Ceti', 3.156, 1.54, -1.003, 1, {
-      planetCensus: ['terrestrial'],
-    });
-
-    const { rerender } = render(<NeighbourhoodScene additionalEntities={[]} />);
-
-    act(() => {
-      triggerHydration?.([summary]);
-    });
-
-    const firstCapture = capturedEntities;
-    const firstPlanets = capturedEntities[0]?.planets;
-
-    // Rerender with additionalEntities matching by display name slug
-    const matchingEntity: SpatialEntityDefinition = {
-      id: 'tau-ceti-slug',
-      name: 'Tau Ceti',
-      classification: 'star',
-      position: [3.156, 1.54, -1.003],
-    };
-
-    rerender(<NeighbourhoodScene additionalEntities={[matchingEntity]} />);
-
-    // Fast-path should return the exact same streamedEntities reference!
-    expect(capturedEntities).toBe(firstCapture);
-    expect(capturedEntities[0]?.planets).toBe(firstPlanets);
-  });
-
-  it('coalesces hydration state updates and skips re-render when summary IDs and focus point are unchanged', () => {
-    const summary = makeStreamedSummary('hip-8102', 'Tau Ceti', 3.156, 1.54, -1.003, 1);
-    render(<NeighbourhoodScene additionalEntities={[]} />);
-
-    act(() => {
-      triggerHydration?.([summary]);
-    });
-    const firstCapture = capturedEntities;
-
-    // Re-trigger with new array containing identical summary ID
-    act(() => {
-      triggerHydration?.([{ ...summary }]);
-    });
-
-    expect(capturedEntities).toBe(firstCapture);
-  });
-
-  it('retains all explicitly selected additionalEntities beyond ceilingRadiusSq when hasReachedCeiling is true', () => {
-    const budget = getDeviceTierBudget();
-    const maxActive = Math.min(budget.maxActiveEntities, NEIGHBOURHOOD_SCENE_MAX_STREAMED_ENTITIES);
-    const hydratedSummaries = Array.from({ length: maxActive }, (_, idx) => {
-      const dist = idx === maxActive - 1 ? 10 : (idx / maxActive) * 9.5;
-      return makeStreamedSummary(`star-${idx}`, `Star ${idx}`, dist, 0, 0);
-    });
-
-    const selectedNear: SpatialEntityDefinition = {
-      id: 'selected-near',
-      name: 'Selected Near',
-      classification: 'stellar-system',
-      position: [2, 0, 0],
-    };
-    const selectedFar: SpatialEntityDefinition = {
-      id: 'selected-far',
-      name: 'Selected Far',
-      classification: 'stellar-system',
-      position: [50, 0, 0],
-    };
-
-    render(<NeighbourhoodScene additionalEntities={[selectedNear, selectedFar]} />);
-
-    act(() => {
-      triggerHydration?.(hydratedSummaries);
-    });
-
-    const ids = new Set(capturedEntities.map((e) => e.id));
-    expect(ids.has('selected-near')).toBe(true);
-    expect(ids.has('selected-far')).toBe(true);
-  });
-
-  it('culls bulk overlay additionalEntities (> 24) beyond ceilingRadiusSq when hasReachedCeiling is true', () => {
-    const budget = getDeviceTierBudget();
-    const maxActive = Math.min(budget.maxActiveEntities, NEIGHBOURHOOD_SCENE_MAX_STREAMED_ENTITIES);
-    const hydratedSummaries = Array.from({ length: maxActive }, (_, idx) => {
-      const dist = idx === maxActive - 1 ? 10 : (idx / maxActive) * 9.5;
-      return makeStreamedSummary(`star-${idx}`, `Star ${idx}`, dist, 0, 0);
-    });
-
-    const bulkOverlay: SpatialEntityDefinition[] = Array.from({ length: 25 }, (_, idx) => ({
-      id: `bulk-${idx}`,
-      name: `Bulk ${idx}`,
-      classification: 'stellar-system',
-      position: idx === 24 ? [50, 0, 0] : [2, 0, 0],
-    }));
-
-    render(<NeighbourhoodScene additionalEntities={bulkOverlay} />);
-
-    act(() => {
-      triggerHydration?.(hydratedSummaries);
-    });
-
-    const ids = new Set(capturedEntities.map((e) => e.id));
-    expect(ids.has('bulk-0')).toBe(true);
-    expect(ids.has('bulk-24')).toBe(false);
-  });
-
-  it('forwards minCameraDistance and maxCameraDistance to SpatialViewport', () => {
-    render(<NeighbourhoodScene additionalEntities={[]} minCameraDistance={2.5} maxCameraDistance={142} />);
-    expect(capturedViewportProps.minCameraDistance).toBe(2.5);
-    expect(capturedViewportProps.maxCameraDistance).toBe(142);
-  });
-
-  it('reactively updates activeCutoff and device tier budget when setRuntimeCutoffMultiplier or registerWebGLGpuTelemetry fires post-mount', () => {
-    vi.stubGlobal('innerWidth', 1440);
-    vi.stubGlobal('navigator', { hardwareConcurrency: 8, deviceMemory: 16 });
-    const onCeilingApertureRadiusChange = vi.fn();
-
-    // 60 stars: <= 96 desktop cutoff (renders reticles), > 48 when multiplier=0.5 (hides reticles)
-    const summaries = Array.from({ length: 60 }, (_, idx) =>
-      makeStreamedSummary(`hip-${idx}`, `Star ${idx}`, idx + 1, 0, 0),
-    );
-
-    render(
-      <NeighbourhoodScene
-        additionalEntities={[]}
-        onCeilingApertureRadiusChange={onCeilingApertureRadiusChange}
-      />,
-    );
-
-    act(() => {
-      triggerHydration?.(summaries);
-    });
-    expect(capturedEntities).toHaveLength(60);
-
-    act(() => {
-      setRuntimeCutoffMultiplier(0.5);
-    });
-    expect(capturedEntities).toHaveLength(0);
-
-    // Hydrate 500 stars: below tier3/tier2 maxActiveEntities (1200/750), above tier1 (450)
-    const denseSummaries = Array.from({ length: 500 }, (_, idx) =>
-      makeStreamedSummary(`dense-${idx}`, `Dense ${idx}`, idx + 1, 0, 0),
-    );
-    act(() => {
-      triggerHydration?.(denseSummaries);
-    });
-    expect(onCeilingApertureRadiusChange).not.toHaveBeenCalled();
-
-    act(() => {
-      registerWebGLGpuTelemetry({ gpuRenderer: 'SwiftShader' });
-    });
-    expect(onCeilingApertureRadiusChange).toHaveBeenLastCalledWith(450);
-  });
-
-  it('mounts NeighbourhoodIsmHullsLayer, merges activeIsmSpatialEntities when combined stars + ISM <= activeCutoff, suppresses active ISM when > activeCutoff, and resets store on unmount', () => {
-    const budget = getDeviceTierBudget();
-    const maxActive = Math.min(budget.maxActiveEntities, NEIGHBOURHOOD_SCENE_MAX_STREAMED_ENTITIES);
-    const hydratedOverCutoff = Array.from({ length: maxActive }, (_, idx) => {
-      const dist = idx === maxActive - 1 ? 10 : (idx / maxActive) * 9.5;
-      return makeStreamedSummary(`star-${idx}`, `Star ${idx}`, dist, 0, 0);
-    });
-    const hydratedWithinCutoff = [makeStreamedSummary('sol', 'Sol', 0, 0, 0)];
-
-    const ismEntity: SpatialEntityDefinition = {
-      id: 'local-bubble',
-      name: 'Local Bubble',
-      classification: 'ism',
-      position: [20, 10, 20],
-      data: { isIsmStructure: true, reticleType: 'ism', radiusPc: 165 },
-    };
-
-    const { getByTestId, unmount } = render(<NeighbourhoodScene additionalEntities={[]} />);
-    expect(getByTestId('sector-point-cloud')).toBeInTheDocument();
-    expect(getByTestId('neighbourhood-ism-hulls-layer')).toBeInTheDocument();
-
-    act(() => {
-      triggerHydration?.(hydratedOverCutoff);
-      useNeighbourhoodIsmStore.getState().commitIsmSnapshot({
-        rankedIsmCandidates: [],
-        activeOrderedIsmIds: [],
-        activeIsmSpatialEntities: [],
-        pinnedIsmSpatialEntities: [],
-        totalInApertureIsmCount: 1,
-        focusPointPc: [0, 0, 0],
-        apertureRadiusPc: 200,
-        revision: 1,
-      });
-    });
-
-    expect(capturedEntities.find((e) => e.id === 'local-bubble')).toBeUndefined();
-
-    act(() => {
-      triggerHydration?.(hydratedWithinCutoff);
-      useNeighbourhoodIsmStore.getState().commitIsmSnapshot({
-        rankedIsmCandidates: [
-          {
-            id: 'local-bubble',
-            name: 'Local Bubble',
-            positionPc: [20, 10, 20],
-            characteristicRadiusPc: 165,
-            isLandmark: true,
-          },
-        ],
-        activeOrderedIsmIds: ['local-bubble'],
-        activeIsmSpatialEntities: [ismEntity],
-        pinnedIsmSpatialEntities: [],
-        totalInApertureIsmCount: 1,
-        focusPointPc: [0, 0, 0],
-        apertureRadiusPc: 200,
-        revision: 2,
-      });
-    });
-
-    const mergedIsm = capturedEntities.find((e) => e.id === 'local-bubble');
-    expect(mergedIsm).toBeDefined();
-    expect(mergedIsm?.position).toEqual([20, 10, 20]);
-    expect(mergedIsm?.data?.isIsmStructure).toBe(true);
-
-    unmount();
-    expect(useNeighbourhoodIsmStore.getState().activeIsmSpatialEntities).toHaveLength(0);
-    expect(useNeighbourhoodIsmStore.getState().activeOrderedIsmIds).toHaveLength(0);
-  });
-
-  it('defers ambient ISM entities until starfield hydrates', () => {
-    const ismEntity: SpatialEntityDefinition = {
-      id: 'g-cloud',
-      name: 'G-Cloud',
-      classification: 'nebula',
-      position: [1.3, -1.2, 0],
-      data: { isIsmStructure: true, reticleType: 'nebula', radiusPc: 3.5 },
+    const ismBatch: NeighbourhoodIsmBatchSnapshot = {
+      revision: 1,
+      meshChunks: [],
+      ellipsoidBatches: [],
+      activeIsmEntities: [],
+      spatialGridPc: new GalaxySpatialHashGrid([
+        {
+          entityId: 'local-bubble',
+          name: 'Local Bubble',
+          kindCode: GalaxyHullKindCode.CavityBubble,
+          confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+          centerKpc: [12, 0, 0],
+          characteristicRadiusKpc: 150,
+          aabbKpc: [-138, -150, -150, 162, 150, 150],
+          isLandmark: true,
+        },
+      ], 80),
+      totalDrawCalls: 0,
     };
 
     act(() => {
-      useNeighbourhoodIsmStore.getState().commitIsmSnapshot({
-        rankedIsmCandidates: [
-          { id: 'g-cloud', name: 'G-Cloud', positionPc: [1.3, -1.2, 0], characteristicRadiusPc: 3.5, isLandmark: true },
-        ],
-        activeOrderedIsmIds: ['g-cloud'],
-        activeIsmSpatialEntities: [ismEntity],
-        pinnedIsmSpatialEntities: [],
-        totalInApertureIsmCount: 1,
-        focusPointPc: [0, 0, 0],
-        apertureRadiusPc: 1.15,
-        revision: 1,
-      });
+      triggerIsmBatch?.(ismBatch);
     });
 
-    const { unmount } = render(<NeighbourhoodScene additionalEntities={[]} />);
-    expect(capturedEntities.find((e) => e.id === 'g-cloud')).toBeUndefined();
-
-    act(() => {
-      triggerHydration?.([makeStreamedSummary('sol', 'Sol', 0, 0, 0)]);
-    });
-    expect(capturedEntities.find((e) => e.id === 'g-cloud')).toBeDefined();
-    unmount();
+    expect(capturedViewportProps.apertureSource?.itemCount).toBe(3);
+    expect(capturedViewportProps.apertureSource?.resolveByIdOrSlug('local-bubble')?.sourceKind).toBe('ism');
   });
 
-  it('preserves rich ISM classification and data.isIsmStructure when additionalEntities contains a bare fallback entry for local-bubble', () => {
+  it('merges committed scene entities with additionalEntities without slug duplication', () => {
     const bareFallback: SpatialEntityDefinition = {
       id: 'local-bubble',
       name: 'Local Bubble',
@@ -448,20 +190,62 @@ describe('NeighbourhoodScene - Streamed Stars Deduplication & Classification Der
       data: { isIsmStructure: true, reticleType: 'ism', radiusPc: 145 },
     };
 
-    const index = buildStreamedEntitiesIndex([], true, 96, 96);
-    const merged = mergeNeighbourhoodEntities(
-      [bareFallback],
-      index,
-      [],
-      [0, 0, 0],
-      96,
-      undefined,
-      [richIsm],
-    );
+    render(<NeighbourhoodScene additionalEntities={[bareFallback]} />);
+    act(() => {
+      capturedViewportProps.onCommittedActiveEntities?.([richIsm]);
+    });
 
-    expect(merged).toHaveLength(1);
-    expect(merged[0]).toEqual(richIsm);
-    expect(merged[0]?.classification).toBe('ism');
-    expect(merged[0]?.data?.isIsmStructure).toBe(true);
+    expect(capturedEntities).toHaveLength(1);
+    expect(capturedEntities[0]).toEqual(richIsm);
+  });
+
+  it('forwards minCameraDistance and maxCameraDistance to SpatialViewport and updates ceiling radius on tier changes', () => {
+    vi.stubGlobal('navigator', { hardwareConcurrency: 8, deviceMemory: 16 });
+    const onCeilingApertureRadiusChange = vi.fn();
+    render(
+      <NeighbourhoodScene
+        additionalEntities={[]}
+        minCameraDistance={2.5}
+        maxCameraDistance={142}
+        onCeilingApertureRadiusChange={onCeilingApertureRadiusChange}
+      />,
+    );
+    expect(capturedViewportProps.minCameraDistance).toBe(2.5);
+    expect(capturedViewportProps.maxCameraDistance).toBe(142);
+
+    const budget = getDeviceTierBudget();
+    const summaries = Array.from({ length: Math.min(budget.maxActiveEntities, 500) }, (_, idx) =>
+      makeStreamedSummary(`dense-${idx}`, `Dense ${idx}`, idx + 1, 0, 0),
+    );
+    act(() => {
+      triggerHydration?.(summaries);
+    });
+    act(() => {
+      registerWebGLGpuTelemetry({ gpuRenderer: 'SwiftShader' });
+    });
+    expect(onCeilingApertureRadiusChange).toHaveBeenLastCalledWith(450);
+  });
+
+  it('resets galactic-scoped useApertureStore on unmount', () => {
+    const { unmount } = render(<NeighbourhoodScene additionalEntities={[]} />);
+    act(() => {
+      useApertureStore.getState().commitApertureSnapshot({
+        scope: 'galactic',
+        rankedItems: [],
+        activeOrderedIds: ['sol'],
+        activeSpatialEntities: [],
+        pinnedSpatialEntities: [],
+        totalInApertureCount: 1,
+        effectiveCutoff: 96,
+        viewportWidthPx: 1440,
+        focusPoint: [0, 0, 0],
+        apertureRadius: 10,
+        revision: 1,
+        isHydrated: true,
+      });
+    });
+    expect(useApertureStore.getState().scope).toBe('galactic');
+    unmount();
+    expect(useApertureStore.getState().scope).toBeNull();
   });
 });

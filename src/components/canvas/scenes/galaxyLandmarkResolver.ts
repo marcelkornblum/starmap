@@ -1,11 +1,5 @@
 import { useMemo, useSyncExternalStore } from 'react';
-import {
-  GALAXY_CONFIDENCE_CANDIDATE,
-  GALAXY_CONFIDENCE_CONFIRMED,
-  GALAXY_CONFIDENCE_EMPTY,
-  GALAXY_CONFIDENCE_PROJECTED,
-  PC_PER_KPC,
-} from '../../../config/galacticConstants';
+import { PC_PER_KPC } from '../../../config/galacticConstants';
 import { GALACTIC_CENTRE_TARGET_ID, SOL_REFERENCE_TARGET } from '../../../config/referenceTargets';
 import {
   getCachedDetailRecord,
@@ -14,25 +8,12 @@ import {
   subscribeDetailsRepository,
 } from '../../../data/detailsRepository';
 import type { GalaxyLandmarkDetailsData } from '../../../data/galaxySceneDataTypes';
-import {
-  GalaxySpatialHashGrid,
-  buildSpatialIndexItemsFromTileEntities,
-  type GalaxySpatialIndexItem,
-} from '../../../services/galaxy/galaxySpatialHash';
 import { resolveCelestialClassification } from '../../../services/galaxy/hullKindClassification';
-import { useGalaxyApertureStore } from '../../../stores/useGalaxyApertureStore';
-import { isBulkGalacticStructureId } from '../../../types/galaxyShards';
+import { useApertureStore } from '../../../stores/useApertureStore';
 import type { SpatialEntityDefinition } from '../../../types/spatial';
 import { toUrlSlug } from '../../../utils/datasetLayerSlugs';
-import type { GalaxyTileEntityMetadata } from '../../../utils/galaxyTileCodec';
 
 export const SUB_KPC_ORIGIN_OVERLAP_RADIUS_KPC = 0.25;
-const NON_HULL_LANDMARK_KIND_CODE = -1;
-
-export interface GalaxySpatialIndexData {
-  readonly grid: GalaxySpatialHashGrid;
-  readonly landmarkById: ReadonlyMap<string, SpatialEntityDefinition>;
-}
 
 /** Resolves the Sol origin landmark from pre-fetched detail or summary records without hardcoded display literals. */
 export function resolveSolLandmarkEntity(
@@ -168,80 +149,12 @@ export function mergeGalaxyLandmarkEntities(
   return merged;
 }
 
-function resolveLandmarkConfidenceCode(entity: SpatialEntityDefinition): number {
-  const detail = getCachedDetailRecord(entity.id);
-  const conf =
-    detail?.kind === 'structure'
-      ? detail.record.confidence
-      : detail?.kind === 'system'
-        ? 'confirmed'
-        : getCachedSummaryNode(entity.id)?.confidence;
-  if (conf === 'confirmed') return GALAXY_CONFIDENCE_CONFIRMED;
-  if (conf === 'candidate') return GALAXY_CONFIDENCE_CANDIDATE;
-  if (conf === 'projected') return GALAXY_CONFIDENCE_PROJECTED;
-  return entity.id === SOL_REFERENCE_TARGET.id ? GALAXY_CONFIDENCE_CONFIRMED : GALAXY_CONFIDENCE_EMPTY;
-}
-
-function resolveLandmarkRadiusKpc(entity: SpatialEntityDefinition): number {
-  const rawKpc = entity.data?.characteristicRadiusKpc;
-  if (typeof rawKpc === 'number' && Number.isFinite(rawKpc) && rawKpc > 0) return rawKpc;
-  const rawPc = entity.data?.radiusPc;
-  if (typeof rawPc === 'number' && Number.isFinite(rawPc) && rawPc > 0) return rawPc / PC_PER_KPC;
-  const detail = getCachedDetailRecord(entity.id);
-  if (detail?.kind === 'structure' && typeof detail.record.radiusPc === 'number' && detail.record.radiusPc > 0) {
-    return detail.record.radiusPc / PC_PER_KPC;
-  }
-  return 0;
-}
-
-/** Combines active GTIL tile entities with runtime landmarks into a deduplicated `GalaxySpatialHashGrid`. */
-export function buildGalaxySpatialIndexData(
-  tileEntities: readonly GalaxyTileEntityMetadata[],
-  landmarkEntities: readonly SpatialEntityDefinition[],
-): GalaxySpatialIndexData {
-  const landmarkById = new Map<string, SpatialEntityDefinition>();
-  for (let i = 0; i < landmarkEntities.length; i++) {
-    const landmark = landmarkEntities[i];
-    if (landmark) landmarkById.set(landmark.id, landmark);
-  }
-  const tileItems = buildSpatialIndexItemsFromTileEntities(tileEntities);
-  const items: GalaxySpatialIndexItem[] = [];
-  const seenIds = new Set<string>();
-  for (let i = 0; i < tileItems.length; i++) {
-    const item = tileItems[i];
-    if (!item || seenIds.has(item.entityId)) continue;
-    seenIds.add(item.entityId);
-    items.push(item);
-  }
-  for (let i = 0; i < landmarkEntities.length; i++) {
-    const landmark = landmarkEntities[i];
-    if (!landmark || seenIds.has(landmark.id)) continue;
-    seenIds.add(landmark.id);
-    const pos = landmark.position;
-    const cx = Array.isArray(pos) ? pos[0] : pos.x;
-    const cy = Array.isArray(pos) ? pos[1] : pos.y;
-    const cz = Array.isArray(pos) ? pos[2] : pos.z;
-    const r = resolveLandmarkRadiusKpc(landmark);
-    items.push({
-      entityId: landmark.id,
-      name: landmark.name,
-      kindCode: NON_HULL_LANDMARK_KIND_CODE,
-      confidenceCode: resolveLandmarkConfidenceCode(landmark),
-      centerKpc: [cx, cy, cz],
-      characteristicRadiusKpc: r,
-      aabbKpc: [cx - r, cy - r, cz - r, cx + r, cy + r, cz + r],
-      isLandmark: !isBulkGalacticStructureId(landmark.id),
-    });
-  }
-  return { grid: new GalaxySpatialHashGrid(items), landmarkById };
-}
-
 /** Resolves `/galaxy` landmark anchors synchronously from pre-fetched details or cache without issuing network fetches. */
 export function useResolvedGalaxyLandmarks(
   additionalEntities?: readonly SpatialEntityDefinition[],
   landmarkDetails?: GalaxyLandmarkDetailsData,
 ): SpatialEntityDefinition[] {
-  const focusedOverrideEntity = useGalaxyApertureStore((s) => s.focusedOverrideEntity);
+  const focusedOverrideEntity = useApertureStore((s) => s.focusedOverrideEntity);
   const detailsVersion = useSyncExternalStore(
     subscribeDetailsRepository,
     getDetailsRepositoryVersion,

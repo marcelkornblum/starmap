@@ -134,6 +134,10 @@ describe('GalaxySceneEntry', () => {
 
     const { unmount: unmountOutlet } = render(<SafeHtmlPortalOutlet />);
     const renderer = await ReactThreeTest.create(<GalaxySceneContent />);
+    await ReactThreeTest.act(async () => {
+      await renderer.advanceFrames(1, 0.016);
+      await Promise.resolve();
+    });
 
     expect(renderer.scene.findByProps({ name: 'cartographic-grid' })).toBeDefined();
     expect(renderer.scene.findByProps({ name: 'galaxy-relative-volumetric-layer' })).toBeDefined();

@@ -2,20 +2,17 @@ import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExtern
 import { SpatialViewport } from '../viewport/SpatialViewport';
 import { GALACTIC_FRAME } from '../../../config/referenceFrames';
 import { STANDARD_CAMERA_DISTANCES } from '../cartography/cartographyCamera';
+import { buildNeighbourhoodApertureSource } from '../../../services/aperture/suppliers/neighbourhoodApertureSupplier';
+import type { NeighbourhoodIsmBatchSnapshot } from '../../../services/galaxy/neighbourhoodIsmPacker';
 import { SectorPointCloud, type SpatialEntityDefinition } from '../entity';
 import { NeighbourhoodIsmHullsLayer } from '../galaxy/NeighbourhoodIsmHullsLayer';
 import { useActiveStarsStore } from '../../../stores/useActiveStarsStore';
-import { useNeighbourhoodIsmStore } from '../../../stores/useNeighbourhoodIsmStore';
-import {
-  getApertureActiveCutoff,
-  getDeviceTierBudget,
-  subscribeDeviceTier,
-} from '../../../services/deviceTierService';
+import { useApertureStore } from '../../../stores/useApertureStore';
+import { getDeviceTierBudget, subscribeDeviceTier } from '../../../services/deviceTierService';
 import type { SystemSummaryNode } from '../../../types/astro';
 import {
   NEIGHBOURHOOD_SCENE_MAX_STREAMED_ENTITIES,
-  buildStreamedEntitiesIndex,
-  mergeNeighbourhoodEntities,
+  mergeNeighbourhoodSceneEntities,
 } from './neighbourhoodEntityMerge';
 
 export { NEIGHBOURHOOD_SCENE_MAX_STREAMED_ENTITIES };
@@ -38,12 +35,11 @@ interface NeighbourhoodHydrationSnapshot {
   readonly focusPointPc: readonly [number, number, number];
 }
 
-const getDeviceTierSnapshot = (): string =>
-  `${getDeviceTierBudget().tier}:${getApertureActiveCutoff(0)}`;
+const getDeviceTierSnapshot = (): string => getDeviceTierBudget().tier;
 
 /**
  * NeighbourhoodScene: Canonical production scene for Milky Way top-level galactic cartography.
- * Renders streamed 3D sector point cloud and nearest stellar nodes mapped into GALACTIC_FRAME.
+ * Renders streamed 3D sector point cloud, ISM hulls, and unified aperture reticles mapped into GALACTIC_FRAME.
  */
 export const NeighbourhoodScene: React.FC<NeighbourhoodSceneProps> = React.memo(({
   additionalEntities,
@@ -62,6 +58,10 @@ export const NeighbourhoodScene: React.FC<NeighbourhoodSceneProps> = React.memo(
     focusPointPc: [0, 0, 0],
   }));
   const { streamedSummaries, hasHydrated, focusPointPc } = hydrationState;
+  const [ismBatch, setIsmBatch] = useState<NeighbourhoodIsmBatchSnapshot | null>(null);
+  const [committedSceneEntities, setCommittedSceneEntities] =
+    useState<SpatialEntityDefinition[] | null>(null);
+
   const tierSnapshot = useSyncExternalStore(
     subscribeDeviceTier,
     getDeviceTierSnapshot,
@@ -71,13 +71,6 @@ export const NeighbourhoodScene: React.FC<NeighbourhoodSceneProps> = React.memo(
     void tierSnapshot;
     return getDeviceTierBudget();
   }, [tierSnapshot]);
-  const activeCutoff = useMemo(() => {
-    void tierSnapshot;
-    return getApertureActiveCutoff(0);
-  }, [tierSnapshot]);
-  const activeIsmEntities = useNeighbourhoodIsmStore((s) => s.activeIsmSpatialEntities);
-  const pinnedIsmEntities = useNeighbourhoodIsmStore((s) => s.pinnedIsmSpatialEntities);
-  const totalInApertureIsmCount = useNeighbourhoodIsmStore((s) => s.totalInApertureIsmCount);
 
   const lastCeilingRadiusRef = useRef<number | null>(null);
   const hasReceivedFirstSummariesRef = useRef(false);
@@ -117,7 +110,7 @@ export const NeighbourhoodScene: React.FC<NeighbourhoodSceneProps> = React.memo(
 
   useEffect(() => () => {
     useActiveStarsStore.getState().clear();
-    useNeighbourhoodIsmStore.getState().resetNeighbourhoodIsmStore();
+    useApertureStore.getState().resetApertureStore('galactic');
   }, []);
 
   useEffect(() => {
@@ -140,42 +133,19 @@ export const NeighbourhoodScene: React.FC<NeighbourhoodSceneProps> = React.memo(
     }
   }, [streamedSummaries, focusPointPc, budget.maxActiveEntities, onCeilingApertureRadiusChange]);
 
-  const streamedIndex = useMemo(
+  const apertureSource = useMemo(
     () =>
-      buildStreamedEntitiesIndex(
+      buildNeighbourhoodApertureSource({
         streamedSummaries,
-        hasHydrated,
-        budget.maxActiveEntities,
-        activeCutoff,
-        totalInApertureIsmCount,
-      ),
-    [streamedSummaries, hasHydrated, budget.maxActiveEntities, activeCutoff, totalInApertureIsmCount],
+        additionalEntities,
+        ismItems: ismBatch?.spatialGridPc.items,
+      }),
+    [streamedSummaries, additionalEntities, ismBatch],
   );
 
-  const withinCutoff =
-    hasHydrated && streamedSummaries.length + totalInApertureIsmCount <= activeCutoff;
-
   const entities = useMemo<SpatialEntityDefinition[]>(
-    () =>
-      mergeNeighbourhoodEntities(
-        additionalEntities,
-        streamedIndex,
-        streamedSummaries,
-        focusPointPc,
-        budget.maxActiveEntities,
-        withinCutoff ? activeIsmEntities : undefined,
-        pinnedIsmEntities,
-      ),
-    [
-      additionalEntities,
-      streamedIndex,
-      streamedSummaries,
-      focusPointPc,
-      budget.maxActiveEntities,
-      withinCutoff,
-      activeIsmEntities,
-      pinnedIsmEntities,
-    ],
+    () => mergeNeighbourhoodSceneEntities(committedSceneEntities, additionalEntities),
+    [committedSceneEntities, additionalEntities],
   );
 
   const sectorPointCloudElement = useMemo(
@@ -187,6 +157,9 @@ export const NeighbourhoodScene: React.FC<NeighbourhoodSceneProps> = React.memo(
     <SpatialViewport
       frame={GALACTIC_FRAME}
       entities={entities}
+      apertureSource={apertureSource}
+      isApertureHydrated={hasHydrated}
+      onCommittedActiveEntities={setCommittedSceneEntities}
       cameraDistance={STANDARD_CAMERA_DISTANCES.galactic}
       minCameraDistance={minCameraDistance}
       maxCameraDistance={maxCameraDistance}
@@ -197,7 +170,7 @@ export const NeighbourhoodScene: React.FC<NeighbourhoodSceneProps> = React.memo(
       debugHitarea={debugHitarea}
     >
       {sectorPointCloudElement}
-      <NeighbourhoodIsmHullsLayer />
+      <NeighbourhoodIsmHullsLayer onBatchSnapshotChange={setIsmBatch} />
     </SpatialViewport>
   );
 });

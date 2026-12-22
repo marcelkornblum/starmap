@@ -65,9 +65,9 @@ Phases marked **[visual]** also need `npm run capture:views -- --routes=/galaxy,
   - galaxy: structures and landmarks;
   - neighbourhood: stars plus ISM from the current ISM batch;
   - system and planet: bodies.
-- [ ] Remove the gate logic from `ApertureEvaluator`, `CelestialEntity`, `SpatialViewport` (seed), `SpatialViewportContent` and `useNeighbourhoodStoreSync`. Delete `galaxyApertureSyncController` and the ISM aperture tick.
-- [ ] Make `neighbourhoodBodiesExtractor` and `galaxyBodiesExtractor` read the engine snapshot.
-- [ ] Remove the `frame.id` checks and scene-store imports from shared primitives. Make `getApertureActiveCutoff(widthPx)` require its argument.
+- [x] Remove the gate logic from `ApertureEvaluator`, `CelestialEntity`, `SpatialViewport` (seed), `SpatialViewportContent` and `useNeighbourhoodStoreSync`. Delete `galaxyApertureSyncController` and the ISM aperture tick (cut over to unified `ApertureEngineController` + `useApertureStore`, deleted 18 superseded files).
+- [x] Make `neighbourhoodBodiesExtractor` and `galaxyBodiesExtractor` read the engine snapshot (`rankedItems` directly; `resolveGalacticApertureCenterMetadata` retains center display metadata only).
+- [x] Remove the `frame.id` checks and scene-store imports from shared primitives. Make `getApertureActiveCutoff(widthPx)` require its argument (zero `frame.id` branches in `entity/` or `viewport/`).
 - [ ] Add the `single-aperture-writer` guard rule with fixture tests.
 - [ ] Add tests showing panel and reticle sets are identical at 390, 768 and 1440 px.
 - [ ] Amend GV-008 in `conductor/archive/initiatives/galaxy-view/decision-log.md` and in `docs/`.

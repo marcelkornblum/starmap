@@ -182,7 +182,7 @@ describe('galaxyViewModelHelpers', () => {
         lookupSlug: 'struct-alpha',
         activeSceneStore: sceneStore,
         outerStore,
-        rankedCandidates: [],
+        rankedItems: [],
         activeCorpus: corpus,
       })?.position,
     ).toEqual([2, -1, 0.5]);
@@ -192,13 +192,26 @@ describe('galaxyViewModelHelpers', () => {
         lookupSlug: 'cand-eps',
         activeSceneStore: sceneStore,
         outerStore,
-        rankedCandidates: [
+        rankedItems: [
           {
-            id: 'cand-eps',
-            name: 'Candidate Epsilon',
-            positionKpc: [3, 4, 0],
-            classification: 'ism',
-            isLandmark: true,
+            item: {
+              id: 'cand-eps',
+              name: 'Candidate Epsilon',
+              sourceKind: 'structure',
+              position: [3, 4, 0],
+              characteristicRadius: 0,
+              aabb: [3, 4, 0, 3, 4, 0],
+              geometry: { kind: 'point' },
+              classification: 'ism',
+              isLandmark: true,
+              confidenceCode: 255,
+            },
+            distanceSq: 25,
+            centerDistanceSq: 25,
+            distanceToFocus: 5,
+            anchorPosition: [3, 4, 0],
+            isAnchorClamped: false,
+            score: 1,
           },
         ],
         activeCorpus: corpus,
@@ -210,7 +223,7 @@ describe('galaxyViewModelHelpers', () => {
         lookupSlug: 'sys-beta',
         activeSceneStore: sceneStore,
         outerStore,
-        rankedCandidates: [],
+        rankedItems: [],
         activeCorpus: corpus,
       })?.spectralType,
     ).toBe('K2V');
@@ -220,7 +233,7 @@ describe('galaxyViewModelHelpers', () => {
         lookupSlug: 'sum-gamma',
         activeSceneStore: sceneStore,
         outerStore,
-        rankedCandidates: [],
+        rankedItems: [],
         activeCorpus: corpus,
       })?.multiplicity,
     ).toBe(2);
@@ -230,7 +243,7 @@ describe('galaxyViewModelHelpers', () => {
         lookupSlug: 'corpus-delta',
         activeSceneStore: sceneStore,
         outerStore,
-        rankedCandidates: [],
+        rankedItems: [],
         activeCorpus: corpus,
       })?.position,
     ).toEqual([0.4, 0.2, -0.1]);
@@ -240,7 +253,7 @@ describe('galaxyViewModelHelpers', () => {
         lookupSlug: 'scene-only',
         activeSceneStore: sceneStore,
         outerStore,
-        rankedCandidates: [],
+        rankedItems: [],
         activeCorpus: corpus,
       })?.id,
     ).toBe('scene-only');

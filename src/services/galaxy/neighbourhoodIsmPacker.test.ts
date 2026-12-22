@@ -19,8 +19,9 @@ import {
   scaleEllipsoidToPc,
   scalePositionsKpcToPc,
 } from './neighbourhoodIsmPacker';
-import { buildNeighbourhoodIsmCommitOutputs } from './neighbourhoodIsmCommitOutputs';
-import { rankGalaxyApertureCandidates } from './galaxyApertureRanking';
+import { buildApertureCommitOutputs } from '../aperture/apertureCommitOutputs';
+import { rankApertureCandidates } from '../aperture/apertureRanking';
+import { buildNeighbourhoodApertureSource } from '../aperture/suppliers/neighbourhoodApertureSupplier';
 
 function makeMesh(
   entityId: string,
@@ -393,18 +394,26 @@ describe('neighbourhoodIsmPacker', () => {
     expect(hitCount).toBe(1);
     expect(snapshot.spatialGridPc.items[outIndices[0] ?? -1]?.entityId).toBe('co-miville-oriented');
 
-    const evaluation = rankGalaxyApertureCandidates({
-      grid: snapshot.spatialGridPc,
-      focusKpc: [0, 0, 0],
-      apertureRadiusKpc: 300,
+    const ismSource = buildNeighbourhoodApertureSource({
+      streamedSummaries: [],
+      ismItems: snapshot.spatialGridPc.items,
     });
-    const { activeIsmSpatialEntities } = buildNeighbourhoodIsmCommitOutputs(
+    const evaluation = rankApertureCandidates({
+      source: ismSource,
+      focus: [0, 0, 0],
+      apertureRadius: 300,
+      viewportWidthPx: 1440,
+    });
+    const { activeSpatialEntities } = buildApertureCommitOutputs(
       evaluation,
-      snapshot.spatialGridPc,
+      ismSource,
+      { focusedId: null, selectedIds: new Set(), hoveredId: null },
+      [0, 0, 0],
+      300,
     );
-    expect(activeIsmSpatialEntities.find((e) => e.id === 'local-bubble-preserved')?.classification).toBe('ism');
-    expect(activeIsmSpatialEntities.find((e) => e.id === 'co-miville-oriented')?.classification).toBe('nebula');
-    expect(activeIsmSpatialEntities.find((e) => e.id === 'ell-fallback-radius')?.classification).toBe('supernova-remnant');
+    expect(activeSpatialEntities.find((e) => e.id === 'local-bubble-preserved')?.classification).toBe('ism');
+    expect(activeSpatialEntities.find((e) => e.id === 'co-miville-oriented')?.classification).toBe('nebula');
+    expect(activeSpatialEntities.find((e) => e.id === 'ell-fallback-radius')?.classification).toBe('supernova-remnant');
 
     const manyPayload = makePayload(
       2,
@@ -422,31 +431,44 @@ describe('neighbourhoodIsmPacker', () => {
       [],
     );
     const manySnap = buildNeighbourhoodIsmBatchSnapshot(new Map([['many-lod2', manyPayload]]), 2);
-    const withinEval = rankGalaxyApertureCandidates({
-      grid: manySnap.spatialGridPc,
-      focusKpc: [0, 0, 0],
-      apertureRadiusKpc: 300,
+    const manySource = buildNeighbourhoodApertureSource({
+      streamedSummaries: [],
+      ismItems: manySnap.spatialGridPc.items,
+    });
+    const withinEval = rankApertureCandidates({
+      source: manySource,
+      focus: [0, 0, 0],
+      apertureRadius: 300,
+      viewportWidthPx: 1440,
       maxActiveEntities: 20,
     });
-    const withinOut = buildNeighbourhoodIsmCommitOutputs(withinEval, manySnap.spatialGridPc, {
-      focusedId: 'ism-cloud-11',
-    });
-    expect(withinOut.rankedIsmCandidates).toHaveLength(12);
-    expect(withinOut.activeIsmSpatialEntities).toHaveLength(12);
-    expect(withinOut.pinnedIsmSpatialEntities.map((e) => e.id)).toEqual(['ism-cloud-11']);
+    const withinOut = buildApertureCommitOutputs(
+      withinEval,
+      manySource,
+      { focusedId: 'ism-cloud-11', selectedIds: new Set(), hoveredId: null },
+      [0, 0, 0],
+      300,
+    );
+    expect(withinOut.activeSpatialEntities).toHaveLength(12);
+    expect(withinOut.pinnedSpatialEntities.map((e) => e.id)).toEqual(['ism-cloud-11']);
 
-    const overEval = rankGalaxyApertureCandidates({
-      grid: manySnap.spatialGridPc,
-      focusKpc: [0, 0, 0],
-      apertureRadiusKpc: 300,
+    const overEval = rankApertureCandidates({
+      source: manySource,
+      focus: [0, 0, 0],
+      apertureRadius: 300,
+      viewportWidthPx: 1440,
       maxActiveEntities: 5,
     });
-    const overOut = buildNeighbourhoodIsmCommitOutputs(overEval, manySnap.spatialGridPc, {
-      focusedId: 'ism-cloud-11',
-    });
+    const overOut = buildApertureCommitOutputs(
+      overEval,
+      manySource,
+      { focusedId: 'ism-cloud-11', selectedIds: new Set(), hoveredId: null },
+      [0, 0, 0],
+      300,
+    );
     expect(overEval.totalInApertureCount).toBe(12);
-    expect(overOut.rankedIsmCandidates).toEqual([]);
-    expect(overOut.activeIsmSpatialEntities).toEqual([]);
-    expect(overOut.pinnedIsmSpatialEntities.map((e) => e.id)).toEqual(['ism-cloud-11']);
+    expect(overOut.activeSpatialEntities).toEqual([]);
+    expect(overOut.pinnedSpatialEntities.map((e) => e.id)).toEqual(['ism-cloud-11']);
+    expect(overOut.sceneSpatialEntities.map((e) => e.id)).toEqual(['ism-cloud-11']);
   });
 });

@@ -142,7 +142,7 @@ function areOverrideEntitiesEqual(
 
 /**
  * Single aperture snapshot store shared across all four scales (`galaxy`, `galactic`,
- * `system`, `planet`), replacing `useGalaxyApertureStore` and `useNeighbourhoodIsmStore`.
+ * `system`, `planet`).
  */
 export const useApertureStore = create<ApertureStore>()((set) => ({
   ...INITIAL_APERTURE_STORE_STATE,

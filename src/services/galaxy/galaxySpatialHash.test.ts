@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GALAXY_CONFIDENCE_CONFIRMED } from '../../config/galacticConstants';
 import {
   GalaxyHullKindCode,
@@ -8,7 +8,6 @@ import {
 } from '../../utils/galaxyTileCodec';
 import {
   resetDeviceTierRuntimeState,
-  setRuntimeCutoffMultiplier,
 } from '../deviceTierService';
 import {
   GalaxySpatialHashGrid,
@@ -20,15 +19,6 @@ import {
   type GalaxySpatialIndexItem,
 } from './galaxySpatialHash';
 import { MAX_RENDERABLE_ELLIPSOID_SEMI_AXIS_KPC } from './galaxyTileMeshPacker';
-import {
-  GalaxyApertureThrottleController,
-  LANDMARK_PROMINENCE_WEIGHT,
-  MIN_PROMINENCE_RADIUS_KPC,
-  THROTTLE_INTERVAL_MS,
-  areOrderedIdsEqual,
-  computeAngularProminenceScore,
-  rankGalaxyApertureCandidates,
-} from './galaxyApertureRanking';
 
 function makePointItem(
   entityId: string,
@@ -386,183 +376,6 @@ describe('galaxySpatialHash', () => {
       ]);
       expect(grid.queryCenterIndicesInSphere([0, 0, 0], -1, centerIndices)).toBe(0);
       expect(centerIndices).toEqual([]);
-    });
-  });
-
-  describe('rankGalaxyApertureCandidates', () => {
-    it('ranks by dNearSq ascending, tie-breaks deterministically, and exposes anchor clamping', () => {
-      const items: GalaxySpatialIndexItem[] = [
-        makePointItem('cluster-z-tie', [4, 0, 0], 0.5, false),
-        makePointItem('cluster-a-tie', [-4, 0, 0], 0.5, false),
-        makePointItem('cluster-big', [4, 0, 0], 1.2, false),
-        makePointItem('landmark-alpha', [4, 0, 0], 0.6, true),
-        makePointItem('landmark-beta', [2, 0, 0], 0.2, true),
-      ];
-      for (let i = 0; i < 12; i++) {
-        items.push(makePointItem(`cluster-extra-${String(i).padStart(2, '0')}`, [5 + i * 0.1, 0, 0], 0.2, false));
-      }
-
-      const grid = new GalaxySpatialHashGrid(items, 2.0);
-      const result = rankGalaxyApertureCandidates({
-        grid,
-        focusKpc: [0, 0, 0],
-        apertureRadiusKpc: 10,
-        viewportWidthPx: 1440,
-      });
-
-      const landmarkAlphaScore = computeAngularProminenceScore(0.6, 4, true);
-      expect(landmarkAlphaScore).toBeCloseTo((0.6 / 4) * LANDMARK_PROMINENCE_WEIGHT, 8);
-      expect(computeAngularProminenceScore(0, 0, false)).toBeCloseTo(
-        MIN_PROMINENCE_RADIUS_KPC / MIN_PROMINENCE_RADIUS_KPC,
-        8,
-      );
-
-      expect(result.orderedIds).toHaveLength(17);
-      expect(result.orderedIds[0]).toBe('landmark-beta');
-      expect(result.orderedIds[1]).toBe('cluster-big');
-      expect(result.orderedIds[2]).toBe('landmark-alpha');
-      expect(result.orderedIds[3]).toBe('cluster-a-tie');
-      expect(result.orderedIds[4]).toBe('cluster-z-tie');
-      expect(result.rankedItems[0]?.isAnchorClamped).toBe(false);
-    });
-
-    it('enforces all-or-nothing active cutoff (40 / 60 / 96) and scales with runtimeCutoffMultiplier', () => {
-      const items: GalaxySpatialIndexItem[] = [];
-      for (let i = 0; i < 70; i++) {
-        items.push(
-          makePointItem(
-            `cluster-${String(i).padStart(3, '0')}`,
-            [1 + i * 0.05, 0, 0],
-            0.1,
-            false,
-          ),
-        );
-      }
-      const grid = new GalaxySpatialHashGrid(items, 2.0);
-
-      const desktop = rankGalaxyApertureCandidates({
-        grid,
-        focusKpc: [0, 0, 0],
-        apertureRadiusKpc: 15,
-        viewportWidthPx: 1440,
-      });
-      expect(desktop.totalInApertureCount).toBe(70);
-      expect(desktop.effectiveCutoff).toBe(96);
-      expect(desktop.orderedIds).toHaveLength(70);
-
-      const tablet = rankGalaxyApertureCandidates({
-        grid,
-        focusKpc: [0, 0, 0],
-        apertureRadiusKpc: 15,
-        viewportWidthPx: 800,
-      });
-      expect(tablet.totalInApertureCount).toBe(70);
-      expect(tablet.effectiveCutoff).toBe(60);
-      expect(tablet.orderedIds).toEqual([]);
-      expect(tablet.rankedItems).toEqual([]);
-
-      const mobile = rankGalaxyApertureCandidates({
-        grid,
-        focusKpc: [0, 0, 0],
-        apertureRadiusKpc: 15,
-        viewportWidthPx: 390,
-      });
-      expect(mobile.effectiveCutoff).toBe(40);
-      expect(mobile.orderedIds).toEqual([]);
-
-      setRuntimeCutoffMultiplier(0.5);
-      const scaledDesktop = rankGalaxyApertureCandidates({
-        grid,
-        focusKpc: [0, 0, 0],
-        apertureRadiusKpc: 15,
-        viewportWidthPx: 1440,
-      });
-      expect(scaledDesktop.effectiveCutoff).toBe(48);
-      expect(scaledDesktop.orderedIds).toEqual([]);
-    });
-  });
-
-  describe('areOrderedIdsEqual & GalaxyApertureThrottleController', () => {
-    beforeEach(() => {
-      vi.useFakeTimers();
-      vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
-    });
-
-    it('compares ordered entity ID lists strictly by length and element order', () => {
-      expect(areOrderedIdsEqual(['a', 'b'], ['a', 'b'])).toBe(true);
-      expect(areOrderedIdsEqual(['a', 'b'], ['b', 'a'])).toBe(false);
-      expect(areOrderedIdsEqual(['a'], ['a', 'b'])).toBe(false);
-      expect(areOrderedIdsEqual([], [])).toBe(true);
-    });
-
-    it('commits at <= 10 Hz during continuous motion, skips equal IDs, flushes resting state, and cancels on dispose', () => {
-      const commits: Array<readonly string[]> = [];
-      const controller = new GalaxyApertureThrottleController<{ readonly orderedIds: readonly string[] }>(
-        (snapshot) => {
-          commits.push(snapshot.orderedIds);
-        },
-      );
-
-      expect(THROTTLE_INTERVAL_MS).toBe(100);
-
-      expect(controller.submit({ orderedIds: ['a', 'b'] })).toBe(true);
-      expect(commits).toEqual([['a', 'b']]);
-
-      expect(controller.submit({ orderedIds: ['a', 'b'] })).toBe(false);
-      expect(commits).toHaveLength(1);
-
-      for (let t = 16; t <= 352; t += 16) {
-        vi.advanceTimersByTime(16);
-        controller.submit({ orderedIds: [`frame-${t}`] });
-      }
-
-      expect(commits.length).toBeLessThanOrEqual(4);
-      expect(commits.length).toBeGreaterThanOrEqual(3);
-
-      vi.advanceTimersByTime(100);
-      expect(commits[commits.length - 1]).toEqual(['frame-352']);
-
-      const countBeforeEqual = commits.length;
-      controller.submit({ orderedIds: ['frame-352'] });
-      vi.advanceTimersByTime(200);
-      expect(commits).toHaveLength(countBeforeEqual);
-
-      controller.submit({ orderedIds: ['pending-after-idle'] });
-      const countAtSubmit = commits.length;
-      controller.submit({ orderedIds: ['pending-final'] });
-      controller.dispose();
-      vi.advanceTimersByTime(500);
-      expect(commits).toHaveLength(countAtSubmit);
-    });
-
-    it('commits frame-only moves when force=true while respecting the single 100 ms throttle interval', () => {
-      const commits: Array<{ readonly orderedIds: readonly string[]; readonly tick: number }> = [];
-      const controller = new GalaxyApertureThrottleController<{
-        readonly orderedIds: readonly string[];
-        readonly tick: number;
-      }>((snapshot) => {
-        commits.push(snapshot);
-      });
-
-      expect(controller.submit({ orderedIds: ['a'], tick: 0 })).toBe(true);
-      expect(commits).toHaveLength(1);
-
-      expect(controller.submit({ orderedIds: ['a'], tick: 1 }, false)).toBe(false);
-      vi.advanceTimersByTime(100);
-      expect(commits).toHaveLength(1);
-
-      vi.advanceTimersByTime(50);
-      expect(controller.submit({ orderedIds: ['a'], tick: 2 }, true)).toBe(true);
-      expect(commits).toHaveLength(2);
-      expect(commits[1]?.tick).toBe(2);
-
-      vi.advanceTimersByTime(20);
-      expect(controller.submit({ orderedIds: ['a'], tick: 3 }, true)).toBe(false);
-      expect(commits).toHaveLength(2);
-
-      vi.advanceTimersByTime(80);
-      expect(commits).toHaveLength(3);
-      expect(commits[2]?.tick).toBe(3);
     });
   });
 });

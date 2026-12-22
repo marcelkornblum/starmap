@@ -3,8 +3,10 @@ import type * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useIsomorphicLayoutEffect } from '../../../hooks/useIsomorphicLayoutEffect';
 import { getDeviceTierBudget } from '../../../services/deviceTierService';
-import type { NeighbourhoodIsmEntityMetadata } from '../../../services/galaxy/neighbourhoodIsmPacker';
-import { useNeighbourhoodIsmStore } from '../../../stores/useNeighbourhoodIsmStore';
+import type {
+  NeighbourhoodIsmBatchSnapshot,
+  NeighbourhoodIsmEntityMetadata,
+} from '../../../services/galaxy/neighbourhoodIsmPacker';
 import { useThreeTokenStore } from '../../../stores/useThreeTokenStore';
 import { useUIStore } from '../../../stores/useUIStore';
 import type { GalaxyShardsIndexManifest } from '../../../types/galaxyShards';
@@ -21,11 +23,12 @@ export interface NeighbourhoodIsmHullsLayerProps {
   readonly fetchImpl?: typeof fetch;
   readonly getMaxUploadsPerFrame?: () => number;
   readonly onActiveEntitiesChange?: (entities: readonly NeighbourhoodIsmEntityMetadata[]) => void;
+  readonly onBatchSnapshotChange?: (batch: NeighbourhoodIsmBatchSnapshot) => void;
 }
 
 /**
  * Renders streamed `LOD 2` volumetric ISM and Local Bubble cavity hulls in parsec coordinates
- * and synchronises ranked ISM aperture candidates to `useNeighbourhoodIsmStore`.
+ * and notifies parent scenes when the streamed ISM batch changes.
  */
 export const NeighbourhoodIsmHullsLayer: React.FC<NeighbourhoodIsmHullsLayerProps> = React.memo(
   ({
@@ -34,6 +37,7 @@ export const NeighbourhoodIsmHullsLayer: React.FC<NeighbourhoodIsmHullsLayerProp
     fetchImpl,
     getMaxUploadsPerFrame,
     onActiveEntitiesChange,
+    onBatchSnapshotChange,
   }) => {
     const { frameRef } = useSpatialFrame();
     const spatialEntityStore = useOptionalSpatialEntityStoreApi();
@@ -53,6 +57,7 @@ export const NeighbourhoodIsmHullsLayer: React.FC<NeighbourhoodIsmHullsLayerProp
     const fetchImplRef = useRef(fetchImpl);
     const getMaxUploadsRef = useRef(getMaxUploadsPerFrame);
     const onActiveEntitiesRef = useRef(onActiveEntitiesChange);
+    const onBatchSnapshotRef = useRef(onBatchSnapshotChange);
     const tokensRef = useRef({
       categoryPlanet,
       stateFocus,
@@ -68,6 +73,7 @@ export const NeighbourhoodIsmHullsLayer: React.FC<NeighbourhoodIsmHullsLayerProp
       fetchImplRef.current = fetchImpl;
       getMaxUploadsRef.current = getMaxUploadsPerFrame;
       onActiveEntitiesRef.current = onActiveEntitiesChange;
+      onBatchSnapshotRef.current = onBatchSnapshotChange;
       tokensRef.current = {
         categoryPlanet,
         stateFocus,
@@ -88,6 +94,7 @@ export const NeighbourhoodIsmHullsLayer: React.FC<NeighbourhoodIsmHullsLayerProp
       controller.setFetchImpl(fetchImplRef.current);
       controller.setGetMaxUploadsPerFrame(getMaxUploadsRef.current);
       controller.setOnActiveEntitiesChange(onActiveEntitiesRef.current);
+      controller.setOnBatchSnapshotChange(onBatchSnapshotRef.current);
       controller.updateColors(
         tokensRef.current.categoryPlanet,
         tokensRef.current.stateFocus,
@@ -104,7 +111,6 @@ export const NeighbourhoodIsmHullsLayer: React.FC<NeighbourhoodIsmHullsLayerProp
       return () => {
         controller.dispose();
         controllerRef.current = null;
-        useNeighbourhoodIsmStore.getState().resetNeighbourhoodIsmStore();
       };
     }, []);
 
@@ -149,6 +155,10 @@ export const NeighbourhoodIsmHullsLayer: React.FC<NeighbourhoodIsmHullsLayerProp
     }, [onActiveEntitiesChange]);
 
     useEffect(() => {
+      controllerRef.current?.setOnBatchSnapshotChange(onBatchSnapshotChange);
+    }, [onBatchSnapshotChange]);
+
+    useEffect(() => {
       const controller = controllerRef.current;
       if (!controller || !manifest) return;
       controller.setManifest(manifest);
@@ -169,7 +179,7 @@ export const NeighbourhoodIsmHullsLayer: React.FC<NeighbourhoodIsmHullsLayerProp
       invalidateRef.current();
     }, [opacity]);
 
-    useFrame(({ gl, size }) => {
+    useFrame(({ gl }) => {
       const controller = controllerRef.current;
       if (!controller) return;
       const frameState = frameRef.current;
@@ -183,7 +193,6 @@ export const NeighbourhoodIsmHullsLayer: React.FC<NeighbourhoodIsmHullsLayerProp
         frameState.apertureRadius,
         frameState.cameraDistance,
         pixelRatio,
-        size?.width,
         entityState ? entityState.focusedId : null,
         entityState ? entityState.selectedId : null,
         entityState ? entityState.hoveredId : null,

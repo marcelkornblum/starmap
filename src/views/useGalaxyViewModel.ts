@@ -16,9 +16,10 @@ import { useOptionalRouter, useSpaLocation, type StarmapSearchParams } from '../
 import { extractUrlSceneCameraState } from '../services/details/detailsCamera';
 import { buildGalaxyMinimapOrientation } from '../services/details/galaxyMinimap';
 import { findFocusedEntryInCorpus } from '../services/search/searchCorpusHelpers';
+import type { RankedApertureItem } from '../services/aperture/apertureTypes';
+import { useApertureStore } from '../stores/useApertureStore';
 import { useCameraStore } from '../stores/useCameraStore';
 import { useCanvasStageStore } from '../stores/useCanvasStageStore';
-import { useGalaxyApertureStore } from '../stores/useGalaxyApertureStore';
 import { useUIStore } from '../stores/useUIStore';
 import { isBulkGalacticStructureId } from '../types/galaxyShards';
 import type { SpatialEntityDefinition } from '../types/spatial';
@@ -40,6 +41,8 @@ export interface UseGalaxyViewModelParams {
 
 const EMPTY_CORPUS: readonly CompactSearchEntry[] = [];
 const EMPTY_SELECTED_ENTITIES: readonly SpatialEntityDefinition[] = [];
+const EMPTY_RANKED_ITEMS: readonly RankedApertureItem[] = [];
+const DEFAULT_FOCUS_POINT_KPC: readonly [number, number, number] = [0, 0, 0];
 
 /**
  * View-model hook for `/galaxy`, resolving pose mode, cold-load `/galaxy?focus=<slug>` hydration,
@@ -70,9 +73,9 @@ export function useGalaxyViewModel({ initialCorpus, locationPathname, locationSe
   );
   const activeCorpus = (initialCorpus ? startupCorpus : (cachedAllCorpus ?? startupCorpus)) ?? EMPTY_CORPUS;
 
-  const rankedCandidates = useGalaxyApertureStore((s) => s.rankedCandidates);
-  const apertureFocusPointKpc = useGalaxyApertureStore((s) => s.focusPointKpc);
-  const apertureRadiusKpc = useGalaxyApertureStore((s) => s.apertureRadiusKpc);
+  const rankedItems = useApertureStore((s) => (s.scope === 'galaxy' ? s.rankedItems : EMPTY_RANKED_ITEMS));
+  const apertureFocusPointKpc = useApertureStore((s) => (s.scope === 'galaxy' ? s.focusPoint : DEFAULT_FOCUS_POINT_KPC));
+  const apertureRadiusKpc = useApertureStore((s) => (s.scope === 'galaxy' ? s.apertureRadius : 0));
 
   const { pathname, search } = useSpaLocation(locationPathname, locationSearch, '/galaxy');
   const routeSearch: unknown = useSearch({ strict: false });
@@ -181,14 +184,14 @@ export function useGalaxyViewModel({ initialCorpus, locationPathname, locationSe
   const focusedEntity = useMemo(() => {
     void detailsVersion;
     return resolveGalaxyFocusedEntity({
-      lookupSlug: effectiveLookupSlug, activeSceneStore, outerStore: storeApi, rankedCandidates, activeCorpus,
+      lookupSlug: effectiveLookupSlug, activeSceneStore, outerStore: storeApi, rankedItems, activeCorpus,
     });
-  }, [effectiveLookupSlug, activeSceneStore, storeApi, rankedCandidates, activeCorpus, detailsVersion]);
+  }, [effectiveLookupSlug, activeSceneStore, storeApi, rankedItems, activeCorpus, detailsVersion]);
 
   const prevUrlFocusSlugRef = useRef<string | null>(urlFocusSlug);
   useEffect(() => {
     if (urlFocusSlug) {
-      useGalaxyApertureStore.getState().setFocusedOverrideEntity(focusedEntity);
+      useApertureStore.getState().setFocusedOverrideEntity(focusedEntity);
       const focusTargetId = focusedEntity?.id ?? urlFocusSlug;
       syncSpatialStoreFocus(storeApi, focusedEntity, focusTargetId);
       syncSpatialStoreFocus(activeSceneStore, focusedEntity, focusTargetId);
@@ -196,7 +199,7 @@ export function useGalaxyViewModel({ initialCorpus, locationPathname, locationSe
       if (!ui.isDetailsOpen) ui.setDetailsOpen(true);
       if (ui.detailsDetent === 'collapsed') ui.setDetailsDetent('peek');
     } else {
-      useGalaxyApertureStore.getState().setFocusedOverrideEntity(null);
+      useApertureStore.getState().setFocusedOverrideEntity(null);
       if (prevUrlFocusSlugRef.current !== null) {
         syncSpatialStoreFocus(storeApi, null, null);
         syncSpatialStoreFocus(activeSceneStore, null, null);
@@ -206,7 +209,7 @@ export function useGalaxyViewModel({ initialCorpus, locationPathname, locationSe
   }, [urlFocusSlug, focusedEntity, storeApi, activeSceneStore]);
 
   useEffect(() => () => {
-    useGalaxyApertureStore.getState().setFocusedOverrideEntity(null);
+    useApertureStore.getState().setFocusedOverrideEntity(null);
     useCameraStore.getState().setPendingCenterSlug(null);
     useCameraStore.getState().setInFlightFocusSlug(undefined);
     syncSpatialStoreFocus(storeApi, null, null);
@@ -222,12 +225,12 @@ export function useGalaxyViewModel({ initialCorpus, locationPathname, locationSe
   const galaxyBodies = useMemo(
     () =>
       buildGalaxyBodiesPanelSummary({
-        rankedCandidates, apertureFocusPointKpc, apertureRadiusKpc, effectiveCenterId, poseMode,
+        rankedItems, apertureFocusPointKpc, apertureRadiusKpc, effectiveCenterId, poseMode,
         resolvedCenterCoordinates, focusedEntity, urlFocusSlug,
         focusedDetailsName: focusedDetails?.name, storeSelected, storeHoveredId,
       }),
     [
-      rankedCandidates, apertureFocusPointKpc, apertureRadiusKpc, effectiveCenterId, poseMode,
+      rankedItems, apertureFocusPointKpc, apertureRadiusKpc, effectiveCenterId, poseMode,
       resolvedCenterCoordinates, focusedEntity, urlFocusSlug, focusedDetails?.name, storeSelected, storeHoveredId,
     ],
   );

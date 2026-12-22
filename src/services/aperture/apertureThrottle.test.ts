@@ -37,4 +37,24 @@ describe('apertureThrottle', () => {
 
     controller.dispose();
   });
+
+  it('commitImmediate commits synchronously without blocking a subsequent submit within intervalMs', () => {
+    let nowMs = 0;
+    const commits: string[][] = [];
+    const controller = new ApertureThrottleController<{ orderedIds: string[] }>(
+      (snap) => {
+        commits.push([...snap.orderedIds]);
+      },
+      100,
+      () => nowMs,
+    );
+
+    controller.commitImmediate({ orderedIds: ['seed'] });
+    expect(commits).toEqual([['seed']]);
+
+    nowMs = 10;
+    expect(controller.submit({ orderedIds: ['seed', 'hydrated'] })).toBe(true);
+    expect(commits).toEqual([['seed'], ['seed', 'hydrated']]);
+    controller.dispose();
+  });
 });
