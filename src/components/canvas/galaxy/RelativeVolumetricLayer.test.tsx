@@ -6,8 +6,11 @@ import * as THREE from 'three';
 import { RelativeVolumetricLayer } from './RelativeVolumetricLayer';
 import { SpatialFrameProvider } from '../instrument/SpatialFrameProvider';
 import {
+  GALACTIC_CENTRE_DISTANCE_PC,
+  GALACTIC_VOLUMETRIC_CUTOFF_RADIUS_PC,
   GALAXY_CONFIDENCE_CANDIDATE,
   GALAXY_CONFIDENCE_CONFIRMED,
+  PC_PER_KPC,
 } from '../../../config/galacticConstants';
 import { GALACTIC_FRAME } from '../../../config/referenceFrames';
 import { NOOP_RAYCAST } from '../engineConfig';
@@ -142,6 +145,14 @@ describe('RelativeVolumetricLayer', () => {
     expect(RELATIVE_VOLUMETRIC_FRAGMENT_SHADER).toContain('0.55');
     expect(RELATIVE_VOLUMETRIC_FRAGMENT_SHADER).toContain('computeStippleCellDistPx');
     expect(RELATIVE_VOLUMETRIC_FRAGMENT_SHADER).toContain('smoothstep(10.0, 16.0, uCamDist)');
+    expect((mat.uniforms.uGalacticCenterXY.value as THREE.Vector2).x).toBeCloseTo(
+      GALACTIC_CENTRE_DISTANCE_PC / PC_PER_KPC,
+      6,
+    );
+    expect(mat.uniforms.uDiscCutoffRadiusSq.value).toBeCloseTo(
+      (GALACTIC_VOLUMETRIC_CUTOFF_RADIUS_PC / PC_PER_KPC) ** 2,
+      6,
+    );
 
     dummyMacro.dispose();
     dummyLocal.dispose();

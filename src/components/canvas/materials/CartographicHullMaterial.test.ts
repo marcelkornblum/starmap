@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import * as THREE from 'three';
+import { GALAXY_CONFIDENCE_SOLID_THRESHOLD } from '../../../config/galacticConstants';
 import {
   CartographicHullMaterial,
 } from './CartographicHullMaterial';
@@ -118,6 +119,10 @@ describe('CartographicHullMaterial & cartographicHullShaders', () => {
     expect(CARTOGRAPHIC_HULL_FRAGMENT_SHADER).toContain('inversesqrt(max(1e-8, dot(');
     expect(CARTOGRAPHIC_HULL_VERTEX_SHADER).toContain('maxSemiAxisSq');
     expect(CARTOGRAPHIC_HULL_VERTEX_SHADER).toContain('minProjRadius');
+    expect(CARTOGRAPHIC_HULL_FRAGMENT_SHADER).toContain(
+      `#define GALAXY_CONFIDENCE_SOLID_THRESHOLD ${GALAXY_CONFIDENCE_SOLID_THRESHOLD.toFixed(3)}`,
+    );
+    expect(CARTOGRAPHIC_HULL_FRAGMENT_SHADER).not.toContain('confidence >= 0.85');
     expect(CARTOGRAPHIC_HULL_VERTEX_SHADER).toContain('gl_Position = vec4(2.0, 2.0, 2.0, 1.0);');
   });
 

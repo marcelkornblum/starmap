@@ -40,7 +40,7 @@ Phases marked **[visual]** also need `npm run capture:views -- --routes=/galaxy,
   - confidence codes and float thresholds (`src/config/galacticConstants.ts`, `galacticConstants.test.ts`).
 - [x] Replace every duplicate in `scripts/` (about 10 `DEG_TO_RAD` and `PC_TO_KPC` copies, `galaxyModels`, `galaxyShards`) and in `src/` (`referenceFrames`, shaders, layers, the `[0, 0, 1]` literals, the `0.9999` checks).
 - [x] Make `REID_2019_R0_KPC = 8.15` local to `galacticKinematics.ts`.
-- [ ] Inject the shader constants as defines or uniforms. Derive the GLSL `confidence >= 0.85` thresholds from the shared constants.
+- [x] Inject the shader constants as defines or uniforms. Derive the GLSL `confidence >= 0.85` thresholds from the shared constants (`GALAXY_CONFIDENCE_SOLID_THRESHOLD`, `CONTOUR_DISC_CUTOFF_RADIUS_SQ`).
   - Runtime is still kpc in this phase, so galaxy consumers derive kpc values from the pc constants. Phase 5 removes those derivations.
 - [ ] Phase checkpoint, including visual review (disc-edge shift ≤ 0.7 kpc accepted).
 

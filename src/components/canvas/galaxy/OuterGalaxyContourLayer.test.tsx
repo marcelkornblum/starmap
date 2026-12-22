@@ -5,7 +5,12 @@ import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { OuterGalaxyContourLayer } from './OuterGalaxyContourLayer';
 import { SpatialFrameProvider } from '../instrument/SpatialFrameProvider';
-import { GALAXY_CONFIDENCE_CANDIDATE } from '../../../config/galacticConstants';
+import {
+  GALACTIC_DISC_RADIUS_PC,
+  GALAXY_CONFIDENCE_CANDIDATE,
+  GALAXY_CONFIDENCE_SOLID_THRESHOLD,
+  PC_PER_KPC,
+} from '../../../config/galacticConstants';
 import { GALACTIC_FRAME } from '../../../config/referenceFrames';
 import {
   registerWebGLGpuTelemetry,
@@ -34,6 +39,7 @@ import {
   createEmptyDataTexture,
   createOuterGalaxyContourMaterial,
 } from '../materials/outerGalaxyContourShaders';
+import { CONTOUR_ISOLINE_GLSL } from '../materials/volumetricPatternGlsl';
 
 function createMacroField(
   boundsKpc: GalaxyFieldPayload['boundsKpc'],
@@ -127,6 +133,15 @@ describe('OuterGalaxyContourLayer', () => {
     expect(OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER).toContain('uBearingCoreColor');
     expect(OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER).toContain('smoothstep(0.35, 1.15, dist)');
     expect(OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER).toContain('smoothstep(15.2, 17.6, rGc)');
+    const expectedCutoffSq = ((GALACTIC_DISC_RADIUS_PC / PC_PER_KPC) ** 2).toFixed(2);
+    expect(OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER).toContain(
+      `#define CONTOUR_DISC_CUTOFF_RADIUS_SQ ${expectedCutoffSq}`,
+    );
+    expect(OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER).not.toContain('17.8 * 17.8');
+    expect(CONTOUR_ISOLINE_GLSL).toContain(
+      `#define GALAXY_CONFIDENCE_SOLID_THRESHOLD ${GALAXY_CONFIDENCE_SOLID_THRESHOLD.toFixed(3)}`,
+    );
+    expect(CONTOUR_ISOLINE_GLSL).not.toContain('confidence >= 0.85');
 
     dummyTex.dispose();
     mat.dispose();

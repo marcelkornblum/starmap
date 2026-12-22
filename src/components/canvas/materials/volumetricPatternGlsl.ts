@@ -1,3 +1,5 @@
+import { GALAXY_CONFIDENCE_SOLID_THRESHOLD } from '../../../config/galacticConstants';
+
 /**
  * Shared volumetric raymarch and stipple GLSL helpers (`+ 1.0` centres staggered `8x6` stipple dots on `2x2` pixel-quad boundaries).
  */
@@ -133,6 +135,7 @@ export const VOLUMETRIC_RAYMARCH_HELPERS_GLSL = /* glsl */ `
 `;
 
 export const CONTOUR_ISOLINE_GLSL = /* glsl */ `
+  #define GALAXY_CONFIDENCE_SOLID_THRESHOLD ${GALAXY_CONFIDENCE_SOLID_THRESHOLD.toFixed(3)}
   float evaluateIsolineMaskWithGrad(float fieldVal, float level, float invGrad) {
     float dist = abs(fieldVal - level) * invGrad;
     return 1.0 - smoothstep(0.35, 1.15, dist);
@@ -150,6 +153,6 @@ export const CONTOUR_ISOLINE_GLSL = /* glsl */ `
     float dashDuty = mix(0.58, 0.82, clamp((confidence - 0.25) / 0.50, 0.0, 1.0));
     float dashHalf = 0.5 * dashDuty * dashCycle;
     float broken = 1.0 - smoothstep(max(0.0, dashHalf - 0.6), dashHalf + 0.6, dashDist);
-    return confidence >= 0.85 ? 1.0 : broken;
+    return confidence >= GALAXY_CONFIDENCE_SOLID_THRESHOLD ? 1.0 : broken;
   }
 `;

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {
   GALACTIC_CENTRE_DISTANCE_PC,
+  GALACTIC_DISC_RADIUS_PC,
   PC_PER_KPC,
 } from '../../../config/galacticConstants';
 import type { GalaxyMidplaneSlice } from '../../../utils/galaxyFieldCodec';
@@ -8,6 +9,7 @@ import { DEFAULT_DARK_TOKEN_SNAPSHOT } from '../../../utils/threeTokenDefaults';
 import { CONTOUR_ISOLINE_GLSL } from './volumetricPatternGlsl';
 
 export const CONTOUR_GALACTIC_CENTER_X_KPC = GALACTIC_CENTRE_DISTANCE_PC / PC_PER_KPC;
+const CONTOUR_DISC_CUTOFF_RADIUS_SQ = (GALACTIC_DISC_RADIUS_PC / PC_PER_KPC) ** 2;
 export const CONTOUR_GALACTIC_CENTER_Y_KPC = 0;
 export const CONTOUR_SLICE_WIDTH = 256;
 export const CONTOUR_SLICE_HEIGHT = 256;
@@ -33,6 +35,7 @@ export const OUTER_GALAXY_CONTOUR_VERTEX_SHADER = /* glsl */ `
 `;
 
 export const OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER = /* glsl */ `
+  #define CONTOUR_DISC_CUTOFF_RADIUS_SQ ${CONTOUR_DISC_CUTOFF_RADIUS_SQ.toFixed(2)}
   uniform sampler2D uMidplaneTex;
   uniform float uHasSlice;
   uniform vec2 uBoundsMin;
@@ -67,7 +70,7 @@ export const OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER = /* glsl */ `
     vec2 uv = (vWorldPos.xy - uBoundsMin) / boundsSpan;
 
     #ifdef CONSTRAINED_CONTOUR_GPU
-      if (rGcSq >= 17.8 * 17.8 || rFocusSq <= innerLens * innerLens) {
+      if (rGcSq >= CONTOUR_DISC_CUTOFF_RADIUS_SQ || rFocusSq <= innerLens * innerLens) {
         discard;
       }
       vec2 preScreenPx = gl_FragCoord.xy / max(1.0, uPixelRatio);
@@ -102,7 +105,7 @@ export const OUTER_GALAXY_CONTOUR_FRAGMENT_SHADER = /* glsl */ `
       // Evaluate screen-space derivatives across all 2x2 pixel quads before per-fragment discards
       float gradStar = max(fwidth(starDensity), 1e-4);
       float gradCavity = max(fwidth(cavityDensity), 1e-4);
-      if (rGcSq >= 17.8 * 17.8 || rFocusSq <= innerLens * innerLens) {
+      if (rGcSq >= CONTOUR_DISC_CUTOFF_RADIUS_SQ || rFocusSq <= innerLens * innerLens) {
         discard;
       }
       if (starDensity < 0.16 - gradStar * 1.2 && abs(cavityDensity - 0.42) > gradCavity * 1.2) {

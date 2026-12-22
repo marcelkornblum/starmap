@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GALAXY_CONFIDENCE_SOLID_THRESHOLD } from '../../../config/galacticConstants';
 
 export type CartographicHullPatternMode = 'cloud-hachure' | 'cavity-hatch';
 export type CartographicHullPatternCode = 0 | 1;
@@ -123,6 +124,7 @@ export const CARTOGRAPHIC_HULL_VERTEX_SHADER = /* glsl */ `
 `;
 
 export const CARTOGRAPHIC_HULL_FRAGMENT_SHADER = /* glsl */ `
+  #define GALAXY_CONFIDENCE_SOLID_THRESHOLD ${GALAXY_CONFIDENCE_SOLID_THRESHOLD.toFixed(3)}
   uniform vec3 uColor;
   uniform vec3 uSecondaryColor;
   uniform float uOpacity;
@@ -178,7 +180,7 @@ export const CARTOGRAPHIC_HULL_FRAGMENT_SHADER = /* glsl */ `
     float dashDuty = mix(0.30, 0.72, clamp((confidence - 0.25) / 0.50, 0.0, 1.0));
     float dashHalf = 0.5 * dashDuty * dashCycle;
     float brokenDash = 1.0 - smoothstep(max(0.0, dashHalf - 0.55), dashHalf + 0.55, dashDist);
-    float dashMask = confidence >= 0.85 ? 1.0 : brokenDash;
+    float dashMask = confidence >= GALAXY_CONFIDENCE_SOLID_THRESHOLD ? 1.0 : brokenDash;
 
     float hatch = lineMask * dashMask;
     return mix(interiorWash, 0.46, hatch);
