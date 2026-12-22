@@ -200,7 +200,7 @@ export function buildSyntheticFixtureGalaxyArtifacts(options: {
   }
 
   const syntheticArmRegionCount = 96;
-  const syntheticArmRadiusPc = 100;
+  const syntheticArmRadiusPc = 150;
   const quadrantCenterX = 400;
   const quadrantCenterY = 200;
   for (let i = 0; i < syntheticArmRegionCount; i++) {

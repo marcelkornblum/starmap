@@ -99,12 +99,7 @@ function classifyNaturalScale(item: SearchFramingItem, solSlug: string): Classif
   }
 
   if (item.entityKind === 'star-system' || item.category === 'stars') {
-    const pos = isFinitePosition(item.position)
-      ? item.position
-      : item.isSolarSystem === true
-        ? SOL_REFERENCE_TARGET.coordinatesPc
-        : undefined;
-    return pos ? { kind: 'resolved', scale: 'neighbourhood' } : { kind: 'unresolved' };
+    return { kind: 'resolved', scale: 'neighbourhood' };
   }
 
   const isPlanetarySatellite =

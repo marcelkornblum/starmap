@@ -89,7 +89,7 @@ const BASE_FIXTURE_STRUCTURES: GalacticStructureRecord[] = [
 ];
 
 describe('syntheticGalaxyFixtures', () => {
-  it('builds synthetic fixture GALX v3 fields and LOD 0/1/2 GTIL v2 tiles cleanly without data/raw', () => {
+  it('builds synthetic fixture GALX v3 fields and LOD 0/1/2 GTIL v3 tiles cleanly without data/raw', () => {
     const fixture = buildSyntheticFixtureGalaxyArtifacts({
       structures: BASE_FIXTURE_STRUCTURES,
       generatedAt: '2026-01-01T00:00:00.000Z',
@@ -121,8 +121,8 @@ describe('syntheticGalaxyFixtures', () => {
         if (!ell.entityId.startsWith('fixture-arm-region-')) continue;
         if (tile.lod === 0) {
           lod0FixtureIds.add(ell.entityId);
-          expect(ell.characteristicRadiusPc).toBe(100);
-          expect(ell.semiAxes).toEqual([100, 100, 100]);
+          expect(ell.characteristicRadiusPc).toBe(150);
+          expect(ell.semiAxes).toEqual([150, 150, 150]);
           const distQuadrant = Math.hypot(
             ell.center[0] - 400,
             ell.center[1] - 200,

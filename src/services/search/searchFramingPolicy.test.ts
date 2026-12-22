@@ -378,6 +378,39 @@ describe('searchFramingPolicy', () => {
       expect(resolveSearchFramingAction(mixedWithUnresolved, { currentScope: 'planet' })).toEqual({ kind: 'none' });
     });
 
+    it('resolves known-kind stars to neighbourhood without position while returning none if no resolvable positions exist', () => {
+      const partialStars: readonly SearchFramingItem[] = [
+        {
+          id: 'tau-ceti',
+          category: 'stars',
+          entityKind: 'star-system',
+          href: '/neighbourhood?focus=tau-ceti',
+          position: [3.65, -0.5, 0.2],
+        },
+        {
+          id: 'epsilon-eridani',
+          category: 'stars',
+          entityKind: 'star-system',
+          href: '/neighbourhood?focus=epsilon-eridani',
+        },
+      ];
+      expect(resolveSearchFramingAction(partialStars, { currentScope: 'system' }).kind).toBe(
+        'frame-neighbourhood',
+      );
+
+      const loneStarNoPos: readonly SearchFramingItem[] = [
+        {
+          id: 'epsilon-eridani',
+          category: 'stars',
+          entityKind: 'star-system',
+          href: '/neighbourhood?focus=epsilon-eridani',
+        },
+      ];
+      expect(resolveSearchFramingAction(loneStarNoPos, { currentScope: 'system' })).toEqual({
+        kind: 'none',
+      });
+    });
+
     it('anchors on highest-ranked Sol match when distant outlier exceeds mobile maxDistance', () => {
       const matches: readonly SearchFramingItem[] = [
         {

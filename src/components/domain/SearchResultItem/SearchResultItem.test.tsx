@@ -176,11 +176,11 @@ describe('<SearchResultItem />', () => {
 
     const link = screen.getByRole('link', { name: /sol system/i });
     fireEvent.mouseEnter(link);
-    expect(scheduleSpy).toHaveBeenCalledWith('sol', 'sol');
+    expect(scheduleSpy).toHaveBeenCalledWith('sol', 'sol', undefined, undefined, 'system');
     fireEvent.mouseLeave(link);
     expect(cancelSpy).toHaveBeenCalled();
     fireEvent.focus(link);
-    expect(scheduleSpy).toHaveBeenCalledWith('sol', 'sol');
+    expect(scheduleSpy).toHaveBeenCalledWith('sol', 'sol', undefined, undefined, 'system');
     fireEvent.blur(link);
     expect(cancelSpy).toHaveBeenCalled();
     fireEvent.click(link);
