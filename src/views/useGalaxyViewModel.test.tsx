@@ -139,4 +139,48 @@ describe('useGalaxyViewModel', () => {
     expect(navigate).toHaveBeenCalledTimes(2);
     expect(useCameraStore.getState().canvasFocusedSlugs.has('co-miville-99')).toBe(true);
   });
+
+  it('updates ?center with replace: true on handlePanCommit and toggles suppressCenterTransition on matching URL echo', () => {
+    const navigate = vi.fn().mockResolvedValue(undefined);
+    vi.mocked(useRouter).mockReturnValue({
+      navigate,
+      state: { location: { pathname: '/galaxy', search: { center: 'sol' } } },
+    } as never);
+    const store = createSpatialEntityStore();
+
+    const { result, rerender } = renderHook(
+      ({ search }: { search: string }) =>
+        useGalaxyViewModel({
+          initialCorpus: corpus,
+          locationPathname: '/galaxy',
+          locationSearch: search,
+        }),
+      {
+        initialProps: { search: '?center=sol' },
+        wrapper: ({ children }) => <SpatialEntityProvider store={store}>{children}</SpatialEntityProvider>,
+      },
+    );
+
+    expect(result.current.suppressCenterTransition).toBe(false);
+
+    act(() => {
+      result.current.handlePanCommit([1.24, -0.51, 0.12]);
+    });
+
+    expect(navigate).toHaveBeenCalledTimes(1);
+    const navCall = navigate.mock.calls[0]?.[0] as {
+      to: string;
+      replace: boolean;
+      search: (prev: Record<string, string>) => Record<string, string>;
+    };
+    expect(navCall.to).toBe('.');
+    expect(navCall.replace).toBe(true);
+    expect(navCall.search({ center: 'sol', pose: 'landing' })).toEqual({
+      center: '1.2,-0.5,0.1',
+      pose: 'landing',
+    });
+
+    rerender({ search: '?center=1.2,-0.5,0.1' });
+    expect(result.current.suppressCenterTransition).toBe(true);
+  });
 });

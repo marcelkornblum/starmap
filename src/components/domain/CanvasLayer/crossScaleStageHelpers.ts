@@ -39,6 +39,7 @@ export interface SpatialStageSceneProps {
   readonly targetId?: string;
   readonly centerId?: string;
   readonly centerCoordinates?: readonly [number, number, number];
+  readonly suppressCenterTransition?: boolean;
   readonly selectedEntities?: readonly SpatialEntityDefinition[];
   readonly cameraDistance?: number;
   readonly galaxySceneData?: GalaxySceneData;
@@ -46,6 +47,7 @@ export interface SpatialStageSceneProps {
   readonly onInspect?: (id: string) => void;
   readonly onSelect?: (id: string | null) => void;
   readonly onFocusChange?: (id: string | null) => void;
+  readonly onPanCommit?: (coords: readonly [number, number, number]) => void;
 }
 
 /**
@@ -159,6 +161,7 @@ export function resolveStageSwapProps<T extends SpatialStageSceneProps>(
     targetId: requestedTargetId,
     centerId: undefined,
     centerCoordinates: undefined,
+    suppressCenterTransition: undefined,
     poseMode: requestedScope === 'galaxy' ? requestedPoseMode : undefined,
   };
 }
@@ -175,6 +178,7 @@ export function renderCommittedSpatialScene(committedProps: SpatialStageScenePro
       initialSelectedId: committedProps.centerId ?? null,
       poseMode: committedProps.poseMode,
       centerCoordinates: committedProps.centerCoordinates,
+      suppressCenterTransition: committedProps.suppressCenterTransition,
       centerId: committedProps.centerId,
       cameraDistance: committedProps.cameraDistance,
       additionalEntities: committedProps.selectedEntities,
@@ -182,6 +186,7 @@ export function renderCommittedSpatialScene(committedProps: SpatialStageScenePro
       onInspectEntity: committedProps.onInspect,
       onSelectEntity: committedProps.onSelect,
       onFocusChange: committedProps.onFocusChange,
+      onPanCommit: committedProps.onPanCommit,
     });
   }
 
@@ -190,12 +195,14 @@ export function renderCommittedSpatialScene(committedProps: SpatialStageScenePro
     return createElement(GalacticSceneComponent, {
       initialSelectedId: committedProps.centerId ?? null,
       centerCoordinates: committedProps.centerCoordinates,
+      suppressCenterTransition: committedProps.suppressCenterTransition,
       centerId: committedProps.centerId,
       cameraDistance: committedProps.cameraDistance,
       additionalEntities: committedProps.selectedEntities,
       onInspectSystem: committedProps.onInspect,
       onSelectSystem: committedProps.onSelect,
       onFocusChange: committedProps.onFocusChange,
+      onPanCommit: committedProps.onPanCommit,
     });
   }
 

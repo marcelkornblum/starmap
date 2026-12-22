@@ -32,6 +32,7 @@ import { useNeighbourhoodPanels } from './useNeighbourhoodPanels';
 import { useNeighbourhoodStoreSync } from './useNeighbourhoodStoreSync';
 import { useScaleCenterResolution } from './useColdLoadCenterId';
 import { useLayerOverviewFraming } from './useLayerOverviewFraming';
+import { useMapPanUrlSync } from './useMapPanUrlSync';
 import {
   collectUnresolvedUrlSlugs,
   mergeFallbackEntriesIntoCorpus,
@@ -267,10 +268,16 @@ export function useNeighbourhoodViewModel({
 
   const handleFocusChange = useNeighbourhoodFocusNavigation(router, pathname);
 
+  const { handlePanCommit, suppressCenterTransition } = useMapPanUrlSync({
+    router,
+    currentCenterParam: rawCenter,
+    resolvedCenterCoordinates,
+  });
+
   return {
-    pathname, search, canvasEntities, cameraState, centerId, resolvedCenterCoordinates,
+    pathname, search, canvasEntities, cameraState, centerId, resolvedCenterCoordinates, suppressCenterTransition,
     activeJourney, activeLayerCard, focusedDetails, orbitalSchematic, focusedPreview,
     minimapOrientation, neighbourhoodBodies, routeStops, handleHoverEntity,
-    handleFocusChange, handleSelectSystem: handleFocusChange,
+    handleFocusChange, handleSelectSystem: handleFocusChange, handlePanCommit,
   };
 }

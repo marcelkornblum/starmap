@@ -27,6 +27,7 @@ import { scaleEntityDataToWorld, scaleTupleDataToWorld, scaleTupleWorldToData } 
 import { useScaleCenterResolution } from './useColdLoadCenterId';
 import { useGalaxyFieldData } from './useGalaxyFieldData';
 import { useGalaxyLandmarkDetails } from './useGalaxyLandmarkDetails';
+import { useMapPanUrlSync } from './useMapPanUrlSync';
 import {
   buildGalaxyBodiesPanelSummary, buildGalaxyFocusedPanelData, internGalaxyCoords,
   isStarSystemInspectionTarget, navigateToNeighbourhoodTarget, readRouterSearchStringParam,
@@ -271,10 +272,16 @@ export function useGalaxyViewModel({ initialCorpus, locationPathname, locationSe
     handleFocusOrSelect(slug);
   }, [router, handleFocusOrSelect, focusedDetails, activeCorpus]);
 
+  const { handlePanCommit, suppressCenterTransition } = useMapPanUrlSync({
+    router,
+    currentCenterParam: center ?? cameraState.center,
+    resolvedCenterCoordinates,
+  });
+
   return {
-    pathname, search, poseMode, effectiveCenterId, resolvedCenterCoordinates, cameraState,
+    pathname, search, poseMode, effectiveCenterId, resolvedCenterCoordinates, suppressCenterTransition, cameraState,
     canvasEntities: storeSelected.length > 0 ? storeSelected : undefined,
     focusedDetails, focusedPreview, galaxyBodies, minimapOrientation, galaxySceneData,
-    handleHoverEntity, handleInspectEntity, handleSelectEntity: handleFocusOrSelect, handleFocusChange: handleFocusOrSelect,
+    handleHoverEntity, handleInspectEntity, handleSelectEntity: handleFocusOrSelect, handleFocusChange: handleFocusOrSelect, handlePanCommit,
   };
 }

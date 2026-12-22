@@ -16,6 +16,7 @@ export interface CanvasStageData<
   readonly targetId?: string;
   readonly centerId?: string;
   readonly centerCoordinates?: readonly [number, number, number];
+  readonly suppressCenterTransition?: boolean;
   readonly selectedEntities?: readonly TEntity[];
   readonly cameraAzimuthDeg?: number;
   readonly cameraElevationDeg?: number;
@@ -69,6 +70,7 @@ function sanitizeStageProps(props: CanvasStageData | (CanvasStageData & Record<s
     targetId,
     centerId,
     centerCoordinates,
+    suppressCenterTransition,
     selectedEntities,
     cameraAzimuthDeg,
     cameraElevationDeg,
@@ -87,6 +89,7 @@ function sanitizeStageProps(props: CanvasStageData | (CanvasStageData & Record<s
     ...(targetId !== undefined ? { targetId } : {}),
     ...(centerId !== undefined ? { centerId } : {}),
     ...(centerCoordinates !== undefined ? { centerCoordinates } : {}),
+    ...(suppressCenterTransition !== undefined ? { suppressCenterTransition } : {}),
     ...(selectedEntities !== undefined ? { selectedEntities } : {}),
     ...(cameraAzimuthDeg !== undefined ? { cameraAzimuthDeg } : {}),
     ...(cameraElevationDeg !== undefined ? { cameraElevationDeg } : {}),
@@ -141,6 +144,7 @@ export const areStagePropsEqual = (
     a.poseMode !== b.poseMode ||
     a.targetId !== b.targetId ||
     a.centerId !== b.centerId ||
+    a.suppressCenterTransition !== b.suppressCenterTransition ||
     a.cameraAzimuthDeg !== b.cameraAzimuthDeg ||
     a.cameraElevationDeg !== b.cameraElevationDeg ||
     a.cameraDistance !== b.cameraDistance ||

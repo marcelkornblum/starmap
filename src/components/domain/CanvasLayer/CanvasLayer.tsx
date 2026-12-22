@@ -19,6 +19,7 @@ export interface CanvasLayerProps {
   readonly targetId?: string;
   readonly centerId?: string;
   readonly centerCoordinates?: readonly [number, number, number];
+  readonly suppressCenterTransition?: boolean;
   readonly selectedEntities?: readonly SpatialEntityDefinition[];
   readonly cameraAzimuthDeg?: number;
   readonly cameraElevationDeg?: number;
@@ -34,6 +35,7 @@ export interface CanvasLayerProps {
   readonly onInspect?: (id: string) => void;
   readonly onSelect?: (id: string | null) => void;
   readonly onFocusChange?: (id: string | null) => void;
+  readonly onPanCommit?: (coords: readonly [number, number, number]) => void;
   readonly onTouchPointerMissed?: () => boolean;
 }
 
@@ -47,6 +49,7 @@ export const CanvasLayer: React.FC<CanvasLayerProps> = React.memo((props) => {
     targetId,
     centerId,
     centerCoordinates,
+    suppressCenterTransition,
     selectedEntities,
     cameraAzimuthDeg,
     cameraElevationDeg,
@@ -62,6 +65,7 @@ export const CanvasLayer: React.FC<CanvasLayerProps> = React.memo((props) => {
     onInspect,
     onSelect,
     onFocusChange,
+    onPanCommit,
     onTouchPointerMissed,
   } = props;
 
@@ -97,13 +101,14 @@ export const CanvasLayer: React.FC<CanvasLayerProps> = React.memo((props) => {
 
   useIsomorphicLayoutEffect(() => {
     if (!isRootHost) {
-      setStageCallbacks({ onInspect, onSelect, onFocusChange, onTouchPointerMissed });
+      setStageCallbacks({ onInspect, onSelect, onFocusChange, onPanCommit, onTouchPointerMissed });
       setStageProps({
         scope,
         poseMode,
         targetId,
         centerId,
         centerCoordinates,
+        suppressCenterTransition,
         selectedEntities,
         cameraAzimuthDeg,
         cameraElevationDeg,
@@ -123,6 +128,7 @@ export const CanvasLayer: React.FC<CanvasLayerProps> = React.memo((props) => {
     targetId,
     centerId,
     centerCoordinates,
+    suppressCenterTransition,
     selectedEntities,
     cameraAzimuthDeg,
     cameraElevationDeg,
@@ -136,6 +142,7 @@ export const CanvasLayer: React.FC<CanvasLayerProps> = React.memo((props) => {
     onInspect,
     onSelect,
     onFocusChange,
+    onPanCommit,
     onTouchPointerMissed,
     setStageProps,
   ]);
@@ -204,6 +211,7 @@ export const CanvasLayer: React.FC<CanvasLayerProps> = React.memo((props) => {
             targetId={targetId}
             centerId={centerId}
             centerCoordinates={centerCoordinates}
+            suppressCenterTransition={suppressCenterTransition}
             selectedEntities={selectedEntities}
             cameraDistance={cameraDistance}
             galaxySceneData={galaxySceneData}
@@ -212,6 +220,7 @@ export const CanvasLayer: React.FC<CanvasLayerProps> = React.memo((props) => {
             onInspect={onInspect}
             onSelect={onSelect}
             onFocusChange={onFocusChange}
+            onPanCommit={onPanCommit}
           />
         </Suspense>
       )}

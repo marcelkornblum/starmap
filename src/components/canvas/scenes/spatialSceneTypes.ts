@@ -9,6 +9,8 @@ export interface MacroGalaxySceneContentProps {
   onInspectEntity?: (entityId: string) => void;
   onSelectEntity?: (entityId: string | null) => void;
   onFocusChange?: (entityId: string | null) => void;
+  onPanCommit?: (coords: readonly [number, number, number]) => void;
+  suppressCenterTransition?: boolean;
   centerCoordinates?:
     | readonly [number, number, number]
     | [number, number, number]
@@ -29,6 +31,8 @@ export interface GalacticSceneContentProps {
   onInspectSystem?: (systemId: string) => void;
   onSelectSystem?: (systemId: string | null) => void;
   onFocusChange?: (systemId: string | null) => void;
+  onPanCommit?: (coords: readonly [number, number, number]) => void;
+  suppressCenterTransition?: boolean;
   centerCoordinates?:
     | readonly [number, number, number]
     | [number, number, number]

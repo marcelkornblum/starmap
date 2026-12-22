@@ -47,6 +47,7 @@ export const NeighbourhoodView: React.FC<NeighbourhoodViewProps> = ({
     cameraState,
     centerId,
     resolvedCenterCoordinates,
+    suppressCenterTransition,
     activeJourney,
     activeLayerCard,
     focusedDetails,
@@ -58,6 +59,7 @@ export const NeighbourhoodView: React.FC<NeighbourhoodViewProps> = ({
     handleHoverEntity,
     handleFocusChange,
     handleSelectSystem,
+    handlePanCommit,
   } = useNeighbourhoodViewModel({
     initialCorpus,
     locationPathname,
@@ -100,6 +102,7 @@ export const NeighbourhoodView: React.FC<NeighbourhoodViewProps> = ({
           selectedEntities={canvasEntities}
           centerId={centerId}
           centerCoordinates={resolvedCenterCoordinates}
+          suppressCenterTransition={suppressCenterTransition}
           cameraAzimuthDeg={cameraState.az}
           cameraElevationDeg={cameraState.el}
           cameraDistance={cameraState.dist}
@@ -111,6 +114,7 @@ export const NeighbourhoodView: React.FC<NeighbourhoodViewProps> = ({
           onInspect={handleSelectSystem}
           onSelect={handleSelectSystem}
           onFocusChange={handleFocusChange}
+          onPanCommit={handlePanCommit}
           onTouchPointerMissed={handleSpatialTouchPointerMissed}
         />
       }

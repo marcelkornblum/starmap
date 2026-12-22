@@ -9,6 +9,7 @@ import {
   buildPlanetTypeGuideHref,
   buildStarTypeGuideHref,
   filterSelectParamValue,
+  formatCenterCoordString,
   hasExplicitFocusParam,
   parseCenterCoordinatesString,
   parseLayerQueryParam,
@@ -146,6 +147,12 @@ describe('url utils', () => {
       expect(parseCenterCoordinatesString('1,NaN,3')).toBeUndefined();
       expect(parseCenterCoordinatesString('1,Infinity,3')).toBeUndefined();
       expect(parseCenterCoordinatesString('1,abc,3')).toBeUndefined();
+    });
+
+    it('formatCenterCoordString formats 3D coordinates to one decimal place', () => {
+      expect(formatCenterCoordString(1.24, -3.56, 0.04)).toBe('1.2,-3.6,0.0');
+      expect(formatCenterCoordString(0, 0, 0)).toBe('0.0,0.0,0.0');
+      expect(formatCenterCoordString(-12.35, 8.178, -0.04)).toBe('-12.3,8.2,-0.0');
     });
   });
 

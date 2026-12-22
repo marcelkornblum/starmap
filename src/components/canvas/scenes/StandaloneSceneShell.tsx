@@ -11,10 +11,6 @@ import {
   SpatialEntityStoreContext,
   useOptionalSpatialEntityStoreApi,
 } from '../entity/SpatialEntityContext';
-import {
-  CanvasRouterBridgeContext,
-  useOptionalRouter,
-} from '../../../hooks/useSpaLocation';
 import styles from './SpatialScenes.module.css';
 
 export interface StandaloneSceneShellProps {
@@ -37,7 +33,6 @@ export const StandaloneSceneShell: React.FC<StandaloneSceneShellProps> = ({
   children,
 }) => {
   const outerStore = useOptionalSpatialEntityStoreApi();
-  const outerRouter = useOptionalRouter();
   const initialDpr = useMemo(() => getInitialCanvasDpr(), []);
   const containerClass = className
     ? `${styles.viewportContainer} ${className}`
@@ -53,17 +48,15 @@ export const StandaloneSceneShell: React.FC<StandaloneSceneShellProps> = ({
           camera={camera}
           gl={{ antialias: true, alpha: true }}
         >
-          <CanvasRouterBridgeContext.Provider value={outerRouter}>
-            <SpatialEntityStoreContext.Provider value={outerStore}>
-              <CameraTransitionProvider>
-                <CrossScaleChoreographyProvider>
-                  <SceneTokenBridge />
-                  <AdaptiveQualityMonitor />
-                  {children}
-                </CrossScaleChoreographyProvider>
-              </CameraTransitionProvider>
-            </SpatialEntityStoreContext.Provider>
-          </CanvasRouterBridgeContext.Provider>
+          <SpatialEntityStoreContext.Provider value={outerStore}>
+            <CameraTransitionProvider>
+              <CrossScaleChoreographyProvider>
+                <SceneTokenBridge />
+                <AdaptiveQualityMonitor />
+                {children}
+              </CrossScaleChoreographyProvider>
+            </CameraTransitionProvider>
+          </SpatialEntityStoreContext.Provider>
         </Canvas>
         <SafeHtmlPortalOutlet />
       </div>

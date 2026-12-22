@@ -39,6 +39,7 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
     poseMode,
     effectiveCenterId,
     resolvedCenterCoordinates,
+    suppressCenterTransition,
     cameraState,
     canvasEntities,
     focusedDetails,
@@ -50,6 +51,7 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
     handleInspectEntity,
     handleSelectEntity,
     handleFocusChange,
+    handlePanCommit,
   } = useGalaxyViewModel({ initialCorpus, locationPathname, locationSearch });
 
   const nonCameraSearch = useMemo(() => stripCameraSearchParams(search), [search]);
@@ -80,6 +82,7 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
         selectedEntities={canvasEntities}
         centerId={effectiveCenterId}
         centerCoordinates={resolvedCenterCoordinates}
+        suppressCenterTransition={suppressCenterTransition}
         cameraAzimuthDeg={cameraState.az}
         cameraElevationDeg={cameraState.el}
         cameraDistance={cameraState.dist}
@@ -87,6 +90,7 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
         onInspect={handleInspectEntity}
         onSelect={handleSelectEntity}
         onFocusChange={handleFocusChange}
+        onPanCommit={handlePanCommit}
         onTouchPointerMissed={handleSpatialTouchPointerMissed}
       />
     ),
@@ -95,6 +99,7 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       canvasEntities,
       effectiveCenterId,
       resolvedCenterCoordinates,
+      suppressCenterTransition,
       cameraState.az,
       cameraState.el,
       cameraState.dist,
@@ -102,6 +107,7 @@ export const GalaxyView: React.FC<GalaxyViewProps> = ({
       handleInspectEntity,
       handleSelectEntity,
       handleFocusChange,
+      handlePanCommit,
     ],
   );
 
