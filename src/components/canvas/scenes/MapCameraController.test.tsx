@@ -145,7 +145,7 @@ describe('MapCameraController', () => {
   });
 
   describe('galaxy scale', () => {
-    it('applies canonical landing pose, enforces 0.08–95 kpc limits, restores baseFov 45, and isolates savedGalaxyCamera', () => {
+    it('applies canonical landing pose, enforces 0.55–95 kpc limits, restores baseFov 45, and isolates savedGalaxyCamera', () => {
       const sentinelNeighbourhood = {
         position: [12, -30, 18] as [number, number, number],
         target: [3, 4, -1] as [number, number, number],
@@ -158,7 +158,7 @@ describe('MapCameraController', () => {
 
       render(withTransitionProvider(createElement(MapCameraController, { scale: 'galaxy' })));
 
-      expect(mockControls.minDistance).toBe(0.08);
+      expect(mockControls.minDistance).toBe(0.55);
       expect(mockControls.maxDistance).toBe(95.0);
       expect(mockCamera.fov).toBe(MACRO_GALAXY_FRAME.camera.baseFov);
       expect(mockControls.target.x).toBeCloseTo(GALAXY_LANDING_POSE.target[0], 5);
@@ -209,7 +209,7 @@ describe('MapCameraController', () => {
       expect(mockCamera.position.x).toBeCloseTo(GALAXY_SOLAR_QUADRANT_POSE.position[0], 4);
     });
 
-    it('clamps pan target at 28 kpc and distance bounds [0.08, 95] while emitting clamp bumps', () => {
+    it('clamps pan target at 28 kpc and distance bounds [0.55, 95] while emitting clamp bumps', () => {
       const triggerSpy = vi.spyOn(useCameraStore.getState(), 'triggerClampBump');
       render(withTransitionProvider(createElement(MapCameraController, { scale: 'galaxy' })));
 
@@ -229,9 +229,9 @@ describe('MapCameraController', () => {
       expect(mockCamera.position.distanceTo(mockControls.target)).toBeCloseTo(95.0, 4);
       expect(triggerSpy).toHaveBeenCalledWith(ALL_CANVAS_CLAMP_EDGES, 'zoom-out', expect.any(Number));
 
-      mockCamera.position.set(4.2, -0.02, 0);
+      mockCamera.position.set(4.2, -0.2, 0);
       for (const cb of mockControls.listeners['change'] ?? []) cb();
-      expect(mockCamera.position.distanceTo(mockControls.target)).toBeCloseTo(0.08, 4);
+      expect(mockCamera.position.distanceTo(mockControls.target)).toBeCloseTo(0.55, 4);
     });
 
     it('glides smoothly on pendingSearchFrame and persists savedGalaxyCamera without altering savedNeighbourhoodCamera', () => {

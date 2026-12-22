@@ -28,14 +28,14 @@ export interface GalaxyControlsLike extends OrbitControlsLike {
   reset?: () => void;
 }
 
-/** Clamps a positive finite camera distance strictly within `/galaxy` bounds (`0.08–95 kpc`). */
+/** Clamps a positive finite camera distance strictly within `/galaxy` bounds (`0.55–95 kpc`). */
 export function clampGalaxyCameraDistance(distance?: number): number | undefined {
   const safe = resolvePositiveFiniteDistance(distance);
   if (safe === undefined) return undefined;
   return Math.min(GALAXY_MAX_DISTANCE_KPC, Math.max(GALAXY_MIN_DISTANCE_KPC, safe));
 }
 
-/** Synchronises OrbitControls distance constraints with `MACRO_GALAXY_FRAME` (`0.08–95 kpc`). */
+/** Synchronises OrbitControls distance constraints with `MACRO_GALAXY_FRAME` (`0.55–95 kpc`). */
 export function syncGalaxyControlsConstraints(controls?: GalaxyControlsLike): void {
   if (!controls) return;
   if (controls.minDistance !== GALAXY_MIN_DISTANCE_KPC) {
@@ -48,7 +48,7 @@ export function syncGalaxyControlsConstraints(controls?: GalaxyControlsLike): vo
 
 /**
  * Clamps OrbitControls target within `maxPanRadiusKpc` around the Milky Way disc centre and
- * enforces `[0.08, 95]` kpc camera distance, emitting `CanvasClampGlow` impulses when breached.
+ * enforces `[0.55, 95]` kpc camera distance, emitting `CanvasClampGlow` impulses when breached.
  */
 export function clampGalaxyPanAndDistance(
   camera: THREE.Camera,

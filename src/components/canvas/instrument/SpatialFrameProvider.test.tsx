@@ -320,17 +320,17 @@ describe('Spatial frame ownership (one provider per viewport)', () => {
       4,
     );
 
-    targetDist = 0.08;
+    targetDist = 0.55;
     await macroRenderer.advanceFrames(1, 0.016);
     expect(capturedState!.apertureRadius).toBeCloseTo(
-      MACRO_GALAXY_FRAME.radius * (0.08 / (MACRO_GALAXY_FRAME.radius * MACRO_GALAXY_FRAME.referenceDistanceMultiplier)),
+      MACRO_GALAXY_FRAME.radius * (0.55 / (MACRO_GALAXY_FRAME.radius * MACRO_GALAXY_FRAME.referenceDistanceMultiplier)),
       4,
     );
 
-    targetDist = 0.02;
+    targetDist = 0.2;
     await macroRenderer.advanceFrames(1, 0.016);
     expect(capturedState!.apertureRadius).toBeCloseTo(
-      MACRO_GALAXY_FRAME.radius * (0.08 / (MACRO_GALAXY_FRAME.radius * MACRO_GALAXY_FRAME.referenceDistanceMultiplier)),
+      MACRO_GALAXY_FRAME.radius * (0.55 / (MACRO_GALAXY_FRAME.radius * MACRO_GALAXY_FRAME.referenceDistanceMultiplier)),
       4,
     );
 

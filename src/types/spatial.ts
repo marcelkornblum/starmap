@@ -173,7 +173,6 @@ export interface CameraRigConfig {
   baseFov: number;
   minDistance: number;
   maxDistance: number;
-  near?: number;
   far?: number;
   defaultPosition: [number, number, number];
   defaultTarget: [number, number, number];

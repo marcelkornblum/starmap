@@ -310,8 +310,8 @@ describe('minimapHudHelpers', () => {
       const farPlanet = computeZoomBarFillWidth('planet', 200);
       expect(nearPlanet).toBeGreaterThan(farPlanet);
 
-      expect(computeZoomBarFillWidth('galaxy', 0.08)).toBe(ZOOM_TRACK_WIDTH);
-      expect(computeZoomBarFillWidth('galaxy', 0.02)).toBe(ZOOM_TRACK_WIDTH);
+      expect(computeZoomBarFillWidth('galaxy', 0.55)).toBe(ZOOM_TRACK_WIDTH);
+      expect(computeZoomBarFillWidth('galaxy', 0.2)).toBe(ZOOM_TRACK_WIDTH);
       expect(computeZoomBarFillWidth('galaxy', 95)).toBe(Number((0.05 * ZOOM_TRACK_WIDTH).toFixed(1)));
       expect(computeZoomBarFillWidth('galaxy', 150)).toBe(Number((0.05 * ZOOM_TRACK_WIDTH).toFixed(1)));
       expect(computeZoomBarFillWidth('galaxy', 28)).toBeGreaterThan(

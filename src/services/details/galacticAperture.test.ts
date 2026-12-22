@@ -45,7 +45,7 @@ describe('galacticAperture', () => {
       expect(meta.apertureRadiusPc).toBe(42.18);
     });
 
-    it('uses frame minApertureClampDistance so MACRO_GALAXY_FRAME scales down to 0.08 kpc while GALACTIC_FRAME clamps at 3.5 pc', () => {
+    it('uses frame minApertureClampDistance so MACRO_GALAXY_FRAME clamps at 0.55 kpc while GALACTIC_FRAME clamps at 3.5 pc', () => {
       const macroAtOne = resolveGalacticApertureCenterMetadata({
         frame: MACRO_GALAXY_FRAME,
         cameraState: { dist: 1.047, zoom: 1 },
@@ -54,15 +54,15 @@ describe('galacticAperture', () => {
 
       const macroAtMin = resolveGalacticApertureCenterMetadata({
         frame: MACRO_GALAXY_FRAME,
-        cameraState: { dist: 0.08, zoom: 1 },
+        cameraState: { dist: 0.55, zoom: 1 },
       });
-      expect(macroAtMin.apertureRadiusPc).toBe(0.02);
+      expect(macroAtMin.apertureRadiusPc).toBe(0.16);
 
       const macroBelowMin = resolveGalacticApertureCenterMetadata({
         frame: MACRO_GALAXY_FRAME,
-        cameraState: { dist: 0.02, zoom: 1 },
+        cameraState: { dist: 0.2, zoom: 1 },
       });
-      expect(macroBelowMin.apertureRadiusPc).toBe(0.02);
+      expect(macroBelowMin.apertureRadiusPc).toBe(0.16);
 
       const galacticClamped = resolveGalacticApertureCenterMetadata({
         frame: GALACTIC_FRAME,

@@ -208,8 +208,8 @@ Addressing all 18 findings (`F1–F18`) from the PR #187 pre-merge review brief.
 - [x] **F10**: Keep `entity.position` as true physical position; carry `labelAnchorsById` in `useApertureStore` for `EntityLabel`, occlusion, and `DropStalk` only; delete `truePosition` and all 8 unwrap sites.
 
 ### Batch 4 — Galaxy Min Zoom, Camera Leftovers & Search Framing
-- [~] **F6**: Restore `MACRO_GALAXY_FRAME` `minDistance` and `minApertureClampDistance` to `0.55 kpc`, remove `near: 0.01` and unused `CameraRigConfig.near` / `StandaloneSceneShell` `near` plumbing, update comments/docs/tests.
-- [ ] **F16**: Remove `GalaxyLandingPose` and `GalaxyControlsLike` aliases, read `GALACTIC_FRAME.camera.baseFov` in `useNeighbourhoodViewCamera`, add `onPanCommit` assertions in `GalaxyView.test.tsx` and `NeighbourhoodView.test.tsx`.
+- [x] **F6**: Restore `MACRO_GALAXY_FRAME` `minDistance` and `minApertureClampDistance` to `0.55 kpc`, remove `near: 0.01` and unused `CameraRigConfig.near` / `StandaloneSceneShell` `near` plumbing, update comments/docs/tests.
+- [~] **F16**: Remove `GalaxyLandingPose` and `GalaxyControlsLike` aliases, read `GALACTIC_FRAME.camera.baseFov` in `useNeighbourhoodViewCamera`, add `onPanCommit` assertions in `GalaxyView.test.tsx` and `NeighbourhoodView.test.tsx`.
 - [ ] **F5**: Replace `currentScope === 'galaxy'` early return and `resolveHierarchicalScaleAction` with unified 4-scale outermost-natural-scale policy (`planet < system < neighbourhood < galaxy`) using synchronous data only; update unit and E2E tests.
 
 ### Batch 5 — Shared Fetch Core, Guards & Test Coverage

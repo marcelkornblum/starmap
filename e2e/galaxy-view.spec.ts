@@ -427,7 +427,7 @@ test.describe('Galaxy View E2E Contracts (Track 06)', () => {
 
     const settledDist = Number.parseFloat((await rootHost.getAttribute('data-camera-dist')) ?? 'NaN');
     expect(Number.isFinite(settledDist)).toBe(true);
-    expect(settledDist).toBeGreaterThanOrEqual(0.08);
+    expect(settledDist).toBeGreaterThanOrEqual(0.55);
     expect(settledDist).toBeLessThanOrEqual(95);
 
     const clearBtn = page.getByTestId('search-clear-button');
