@@ -6,6 +6,8 @@ import {
   DEFAULT_SEARCH_FRAMING_PADDING,
   MIN_SEARCH_FRAMING_DISTANCE_PC,
   DEFAULT_SINGLE_RESULT_DISTANCE_PC,
+  MIN_GALAXY_SEARCH_FRAMING_DISTANCE_PC,
+  DEFAULT_GALAXY_SINGLE_RESULT_DISTANCE_PC,
   computeBoundingSphereFraming,
 } from './searchFraming';
 
@@ -15,6 +17,8 @@ describe('searchFraming utility', () => {
     expect(DEFAULT_SEARCH_FRAMING_PADDING).toBe(1.15);
     expect(MIN_SEARCH_FRAMING_DISTANCE_PC).toBe(8);
     expect(DEFAULT_SINGLE_RESULT_DISTANCE_PC).toBe(18);
+    expect(MIN_GALAXY_SEARCH_FRAMING_DISTANCE_PC).toBe(1_500);
+    expect(DEFAULT_GALAXY_SINGLE_RESULT_DISTANCE_PC).toBe(4_000);
   });
 
   describe('computeBoundingSphereFraming', () => {
@@ -54,6 +58,50 @@ describe('searchFraming utility', () => {
 
       const clampedMax = computeBoundingSphereFraming([[2, -3, 5]], { maxDistance: 12 });
       expect(clampedMax?.distance).toBe(12);
+    });
+
+    it('respects singleResultDistance clamped to bounds for direct single results and anchored fallbacks', () => {
+      const direct = computeBoundingSphereFraming([[8178, 0, 0]], {
+        minDistance: 1_500,
+        maxDistance: 95_000,
+        singleResultDistance: 4_000,
+      });
+      expect(direct).toEqual({
+        target: [8178, 0, 0],
+        distance: 4_000,
+        radius: 0,
+      });
+
+      const clampedMin = computeBoundingSphereFraming([[0, 0, 0]], {
+        minDistance: 2_500,
+        maxDistance: 95_000,
+        singleResultDistance: 1_000,
+      });
+      expect(clampedMin?.distance).toBe(2_500);
+
+      const clampedMax = computeBoundingSphereFraming([[0, 0, 0]], {
+        minDistance: 1_500,
+        maxDistance: 3_000,
+        singleResultDistance: 4_000,
+      });
+      expect(clampedMax?.distance).toBe(3_000);
+
+      const anchoredFallback = computeBoundingSphereFraming(
+        [
+          [0, 0, 0],
+          [200_000, 0, 0],
+        ],
+        {
+          minDistance: 1_500,
+          maxDistance: 95_000,
+          singleResultDistance: 4_000,
+        },
+      );
+      expect(anchoredFallback).toEqual({
+        target: [0, 0, 0],
+        distance: 4_000,
+        radius: 0,
+      });
     });
 
     it('returns minDistance and radius 0 for co-located multi-point results', () => {

@@ -1,8 +1,12 @@
+import { PC_PER_KPC } from '../../config/galacticConstants';
+import { MACRO_GALAXY_FRAME } from '../../config/referenceFrames';
 import { SOL_REFERENCE_TARGET } from '../../config/referenceTargets';
 import type { SearchCategoryKey } from '../../types/search';
 import { toUrlSlug } from '../../utils/datasetLayerSlugs';
 import type { SpatialScale } from '../../utils/referenceFrameOrientation';
 import {
+  DEFAULT_GALAXY_SINGLE_RESULT_DISTANCE_PC,
+  MIN_GALAXY_SEARCH_FRAMING_DISTANCE_PC,
   computeBoundingSphereFraming,
   type SearchFramingBoundsOptions,
 } from '../../utils/searchFraming';
@@ -20,6 +24,12 @@ export type SearchFramingAction =
       readonly targetScope: 'system' | 'planet';
       readonly targetId: string;
       readonly href: string;
+    }
+  | {
+      readonly kind: 'frame-galaxy';
+      readonly target: [number, number, number];
+      readonly distance: number;
+      readonly matchCount: number;
     }
   | {
       readonly kind: 'frame-neighbourhood';
@@ -182,6 +192,32 @@ export function resolveSearchFramingAction(
   fullMatches: readonly SearchFramingItem[],
   options?: SearchFramingPolicyOptions,
 ): SearchFramingAction {
+  if (options?.currentScope === 'galaxy') {
+    const uniquePositions = extractUniqueSpatialPositions(fullMatches);
+    const bounds = computeBoundingSphereFraming(uniquePositions, {
+      ...options,
+      fovDeg: options.fovDeg ?? MACRO_GALAXY_FRAME.camera.baseFov,
+      minDistance: options.minDistance ?? MIN_GALAXY_SEARCH_FRAMING_DISTANCE_PC,
+      singleResultDistance:
+        options.singleResultDistance ?? DEFAULT_GALAXY_SINGLE_RESULT_DISTANCE_PC,
+      maxDistance:
+        options.maxDistance ?? MACRO_GALAXY_FRAME.camera.maxDistance * PC_PER_KPC,
+    });
+    if (!bounds) {
+      return { kind: 'none' };
+    }
+    return {
+      kind: 'frame-galaxy',
+      target: [
+        bounds.target[0] / PC_PER_KPC,
+        bounds.target[1] / PC_PER_KPC,
+        bounds.target[2] / PC_PER_KPC,
+      ],
+      distance: bounds.distance / PC_PER_KPC,
+      matchCount: uniquePositions.length,
+    };
+  }
+
   const spatialMatches = fullMatches.filter((item) => item.category !== 'layers');
   const hierarchicalAction = resolveHierarchicalScaleAction(
     spatialMatches,

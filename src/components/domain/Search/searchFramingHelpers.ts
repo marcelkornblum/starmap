@@ -16,6 +16,8 @@ const FRAMING_GROUP_KEYS = [
 
 const TARGET_MATCH_TOLERANCE_PC = 0.25;
 const DISTANCE_MATCH_TOLERANCE_PC = 0.5;
+export const GALAXY_TARGET_MATCH_TOLERANCE_KPC = 0.02;
+export const GALAXY_DISTANCE_MATCH_TOLERANCE_KPC = 0.05;
 
 export interface FramedBounds {
   readonly target: [number, number, number];
@@ -85,6 +87,8 @@ export function isWithinFramedBounds(
   prev: FramedBounds | null,
   target: readonly [number, number, number],
   distance: number,
+  targetTolerance: number = TARGET_MATCH_TOLERANCE_PC,
+  distanceTolerance: number = DISTANCE_MATCH_TOLERANCE_PC,
 ): boolean {
   if (!prev) {
     return false;
@@ -95,8 +99,8 @@ export function isWithinFramedBounds(
     target[2] - prev.target[2],
   );
   return (
-    targetDelta <= TARGET_MATCH_TOLERANCE_PC &&
-    Math.abs(distance - prev.distance) <= DISTANCE_MATCH_TOLERANCE_PC
+    targetDelta <= targetTolerance &&
+    Math.abs(distance - prev.distance) <= distanceTolerance
   );
 }
 

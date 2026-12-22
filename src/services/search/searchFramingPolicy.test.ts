@@ -309,5 +309,123 @@ describe('searchFramingPolicy', () => {
         matchCount: 2,
       });
     });
+
+    it('frames a single galactic structure in kpc when currentScope is galaxy', () => {
+      const structure: SearchFramingItem = {
+        id: 'sagittarius-a-star',
+        category: 'structures',
+        entityKind: 'galactic-structure',
+        href: '/galaxy?focus=sagittarius-a-star',
+        position: [8178, 0, 0],
+      };
+      expect(resolveSearchFramingAction([structure], { currentScope: 'galaxy' })).toEqual({
+        kind: 'frame-galaxy',
+        target: [8.178, 0, 0],
+        distance: 4,
+        matchCount: 1,
+      });
+    });
+
+    it('frames multi-match kpc galactic structures without collapsing onto anchor', () => {
+      const structures: readonly SearchFramingItem[] = [
+        {
+          id: 'local-bubble',
+          category: 'structures',
+          entityKind: 'galactic-structure',
+          href: '/galaxy?focus=local-bubble',
+          position: [0, 0, 0],
+        },
+        {
+          id: 'sagittarius-a-star',
+          category: 'structures',
+          entityKind: 'galactic-structure',
+          href: '/galaxy?focus=sagittarius-a-star',
+          position: [8178, 0, 0],
+        },
+      ];
+      const action = resolveSearchFramingAction(structures, { currentScope: 'galaxy' });
+      expect(action.kind).toBe('frame-galaxy');
+      if (action.kind === 'frame-galaxy') {
+        expect(action.target[0]).toBeCloseTo(4.089, 5);
+        expect(action.target[1]).toBe(0);
+        expect(action.target[2]).toBe(0);
+        expect(action.distance).toBeGreaterThan(4);
+        expect(action.distance).toBeLessThanOrEqual(95);
+        expect(action.matchCount).toBe(2);
+      }
+    });
+
+    it('clamps close neighbourhood stars to galaxy minimum framing distance (1.5 kpc)', () => {
+      const stars: readonly SearchFramingItem[] = [
+        {
+          id: 'star-1',
+          category: 'stars',
+          entityKind: 'star-system',
+          href: '/neighbourhood?focus=star-1',
+          position: [3, -2, 1],
+        },
+        {
+          id: 'star-2',
+          category: 'stars',
+          entityKind: 'star-system',
+          href: '/neighbourhood?focus=star-2',
+          position: [10, 0, 0],
+        },
+      ];
+      const action = resolveSearchFramingAction(stars, { currentScope: 'galaxy' });
+      expect(action.kind).toBe('frame-galaxy');
+      if (action.kind === 'frame-galaxy') {
+        expect(action.distance).toBe(1.5);
+        expect(action.matchCount).toBe(2);
+      }
+    });
+
+    it('keeps Solar System planets and moons in galaxy framing instead of jumping with enter-scale', () => {
+      const solPlanet: SearchFramingItem = {
+        id: 'earth',
+        category: 'planets',
+        entityKind: 'planet',
+        href: `${SOL_REFERENCE_TARGET.href}?focus=earth`,
+        isSolarSystem: true,
+        systemId: SOL_REFERENCE_TARGET.id,
+      };
+      expect(resolveSearchFramingAction([solPlanet], { currentScope: 'galaxy' })).toEqual({
+        kind: 'frame-galaxy',
+        target: [0, 0, 0],
+        distance: 4,
+        matchCount: 1,
+      });
+
+      const solMoon: SearchFramingItem = {
+        id: 'europa',
+        category: 'planets',
+        entityKind: 'moon',
+        href: '/planet/jupiter?focus=europa',
+        isSolarSystem: true,
+        systemId: SOL_REFERENCE_TARGET.id,
+        parentBodyId: 'jupiter',
+      };
+      expect(resolveSearchFramingAction([solMoon], { currentScope: 'galaxy' })).toEqual({
+        kind: 'frame-galaxy',
+        target: [0, 0, 0],
+        distance: 4,
+        matchCount: 1,
+      });
+    });
+
+    it('returns none on galaxy scope for empty or non-spatial matches', () => {
+      expect(resolveSearchFramingAction([], { currentScope: 'galaxy' })).toEqual({ kind: 'none' });
+      const nonSpatial: readonly SearchFramingItem[] = [
+        {
+          id: 'layer:test',
+          category: 'layers',
+          entityKind: 'layer',
+          href: '/neighbourhood?layer=test',
+        },
+      ];
+      expect(resolveSearchFramingAction(nonSpatial, { currentScope: 'galaxy' })).toEqual({
+        kind: 'none',
+      });
+    });
   });
 });

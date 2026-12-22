@@ -172,6 +172,10 @@ export function useLayerOverviewFraming({
       return;
     }
 
+    if (action.kind !== 'frame-neighbourhood') {
+      return;
+    }
+
     if (
       lastFramedRef.current?.key === overviewKey &&
       lastFramedRef.current.kind === 'frame-neighbourhood' &&

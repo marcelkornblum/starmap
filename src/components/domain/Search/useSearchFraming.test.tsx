@@ -1428,4 +1428,328 @@ describe('useSearchFraming', () => {
       up: [0.2, 0.8, 0.5],
     });
   });
+
+  it('frames galactic structures in-place in kpc on /galaxy without navigating', () => {
+    const galaxyCorpus: readonly CompactSearchEntry[] = [
+      {
+        i: 'sagittarius-a-star',
+        n: 'Sagittarius A*',
+        k: 5,
+        p: [8178, 0, 0],
+        a: 'sgr a star',
+        V: 'g',
+      },
+    ];
+    const { router, navigate } = createMockRouter('/galaxy', '');
+    const results = searchCatalog(galaxyCorpus, { query: 'sagittarius', filter: 'all' });
+
+    const { result, rerender } = renderHook(
+      (props: UseSearchFramingOptions) => useSearchFraming(props),
+      {
+        initialProps: {
+          enabled: true,
+          activePathname: '/galaxy',
+          activeSearch: '',
+          query: '',
+          filter: 'all',
+          status: 'idle',
+          results: searchCatalog([], { query: '', filter: 'all' }),
+          initialCorpus: galaxyCorpus,
+          router,
+        } as UseSearchFramingOptions,
+      },
+    );
+
+    act(() => {
+      result.current.markUserSearchActivity();
+    });
+    rerender({
+      enabled: true,
+      activePathname: '/galaxy',
+      activeSearch: '?q=sagittarius',
+      query: 'sagittarius',
+      filter: 'all',
+      status: 'ready',
+      results,
+      initialCorpus: galaxyCorpus,
+      router,
+    });
+
+    act(() => {
+      vi.advanceTimersByTime(SEARCH_FRAMING_SETTLE_MS);
+    });
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(useCameraStore.getState().pendingSearchFrame).toMatchObject({
+      target: [8.178, 0, 0],
+      distance: 4,
+    });
+  });
+
+  it('keeps local stars and Solar System planets on /galaxy and frames them in kpc without navigating', () => {
+    const { router, navigate } = createMockRouter('/galaxy', '');
+    const earthResults = searchCatalog(FRAMING_CORPUS, { query: 'Earth', filter: 'all' });
+
+    const { result, rerender } = renderHook(
+      (props: UseSearchFramingOptions) => useSearchFraming(props),
+      {
+        initialProps: {
+          enabled: true,
+          activePathname: '/galaxy',
+          activeSearch: '',
+          query: '',
+          filter: 'all',
+          status: 'idle',
+          results: searchCatalog([], { query: '', filter: 'all' }),
+          initialCorpus: FRAMING_CORPUS,
+          router,
+        } as UseSearchFramingOptions,
+      },
+    );
+
+    act(() => {
+      result.current.markUserSearchActivity();
+    });
+    rerender({
+      enabled: true,
+      activePathname: '/galaxy',
+      activeSearch: '?q=Earth',
+      query: 'Earth',
+      filter: 'all',
+      status: 'ready',
+      results: earthResults,
+      initialCorpus: FRAMING_CORPUS,
+      router,
+    });
+
+    act(() => {
+      vi.advanceTimersByTime(SEARCH_FRAMING_SETTLE_MS);
+    });
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(useCameraStore.getState().pendingSearchFrame).toMatchObject({
+      target: [0, 0, 0],
+      distance: 4,
+    });
+
+    act(() => {
+      useCameraStore.getState().clearSearchFrame();
+      result.current.cancelSearchFraming();
+      result.current.markUserSearchActivity();
+    });
+    const localStarCorpus: readonly CompactSearchEntry[] = [
+      {
+        i: 'local-star',
+        n: 'Local Star',
+        p: [50, 0, 0],
+        m: [5.0, 'G2V', 1],
+        a: 'local star',
+      },
+    ];
+    const starResults = searchCatalog(localStarCorpus, { query: 'local', filter: 'all' });
+    rerender({
+      enabled: true,
+      activePathname: '/galaxy',
+      activeSearch: '?q=local',
+      query: 'local',
+      filter: 'all',
+      status: 'ready',
+      results: starResults,
+      initialCorpus: localStarCorpus,
+      router,
+    });
+
+    act(() => {
+      vi.advanceTimersByTime(SEARCH_FRAMING_SETTLE_MS);
+    });
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(useCameraStore.getState().pendingSearchFrame).toMatchObject({
+      target: [0.05, 0, 0],
+      distance: 4,
+    });
+  });
+
+  it('preserves zoomed-in kpc preSearchOrigin distance (1.4 kpc) on /galaxy and restores on clear without navigating', () => {
+    const galaxyCorpus: readonly CompactSearchEntry[] = [
+      {
+        i: 'perseus-arm',
+        n: 'Perseus Arm',
+        k: 5,
+        p: [3000, 2000, 0],
+        a: 'perseus arm',
+        V: 'g',
+      },
+    ];
+    const { router, navigate } = createMockRouter('/galaxy', '');
+    useCameraStore.getState().setCameraPose({
+      position: [0.4, -0.8, 1.0],
+      target: [0.4, 0.2, 0],
+      up: [0, 0, 1],
+      focalDistance: 1.4,
+    });
+
+    const results = searchCatalog(galaxyCorpus, { query: 'perseus', filter: 'all' });
+    const { result, rerender } = renderHook(
+      (props: UseSearchFramingOptions) => useSearchFraming(props),
+      {
+        initialProps: {
+          enabled: true,
+          activePathname: '/galaxy',
+          activeSearch: '',
+          query: '',
+          filter: 'all',
+          status: 'idle',
+          results: searchCatalog([], { query: '', filter: 'all' }),
+          initialCorpus: galaxyCorpus,
+          router,
+        } as UseSearchFramingOptions,
+      },
+    );
+
+    act(() => {
+      result.current.markUserSearchActivity();
+    });
+    rerender({
+      enabled: true,
+      activePathname: '/galaxy',
+      activeSearch: '?q=perseus',
+      query: 'perseus',
+      filter: 'all',
+      status: 'ready',
+      results,
+      initialCorpus: galaxyCorpus,
+      router,
+    });
+
+    act(() => {
+      vi.advanceTimersByTime(SEARCH_FRAMING_SETTLE_MS);
+    });
+
+    expect(useCameraStore.getState().preSearchOrigin).toMatchObject({
+      pathname: '/galaxy',
+      target: [0.4, 0.2, 0],
+      distance: 1.4,
+    });
+
+    act(() => {
+      useCameraStore.getState().clearSearchFrame();
+      result.current.cancelSearchFraming();
+    });
+    rerender({
+      enabled: true,
+      activePathname: '/galaxy',
+      activeSearch: '',
+      query: '',
+      filter: 'all',
+      status: 'idle',
+      results: searchCatalog([], { query: '', filter: 'all' }),
+      initialCorpus: galaxyCorpus,
+      router,
+    });
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(useCameraStore.getState().pendingSearchFrame).toMatchObject({
+      target: [0.4, 0.2, 0],
+      distance: 1.4,
+    });
+  });
+
+  it('uses kpc tolerances to skip identical /galaxy bounds and re-frame matches 100 pc apart', () => {
+    const corpusA: readonly CompactSearchEntry[] = [
+      { i: 'arm-a', n: 'Arm Alpha', k: 5, p: [4000, 0, 0], a: 'arm alpha', V: 'g' },
+    ];
+    const corpusSame: readonly CompactSearchEntry[] = [
+      { i: 'arm-a2', n: 'Arm Alpha', k: 5, p: [4010, 0, 0], a: 'arm alpha', V: 'g' },
+    ];
+    const corpusMoved: readonly CompactSearchEntry[] = [
+      { i: 'arm-b', n: 'Arm Beta', k: 5, p: [4100, 0, 0], a: 'arm beta', V: 'g' },
+    ];
+    const { router } = createMockRouter('/galaxy', '');
+
+    const { result, rerender } = renderHook(
+      (props: UseSearchFramingOptions) => useSearchFraming(props),
+      {
+        initialProps: {
+          enabled: true,
+          activePathname: '/galaxy',
+          activeSearch: '',
+          query: '',
+          filter: 'all',
+          status: 'idle',
+          results: searchCatalog([], { query: '', filter: 'all' }),
+          initialCorpus: corpusA,
+          router,
+        } as UseSearchFramingOptions,
+      },
+    );
+
+    act(() => {
+      result.current.markUserSearchActivity();
+    });
+    rerender({
+      enabled: true,
+      activePathname: '/galaxy',
+      activeSearch: '?q=arm',
+      query: 'arm',
+      filter: 'all',
+      status: 'ready',
+      results: searchCatalog(corpusA, { query: 'arm', filter: 'all' }),
+      initialCorpus: corpusA,
+      router,
+    });
+    act(() => {
+      vi.advanceTimersByTime(SEARCH_FRAMING_SETTLE_MS);
+    });
+    expect(useCameraStore.getState().pendingSearchFrame).toMatchObject({
+      target: [4, 0, 0],
+      distance: 4,
+    });
+
+    // 10 pc shift (0.01 kpc) within 0.02 kpc tolerance -> skip redundant glide
+    act(() => {
+      useCameraStore.getState().clearSearchFrame();
+      result.current.cancelSearchFraming();
+      result.current.markUserSearchActivity();
+    });
+    rerender({
+      enabled: true,
+      activePathname: '/galaxy',
+      activeSearch: '?q=arm ',
+      query: 'arm ',
+      filter: 'all',
+      status: 'ready',
+      results: searchCatalog(corpusSame, { query: 'arm ', filter: 'all' }),
+      initialCorpus: corpusSame,
+      router,
+    });
+    act(() => {
+      vi.advanceTimersByTime(SEARCH_FRAMING_SETTLE_MS);
+    });
+    expect(useCameraStore.getState().pendingSearchFrame).toBeNull();
+
+    // 100 pc shift (0.1 kpc) exceeds 0.02 kpc tolerance -> re-frame
+    act(() => {
+      result.current.cancelSearchFraming();
+      result.current.markUserSearchActivity();
+    });
+    rerender({
+      enabled: true,
+      activePathname: '/galaxy',
+      activeSearch: '?q=arm b',
+      query: 'arm b',
+      filter: 'all',
+      status: 'ready',
+      results: searchCatalog(corpusMoved, { query: 'arm b', filter: 'all' }),
+      initialCorpus: corpusMoved,
+      router,
+    });
+    act(() => {
+      vi.advanceTimersByTime(SEARCH_FRAMING_SETTLE_MS);
+    });
+    expect(useCameraStore.getState().pendingSearchFrame).toMatchObject({
+      target: [4.1, 0, 0],
+      distance: 4,
+    });
+  });
 });
