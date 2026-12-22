@@ -100,7 +100,7 @@ export const SpatialViewportContent: React.FC<SpatialViewportContentProps> = Rea
       const isHydrated = isGalactic ? starsState.isHydrated : true;
       const streamedCount = isGalactic ? starsState.summaries.length : 0;
       const r3fWidth = typeof getThreeState === 'function' ? getThreeState()?.size?.width : undefined;
-      const activeCutoff = getApertureActiveCutoff(r3fWidth);
+      const activeCutoff = getApertureActiveCutoff(r3fWidth ?? 0);
       const ismStoreCount = isGalactic ? useNeighbourhoodIsmStore.getState().totalInApertureIsmCount : 0;
       const nextAperture = new Set<string>();
       if (isHydrated) {

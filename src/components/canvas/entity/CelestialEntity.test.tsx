@@ -271,7 +271,7 @@ describe('CelestialEntity - Active Label Density Suppression Rule', () => {
 
   it('forwards data prop to entity store and suppresses ISM activation in GALACTIC_FRAME when combined stars + ISM exceeds activeCutoff', async () => {
     const store = createSpatialEntityStore();
-    const cutoff = getApertureActiveCutoff();
+    const cutoff = getApertureActiveCutoff(0);
     const denseSummaries = Array.from({ length: cutoff + 5 }, (_, i) => ({
       id: `dense-star-${i}`,
       name: `Dense Star ${i}`,
@@ -338,7 +338,7 @@ describe('CelestialEntity - Active Label Density Suppression Rule', () => {
 
   it('enforces all-or-nothing cutoff by clearing apertureIds when mounting an ISM entity pushes combined count over activeCutoff', async () => {
     const store = createSpatialEntityStore();
-    const cutoff = getApertureActiveCutoff();
+    const cutoff = getApertureActiveCutoff(0);
     const fullIds = new Set(Array.from({ length: cutoff }, (_, i) => `existing-${i}`));
     for (let i = 0; i < cutoff; i++) {
       store.getState().registerEntity({
@@ -393,7 +393,7 @@ describe('CelestialEntity - Active Label Density Suppression Rule', () => {
 
   it('enforces all-or-nothing cutoff by clearing apertureIds when mounting a late star pushes combined count over activeCutoff', async () => {
     const store = createSpatialEntityStore();
-    const cutoff = getApertureActiveCutoff();
+    const cutoff = getApertureActiveCutoff(0);
     const fullIds = new Set(Array.from({ length: cutoff }, (_, i) => `existing-${i}`));
     for (let i = 0; i < cutoff; i++) {
       store.getState().registerEntity({

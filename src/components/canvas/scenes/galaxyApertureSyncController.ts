@@ -96,7 +96,7 @@ export class GalaxyApertureSyncController {
     this.inFrameTick = true;
     try {
       this.currentHoveredId = pinnedHoveredId;
-      const cutoff = getApertureActiveCutoff(viewportWidthPx);
+      const cutoff = getApertureActiveCutoff(viewportWidthPx ?? 0);
       const prev = this.lastEvaluatedFocusKpc;
       const pinnedUnchanged =
         pinnedFocusedId === this.lastEvaluatedFocusedId &&

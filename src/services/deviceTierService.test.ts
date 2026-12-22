@@ -521,22 +521,21 @@ describe('deviceTierService', () => {
       expect(getApertureActiveCutoff(2560)).toBe(96);
     });
 
-    it('falls back to window.innerWidth when width argument is omitted or non-positive', () => {
+    it('falls back to window.innerWidth when width argument is non-positive', () => {
       vi.stubGlobal('innerWidth', 390);
-      expect(getApertureActiveCutoff()).toBe(40);
       expect(getApertureActiveCutoff(0)).toBe(40);
       expect(getApertureActiveCutoff(-10)).toBe(40);
 
       vi.stubGlobal('innerWidth', 800);
-      expect(getApertureActiveCutoff()).toBe(60);
+      expect(getApertureActiveCutoff(0)).toBe(60);
 
       vi.stubGlobal('innerWidth', 1440);
-      expect(getApertureActiveCutoff()).toBe(96);
+      expect(getApertureActiveCutoff(0)).toBe(96);
     });
 
     it('defaults to desktop (1440px -> 96) if window.innerWidth is unavailable', () => {
       vi.stubGlobal('innerWidth', undefined);
-      expect(getApertureActiveCutoff()).toBe(96);
+      expect(getApertureActiveCutoff(0)).toBe(96);
     });
 
     it('scales cutoffs by runtime cutoff multiplier and floors at 20', () => {

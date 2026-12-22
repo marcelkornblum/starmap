@@ -132,7 +132,7 @@ export function cloneGalaxyApertureEvaluation(evaluation: GalaxyApertureEvaluati
 export function rankGalaxyApertureCandidates(options: RankGalaxyApertureOptions): GalaxyApertureEvaluationResult {
   const { grid, focusKpc, apertureRadiusKpc } = options;
   const scratch = options.scratch ?? defaultScratch;
-  const effectiveCutoff = Math.max(0, options.maxActiveEntities ?? getApertureActiveCutoff(options.viewportWidthPx));
+  const effectiveCutoff = Math.max(0, options.maxActiveEntities ?? getApertureActiveCutoff(options.viewportWidthPx ?? 0));
   const safeAperture = Number.isFinite(apertureRadiusKpc) && apertureRadiusKpc >= 0 ? apertureRadiusKpc : 0;
   const apertureRadiusSq = safeAperture * safeAperture;
   const broadphaseCount = grid.queryAabbOverlappingSphereIndices(focusKpc, safeAperture, scratch.candidateIndices);

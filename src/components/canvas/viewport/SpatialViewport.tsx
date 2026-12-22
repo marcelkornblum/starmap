@@ -120,7 +120,7 @@ const SpatialViewportComponent: React.FC<SpatialViewportProps> = (props) => {
       const starsState = useActiveStarsStore.getState();
       const isHydrated = isGalactic ? starsState.isHydrated : true;
       const streamedCount = isGalactic ? starsState.summaries.length : 0;
-      const activeCutoff = getApertureActiveCutoff();
+      const activeCutoff = getApertureActiveCutoff(0);
       const ismStoreCount = isGalactic
         ? useNeighbourhoodIsmStore.getState().totalInApertureIsmCount
         : 0;

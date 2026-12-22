@@ -111,7 +111,7 @@ export function extractNeighbourhoodBodies(
   const instrumentAperture = aperture ?? resolveGalacticInstrumentAperture({ cameraState, corpus, focusedEntity, centerEntity, urlSystemSlug, maxActiveEntities: input.maxActiveEntities });
   const { focusedSystemId, focusedSystemName, focusedSystemCoords, focusedSysSlug } = resolveNeighbourhoodFocusContext(focusedEntity, urlSystemSlug, corpus);
 
-  const effectiveMaxActive = input.maxActiveEntities ?? getApertureActiveCutoff();
+  const effectiveMaxActive = input.maxActiveEntities ?? getApertureActiveCutoff(0);
   const effectiveIsmCount = input.totalInApertureIsmCount ?? (input.ismCandidates?.length ?? 0);
   const isHydrated = input.isHydrated ?? true;
   const isWithinCutoff =

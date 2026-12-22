@@ -39,7 +39,7 @@ interface NeighbourhoodHydrationSnapshot {
 }
 
 const getDeviceTierSnapshot = (): string =>
-  `${getDeviceTierBudget().tier}:${getApertureActiveCutoff()}`;
+  `${getDeviceTierBudget().tier}:${getApertureActiveCutoff(0)}`;
 
 /**
  * NeighbourhoodScene: Canonical production scene for Milky Way top-level galactic cartography.
@@ -73,7 +73,7 @@ export const NeighbourhoodScene: React.FC<NeighbourhoodSceneProps> = React.memo(
   }, [tierSnapshot]);
   const activeCutoff = useMemo(() => {
     void tierSnapshot;
-    return getApertureActiveCutoff();
+    return getApertureActiveCutoff(0);
   }, [tierSnapshot]);
   const activeIsmEntities = useNeighbourhoodIsmStore((s) => s.activeIsmSpatialEntities);
   const pinnedIsmEntities = useNeighbourhoodIsmStore((s) => s.pinnedIsmSpatialEntities);

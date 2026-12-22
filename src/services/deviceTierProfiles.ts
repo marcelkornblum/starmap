@@ -53,9 +53,9 @@ export const APERTURE_ACTIVE_CUTOFF_MOBILE = 40;
 export const APERTURE_ACTIVE_CUTOFF_TABLET = 60;
 export const APERTURE_ACTIVE_CUTOFF_DESKTOP = 96;
 
-export function resolveApertureCutoffForViewportWidth(widthPx?: number): number {
+export function resolveApertureCutoffForViewportWidth(widthPx: number): number {
   const resolvedWidth =
-    widthPx !== undefined && Number.isFinite(widthPx) && widthPx > 0
+    Number.isFinite(widthPx) && widthPx > 0
       ? widthPx
       : typeof globalThis !== 'undefined' &&
           typeof (globalThis as { innerWidth?: number }).innerWidth === 'number' &&

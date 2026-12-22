@@ -49,9 +49,9 @@ describe('deviceTierProfiles', () => {
       expect(resolveApertureCutoffForViewportWidth(1920)).toBe(APERTURE_ACTIVE_CUTOFF_DESKTOP);
     });
 
-    it('falls back to window.innerWidth or default 1440 when width is undefined', () => {
+    it('falls back to window.innerWidth or default 1440 when width is non-positive', () => {
       vi.stubGlobal('innerWidth', 800);
-      expect(resolveApertureCutoffForViewportWidth()).toBe(APERTURE_ACTIVE_CUTOFF_TABLET);
+      expect(resolveApertureCutoffForViewportWidth(0)).toBe(APERTURE_ACTIVE_CUTOFF_TABLET);
     });
   });
 

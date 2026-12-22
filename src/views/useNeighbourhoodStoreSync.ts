@@ -130,7 +130,7 @@ export function useNeighbourhoodStoreSync({
 
   useEffect(() => {
     if (liveApertureRadius === null) {
-      const activeCutoff = getApertureActiveCutoff();
+      const activeCutoff = getApertureActiveCutoff(0);
       const combinedCount = (inApertureStarCount ?? apertureIds.size) + totalInApertureIsmCount;
       if (!isHydrated || combinedCount > activeCutoff) {
         storeApi.getState().setApertureIds(new Set());

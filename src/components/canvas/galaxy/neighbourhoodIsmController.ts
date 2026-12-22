@@ -201,7 +201,7 @@ export class NeighbourhoodIsmController {
     focusPoint: THREE.Vector3, apertureRadiusPc: number, viewportWidthPx: number | undefined,
     focusedId: string | null, selectedId: string | null, selectedIds: ReadonlySet<string>, hoveredId: string | null, batch: NeighbourhoodIsmBatchSnapshot,
   ): void {
-    const cutoff = getApertureActiveCutoff(viewportWidthPx);
+    const cutoff = getApertureActiveCutoff(viewportWidthPx ?? 0);
     const prev = this.lastEvaluatedFocusPc;
     const isPinnedSame =
       focusedId === this.lastEvaluatedFocusedId && selectedId === this.lastEvaluatedSelectedId &&

@@ -119,7 +119,7 @@ const CelestialEntityComponent: React.FC<CelestialEntityProps> = ({
   useEffect(() => {
     if (frameCtx?.frameRef?.current && frameCtx.frame.id !== 'galaxy') {
       const r3fWidth = typeof getThreeState === 'function' ? getThreeState()?.size?.width : undefined;
-      const activeCutoff = getApertureActiveCutoff(r3fWidth);
+      const activeCutoff = getApertureActiveCutoff(r3fWidth ?? 0);
       const isGalactic = frameCtx.frame.id === 'galactic';
       const starsState = useActiveStarsStore.getState();
       const isHydrated = isGalactic ? starsState.isHydrated : true;

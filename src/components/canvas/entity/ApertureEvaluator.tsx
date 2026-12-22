@@ -82,7 +82,7 @@ export const ApertureEvaluator: React.FC = () => {
     if (!frameCtx?.frameRef?.current || frameCtx.frameRef.current.frame.id === 'galaxy') return;
     const { focusPoint, apertureRadius } = frameCtx.frameRef.current;
     const state = store.getState();
-    const activeCutoff = getApertureActiveCutoff(r3fState?.size?.width);
+    const activeCutoff = getApertureActiveCutoff(r3fState?.size?.width ?? 0);
     const isGalactic = frameCtx.frameRef.current.frame.id === 'galactic';
     const starsState = useActiveStarsStore.getState();
     const isHydrated = isGalactic ? starsState.isHydrated : true;

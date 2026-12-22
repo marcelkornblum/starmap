@@ -146,7 +146,7 @@ export function resolveGalacticInstrumentAperture(
   const { systemsById, stars, grid, cellSizePc } = getOrBuildCorpusStarSystems(corpus);
 
   const effectiveMaxActive =
-    input.maxActiveEntities ?? getApertureActiveCutoff(input.viewportWidthPx);
+    input.maxActiveEntities ?? getApertureActiveCutoff(input.viewportWidthPx ?? 0);
 
   const inApertureCandidates: Array<{
     sysSlug: string;
