@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import * as THREE from 'three';
 import { createSpatialEntityStore } from './SpatialEntityStore';
 import type { SpatialEntityDefinition } from '../../../types/spatial';
 
@@ -124,16 +123,6 @@ describe('SpatialEntityStore (FSM & Registry)', () => {
 
     store.getState().setFocused('vega');
     expect(store.getState().getEntityState('vega')).toBe('focused');
-  });
-
-  it('queries entities within a spatial aperture radius', () => {
-    store.getState().registerEntity({ id: 'a', name: 'A', position: [0, 0, 0] });
-    store.getState().registerEntity({ id: 'b', name: 'B', position: [5, 0, 0] });
-    store.getState().registerEntity({ id: 'c', name: 'C', position: [20, 0, 0] });
-
-    const center = new THREE.Vector3(0, 0, 0);
-    const inAperture = store.getState().getEntitiesInAperture(center, 10);
-    expect(inAperture.map((e) => e.id)).toEqual(['a', 'b']);
   });
 
   it('supports multi-entity selection via setSelectedIds and queries entities by state', () => {

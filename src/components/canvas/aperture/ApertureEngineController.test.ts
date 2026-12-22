@@ -45,9 +45,9 @@ describe('ApertureEngineController', () => {
 
     expect(Array.from(storeApi.getState().apertureIds)).toEqual(['sol']);
     expect(Array.from(outerStore.getState().apertureIds)).toEqual(['sol']);
-    expect(storeApi.getState().apertureCenter).toEqual([0, 0, 0]);
-    expect(storeApi.getState().apertureRadius).toBe(10);
     expect(useApertureStore.getState().scope).toBe('galactic');
+    expect(useApertureStore.getState().focusPoint).toEqual([0, 0, 0]);
+    expect(useApertureStore.getState().apertureRadius).toBe(10);
     expect(useApertureStore.getState().activeOrderedIds).toEqual(['sol']);
     expect(committed).toEqual([['sol']]);
     controller.dispose();

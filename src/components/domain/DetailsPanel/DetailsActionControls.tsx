@@ -1,18 +1,37 @@
 import { memo, useCallback, useSyncExternalStore } from 'react';
-import { MACRO_GALAXY_FRAME } from '../../../config/referenceFrames';
+import {
+  GALACTIC_FRAME,
+  MACRO_GALAXY_FRAME,
+  PLANETARY_FRAME,
+  SYSTEM_FRAME,
+} from '../../../config/referenceFrames';
 import { useCameraStore } from '../../../stores/useCameraStore';
 import { useCanvasStageStore } from '../../../stores/useCanvasStageStore';
-import type { SpatialEntityDefinition } from '../../../types/spatial';
+import type { ReferenceFrame, SpatialEntityDefinition } from '../../../types/spatial';
 import { toUrlSlug } from '../../../utils/datasetLayerSlugs';
-import { scaleTupleDataToWorld } from '../../../utils/frameScale';
+import { scaleScalarDataToWorld, scaleTupleDataToWorld } from '../../../utils/frameScale';
 import { parseSpatialRouteTarget } from '../../../utils/spatialRoute';
 import { useOptionalSpatialEntityStoreApi } from '../../canvas/entity/SpatialEntityContext';
 import { Button, Cluster } from '../../interface';
 
 const CENTER_TOLERANCE = 1e-2;
-const GALAXY_CENTER_TOLERANCE_KPC = 1e-5;
 const NOOP_UNSUBSCRIBE = () => {};
 const EMPTY_ENTITY_SNAPSHOT = () => undefined;
+
+function resolveFrameForScope(scope: string): ReferenceFrame | undefined {
+  switch (scope) {
+    case 'galaxy':
+      return MACRO_GALAXY_FRAME;
+    case 'neighbourhood':
+      return GALACTIC_FRAME;
+    case 'system':
+      return SYSTEM_FRAME;
+    case 'planet':
+      return PLANETARY_FRAME;
+    default:
+      return undefined;
+  }
+}
 
 export interface DetailsActionControlsProps {
   readonly id: string;
@@ -68,11 +87,10 @@ function resolveFallbackEntityCoordinates(
   ) {
     return [0, 0, 0];
   }
-  if (parsed.scope === 'neighbourhood' && coordinatesPc) {
-    return coordinatesPc;
-  }
-  if (parsed.scope === 'galaxy' && coordinatesPc) {
-    return scaleTupleDataToWorld(coordinatesPc, MACRO_GALAXY_FRAME);
+  if (parsed.scope === 'neighbourhood' || parsed.scope === 'galaxy') {
+    return coordinatesPc
+      ? scaleTupleDataToWorld(coordinatesPc, resolveFrameForScope(parsed.scope))
+      : undefined;
   }
   return undefined;
 }
@@ -130,14 +148,15 @@ export const DetailsActionControls = memo(function DetailsActionControls({
   );
 
   const rawStorePosition = extractTrueTupleFromEntity(storeEntity);
-  const isGalaxyScope = Boolean(centerHref && parseSpatialRouteTarget(centerHref)?.scope === 'galaxy');
+  const parsedTarget = centerHref ? parseSpatialRouteTarget(centerHref) : undefined;
+  const scopeFrame = parsedTarget ? resolveFrameForScope(parsedTarget.scope) : undefined;
   const entityPosition =
     (rawStorePosition
-      ? (!activeSceneStore && isGalaxyScope
-          ? scaleTupleDataToWorld(rawStorePosition, MACRO_GALAXY_FRAME)
+      ? (!activeSceneStore && scopeFrame
+          ? scaleTupleDataToWorld(rawStorePosition, scopeFrame)
           : rawStorePosition)
       : undefined) ?? resolveFallbackEntityCoordinates(id, centerHref, coordinatesPc);
-  const centerTolerance = isGalaxyScope ? GALAXY_CENTER_TOLERANCE_KPC : CENTER_TOLERANCE;
+  const centerTolerance = scaleScalarDataToWorld(CENTER_TOLERANCE, scopeFrame);
 
   const isOffCenter = useCameraStore((s) => {
     if (!entityPosition) return true;

@@ -235,7 +235,6 @@ describe('<DetailsActionControls />', () => {
     const callsAfterMount = resolveSpy.mock.calls.length;
 
     act(() => {
-      sceneStore.getState().setApertureFrame([1, 2, 3], 10);
       sceneStore.getState().setApertureIds(new Set(['mars']));
     });
 

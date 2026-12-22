@@ -29,8 +29,7 @@ export interface ApertureEngineControllerOptions {
 
 /**
  * Unified aperture engine controller shared across every scale (`galaxy`, `galactic`,
- * `system`, `planet`). Sole production writer of `apertureIds`, `apertureFrame`,
- * and `useApertureStore` snapshots.
+ * `system`, `planet`). Sole production writer of `apertureIds` and `useApertureStore` snapshots.
  */
 export class ApertureEngineController {
   private readonly scope: string;
@@ -82,7 +81,7 @@ export class ApertureEngineController {
         return;
       }
       if (pending.resyncOnly) {
-        this.writeApertureIdsAndFrame();
+        this.writeApertureIds();
         this.onInvalidate?.();
         return;
       }
@@ -264,17 +263,12 @@ export class ApertureEngineController {
     queueMicrotask(this.flushMicrotaskCommit);
   }
 
-  private writeApertureIdsAndFrame(): void {
-    if (!this.lastCommittedApertureSet || !this.lastCommittedSnapshot) return;
+  private writeApertureIds(): void {
+    if (!this.lastCommittedApertureSet) return;
     const nextIds = this.lastCommittedApertureSet;
-    const snapshot = this.lastCommittedSnapshot;
-    const storeState = this.storeApi.getState();
-    storeState.setApertureIds(nextIds);
-    storeState.setApertureFrame(snapshot.focusPoint, snapshot.apertureRadius);
+    this.storeApi.getState().setApertureIds(nextIds);
     if (this.outerStore && this.outerStore !== this.storeApi) {
-      const outerState = this.outerStore.getState();
-      outerState.setApertureIds(nextIds);
-      outerState.setApertureFrame(snapshot.focusPoint, snapshot.apertureRadius);
+      this.outerStore.getState().setApertureIds(nextIds);
     }
   }
 
@@ -285,7 +279,7 @@ export class ApertureEngineController {
     sceneSpatialEntities: SpatialEntityDefinition[],
   ): void {
     this.lastCommittedApertureSet = new Set(snapshot.orderedIds);
-    this.writeApertureIdsAndFrame();
+    this.writeApertureIds();
     publishApertureProjection(
       this.scope, snapshot, activeSpatialEntities, pinnedSpatialEntities,
       sceneSpatialEntities, this.onCommittedActiveEntities, this.onInvalidate,

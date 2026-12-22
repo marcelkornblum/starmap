@@ -7,8 +7,8 @@ import { subscribeDeviceTier } from '../../../services/deviceTierService';
 import { useApertureStore } from '../../../stores/useApertureStore';
 import type { ReferenceFrame, SpatialEntityDefinition } from '../../../types/spatial';
 import {
+  scaleEntityWorldToData,
   scaleScalarWorldToData,
-  scaleTupleWorldToData,
   writeVector3WorldToData,
 } from '../../../utils/frameScale';
 import { ApertureEngineController } from '../aperture/ApertureEngineController';
@@ -38,18 +38,6 @@ function resolveViewportWidthPx(r3fWidth: number | undefined): number {
   return FALLBACK_VIEWPORT_WIDTH_PX;
 }
 
-function normalizeEntityToDataSpace(
-  entity: SpatialEntityDefinition,
-  frame: ReferenceFrame | undefined,
-): SpatialEntityDefinition {
-  if (!frame || frame.worldUnitsPerPc === 1) return entity;
-  const pos = entity.position;
-  const tuple: readonly [number, number, number] = Array.isArray(pos)
-    ? [pos[0], pos[1], pos[2]]
-    : [pos.x, pos.y, pos.z];
-  return { ...entity, position: scaleTupleWorldToData(tuple, frame) };
-}
-
 function buildFallbackBodySource(
   storeEntities: Readonly<Record<string, SpatialEntityDefinition>>,
   fallbackEntities?: readonly SpatialEntityDefinition[],
@@ -69,7 +57,7 @@ function buildFallbackBodySource(
   for (const id in storeEntities) {
     if (!Object.prototype.hasOwnProperty.call(storeEntities, id)) continue;
     const ent = storeEntities[id];
-    if (ent) merged[id] = needsScale ? normalizeEntityToDataSpace(ent, frame) : ent;
+    if (ent) merged[id] = needsScale ? scaleEntityWorldToData(ent, frame) : ent;
   }
   return buildBodyApertureCandidates(merged);
 }

@@ -121,40 +121,6 @@ export function areSetsEqual<T>(a: ReadonlySet<T>, b: ReadonlySet<T>): boolean {
   return true;
 }
 
-export function findEntitiesInAperture(
-  entities: Record<string, SpatialEntityDefinition>,
-  center: THREE.Vector3,
-  radius: number,
-): SpatialEntityDefinition[] {
-  const radiusSq = radius * radius;
-  const matches: SpatialEntityDefinition[] = [];
-  let px = 0, py = 0, pz = 0;
-
-  for (const id in entities) {
-    const entity = entities[id];
-    const p = entity.position;
-    if (isVector3Like(p)) {
-      px = p.x;
-      py = p.y;
-      pz = p.z;
-    } else if (Array.isArray(p)) {
-      px = p[0];
-      py = p[1];
-      pz = p[2];
-    } else {
-      continue;
-    }
-    const dx = px - center.x;
-    const dy = py - center.y;
-    const dz = pz - center.z;
-    if (dx * dx + dy * dy + dz * dz <= radiusSq) {
-      matches.push(entity);
-    }
-  }
-
-  return matches;
-}
-
 export function findEntitiesByState(
   entities: Record<string, SpatialEntityDefinition>,
   targetState: CelestialInteractionState,
