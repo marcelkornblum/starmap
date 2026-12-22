@@ -5,6 +5,7 @@ import { SystemScene, type StarDossierData } from './SystemScene';
 import { resolveSystemPlanetEntity, resolveCorpusPlanetEntity } from './systemPlanetResolver';
 import { resolveTargetCoordsFromEntities } from './planetaryEntityResolver';
 import { SYSTEM_FRAME } from '../../../config/referenceFrames';
+import { useApertureStore } from '../../../stores/useApertureStore';
 import * as useSearchCorpusHook from '../../../hooks/useSearchCorpus';
 import * as useSystemDataHook from '../../../hooks/useSystemData';
 import * as cameraControllerUtils from './cameraControllerUtils';
@@ -392,6 +393,20 @@ describe('SystemScene orbital element resolution (AUD-024 / DEC-R019)', () => {
       corpusSpy.mockRestore();
       systemDataSpy.mockRestore();
       await renderer.unmount();
+    });
+
+    it('resets useApertureStore scoped to SYSTEM_FRAME on unmount', async () => {
+      const resetSpy = vi.spyOn(useApertureStore.getState(), 'resetApertureStore');
+      let renderer!: Awaited<ReturnType<typeof ReactThreeTest.create>>;
+      await ReactThreeTest.act(async () => {
+        renderer = await ReactThreeTest.create(
+          <SystemScene systemId="sol" resolvedEntities={[]} />,
+        );
+      });
+      expect(resetSpy).not.toHaveBeenCalled();
+      await renderer.unmount();
+      expect(resetSpy).toHaveBeenCalledWith(SYSTEM_FRAME.id);
+      resetSpy.mockRestore();
     });
   });
 });

@@ -227,7 +227,6 @@ describe('CelestialEntity - Active Label Density Suppression Rule', () => {
   it('forwards data prop to entity store without mutating apertureIds directly', async () => {
     const store = createSpatialEntityStore();
     const setApertureIdsSpy = vi.spyOn(store.getState(), 'setApertureIds');
-    const setEntityInApertureSpy = vi.spyOn(store.getState(), 'setEntityInAperture');
 
     const ismData = { isIsmStructure: true, reticleType: 'ism', radiusPc: 80 };
     const renderer = await ReactThreeTest.create(
@@ -245,7 +244,6 @@ describe('CelestialEntity - Active Label Density Suppression Rule', () => {
     expect(store.getState().entities['ism-cavity-1']?.data).toEqual(ismData);
     expect(store.getState().apertureIds.has('ism-cavity-1')).toBe(false);
     expect(setApertureIdsSpy).not.toHaveBeenCalled();
-    expect(setEntityInApertureSpy).not.toHaveBeenCalled();
 
     const updatedData = { isIsmStructure: true, reticleType: 'nebula', radiusPc: 90 };
     expect(
@@ -262,7 +260,6 @@ describe('CelestialEntity - Active Label Density Suppression Rule', () => {
     ).toBe(true);
 
     setApertureIdsSpy.mockRestore();
-    setEntityInApertureSpy.mockRestore();
     await renderer.unmount();
   });
 });

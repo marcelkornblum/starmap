@@ -203,8 +203,8 @@ Addressing all 18 findings (`F1–F18`) from the PR #187 pre-merge review brief.
 
 ### Batch 3 — Aperture Engine, Label Anchors & Unit Boundaries
 - [x] **F4**: Process `ismItems` before unmatched `additionalEntities` in `neighbourhoodApertureSupplier.ts`, merging metadata without replacing geometry/`sourceKind`.
-- [~] **F15**: Delete `SpatialEntityStore.setEntityInAperture`, stop `unregisterEntities` editing `apertureIds`, and reset `useApertureStore` on unmount in `SystemScene` and `PlanetScene`.
-- [ ] **F9**: Delete unused `apertureCenter`/`apertureRadius`/`setApertureFrame`/`getEntitiesInAperture`/`findEntitiesInAperture`, replace duplicated `normalizeEntityToDataSpace` with `scaleEntityWorldToData`, and resolve frame by scope in `DetailsActionControls`.
+- [x] **F15**: Delete `SpatialEntityStore.setEntityInAperture`, stop `unregisterEntities` editing `apertureIds`, and reset `useApertureStore` on unmount in `SystemScene` and `PlanetScene`.
+- [~] **F9**: Delete unused `apertureCenter`/`apertureRadius`/`setApertureFrame`/`getEntitiesInAperture`/`findEntitiesInAperture`, replace duplicated `normalizeEntityToDataSpace` with `scaleEntityWorldToData`, and resolve frame by scope in `DetailsActionControls`.
 - [ ] **F10**: Keep `entity.position` as true physical position; carry `labelAnchorsById` in `useApertureStore` for `EntityLabel`, occlusion, and `DropStalk` only; delete `truePosition` and all 8 unwrap sites.
 
 ### Batch 4 — Galaxy Min Zoom, Camera Leftovers & Search Framing

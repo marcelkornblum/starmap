@@ -42,7 +42,6 @@ export interface SpatialEntityState {
   setSelectedIds: (ids: Iterable<string>) => void;
   setFocused: (id: string | null) => void;
   setFocusedIds: (ids: Iterable<string>) => void;
-  setEntityInAperture: (id: string, inAperture: boolean) => void;
   setApertureIds: (ids: Set<string>) => void;
   setApertureFrame: (center: readonly [number, number, number] | null, radius: number | null) => void;
   getEntityState: (id: string) => CelestialInteractionState;
@@ -128,28 +127,21 @@ export const createSpatialEntityStore = (initial?: SpatialEntityStoreInitial) =>
       set((state) => {
         let changed = false;
         let nextEntities = state.entities;
-        let nextAperture = state.apertureIds;
         let nextSlugIndex = state.entityIdBySlug;
         for (const id of ids) {
           const existing = nextEntities[id];
-          const inAperture = nextAperture.has(id);
-          if (!existing && !inAperture) continue;
+          if (!existing) continue;
           if (!changed) {
             nextEntities = { ...state.entities };
-            nextAperture = new Set(state.apertureIds);
             changed = true;
           }
-          if (existing) {
-            delete nextEntities[id];
-            nextSlugIndex = removeEntityFromSlugIndex(nextSlugIndex, id, existing);
-          }
-          if (inAperture) nextAperture.delete(id);
+          delete nextEntities[id];
+          nextSlugIndex = removeEntityFromSlugIndex(nextSlugIndex, id, existing);
         }
         if (!changed) return state;
         return {
           entities: nextEntities,
           entityIdBySlug: nextSlugIndex,
-          apertureIds: nextAperture,
         };
       });
     },
@@ -233,17 +225,6 @@ export const createSpatialEntityStore = (initial?: SpatialEntityStoreInitial) =>
         }
         return { focusedId: nextFocusedId, focusedIds: nextFocusedIds };
       }),
-
-    setEntityInAperture: (id, inAperture) => {
-      set((state) => {
-        const has = state.apertureIds.has(id);
-        if (has === inAperture) return state;
-        const next = new Set(state.apertureIds);
-        if (inAperture) next.add(id);
-        else next.delete(id);
-        return { apertureIds: next };
-      });
-    },
 
     setApertureIds: (apertureIds) =>
       set((state) => {

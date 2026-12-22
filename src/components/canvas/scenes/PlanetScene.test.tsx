@@ -1,6 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import ReactThreeTest from '@react-three/test-renderer';
+import { PLANETARY_FRAME } from '../../../config/referenceFrames';
 import * as planetPalettes from '../../../data/planetPalettes';
+import { useApertureStore } from '../../../stores/useApertureStore';
 import { PlanetScene } from './PlanetScene';
 import * as planetaryEntityResolver from './planetaryEntityResolver';
 import type { SpatialEntityDefinition } from '../entity';
@@ -229,5 +231,19 @@ describe('PlanetScene Primitive', () => {
     paletteSpy.mockRestore();
 
     await renderer.unmount();
+  });
+
+  it('resets useApertureStore scoped to PLANETARY_FRAME on unmount', async () => {
+    const resetSpy = vi.spyOn(useApertureStore.getState(), 'resetApertureStore');
+    let renderer!: Awaited<ReturnType<typeof ReactThreeTest.create>>;
+    await ReactThreeTest.act(async () => {
+      renderer = await ReactThreeTest.create(
+        <PlanetScene planetId="earth" resolvedEntities={[]} />,
+      );
+    });
+    expect(resetSpy).not.toHaveBeenCalled();
+    await renderer.unmount();
+    expect(resetSpy).toHaveBeenCalledWith(PLANETARY_FRAME.id);
+    resetSpy.mockRestore();
   });
 });

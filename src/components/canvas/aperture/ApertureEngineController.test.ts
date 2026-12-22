@@ -111,7 +111,7 @@ describe('ApertureEngineController', () => {
       storeApi: singleStore,
     });
     resyncController.seedInitial([0, 0, 0], 10, 1440);
-    singleStore.getState().unregisterEntity('sol');
+    singleStore.getState().setApertureIds(new Set());
     expect(resyncController.matchesCommittedApertureIds(singleStore.getState().apertureIds)).toBe(false);
     resyncController.resyncIfOutOfSync();
     await Promise.resolve();

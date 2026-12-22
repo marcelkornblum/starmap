@@ -55,8 +55,8 @@ describe('SpatialEntityStore (FSM & Registry)', () => {
     expect(store.getState().resolveEntityId('beta')).toBeNull();
     expect(store.getState().resolveEntityId('gamma')).toBe('star-3');
 
-    expect(store.getState().apertureIds.has('star-1')).toBe(false);
-    expect(store.getState().apertureIds.has('star-2')).toBe(false);
+    expect(store.getState().apertureIds.has('star-1')).toBe(true);
+    expect(store.getState().apertureIds.has('star-2')).toBe(true);
     expect(store.getState().apertureIds.has('star-3')).toBe(true);
 
     unsub();
@@ -116,7 +116,7 @@ describe('SpatialEntityStore (FSM & Registry)', () => {
     store.getState().registerEntity(entity);
     expect(store.getState().getEntityState('vega')).toBe('passive');
 
-    store.getState().setEntityInAperture('vega', true);
+    store.getState().setApertureIds(new Set(['vega']));
     expect(store.getState().getEntityState('vega')).toBe('active');
 
     store.getState().setSelected('vega');
