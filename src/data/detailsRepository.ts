@@ -21,6 +21,7 @@ import { COMPACT_SOLAR_BODY_TAG, SOL_REFERENCE_TARGET } from '../config/referenc
 import { clearDetailsRoutingCache, fetchDetailsRoutingTable } from './detailsRouting';
 import { getCachedSearchEntryById } from './searchRepository';
 import { loadShardedEnvelopeData } from './shardFetchHelper';
+import type { InFlightFetchEntry } from './sharedFetchCore';
 import {
   clearSummaryCache,
   fetchSummaryNode as fetchSummaryNodeImpl,
@@ -114,7 +115,7 @@ export const seedSummaryNode = (
 
 const DETAIL_SHARD_CACHE = new BoundedLruCache<
   string,
-  Promise<Record<string, CompactDetailRecord>>
+  InFlightFetchEntry<Record<string, CompactDetailRecord>>
 >(DETAIL_BUCKET_CACHE_LIMIT);
 const RESOLVED_DETAIL_SHARD_CACHE = new BoundedLruCache<
   string,

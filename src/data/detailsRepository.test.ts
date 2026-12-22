@@ -109,52 +109,83 @@ describe('detailsRepository (hybrid spatial + domain sharding)', () => {
       ).rejects.toThrow(/aborted/);
     });
 
-    it('forwards AbortSignal to fetchImpl in fetchSummaryNodeByHash with sectorId', async () => {
-      const controller = new AbortController();
-      controller.abort();
-
-      const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
-        if (init?.signal?.aborted) {
-          throw new DOMException('The user aborted a request.', 'AbortError');
-        }
-        return makeSummaryResponse('test-hash-1') as unknown as Response;
-      });
+    it('rejects immediately on pre-aborted signal and forwards an AbortSignal for active requests in fetchSummaryNodeByHash with sectorId', async () => {
+      const preAborted = new AbortController();
+      preAborted.abort();
+      const skippedFetch = vi.fn();
 
       const hash = fnv1a32('test-hash-1') >>> 0;
       await expect(
         fetchSummaryNodeByHash(
           hash,
-          fetchMock as unknown as typeof fetch,
-          controller.signal,
+          skippedFetch as unknown as typeof fetch,
+          preAborted.signal,
           'sector_+000_+000_+000',
         ),
       ).rejects.toThrow(/aborted/);
+      expect(skippedFetch).not.toHaveBeenCalled();
 
-      expect(fetchMock).toHaveBeenCalledWith(
-        expect.stringContaining('/data/summaries/sector_+000_+000_+000.json'),
-        { signal: controller.signal },
+      const controller = new AbortController();
+      let seenSignal: AbortSignal | undefined;
+      const fetchMock = vi.fn(
+        (_url: string, init?: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            seenSignal = init?.signal ?? undefined;
+            init?.signal?.addEventListener('abort', () => {
+              reject(new DOMException('The user aborted a request.', 'AbortError'));
+            });
+          }),
       );
+
+      const pending = fetchSummaryNodeByHash(
+        hash,
+        fetchMock as unknown as typeof fetch,
+        controller.signal,
+        'sector_+000_+000_+000',
+      );
+      await vi.waitFor(() => {
+        expect(fetchMock).toHaveBeenCalledWith(
+          expect.stringContaining('/data/summaries/sector_+000_+000_+000.json'),
+          expect.objectContaining({ signal: expect.any(AbortSignal) }),
+        );
+      });
+      controller.abort();
+      await expect(pending).rejects.toThrow(/aborted/);
+      expect(seenSignal?.aborted).toBe(true);
     });
 
-    it('forwards AbortSignal to fetchImpl in fetchDetailRecord and cancels properly', async () => {
-      const controller = new AbortController();
-      controller.abort();
-
-      const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
-        if (init?.signal?.aborted) {
-          throw new DOMException('The user aborted a request.', 'AbortError');
-        }
-        return makeDetailResponse('pha-00433') as unknown as Response;
-      });
+    it('rejects immediately on pre-aborted signal and cancels active requests in fetchDetailRecord', async () => {
+      const preAborted = new AbortController();
+      preAborted.abort();
+      const skippedFetch = vi.fn();
 
       await expect(
-        fetchDetailRecord('pha-00433', fetchMock as unknown as typeof fetch, controller.signal),
+        fetchDetailRecord('pha-00433', skippedFetch as unknown as typeof fetch, preAborted.signal),
       ).rejects.toThrow(/aborted/);
+      expect(skippedFetch).not.toHaveBeenCalled();
 
-      expect(fetchMock).toHaveBeenCalledWith(
-        expect.stringContaining(`/data/details/sol-minor/${getShardKey('pha-00433')}.json`),
-        { signal: controller.signal },
+      const controller = new AbortController();
+      let seenSignal: AbortSignal | undefined;
+      const fetchMock = vi.fn(
+        (_url: string, init?: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            seenSignal = init?.signal ?? undefined;
+            init?.signal?.addEventListener('abort', () => {
+              reject(new DOMException('The user aborted a request.', 'AbortError'));
+            });
+          }),
       );
+
+      const pending = fetchDetailRecord('pha-00433', fetchMock as unknown as typeof fetch, controller.signal);
+      await vi.waitFor(() => {
+        expect(fetchMock).toHaveBeenCalledWith(
+          expect.stringContaining(`/data/details/sol-minor/${getShardKey('pha-00433')}.json`),
+          expect.objectContaining({ signal: expect.any(AbortSignal) }),
+        );
+      });
+      controller.abort();
+      await expect(pending).rejects.toThrow(/aborted/);
+      expect(seenSignal?.aborted).toBe(true);
     });
   });
 

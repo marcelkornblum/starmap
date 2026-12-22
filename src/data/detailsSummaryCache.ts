@@ -13,10 +13,11 @@ import { hasManifestDataPath } from './dataManifestRepository';
 import { fetchDetailsRoutingTable } from './detailsRouting';
 import { getCachedSearchEntryById } from './searchRepository';
 import { loadShardedEnvelopeData } from './shardFetchHelper';
+import type { InFlightFetchEntry } from './sharedFetchCore';
 
 const SUMMARY_SECTOR_CACHE = new BoundedLruCache<
   string,
-  Promise<Record<string, CompactSummaryNode>>
+  InFlightFetchEntry<Record<string, CompactSummaryNode>>
 >(SUMMARY_BUCKET_CACHE_LIMIT);
 
 const RESOLVED_SUMMARY_SECTOR_CACHE = new BoundedLruCache<

@@ -227,34 +227,19 @@ describe('detailsSummaryCache (spatial sector shards)', () => {
     expect(byHash?.id).toBe('hip-42');
   });
 
-  it('retries shared sector load cleanly when another concurrent caller aborts', async () => {
+  it('keeps shared sector load alive when only one of two concurrent callers aborts', async () => {
     const controllerA = new AbortController();
-    let attempt = 0;
+    let resolveResponse!: (value: Response) => void;
+    let seenSignal: AbortSignal | undefined;
 
     const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
-      attempt++;
-      if (attempt === 1) {
-        return new Promise<Response>((_resolve, reject) => {
-          if (init?.signal?.aborted) {
-            reject(new DOMException('The operation was aborted.', 'AbortError'));
-            return;
-          }
-          init?.signal?.addEventListener('abort', () => {
-            reject(new DOMException('The operation was aborted.', 'AbortError'));
-          });
+      seenSignal = init?.signal ?? undefined;
+      return new Promise<Response>((resolve, reject) => {
+        resolveResponse = resolve;
+        init?.signal?.addEventListener('abort', () => {
+          reject(new DOMException('The operation was aborted.', 'AbortError'));
         });
-      }
-      return Promise.resolve(
-        new Response(
-          JSON.stringify({
-            v: 1,
-            i: 'sector_+000_+000_+000',
-            c: 1,
-            d: { sol: { n: 'Sol', p: [0, 0, 0], m: -26.74, M: 4.83, s: 'G2V' } },
-          }),
-          { status: 200 },
-        ),
-      );
+      });
     });
 
     const p1 = loadSummarySector(
@@ -267,12 +252,28 @@ describe('detailsSummaryCache (spatial sector shards)', () => {
       fetchMock as unknown as typeof fetch,
     );
 
-    await Promise.resolve();
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
     controllerA.abort();
 
     await expect(p1).rejects.toThrow(/aborted/i);
+    expect(seenSignal?.aborted).toBe(false);
+
+    resolveResponse(
+      new Response(
+        JSON.stringify({
+          v: 1,
+          i: 'sector_+000_+000_+000',
+          c: 1,
+          d: { sol: { n: 'Sol', p: [0, 0, 0], m: -26.74, M: 4.83, s: 'G2V' } },
+        }),
+        { status: 200 },
+      ),
+    );
+
     await expect(p2).resolves.toHaveProperty('sol');
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('allows seedSummaryNode for isolated unit tests', () => {
