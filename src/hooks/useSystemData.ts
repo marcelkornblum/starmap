@@ -25,15 +25,15 @@ export function useSystemData(
   focusedEntityId?: string | null,
   focusedKind?: DetailRecordKind,
 ): UseSystemDataResult {
+  const needsDistinctFocused = Boolean(
+    focusedEntityId && focusedEntityId !== systemId,
+  );
+
   const {
     detail: systemDetail,
     summary: systemSummary,
     isLoading: isSystemLoading,
-  } = useEntityDetails(systemId);
-
-  const needsDistinctFocused = Boolean(
-    focusedEntityId && focusedEntityId !== systemId,
-  );
+  } = useEntityDetails(systemId, needsDistinctFocused ? undefined : focusedKind);
 
   const {
     detail: distinctFocusedDetail,

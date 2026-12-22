@@ -1,6 +1,7 @@
 import { renderHook, act } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSystemData } from './useSystemData';
+import * as useEntityDetailsHook from './useEntityDetails';
 import {
   clearDetailsRepositoryCache,
   seedDetailRecord,
@@ -116,5 +117,19 @@ describe('useSystemData (AUD-087 & DEC-R042)', () => {
     expect(result.current.systemSummary?.id).toBe('kepler-22');
     expect(result.current.systemDetail?.record.id).toBe('kepler-22');
     expect(result.current.focusedDetail?.record.id).toBe('kepler-22-b');
+  });
+
+  it('forwards focusedKind to system lookup when focusedEntityId equals systemId or is omitted', () => {
+    const spy = vi.spyOn(useEntityDetailsHook, 'useEntityDetails');
+    renderHook(() => useSystemData('vela-snr', 'vela-snr', 'structure'));
+
+    expect(spy).toHaveBeenNthCalledWith(1, 'vela-snr', 'structure');
+    expect(spy).toHaveBeenNthCalledWith(2, null, 'structure');
+
+    spy.mockClear();
+    renderHook(() => useSystemData('sol', 'earth', 'solar-body'));
+
+    expect(spy).toHaveBeenNthCalledWith(1, 'sol', undefined);
+    expect(spy).toHaveBeenNthCalledWith(2, 'earth', 'solar-body');
   });
 });
