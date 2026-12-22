@@ -10,7 +10,8 @@
     "fps": 40.0,
     "meanFrameTimeMs": 25.0,
     "p95FrameTimeMs": 50.0,
-    "maxDrawCalls": 50
+    "maxDrawCalls": 45,
+    "maxGeometryDeltaPerFrame": 8
   },
   "/system/sol": {
     "fps": 40.0,

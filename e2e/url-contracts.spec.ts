@@ -381,5 +381,65 @@ test.describe('URL Contract E2E Suite (AUD-009, DEC-R014a–DEC-R014l)', () => {
         expect(text).not.toContain('0.783');
       },
     );
+
+    test('resolves cold deep links for bulk minor-body and bulk structure slugs lazily without prefix lists', async ({
+      browser,
+    }) => {
+      // 1. Bulk minor-body cold deep link (unmocked): resolves via search/minor-bodies.json -> details/sol-minor/<bucket>.json
+      const minorContext = await browser.newContext();
+      const minorPage = await minorContext.newPage();
+      await minorPage.goto('/system/sol?focus=pha-01566', { waitUntil: 'networkidle' });
+      const minorDetails = minorPage.getByTestId('details-panel');
+      await expect(minorDetails).toBeVisible({ timeout: 15_000 });
+      await expect(minorDetails).toHaveAttribute('data-entity-id', 'pha-01566');
+      await expect(minorDetails).toContainText(/Icarus/i);
+      await minorContext.close();
+
+      // 2. Bulk structure cold deep link in a fresh context: strip crab-nebula from routing.d so resolution must go through search/galactic-catalog.c*.json
+      const structContext = await browser.newContext();
+      const structPage = await structContext.newPage();
+      let requestedGalacticCatalogC = false;
+      structPage.on('request', (req) => {
+        if (req.url().includes('/data/search/galactic-catalog.c')) {
+          requestedGalacticCatalogC = true;
+        }
+      });
+      await structPage.route('**/data/details/routing*.json', async (route) => {
+        const response = await route.fetch();
+        const body = (await response.json()) as {
+          v: number;
+          k: string[];
+          s: Record<string, number>;
+          d: Record<string, number>;
+        };
+        const { 'crab-nebula': _omitted, ...restD } = body.d;
+        await route.fulfill({
+          response,
+          contentType: 'application/json',
+          body: JSON.stringify({ ...body, d: restD }),
+        });
+      });
+      await structPage.route('**/data/search/{startup,core,structures}*.json', async (route) => {
+        const response = await route.fetch();
+        const body = (await response.json()) as {
+          d: Array<{ i: string }>;
+          c?: number;
+        };
+        const filtered = body.d.filter((entry) => entry.i !== 'crab-nebula');
+        await route.fulfill({
+          response,
+          contentType: 'application/json',
+          body: JSON.stringify({ ...body, c: filtered.length, d: filtered }),
+        });
+      });
+
+      await structPage.goto('/galaxy?focus=crab-nebula', { waitUntil: 'networkidle' });
+      const structDetails = structPage.getByTestId('details-panel');
+      await expect(structDetails).toBeVisible({ timeout: 15_000 });
+      await expect(structDetails).toHaveAttribute('data-entity-id', 'crab-nebula');
+      await expect(structDetails).toContainText(/Crab Nebula/i);
+      expect(requestedGalacticCatalogC).toBe(true);
+      await structContext.close();
+    });
   });
 });
