@@ -148,7 +148,7 @@ Use expand → switch → contract. The old codecs, streamers and controllers ar
   - `layering-and-guardrails.md`: 90 MiB, new guards;
   - the Track 06 plan's Phase 5 values.
 - [x] Add the backlog entry "Data-failure UX & silent-catch remediation (all 64 sites)" to `conductor/backlog.md`.
-- [ ] Phase checkpoint.
+- [x] Phase checkpoint — all 7 gates green (`lint` 0/0, `typecheck` exit 0, `audit:guards` 0, `audit:ui` 0, `audit:r3f` 0, `audit:budgets` passed, `test:coverage` 496/496 files / 3,445 tests / 92.75% stmts / 83.22% branch / 94.88% funcs / 94.57% lines); zero matches for `webglTelemetryProbe` / `hasRetainedBrowserWebGLProbeContext` in `src/`.
 
 ## Phase 8: Review and delivery
 - [ ] Run the `code-review` and `architecture-review` skills on the track diff (`git diff feat/galaxy-view-06-e2e-frame-baselines-and-docs...HEAD`). Fix findings in a "Review Fixes" sub-phase.
