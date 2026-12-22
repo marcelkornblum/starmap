@@ -1,3 +1,4 @@
+import { KPC_PER_PC } from '../../../src/config/galacticConstants';
 import fs from 'node:fs';
 import {
   galacticSphericalToCartesian,
@@ -41,7 +42,7 @@ export function loadChen2020Clouds(tsvPath: string): ChenCloudRecord[] {
     if (!id || lDeg === null || bDeg === null || d0Pc === null || d0Pc <= 0) continue;
 
     const radiusPc = Math.max(1.0, toFiniteNumber(row.r) ?? 5.0);
-    const distKpc = d0Pc / 1000;
+    const distKpc = d0Pc * KPC_PER_PC;
     const [xKpc, yKpc, zKpc] = galacticSphericalToCartesian(lDeg, bDeg, distKpc);
 
     clouds.push({

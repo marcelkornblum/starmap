@@ -95,7 +95,7 @@ const fetchGalaxyFieldSlot = (
   });
 
 /**
- * Fetches, verifies (GALX v2 header and payload CRC32), and caches the macro
+ * Fetches, verifies (GALX v3 header and payload CRC32), and caches the macro
  * Galactic disc volumetric density field.
  */
 export const fetchMacroGalaxyField = (
@@ -105,7 +105,7 @@ export const fetchMacroGalaxyField = (
   fetchGalaxyFieldSlot(macroFieldSlot, fetchImpl, signal);
 
 /**
- * Fetches, verifies (GALX v2 header and payload CRC32), and caches the local
+ * Fetches, verifies (GALX v3 header and payload CRC32), and caches the local
  * solar-neighbourhood 3D ISM tomography field.
  */
 export const fetchLocalGalaxyField = (
@@ -127,7 +127,7 @@ export const getCachedLocalGalaxyField = (): GalaxyFieldPayload | undefined =>
   localFieldSlot.cached;
 
 /**
- * Lazily extracts and caches a Z = 0 kpc midplane RGBA8 slice from the cached macro
+ * Lazily extracts and caches a Z = 0 pc midplane RGBA8 slice from the cached macro
  * field, keyed by resolved `(width, height)` dimensions.
  */
 export const getMacroGalaxyMidplaneSlice = (

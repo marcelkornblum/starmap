@@ -136,11 +136,8 @@ export class GalaxyTileStreamer {
     this.scratchEvictedIds.length = 0;
     this.scratchUploadedIds.length = 0;
     this.scratchDirtyLods.clear();
-    if (this.isDisposed) {
-      this.scratchTickResult.changed = false;
-      this.scratchTickResult.batch = this.batchSnapshot;
-      return this.scratchTickResult;
-    }
+    const valid = !this.isDisposed && Number.isFinite(focusX) && Number.isFinite(focusY) && Number.isFinite(focusZ) && Number.isFinite(apertureRadiusPc) && Number.isFinite(cameraDistancePc);
+    if (!valid) { this.scratchTickResult.changed = false; this.scratchTickResult.batch = this.batchSnapshot; return this.scratchTickResult; }
     if (!this.manifest) {
       const cachedManifest = getCachedGalaxyShardsIndex();
       if (cachedManifest) this.setManifest(cachedManifest);

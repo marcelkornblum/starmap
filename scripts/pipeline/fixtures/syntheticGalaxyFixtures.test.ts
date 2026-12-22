@@ -89,7 +89,7 @@ const BASE_FIXTURE_STRUCTURES: GalacticStructureRecord[] = [
 ];
 
 describe('syntheticGalaxyFixtures', () => {
-  it('builds synthetic fixture GALX v2 fields and LOD 0/1/2 GTIL tiles cleanly without data/raw', () => {
+  it('builds synthetic fixture GALX v3 fields and LOD 0/1/2 GTIL v2 tiles cleanly without data/raw', () => {
     const fixture = buildSyntheticFixtureGalaxyArtifacts({
       structures: BASE_FIXTURE_STRUCTURES,
       generatedAt: '2026-01-01T00:00:00.000Z',

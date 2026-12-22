@@ -128,6 +128,22 @@ describe('neighbourhoodBodiesExtractor', () => {
     expect(summary.ismRegions?.[3]).toMatchObject({ reticleType: 'ism', confidence: 'unverified' });
   });
 
+  it('honours precalculated candidate.classification over kindCode and when kindCode is undefined', () => {
+    const precalculatedCloud = makeIsmRanked('cloud-1', 'Cloud 1', [10, 0, 0], 5, GalaxyHullKindCode.MolecularCloud, GALAXY_CONFIDENCE_CONFIRMED);
+    const additionalCloud = makeIsmRanked('cloud-2', 'Cloud 2', [12, 0, 0], 4, undefined, GALAXY_CONFIDENCE_CONFIRMED);
+    const rankedItems: RankedApertureItem[] = [
+      { ...precalculatedCloud, item: { ...precalculatedCloud.item, classification: 'ism' } },
+      { ...additionalCloud, item: { ...additionalCloud.item, classification: 'nebula' } },
+    ];
+
+    const summary = extractNeighbourhoodBodies({
+      corpus: SAMPLE_NEIGHBOURHOOD_CORPUS,
+      rankedItems,
+    });
+    expect(summary.ismRegions?.[0]).toMatchObject({ id: 'cloud-1', reticleType: 'ism', categoryLabel: 'Molecular Cloud' });
+    expect(summary.ismRegions?.[1]).toMatchObject({ id: 'cloud-2', reticleType: 'nebula', categoryLabel: 'Interstellar Medium' });
+  });
+
   it('returns empty systems and omits ismRegions when rankedItems is empty (over cutoff or unhydrated)', () => {
     const summary = extractNeighbourhoodBodies({
       corpus: SAMPLE_NEIGHBOURHOOD_CORPUS,

@@ -56,10 +56,12 @@ export interface ResolvedSystemDetailsResult {
 
 const EMPTY_CORPUS: readonly CompactSearchEntry[] = [];
 
-export function useResolvedSystemDetails(
-  { initialCorpus, locationPathname, locationSearch, systemId: propSystemId }: UseResolvedSystemDetailsProps,
-  _shouldFetchShards = false,
-): ResolvedSystemDetailsResult {
+export function useResolvedSystemDetails({
+  initialCorpus,
+  locationPathname,
+  locationSearch,
+  systemId: propSystemId,
+}: UseResolvedSystemDetailsProps): ResolvedSystemDetailsResult {
   const storeApi = useSpatialEntityStoreApi();
   const focusedId = useSpatialEntityStore((state) => state.focusedId);
 

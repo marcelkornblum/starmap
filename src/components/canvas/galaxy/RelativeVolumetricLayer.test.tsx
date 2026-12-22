@@ -132,7 +132,7 @@ describe('RelativeVolumetricLayer', () => {
     expect(RELATIVE_VOLUMETRIC_FRAGMENT_SHADER).toContain('dotR = mix(0.65, 2.50, smoothstep(0.04, 0.78, apertureIntensity))');
     expect(RELATIVE_VOLUMETRIC_FRAGMENT_SHADER).toContain('0.13');
     expect(RELATIVE_VOLUMETRIC_FRAGMENT_SHADER).toContain('0.55');
-    expect(RELATIVE_VOLUMETRIC_FRAGMENT_SHADER).toContain('computeStippleCellDistPx');
+    expect(RELATIVE_VOLUMETRIC_FRAGMENT_SHADER).toContain('float cellDistPx = sqrt(cellDistSqPx);');
     expect(RELATIVE_VOLUMETRIC_FRAGMENT_SHADER).toContain('smoothstep(10000.0, 16000.0, uCamDist)');
     expect(RELATIVE_VOLUMETRIC_FRAGMENT_SHADER).toContain('stepDensity * dt * 0.00042');
     expect(RELATIVE_VOLUMETRIC_FRAGMENT_SHADER).not.toContain('stepDensity * dt * 0.42');

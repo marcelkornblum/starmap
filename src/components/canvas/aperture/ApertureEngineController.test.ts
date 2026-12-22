@@ -120,4 +120,36 @@ describe('ApertureEngineController', () => {
     controller.dispose();
     resyncController.dispose();
   });
+
+  it('commits effectiveCutoff changes even when orderedIds are unchanged and cancels stale trailing timers on updateSource', async () => {
+    vi.useFakeTimers();
+    let nowMs = 0;
+    const storeApi = createSpatialEntityStore();
+    const controller = new ApertureEngineController({
+      scope: 'galactic',
+      source: [makePoint('sol', [0, 0, 0])],
+      storeApi,
+      throttleMs: 100,
+      now: () => nowMs,
+    });
+
+    controller.seedInitial([0, 0, 0], 10, 1440);
+    expect(useApertureStore.getState().effectiveCutoff).toBe(96);
+
+    nowMs = 150;
+    controller.tickFrame([0, 0, 0], 10, 390, null, new Set(), null);
+    await Promise.resolve();
+    expect(useApertureStore.getState().effectiveCutoff).toBe(40);
+    expect(useApertureStore.getState().viewportWidthPx).toBe(390);
+
+    // Queue a trailing commit from old source, then replace source before timer fires
+    nowMs = 180;
+    controller.tickFrame([0, 0, 0], 10, 768, null, new Set(), null);
+    controller.updateSource([makePoint('alpha', [0, 0, 0])], 2, true);
+    vi.advanceTimersByTime(150);
+    await Promise.resolve();
+    expect(useApertureStore.getState().activeOrderedIds).toEqual(['sol']);
+
+    controller.dispose();
+  });
 });

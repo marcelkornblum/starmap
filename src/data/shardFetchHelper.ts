@@ -4,7 +4,7 @@ import type { ShardedBucketEnvelope } from '../utils/compactDataTypes';
 import type { BoundedLruCache } from '../utils/lruCache';
 import {
   fetchDeduplicatedResource,
-  type InFlightFetchEntry,
+  type SharedPendingStore,
 } from './sharedFetchCore';
 import { fetchAndParseJson, JsonHttpError } from './workerJsonParser';
 
@@ -12,7 +12,7 @@ export interface LoadShardedEnvelopeParams<T> {
   readonly cacheKey: string;
   readonly logicalPath: string;
   readonly label: string;
-  readonly pendingCache: BoundedLruCache<string, InFlightFetchEntry<Record<string, T>>>;
+  readonly pendingCache: SharedPendingStore<Record<string, T>>;
   readonly resolvedCache: BoundedLruCache<string, Record<string, T>>;
   readonly fetchImpl?: typeof fetch;
   readonly signal?: AbortSignal;

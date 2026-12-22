@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
 import { useIsomorphicLayoutEffect } from '../../../hooks/useIsomorphicLayoutEffect';
@@ -67,6 +67,7 @@ export const MapCameraController: React.FC<MapCameraControllerProps> = ({
   const prevControlsRef = useRef<MapControlsLike | undefined>(undefined);
   const hasRestoredRef = useRef(false);
   const isArrivalInFlightRef = useRef(false);
+  const [arrivalSettledTick, setArrivalSettledTick] = useState(0);
   const isClampingRef = useRef(false);
   const fallbackTargetRef = useRef<[number, number, number]>([config.defaultTarget[0], config.defaultTarget[1], config.defaultTarget[2]]);
   const targetPosRef = useRef<{ x: number; y: number; z: number }>({
@@ -113,7 +114,7 @@ export const MapCameraController: React.FC<MapCameraControllerProps> = ({
         targetPosRef.current = { x: frameTarget[0], y: frameTarget[1], z: frameTarget[2] };
       },
     });
-  }, [config, pendingSearchFrame, camera, cameraMode, isLocked, projection, controls, invalidate, saveCurrentPose, transitionTo, transitionToPose]);
+  }, [config, pendingSearchFrame, arrivalSettledTick, camera, cameraMode, isLocked, projection, controls, invalidate, saveCurrentPose, transitionTo, transitionToPose]);
 
   useIsomorphicLayoutEffect(() => {
     config.syncControlsConstraints?.(controls);
@@ -203,7 +204,11 @@ export const MapCameraController: React.FC<MapCameraControllerProps> = ({
         config, camera, controls, prevControlsRef, isClampingRef, poseMode, explicitTarget, normalizedDistance,
         hasExplicitCenter: effectiveHasExplicitCenter, persistPose, maxPanRadius, outerStore, transitionToPose, invalidate,
         onArrivalStart: () => { isArrivalInFlightRef.current = true; },
-        onArrivalEnd: (applied) => { isArrivalInFlightRef.current = false; if (applied) hasRestoredRef.current = true; },
+        onArrivalEnd: (applied) => {
+          isArrivalInFlightRef.current = false;
+          if (applied) hasRestoredRef.current = true;
+          setArrivalSettledTick((t) => t + 1);
+        },
         onAppliedControls: () => { hasRestoredRef.current = true; },
       });
       commitTrackingRefs(landingTarget);

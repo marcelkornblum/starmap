@@ -948,4 +948,39 @@ describe('galaxyShards', () => {
     expect(byId.get('hii-wise-g030-500-00-100')?.distanceSigmaPc).toBe(300);
     expect(byId.get('hii-wise-g030-500-00-100')?.vlsrKms).toBe(45);
   }, 20_000);
+
+  it('propagates isLandmark and reticleType when a layer-referenced seed merges into a higher-precedence survey hull', () => {
+    const datasets = makeSyntheticBaseDatasets();
+    const firstCloud = datasets.cahlon.clouds[0]!;
+    const merged = deduplicateGalacticAndIsmCatalog({
+      ...datasets,
+      baseStructures: [
+        ...datasets.baseStructures,
+        {
+          id: 'curated-cloud-landmark',
+          name: 'Curated Cloud Landmark',
+          type: 'InterstellarMedium',
+          x: firstCloud.xPc,
+          y: firstCloud.yPc,
+          z: firstCloud.zPc,
+          dist: Math.hypot(firstCloud.xPc, firstCloud.yPc, firstCloud.zPc),
+          radiusPc: firstCloud.radiusPc,
+          designations: ['CCL'],
+          description: 'Curated landmark coincident with a Cahlon cloud mesh.',
+          confidence: 'confirmed',
+          isLandmark: true,
+          reticleType: 'barycentre',
+        },
+      ],
+      layerReferencedIds: new Set(['curated-cloud-landmark']),
+    });
+
+    const record = merged.structures.find((s) => s.id === 'curated-cloud-landmark');
+    const hull = merged.hulls.find((h) => h.entityId === 'curated-cloud-landmark');
+    expect(merged.structures.some((s) => s.id === 'cloud-cahlon-taurus-1')).toBe(false);
+    expect(record?.isLandmark).toBe(true);
+    expect(record?.reticleType).toBe('barycentre');
+    expect(hull?.mesh?.isLandmark).toBe(true);
+    expect(hull?.mesh?.reticleType).toBe('barycentre');
+  });
 });

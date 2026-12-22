@@ -151,8 +151,18 @@ Use expand → switch → contract. The old codecs, streamers and controllers ar
 - [x] Phase checkpoint — all 7 gates green (`lint` 0/0, `typecheck` exit 0, `audit:guards` 0, `audit:ui` 0, `audit:r3f` 0, `audit:budgets` passed, `test:coverage` 496/496 files / 3,445 tests / 92.75% stmts / 83.22% branch / 94.88% funcs / 94.57% lines); zero matches for `webglTelemetryProbe` / `hasRetainedBrowserWebGLProbeContext` in `src/`.
 
 ## Phase 8: Review and delivery
-- [ ] Run the `code-review` and `architecture-review` skills on the track diff (`git diff feat/galaxy-view-06-e2e-frame-baselines-and-docs...HEAD`). Fix findings in a "Review Fixes" sub-phase.
-- [ ] Run `npm run test:e2e`.
+- [x] Run the `code-review` and `architecture-review` skills on the track diff (`git diff feat/galaxy-view-06-e2e-frame-baselines-and-docs...HEAD`). Fix findings in a "Review Fixes" sub-phase.
+- [~] Run `npm run test:e2e`.
 - [ ] Verify every Acceptance Criterion in `spec.md` §6 and record the evidence in this plan.
 - [ ] Add the `CHANGELOG.md` entry. Mark the track `[x]` in `conductor/tracks.md` and archive it to `conductor/archive/tracks/` (standalone track).
 - [ ] Push, then open a PR with base `feat/galaxy-view-06-e2e-frame-baselines-and-docs` (`gh pr create`). Pass CI, then run the Gemini review loop: fix, resolve threads, `/review`, until clean. Then hand over for human review.
+
+### Review Fixes
+- [x] View fetch hook sibling-abort races (`useGalaxyFieldData.ts`, `useGalaxyLandmarkDetails.ts`)
+- [x] Queued `pendingSearchFrame` stranded during arrival glide (`MapCameraController.tsx`)
+- [x] Active in-flight fetch handles stored in bounded LRU caches (`detailsRepository.ts`, `detailsSummaryCache.ts`, `shardFetchHelper.ts`)
+- [x] Layer-referenced merge dropping `isLandmark` and `reticleType` (`scripts/pipeline/galaxyShards.ts`)
+- [x] Aperture cutoff early-return, throttle reset, microtask dedup, device-tier invalidation, and scaled fallback entities (`apertureThrottle.ts`, `ApertureEngineController.ts`, `ApertureEvaluator.tsx`)
+- [x] M3 precalculated `reticleType` precedence (`neighbourhoodBodiesExtractor.ts`, `focusedTargetResolver.ts`)
+- [x] Guard hardening for functional Zustand updaters and dynamic/re-export canvas data imports (`scripts/audit-guards.ts`)
+- [x] Targeted safety, hygiene, and stale doc/comment fixes (`unitsFormatter.ts`, `galaxyTileStreamer.ts`, `apertureRanking.ts`, `relativeVolumetricShaders.ts`, `useResolvedSystemDetails.ts`, `useSystemViewModel.ts`, `deviceTierService.ts`, `galaxySceneDataTypes.ts`, `useCanvasStageStore.ts`, `docs/reference/data-sources.md`, `galaxyRepository.ts`, `gaiaArtifactWriter.*`, `galaxyField.test.ts`, `syntheticGalaxyFixtures.test.ts`, `chen2020Clouds.ts`, `anderson2014WiseHii.ts`)

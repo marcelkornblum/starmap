@@ -400,7 +400,7 @@ function createSyntheticEmpiricalFixtures(dir: string): EmpiricalGalaxySourcePat
   };
 }
 
-describe('galaxyField (two-regime GALX v2 dual-LOD synthesis)', () => {
+describe('galaxyField (two-regime GALX v3 dual-LOD synthesis)', () => {
   const tempDirs: string[] = [];
   let sharedDir = '';
   let sharedResult: EmpiricalGalaxyFieldsResult | null = null;

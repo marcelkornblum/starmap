@@ -1,5 +1,8 @@
 import { create } from 'zustand';
-import type { GalaxySceneData } from '../data/galaxySceneDataTypes';
+import {
+  areGalaxySceneDataEqual,
+  type GalaxySceneData,
+} from '../data/galaxySceneDataTypes';
 import type {
   JourneyChordLeg,
   SpatialEntityDefinition,
@@ -202,30 +205,8 @@ export const areStagePropsEqual = (
     }
   }
 
-  if (a.galaxySceneData !== b.galaxySceneData) {
-    const ga = a.galaxySceneData;
-    const gb = b.galaxySceneData;
-    if (!ga || !gb) return false;
-    if (
-      ga.macroField !== gb.macroField ||
-      ga.localField !== gb.localField ||
-      ga.midplaneSlice !== gb.midplaneSlice
-    ) {
-      return false;
-    }
-    if (ga.landmarkDetails !== gb.landmarkDetails) {
-      const la = ga.landmarkDetails;
-      const lb = gb.landmarkDetails;
-      if (!la || !lb) return false;
-      if (
-        la.solDetail !== lb.solDetail ||
-        la.solSummary !== lb.solSummary ||
-        la.solPrimaryBodyDetail !== lb.solPrimaryBodyDetail ||
-        la.galacticCentreDetail !== lb.galacticCentreDetail
-      ) {
-        return false;
-      }
-    }
+  if (!areGalaxySceneDataEqual(a.galaxySceneData, b.galaxySceneData)) {
+    return false;
   }
 
   return true;

@@ -116,6 +116,7 @@ export class ApertureEngineController {
     this.isHydrated = isHydrated;
     this.sourceDirty = true;
     this.lastEval.hasEvaluated = false;
+    this.throttle.cancelPending();
   }
 
   matchesCommittedApertureIds(ids: ReadonlySet<string>): boolean {
@@ -188,12 +189,12 @@ export class ApertureEngineController {
         evaluation, this.source, pinned, focus, apertureRadius, this.throttle.getLastCommittedIds(),
         this.lastCommittedFocus, this.lastCommittedRadius, this.lastCommittedPositions, isTransitioning,
       );
-      if (!idsChanged && !storeOutOfSync && !hydrationChanged && !frameMoved && !anchorDrifted) {
+      const cutoffChanged = this.lastCommittedSnapshot !== null && this.lastCommittedSnapshot.evaluation.effectiveCutoff !== cutoff;
+      if (!idsChanged && !storeOutOfSync && !hydrationChanged && !frameMoved && !anchorDrifted && !cutoffChanged) {
         if (!pinnedUnchanged) this.rebuildActiveEntities();
         return;
       }
-      const force = storeOutOfSync || hydrationChanged || !idsChanged ||
-        (this.lastCommittedSnapshot !== null && this.lastCommittedSnapshot.evaluation.effectiveCutoff !== cutoff);
+      const force = storeOutOfSync || hydrationChanged || !idsChanged || cutoffChanged;
       this.throttle.submit(createCommitSnapshot(evaluation, focus, apertureRadius, viewportWidthPx, this.sourceRevision, this.isHydrated), force);
     } finally {
       this.inFrameTick = false;
@@ -212,11 +213,17 @@ export class ApertureEngineController {
     this.lastCommittedActiveIds = out.activeIds;
     this.lastCommittedPinnedIds = out.pinnedIds;
     if (this.pendingMicrotask) {
-      this.pendingMicrotask.activeSpatialEntities = out.activeSpatialEntities;
-      this.pendingMicrotask.pinnedSpatialEntities = out.pinnedSpatialEntities;
-      this.pendingMicrotask.sceneSpatialEntities = out.sceneSpatialEntities;
-      this.pendingMicrotask.resyncOnly = false;
-      if (this.inFrameTick) { this.scheduleMicrotask(); return; }
+      if (this.inFrameTick) {
+        this.pendingMicrotask.activeSpatialEntities = out.activeSpatialEntities;
+        this.pendingMicrotask.pinnedSpatialEntities = out.pinnedSpatialEntities;
+        this.pendingMicrotask.sceneSpatialEntities = out.sceneSpatialEntities;
+        this.pendingMicrotask.resyncOnly = false;
+        this.scheduleMicrotask();
+        return;
+      }
+      if (this.pendingMicrotask.snapshot === null) {
+        this.pendingMicrotask = null;
+      }
     } else if (this.inFrameTick) {
       this.pendingMicrotask = {
         snapshot: null, resyncOnly: false, activeSpatialEntities: out.activeSpatialEntities,

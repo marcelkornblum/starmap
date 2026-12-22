@@ -63,7 +63,7 @@ export const RELATIVE_VOLUMETRIC_FRAGMENT_SHADER = /* glsl */ `
     if (uWashRaymarchSteps <= 0 && cellDistSqPx > 0.90) {
       discard;
     }
-    float cellDistPx = uWashRaymarchSteps <= 0 ? sqrt(cellDistSqPx) : computeStippleCellDistPx(screenPx);
+    float cellDistPx = sqrt(cellDistSqPx);
 
     float safeZExag = max(1e-4, uZExag);
     vec3 scaledMin = vec3(uMacroMin.xy, uMacroMin.z * safeZExag);

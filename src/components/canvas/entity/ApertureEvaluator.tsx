@@ -3,9 +3,14 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useIsomorphicLayoutEffect } from '../../../hooks/useIsomorphicLayoutEffect';
 import type { ApertureCandidateSource } from '../../../services/aperture/apertureTypes';
 import { buildBodyApertureCandidates } from '../../../services/aperture/suppliers/bodyApertureSupplier';
+import { subscribeDeviceTier } from '../../../services/deviceTierService';
 import { useApertureStore } from '../../../stores/useApertureStore';
-import type { SpatialEntityDefinition } from '../../../types/spatial';
-import { scaleScalarWorldToData, writeVector3WorldToData } from '../../../utils/frameScale';
+import type { ReferenceFrame, SpatialEntityDefinition } from '../../../types/spatial';
+import {
+  scaleScalarWorldToData,
+  scaleTupleWorldToData,
+  writeVector3WorldToData,
+} from '../../../utils/frameScale';
 import { ApertureEngineController } from '../aperture/ApertureEngineController';
 import { FRAME_PRIORITY } from '../engineConfig';
 import { useSpatialFrameSafe } from '../instrument/spatialFrameContext';
@@ -33,22 +38,38 @@ function resolveViewportWidthPx(r3fWidth: number | undefined): number {
   return FALLBACK_VIEWPORT_WIDTH_PX;
 }
 
+function normalizeEntityToDataSpace(
+  entity: SpatialEntityDefinition,
+  frame: ReferenceFrame | undefined,
+): SpatialEntityDefinition {
+  if (!frame || frame.worldUnitsPerPc === 1) return entity;
+  const pos = entity.position;
+  const tuple: readonly [number, number, number] = Array.isArray(pos)
+    ? [pos[0], pos[1], pos[2]]
+    : [pos.x, pos.y, pos.z];
+  return { ...entity, position: scaleTupleWorldToData(tuple, frame) };
+}
+
 function buildFallbackBodySource(
   storeEntities: Readonly<Record<string, SpatialEntityDefinition>>,
   fallbackEntities?: readonly SpatialEntityDefinition[],
+  frame?: ReferenceFrame,
 ): ApertureCandidateSource {
-  if (!fallbackEntities || fallbackEntities.length === 0) {
+  const needsScale = frame !== undefined && frame.worldUnitsPerPc !== 1;
+  if ((!fallbackEntities || fallbackEntities.length === 0) && !needsScale) {
     return buildBodyApertureCandidates(storeEntities);
   }
   const merged: Record<string, SpatialEntityDefinition> = {};
-  for (let i = 0; i < fallbackEntities.length; i++) {
-    const ent = fallbackEntities[i];
-    if (ent) merged[ent.id] = ent;
+  if (fallbackEntities) {
+    for (let i = 0; i < fallbackEntities.length; i++) {
+      const ent = fallbackEntities[i];
+      if (ent) merged[ent.id] = ent;
+    }
   }
   for (const id in storeEntities) {
     if (!Object.prototype.hasOwnProperty.call(storeEntities, id)) continue;
     const ent = storeEntities[id];
-    if (ent) merged[id] = ent;
+    if (ent) merged[id] = needsScale ? normalizeEntityToDataSpace(ent, frame) : ent;
   }
   return buildBodyApertureCandidates(merged);
 }
@@ -113,7 +134,8 @@ export const ApertureEvaluator: React.FC<ApertureEvaluatorProps> = ({
   useIsomorphicLayoutEffect(() => {
     const refs = latestRef.current;
     const initialSource =
-      refs.candidateSource ?? buildFallbackBodySource(refs.storeApi.getState().entities, refs.fallbackEntities);
+      refs.candidateSource ??
+      buildFallbackBodySource(refs.storeApi.getState().entities, refs.fallbackEntities, refs.frameCtx?.frame);
     const controller = new ApertureEngineController({
       scope: refs.scope,
       source: initialSource,
@@ -175,7 +197,8 @@ export const ApertureEvaluator: React.FC<ApertureEvaluatorProps> = ({
     const nextRevision = sourceRevision > 0 ? sourceRevision : (revisionRef.current + 1);
     revisionRef.current = nextRevision;
     const nextSource =
-      candidateSource ?? buildFallbackBodySource(storeApi.getState().entities, activeFallbackEntities);
+      candidateSource ??
+      buildFallbackBodySource(storeApi.getState().entities, activeFallbackEntities, refs.frameCtx?.frame);
     controller.updateSource(nextSource, nextRevision, isHydrated);
 
     const frameState = refs.frameCtx?.frameRef?.current;
@@ -201,7 +224,7 @@ export const ApertureEvaluator: React.FC<ApertureEvaluatorProps> = ({
       if (refs.candidateSource === undefined && state.entities !== prev.entities) {
         revisionRef.current += 1;
         controller.updateSource(
-          buildFallbackBodySource(state.entities, refs.fallbackEntities),
+          buildFallbackBodySource(state.entities, refs.fallbackEntities, refs.frameCtx?.frame),
           revisionRef.current,
           refs.isHydrated,
         );
@@ -245,6 +268,10 @@ export const ApertureEvaluator: React.FC<ApertureEvaluatorProps> = ({
       latestRef.current.invalidate?.();
     });
   }, []);
+
+  useEffect(() => subscribeDeviceTier(() => {
+    latestRef.current.invalidate?.();
+  }), []);
 
   useFrame((r3fState) => {
     const frameState = frameCtx?.frameRef?.current;

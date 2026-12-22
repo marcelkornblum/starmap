@@ -144,7 +144,7 @@ describe('gaiaArtifactWriter', () => {
     }
   });
 
-  it('emits hashed GALX v2 fields, GTIL LOD 0/1/2 shards, hybrid details, and manifest in fixtureMode', () => {
+  it('emits hashed GALX v3 fields, GTIL v2 LOD 0/1/2 shards, hybrid details, and manifest in fixtureMode', () => {
     const dataDir = makeTempDir();
     const fixtures = makeMinimalStarFixtures();
 

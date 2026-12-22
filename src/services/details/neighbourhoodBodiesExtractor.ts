@@ -68,8 +68,13 @@ function buildIsmRegionItems(params: {
       selectedSet.has(candidate.id) || (candidateSlug ? selectedSet.has(candidateSlug) : false);
     const tier: InteractionTier = isFocused ? 'focused' : isSelected ? 'selected' : 'active';
     const isFocusedOrigin = isFocused && distValue === 0 ? true : undefined;
-    const { reticleType, categoryLabel } =
-      resolveHullKindClassification(candidate.kindCode) ?? DEFAULT_ISM_HULL_CLASSIFICATION;
+    const fromKind = resolveHullKindClassification(candidate.kindCode);
+    const reticleType =
+      candidate.classification ??
+      fromKind?.reticleType ??
+      DEFAULT_ISM_HULL_CLASSIFICATION.reticleType;
+    const categoryLabel =
+      fromKind?.categoryLabel ?? DEFAULT_ISM_HULL_CLASSIFICATION.categoryLabel;
     const characteristicRadius: StructuredMetricQuantity | undefined =
       Number.isFinite(candidate.characteristicRadius) && candidate.characteristicRadius > 0
         ? { value: roundPcMetric(candidate.characteristicRadius), unit: 'pc' }

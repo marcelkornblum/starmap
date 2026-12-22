@@ -263,7 +263,7 @@ export function writePipelineArtifacts(params: WritePipelineArtifactsParams): {
     }
   }
 
-  // 4. Write GALX v2 fields and GTIL spatial shards
+  // 4. Write GALX v3 fields and GTIL v2 spatial shards
   if (options?.dataDir && galaxyWritePayload) {
     writeGalaxyOutputs(path.resolve(options.dataDir), galaxyWritePayload);
   }

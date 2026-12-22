@@ -7,6 +7,9 @@
 
 import { DEFAULT_SECTOR_SIZE_PC } from '../utils/sectorMath';
 import {
+  APERTURE_ACTIVE_CUTOFF_DESKTOP,
+  APERTURE_ACTIVE_CUTOFF_MOBILE,
+  APERTURE_ACTIVE_CUTOFF_TABLET,
   TIER_PROFILE_RECORDS,
   resolveApertureCutoffForViewportWidth,
   probeNavigatorHardwareCapabilities,
@@ -15,6 +18,12 @@ import {
   resolveInitialDprForTier,
   type WebGLGpuTelemetry,
 } from './deviceTierProfiles';
+
+export {
+  APERTURE_ACTIVE_CUTOFF_DESKTOP,
+  APERTURE_ACTIVE_CUTOFF_MOBILE,
+  APERTURE_ACTIVE_CUTOFF_TABLET,
+};
 import {
   DEFAULT_MIN_CAMERA_DISTANCE_PC,
   computeMaxSafeCameraDistancePc,
@@ -78,10 +87,6 @@ export interface ClampCameraDistanceOptions {
   readonly currentAllocatedBytes?: number;
   readonly currentDistancePc?: number;
 }
-
-export const APERTURE_ACTIVE_CUTOFF_MOBILE = 40;
-export const APERTURE_ACTIVE_CUTOFF_TABLET = 60;
-export const APERTURE_ACTIVE_CUTOFF_DESKTOP = 96;
 
 const MIN_RUNTIME_CUTOFF_MULTIPLIER = 0.5;
 const MAX_RUNTIME_CUTOFF_MULTIPLIER = 1.0;

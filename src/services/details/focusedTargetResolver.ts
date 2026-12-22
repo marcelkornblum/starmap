@@ -210,6 +210,9 @@ export function resolveFocusedTarget(
   const dataReticleType = isCelestialClassification(focusedEntity?.data?.reticleType)
     ? focusedEntity.data.reticleType
     : undefined;
+  const structureReticleType = isCelestialClassification(structureRecord?.reticleType)
+    ? structureRecord.reticleType
+    : undefined;
   const reticleType: CelestialClassification =
     focusedKind === 'belt'
       ? 'terrestrial'
@@ -220,7 +223,8 @@ export function resolveFocusedTarget(
           (matchedCorpusEntry
             ? resolveReticleType(matchedCorpusEntry)
             : focusedKind === 'structure'
-              ? (focusedEntity?.data?.isIsmStructure === true ? 'ism' : 'stellar-cluster')
+              ? (structureReticleType ??
+                (focusedEntity?.data?.isIsmStructure === true ? 'ism' : 'stellar-cluster'))
               : 'stellar-system'));
 
   return {

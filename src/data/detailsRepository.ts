@@ -94,10 +94,10 @@ export const seedSummaryNode = (id: string, node: SystemSummaryNode): void => {
   seedSummaryNodeImpl(id, node, notifyDetailsListeners);
 };
 
-const DETAIL_SHARD_CACHE = new BoundedLruCache<
+const DETAIL_SHARD_CACHE = new Map<
   string,
   InFlightFetchEntry<Record<string, CompactDetailRecord>>
->(DETAIL_BUCKET_CACHE_LIMIT);
+>();
 const RESOLVED_DETAIL_SHARD_CACHE = new BoundedLruCache<
   string,
   Record<string, CompactDetailRecord>

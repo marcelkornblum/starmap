@@ -142,4 +142,29 @@ describe('focusedTargetResolver', () => {
     expect(target.focusedKind).toBe('minor-body');
     expect(target.resolvedName).toBe('(1566) Icarus');
   });
+
+  it('honours precalculated structureRecord.reticleType on cold deep links', () => {
+    const target = resolveFocusedTarget({
+      focusedEntity: null,
+      entityDetail: {
+        kind: 'structure',
+        record: {
+          id: 'crab-pulsar',
+          name: 'Crab Pulsar',
+          type: 'Pulsar',
+          reticleType: 'pulsar',
+          x: -1950,
+          y: -150,
+          z: -200,
+          dist: 1966,
+          designations: ['PSR B0531+21'],
+          description: 'Neutron star powering the Crab Nebula.',
+        },
+      },
+      urlFocusSlug: 'crab-pulsar',
+      viewScope: 'galaxy',
+    });
+    expect(target.focusedKind).toBe('structure');
+    expect(target.reticleType).toBe('pulsar');
+  });
 });

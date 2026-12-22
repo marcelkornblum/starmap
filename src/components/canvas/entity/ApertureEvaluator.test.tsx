@@ -252,6 +252,27 @@ describe('ApertureEvaluator & Unified Aperture Engine', () => {
       expect(merged[1]).toMatchObject({ i: 'gaia-1', p: [3, 0, 0], m: [5, 'K2V', 2, 1], c: 'stars' });
     });
   });
+
+  it('inverse-scales world-space store entities into data space for fallback evaluation on scaled frames', async () => {
+    const store = createSpatialEntityStore();
+    store.getState().registerEntity({
+      id: 'scaled-landmark',
+      name: 'Scaled Landmark',
+      position: [0.001, 0, 0],
+      classification: 'barycentre',
+    });
+
+    const renderer = await ReactThreeTest.create(
+      <SpatialFrameProviderWrapper store={store} frame={MACRO_GALAXY_FRAME}>
+        <ApertureEvaluator />
+      </SpatialFrameProviderWrapper>,
+    );
+
+    await renderer.advanceFrames(1, 0.016);
+    const matched = useApertureStore.getState().rankedItems.find((entry) => entry.item.id === 'scaled-landmark');
+    expect(matched?.item.position[0]).toBeCloseTo(1, 3);
+    await renderer.unmount();
+  });
 });
 
 import { SpatialFrameProvider } from '../instrument';

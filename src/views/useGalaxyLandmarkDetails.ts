@@ -46,7 +46,7 @@ export function useGalaxyLandmarkDetails(): GalaxyLandmarkDetailsData {
     return () => {
       controller.abort();
     };
-  }, [detailsVersion]);
+  }, []);
 
   return useMemo<GalaxyLandmarkDetailsData>(() => {
     void detailsVersion;

@@ -15,10 +15,10 @@ import { getCachedSearchEntryById } from './searchRepository';
 import { loadShardedEnvelopeData } from './shardFetchHelper';
 import type { InFlightFetchEntry } from './sharedFetchCore';
 
-const SUMMARY_SECTOR_CACHE = new BoundedLruCache<
+const SUMMARY_SECTOR_CACHE = new Map<
   string,
   InFlightFetchEntry<Record<string, CompactSummaryNode>>
->(SUMMARY_BUCKET_CACHE_LIMIT);
+>();
 
 const RESOLVED_SUMMARY_SECTOR_CACHE = new BoundedLruCache<
   string,

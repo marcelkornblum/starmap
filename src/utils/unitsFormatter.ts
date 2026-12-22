@@ -31,7 +31,8 @@ export interface FormatCoordinatesResult {
 
 function roundToDecimals(value: number, decimals: number): number {
   const scale = 10 ** decimals;
-  return Math.round(value * scale) / scale;
+  const rounded = Math.round(value * scale) / scale;
+  return rounded === 0 ? 0 : rounded;
 }
 
 /**
@@ -72,17 +73,21 @@ export function formatDistancePairPc(
   }
   const thresholdPc = options?.thresholdPc ?? DISTANCE_KPC_DISPLAY_THRESHOLD_PC;
   const decimals = options?.decimals ?? 2;
+  const zeroUnit = options?.zeroUnit ?? 'pc';
   const useKpc = Math.abs(distancePc) >= thresholdPc;
-  const unit: 'pc' | 'kpc' = useKpc ? 'kpc' : 'pc';
+  const unit: 'pc' | 'kpc' = useKpc ? 'kpc' : Math.abs(distancePc) <= 1e-6 ? zeroUnit : 'pc';
   const distance: FormattedDistanceQuantity = {
-    value: roundToDecimals(useKpc ? distancePc / PC_PER_KPC : distancePc, decimals),
+    value:
+      Math.abs(distancePc) <= 1e-6
+        ? 0
+        : roundToDecimals(useKpc ? distancePc / PC_PER_KPC : distancePc, decimals),
     unit,
   };
   if (uncertaintyPc === undefined || !Number.isFinite(uncertaintyPc) || uncertaintyPc <= 0) {
     return { distance };
   }
   const distanceUncertainty: FormattedDistanceQuantity = {
-    value: roundToDecimals(useKpc ? uncertaintyPc / PC_PER_KPC : uncertaintyPc, decimals),
+    value: roundToDecimals(unit === 'kpc' ? uncertaintyPc / PC_PER_KPC : uncertaintyPc, decimals),
     unit,
   };
   return { distance, distanceUncertainty };
@@ -140,7 +145,7 @@ export function formatCoordinatesPc(
   }
   return {
     label: 'Coordinates (Galactic pc)',
-    value: `${coordinatesPc[0]}, ${coordinatesPc[1]}, ${coordinatesPc[2]}`,
+    value: coordinatesPc.map((c) => roundToDecimals(c, decimals)).join(', '),
     unit: 'pc',
   };
 }

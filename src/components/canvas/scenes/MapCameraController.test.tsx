@@ -297,6 +297,29 @@ describe('MapCameraController', () => {
       expect(mockControls.target.x).toBeCloseTo(GALAXY_SOLAR_QUADRANT_POSE.target[0], 4);
     });
 
+    it('flushes a pendingSearchFrame queued during Stage 2 arrival once the arrival glide settles', () => {
+      const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(5000);
+      setPendingCrossScaleArrival({
+        direction: 'out', targetScope: 'galaxy', durationSec: 0.9, frameTiltRad: -Math.PI / 4, tiltAxis: [1, 0, 0],
+      });
+      render(withTransitionProvider(createElement(MapCameraController, { scale: 'galaxy', poseMode: 'solar-quadrant' })));
+
+      act(() => {
+        useCameraStore.getState().requestSearchFrame([8.178, 0, 0], 10);
+      });
+      expect(useCameraStore.getState().pendingSearchFrame).not.toBeNull();
+
+      act(() => {
+        advanceTransitionFrames([5000, 5900], nowSpy);
+      });
+      expect(useCameraStore.getState().pendingSearchFrame).toBeNull();
+      act(() => {
+        advanceTransitionFrames([5900, 7500], nowSpy);
+      });
+      expect(mockControls.target.x).toBeCloseTo(8.178, 3);
+      expect(mockCamera.position.distanceTo(mockControls.target)).toBeCloseTo(10, 3);
+    });
+
     it('emits onPanCommit on end and bypasses transitionTo when suppressCenterTransition is true for matching echo', () => {
       const onPanCommit = vi.fn();
       const { rerender } = render(

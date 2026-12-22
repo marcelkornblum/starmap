@@ -131,4 +131,60 @@ describe('useGalaxyFieldData', () => {
     expect(result.current.localField).toBeUndefined();
     expect(result.current.midplaneSlice).toBeUndefined();
   });
+
+  it('does not abort an in-flight local field fetch when macro resolves first', async () => {
+    seedDataManifest({
+      v: 1,
+      generatedAt: '2026-01-01T00:00:00.000Z',
+      files: {
+        [MACRO_GALAXY_FIELD_LOGICAL_PATH]: 'galaxy/macro.race.bin',
+        [LOCAL_GALAXY_FIELD_LOGICAL_PATH]: 'galaxy/local.race.bin',
+      },
+    });
+    const macroBytes = encodeGalaxyField({
+      flags: GALAXY_FIELD_FLAG_SYMMETRIC_MIDPLANE,
+      dims: { nx: 2, ny: 2, nz: 2 },
+      bounds: { xMin: -10_000, xMax: 26_000, yMin: -18_000, yMax: 18_000, zMin: -1_500, zMax: 1_500 },
+      sourceDigestBitmask: GALAXY_SOURCE_BIT_GAIA_DR3_STAR_GRID,
+      voxels: new Uint8Array(32).fill(90),
+    });
+    const localBytes = encodeGalaxyField({
+      flags: GALAXY_FIELD_FLAG_EMPIRICAL_INNER,
+      dims: { nx: 2, ny: 2, nz: 2 },
+      bounds: { xMin: -3_000, xMax: 3_000, yMin: -3_000, yMax: 3_000, zMin: -750, zMax: 750 },
+      sourceDigestBitmask: GALAXY_SOURCE_BIT_GAIA_DR3_STAR_GRID,
+      voxels: new Uint8Array(32).fill(150),
+    });
+
+    let resolveLocal: ((res: Response) => void) | undefined;
+    let localAborted = false;
+    const fetchMock = vi.fn<typeof fetch>((url, init) => {
+      const u = String(url);
+      if (u.includes('macro.race.bin')) {
+        return Promise.resolve(new Response(toArrayBuffer(macroBytes), { status: 200 }));
+      }
+      if (u.includes('local.race.bin')) {
+        init?.signal?.addEventListener('abort', () => {
+          localAborted = true;
+        });
+        return new Promise<Response>((resolve) => {
+          resolveLocal = resolve;
+        });
+      }
+      return Promise.resolve(new Response('Not Found', { status: 404 }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { result } = renderHook(() => useGalaxyFieldData());
+    await waitFor(() => {
+      expect(result.current.macroField).toBeDefined();
+    });
+    expect(localAborted).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    resolveLocal?.(new Response(toArrayBuffer(localBytes), { status: 200 }));
+    await waitFor(() => {
+      expect(result.current.localField).toBeDefined();
+    });
+  });
 });

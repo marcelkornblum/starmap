@@ -736,6 +736,16 @@ describe('test', () => { it('works', () => expect(true).toBe(true)); });
       const nsDiags = auditNoFetchInCanvasContent('src/components/canvas/galaxy/NsLayer.tsx', ns);
       expect(nsDiags).toHaveLength(1);
       expect(nsDiags[0]?.ruleId).toBe('no-fetch-in-canvas');
+
+      const dyn = `export const load = () => import('../../../data/galaxyRepository');\n`;
+      const dynDiags = auditNoFetchInCanvasContent('src/components/canvas/galaxy/DynLayer.tsx', dyn);
+      expect(dynDiags).toHaveLength(1);
+      expect(dynDiags[0]?.ruleId).toBe('no-fetch-in-canvas');
+
+      const reexp = `export { fetchMacroGalaxyField } from '../../../data/galaxyRepository';\n`;
+      const reexpDiags = auditNoFetchInCanvasContent('src/components/canvas/galaxy/ReexpLayer.tsx', reexp);
+      expect(reexpDiags).toHaveLength(1);
+      expect(reexpDiags[0]?.ruleId).toBe('no-fetch-in-canvas');
     });
 
     it('allows getCached* reads, static data imports, type-only imports, tests, and non-canvas files', () => {
@@ -773,6 +783,16 @@ describe('test', () => { it('works', () => expect(true).toBe(true)); });
       const initDiags = auditSingleApertureWriterContent('src/components/canvas/viewport/BadViewport.tsx', storeInit);
       expect(initDiags).toHaveLength(3);
       expect(initDiags.every((d) => d.ruleId === 'single-aperture-writer')).toBe(true);
+
+      const updaterInit = `
+        export const fnUpdate = (set: (fn: (s: { apertureIds: Set<string> }) => { apertureIds: Set<string> }) => void) =>
+          set((s) => ({ ...s, apertureIds: new Set() }));
+        export const blockUpdate = (store: { setState: (fn: () => { apertureIds: Set<string> }) => void }) =>
+          store.setState(() => { return { apertureIds: new Set() }; });
+      `;
+      const updaterDiags = auditSingleApertureWriterContent('src/components/canvas/viewport/BadUpdater.tsx', updaterInit);
+      expect(updaterDiags).toHaveLength(2);
+      expect(updaterDiags.every((d) => d.ruleId === 'single-aperture-writer')).toBe(true);
     });
 
     it('allows ApertureEngineController, SpatialEntityStore, read-only deriveEntityTier inputs, and tests', () => {

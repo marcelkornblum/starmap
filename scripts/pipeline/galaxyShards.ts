@@ -1122,6 +1122,8 @@ export function deduplicateGalacticAndIsmCatalog(
               id: candidate.id,
               name: candidate.record.name,
               description: candidate.record.description,
+              isLandmark: candidate.record.isLandmark,
+              ...(candidate.record.reticleType ? { reticleType: candidate.record.reticleType } : {}),
             }
           : {}),
       };
@@ -1129,11 +1131,16 @@ export function deduplicateGalacticAndIsmCatalog(
         mergedInto.id = candidate.id;
         mergedInto.isCanonicalSeed = candidate.isCanonicalSeed;
         mergedInto.isLayerReferenced = true;
+        const nextReticleType = isStructureSymbolType(candidate.record.reticleType)
+          ? candidate.record.reticleType
+          : undefined;
         if (mergedInto.mesh) {
           mergedInto.mesh = {
             ...mergedInto.mesh,
             entityId: candidate.id,
             name: candidate.record.name,
+            isLandmark: candidate.record.isLandmark ?? mergedInto.mesh.isLandmark,
+            reticleType: nextReticleType ?? mergedInto.mesh.reticleType,
           };
         }
         if (mergedInto.ellipsoid) {
@@ -1141,6 +1148,8 @@ export function deduplicateGalacticAndIsmCatalog(
             ...mergedInto.ellipsoid,
             entityId: candidate.id,
             name: candidate.record.name,
+            isLandmark: candidate.record.isLandmark ?? mergedInto.ellipsoid.isLandmark,
+            reticleType: nextReticleType ?? mergedInto.ellipsoid.reticleType,
           };
         }
       }

@@ -1,4 +1,4 @@
-import { DEG_TO_RAD } from '../../../src/config/galacticConstants';
+import { DEG_TO_RAD, PC_PER_KPC } from '../../../src/config/galacticConstants';
 import fs from 'node:fs';
 import {
   galacticSphericalToCartesian,
@@ -177,7 +177,7 @@ export function loadAnderson2014WiseHii(tsvPath: string): AndersonHiiRecord[] {
     const { distanceKpc, distanceErrKpc, distanceMethod, vlsrKms, confidence } = resolved;
     const radiusPc =
       radArcsec > 0
-        ? Math.max(0.5, distanceKpc * 1000 * Math.tan((radArcsec / 3600) * DEG_TO_RAD))
+        ? Math.max(0.5, distanceKpc * PC_PER_KPC * Math.tan((radArcsec / 3600) * DEG_TO_RAD))
         : 0.5;
     const [xKpc, yKpc, zKpc] = galacticSphericalToCartesian(lDeg, bDeg, distanceKpc);
 

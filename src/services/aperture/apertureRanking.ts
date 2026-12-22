@@ -159,10 +159,11 @@ export function rankApertureCandidates(
 ): ApertureEvaluationResult {
   const { source, focus, apertureRadius, viewportWidthPx } = options;
   const scratch = options.scratch ?? defaultScratch;
-  const effectiveCutoff = Math.max(
-    0,
-    options.maxActiveEntities ?? getApertureActiveCutoff(viewportWidthPx),
-  );
+  const rawMax =
+    options.maxActiveEntities !== undefined && Number.isFinite(options.maxActiveEntities)
+      ? options.maxActiveEntities
+      : getApertureActiveCutoff(viewportWidthPx);
+  const effectiveCutoff = Math.max(0, rawMax);
   const safeAperture = Number.isFinite(apertureRadius) && apertureRadius >= 0 ? apertureRadius : 0;
   const apertureRadiusSq = safeAperture * safeAperture;
   const items: readonly ApertureCandidate[] = getCandidateItems(source);

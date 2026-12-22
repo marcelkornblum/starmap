@@ -979,6 +979,53 @@ export function auditNoFetchInCanvasContent(filePath: string, content: string): 
   const fetchSymbolPattern = /^fetch(?:$|[A-Z_])/;
 
   traverseAst(ast, (node: ASTNode) => {
+    if (node.type === 'ImportExpression') {
+      const sourceNode = node.source as ASTNode | undefined;
+      const sourceVal = sourceNode?.type === 'StringLiteral' ? sourceNode.value : undefined;
+      if (typeof sourceVal === 'string' && sourceVal.startsWith('.')) {
+        const resolvedImport = path.posix.normalize(path.posix.join(fileDir, sourceVal));
+        if (/(?:^|\/)src\/data(?:\/|$)/.test(resolvedImport)) {
+          pushGuardedViolation(
+            violations,
+            filePath,
+            lines,
+            node.loc?.start,
+            `Canvas code must not dynamically import \`${sourceVal}\` from \`src/data/**\`. Fetch data in view-model hooks and pass it down as props.`,
+            'no-fetch-in-canvas',
+          );
+        }
+      }
+      return;
+    }
+    if (node.type === 'ExportNamedDeclaration') {
+      if (node.exportKind === 'type') return;
+      const sourceVal = node.source?.value;
+      if (typeof sourceVal !== 'string' || !sourceVal.startsWith('.')) return;
+      const resolvedImport = path.posix.normalize(path.posix.join(fileDir, sourceVal));
+      if (!/(?:^|\/)src\/data(?:\/|$)/.test(resolvedImport)) return;
+      const specifiers = Array.isArray(node.specifiers) ? (node.specifiers as ASTNode[]) : [];
+      for (const spec of specifiers) {
+        if (spec.type !== 'ExportSpecifier' || spec.exportKind === 'type') continue;
+        const local = spec.local as ASTNode | undefined;
+        const localName =
+          local?.type === 'Identifier' && typeof local.name === 'string'
+            ? local.name
+            : local?.type === 'StringLiteral' && typeof local.value === 'string'
+              ? local.value
+              : '';
+        if (fetchSymbolPattern.test(localName)) {
+          pushGuardedViolation(
+            violations,
+            filePath,
+            lines,
+            spec.loc?.start ?? node.loc?.start,
+            `Canvas code must not re-export \`${localName}\` from \`src/data/**\`. Fetch data in view-model hooks and pass it down as props.`,
+            'no-fetch-in-canvas',
+          );
+        }
+      }
+      return;
+    }
     if (node.type !== 'ImportDeclaration' || node.importKind === 'type') return;
     const sourceVal = node.source?.value;
     if (typeof sourceVal !== 'string' || !sourceVal.startsWith('.')) return;
@@ -1141,22 +1188,40 @@ export function auditSingleApertureWriterContent(filePath: string, content: stri
         }
       } else if (astNode.type === 'ObjectProperty' && getObjectPropertyKeyName(astNode) === 'apertureIds') {
         const parentObj = ancestors[ancestors.length - 1];
-        const grandParent = ancestors[ancestors.length - 2];
-        if (
-          parentObj?.type === 'ObjectExpression' &&
-          (grandParent?.type === 'CallExpression' || grandParent?.type === 'OptionalCallExpression')
-        ) {
-          const grandArgs = Array.isArray(grandParent.arguments) ? (grandParent.arguments as unknown[]) : [];
-          const calleeName = extractCalleeName(grandParent.callee as ASTNode | undefined);
-          if (calleeName && APERTURE_STORE_WRITE_CALLEES.has(calleeName) && grandArgs.includes(parentObj)) {
-            pushGuardedViolation(
-              violations,
-              filePath,
-              lines,
-              astNode.loc?.start,
-              `Only \`ApertureEngineController\` may initialise or write \`apertureIds\` via \`${calleeName}(...)\`.`,
-              'single-aperture-writer',
-            );
+        if (parentObj?.type === 'ObjectExpression') {
+          let childNode: ASTNode = parentObj;
+          let idx = ancestors.length - 2;
+          while (idx >= 0) {
+            const ancestor = ancestors[idx];
+            if (!ancestor) break;
+            if (
+              ancestor.type === 'ParenthesizedExpression' ||
+              ancestor.type === 'TSAsExpression' ||
+              ancestor.type === 'TSTypeAssertion' ||
+              ancestor.type === 'ReturnStatement' ||
+              ancestor.type === 'BlockStatement' ||
+              ancestor.type === 'ArrowFunctionExpression' ||
+              ancestor.type === 'FunctionExpression'
+            ) {
+              childNode = ancestor;
+              idx -= 1;
+              continue;
+            }
+            if (ancestor.type === 'CallExpression' || ancestor.type === 'OptionalCallExpression') {
+              const grandArgs = Array.isArray(ancestor.arguments) ? (ancestor.arguments as unknown[]) : [];
+              const calleeName = extractCalleeName(ancestor.callee as ASTNode | undefined);
+              if (calleeName && APERTURE_STORE_WRITE_CALLEES.has(calleeName) && grandArgs.includes(childNode)) {
+                pushGuardedViolation(
+                  violations,
+                  filePath,
+                  lines,
+                  astNode.loc?.start,
+                  `Only \`ApertureEngineController\` may initialise or write \`apertureIds\` via \`${calleeName}(...)\`.`,
+                  'single-aperture-writer',
+                );
+              }
+            }
+            break;
           }
         }
       }

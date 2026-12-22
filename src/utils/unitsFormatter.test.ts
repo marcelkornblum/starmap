@@ -70,5 +70,16 @@ describe('unitsFormatter', () => {
       value: '8178, 0, 0',
       unit: 'pc',
     });
+    expect(formatDistancePc(-0.001, { decimals: 2 }).value).toBe(0);
+    expect(Object.is(formatDistancePc(-0.001, { decimals: 2 }).value, -0)).toBe(false);
+    expect(formatDistancePairPc(0, 500, { zeroUnit: 'kpc' })).toEqual({
+      distance: { value: 0, unit: 'kpc' },
+      distanceUncertainty: { value: 0.5, unit: 'kpc' },
+    });
+    expect(formatCoordinatesPc([10.1234, 20.5678, -5.0001], { decimals: 1 })).toEqual({
+      label: 'Coordinates (Galactic pc)',
+      value: '10.1, 20.6, -5',
+      unit: 'pc',
+    });
   });
 });

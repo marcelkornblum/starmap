@@ -36,38 +36,40 @@ export function useGalaxyFieldData(): UseGalaxyFieldDataResult {
   );
 
   useEffect(() => {
-    const needMacro = macroField === undefined;
-    const needLocal = localField === undefined;
-    if (!needMacro && !needLocal) {
+    if (getCachedMacroGalaxyField() !== undefined) {
       return undefined;
     }
-
     let active = true;
     const controller = new AbortController();
-
-    if (needMacro) {
-      void fetchMacroGalaxyField(undefined, controller.signal).then(
-        (field) => {
-          if (active) setMacroField(field);
-        },
-        () => {},
-      );
-    }
-
-    if (needLocal) {
-      void fetchLocalGalaxyField(undefined, controller.signal).then(
-        (field) => {
-          if (active) setLocalField(field);
-        },
-        () => {},
-      );
-    }
-
+    void fetchMacroGalaxyField(undefined, controller.signal).then(
+      (field) => {
+        if (active) setMacroField(field);
+      },
+      () => {},
+    );
     return () => {
       active = false;
       controller.abort();
     };
-  }, [macroField, localField]);
+  }, []);
+
+  useEffect(() => {
+    if (getCachedLocalGalaxyField() !== undefined) {
+      return undefined;
+    }
+    let active = true;
+    const controller = new AbortController();
+    void fetchLocalGalaxyField(undefined, controller.signal).then(
+      (field) => {
+        if (active) setLocalField(field);
+      },
+      () => {},
+    );
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, []);
 
   const midplaneSlice = useMemo<GalaxyMidplaneSlice | undefined>(() => {
     if (!macroField) {

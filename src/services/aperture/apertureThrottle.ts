@@ -100,13 +100,18 @@ export class ApertureThrottleController<
     return this.lastCommittedIds;
   }
 
-  dispose(): void {
-    this.disposed = true;
+  /** Cancels any queued trailing-edge commit without disposing the throttle controller. */
+  cancelPending(): void {
     if (this.trailingTimer !== null) {
       clearTimeout(this.trailingTimer);
       this.trailingTimer = null;
     }
     this.pendingCandidate = null;
     this.pendingForce = false;
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.cancelPending();
   }
 }
