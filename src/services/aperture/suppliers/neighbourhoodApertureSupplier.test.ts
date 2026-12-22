@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+import { GALAXY_CONFIDENCE_CONFIRMED } from '../../../config/galacticConstants';
+import { GalaxyHullKindCode } from '../../../utils/galaxyTileCodec';
+import { buildNeighbourhoodApertureSource } from './neighbourhoodApertureSupplier';
+
+describe('neighbourhoodApertureSupplier', () => {
+  it('merges streamed stars, non-duplicate additional entities, and ISM volume items into one index', () => {
+    const source = buildNeighbourhoodApertureSource({
+      streamedSummaries: [
+        {
+          id: 'sol',
+          name: 'Sol',
+          x: 0,
+          y: 0,
+          z: 0,
+          dist: 0,
+          mag: -26.74,
+          absmag: 4.83,
+          spect: 'G2V',
+          starCount: 1,
+          planetCount: 8,
+          hasHabitableCandidate: true,
+          sectorId: 'sector_+000_+000_+000',
+        },
+      ],
+      additionalEntities: [
+        { id: 'sol', name: 'Sol', position: [0, 0, 0], classification: 'star' },
+        { id: 'custom-star', name: 'Custom Star', position: [4, 0, 0], classification: 'star' },
+      ],
+      ismItems: [
+        {
+          entityId: 'local-bubble',
+          name: 'Local Bubble',
+          kindCode: GalaxyHullKindCode.CavityBubble,
+          confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+          centerKpc: [12, 0, 0],
+          characteristicRadiusKpc: 150,
+          aabbKpc: [-138, -150, -150, 162, 150, 150],
+          isLandmark: true,
+        },
+      ],
+    });
+
+    expect(source.itemCount).toBe(3);
+    expect(source.resolveByIdOrSlug('sol')?.sourceKind).toBe('star');
+    expect(source.resolveByIdOrSlug('custom-star')?.sourceKind).toBe('star');
+    const ism = source.resolveByIdOrSlug('local-bubble');
+    expect(ism?.sourceKind).toBe('ism');
+    expect(ism?.geometry.kind).toBe('sphere');
+  });
+});
