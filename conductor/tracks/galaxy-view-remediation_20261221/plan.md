@@ -32,12 +32,12 @@ Phases marked **[visual]** also need `npm run capture:views -- --routes=/galaxy,
 - [x] Phase checkpoint (all 7 gates green; 494 test files passing with coverage).
 
 ## Phase 2: Shared constants (M5, L5) [visual]
-- [ ] Create `src/config/galacticConstants.ts` (rank 1) holding:
+- [x] Create `src/config/galacticConstants.ts` (rank 1) holding:
   - Galactic Centre distance in pc (8178);
   - disc radius in pc, plus named margins;
   - `PC_PER_KPC` and `DEG_TO_RAD`;
   - `GALACTIC_UP` and `isGalacticUpVector`;
-  - confidence codes and float thresholds.
+  - confidence codes and float thresholds (`src/config/galacticConstants.ts`, `galacticConstants.test.ts`).
 - [ ] Replace every duplicate in `scripts/` (about 10 `DEG_TO_RAD` and `PC_TO_KPC` copies, `galaxyModels`, `galaxyShards`) and in `src/` (`referenceFrames`, shaders, layers, the `[0, 0, 1]` literals, the `0.9999` checks).
 - [ ] Make `REID_2019_R0_KPC = 8.15` local to `galacticKinematics.ts`.
 - [ ] Inject the shader constants as defines or uniforms. Derive the GLSL `confidence >= 0.85` thresholds from the shared constants.
