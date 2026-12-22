@@ -20,9 +20,10 @@ import {
   computeMaxSafeCameraDistancePc,
 } from './deviceTierHorizonMath';
 import {
-  probeBrowserWebGLGpuTelemetryOnce,
-  resetBrowserWebGLProbeState,
-} from './webglTelemetryProbe';
+  probeBrowserWebGLCapabilitiesOnce,
+  resetBrowserWebGLCapabilityProbe,
+  type WebGLCapabilityProbeResult,
+} from './webglCapabilityProbe';
 
 export {
   DEFAULT_REFERENCE_APERTURE_RADIUS_PC,
@@ -124,9 +125,18 @@ export function registerWebGLGpuTelemetry(telemetry: WebGLGpuTelemetry): void {
   notifyDeviceTierListeners();
 }
 
+/** Ensures the single browser WebGL capability probe has run and seeds telemetry without notifying during render. */
+export function ensureBrowserWebGLCapabilityProbe(): WebGLCapabilityProbeResult {
+  const result = probeBrowserWebGLCapabilitiesOnce();
+  if (registeredWebGLGpuTelemetry === null && result.telemetry !== null) {
+    registeredWebGLGpuTelemetry = result.telemetry;
+  }
+  return result;
+}
+
 export function getRegisteredWebGLGpuTelemetry(): WebGLGpuTelemetry | null {
   if (registeredWebGLGpuTelemetry === null) {
-    registeredWebGLGpuTelemetry = probeBrowserWebGLGpuTelemetryOnce();
+    ensureBrowserWebGLCapabilityProbe();
   }
   return registeredWebGLGpuTelemetry;
 }
@@ -164,7 +174,7 @@ export function resetDeviceTierRuntimeState(): void {
   registeredWebGLGpuTelemetry = null;
   runtimeCutoffMultiplier = 1.0;
   deviceTierListeners.clear();
-  resetBrowserWebGLProbeState();
+  resetBrowserWebGLCapabilityProbe();
 }
 
 export function getApertureActiveCutoff(widthPx: number): number {
@@ -183,22 +193,16 @@ export const DEVICE_TIER_BUDGETS: Readonly<Record<DevicePerformanceTier, DeviceT
 
 export function probeBrowserDeviceCapabilities(): DeviceCapabilitiesInput {
   const navCaps = probeNavigatorHardwareCapabilities();
-  if (registeredWebGLGpuTelemetry === null) {
-    registeredWebGLGpuTelemetry = probeBrowserWebGLGpuTelemetryOnce();
-  }
-  if (!registeredWebGLGpuTelemetry) {
+  const telemetry = getRegisteredWebGLGpuTelemetry();
+  if (!telemetry) {
     return navCaps;
   }
   return {
     ...navCaps,
-    ...(registeredWebGLGpuTelemetry.gpuRenderer !== undefined
-      ? { gpuRenderer: registeredWebGLGpuTelemetry.gpuRenderer }
-      : {}),
-    ...(registeredWebGLGpuTelemetry.maxTextureSize !== undefined
-      ? { maxTextureSize: registeredWebGLGpuTelemetry.maxTextureSize }
-      : {}),
-    ...(registeredWebGLGpuTelemetry.maxVertexAttribs !== undefined
-      ? { maxVertexAttribs: registeredWebGLGpuTelemetry.maxVertexAttribs }
+    ...(telemetry.gpuRenderer !== undefined ? { gpuRenderer: telemetry.gpuRenderer } : {}),
+    ...(telemetry.maxTextureSize !== undefined ? { maxTextureSize: telemetry.maxTextureSize } : {}),
+    ...(telemetry.maxVertexAttribs !== undefined
+      ? { maxVertexAttribs: telemetry.maxVertexAttribs }
       : {}),
   };
 }

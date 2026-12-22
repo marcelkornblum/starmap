@@ -17,6 +17,7 @@ import {
   getApertureActiveCutoff,
   registerWebGLGpuTelemetry,
   getRegisteredWebGLGpuTelemetry,
+  ensureBrowserWebGLCapabilityProbe,
   subscribeDeviceTier,
   resetDeviceTierRuntimeState,
   getRuntimeCutoffMultiplier,
@@ -614,6 +615,89 @@ describe('deviceTierService', () => {
 
       registerWebGLGpuTelemetry({ gpuRenderer: 'Google SwiftShader', maxTextureSize: 8192 });
       expect(getInitialCanvasDpr(2)).toBe(1);
+    });
+
+    it('shares a single released browser probe across ensureBrowserWebGLCapabilityProbe, getRegisteredWebGLGpuTelemetry and probeBrowserDeviceCapabilities', () => {
+      const loseContextSpy = vi.fn();
+      const mockGl = {
+        MAX_TEXTURE_SIZE: 0x0d33,
+        MAX_VERTEX_ATTRIBS: 0x8869,
+        RENDERER: 0x1f01,
+        getExtension: vi.fn((name: string) =>
+          name === 'WEBGL_lose_context' ? { loseContext: loseContextSpy } : null,
+        ),
+        getParameter: vi.fn((param: number) => {
+          if (param === 0x0d33) return 8192;
+          if (param === 0x8869) return 16;
+          if (param === 0x1f01) return 'Apple M3 Pro';
+          return null;
+        }),
+      };
+      const getContextSpy = vi.fn((contextId: string) =>
+        contextId === 'webgl2' ? mockGl : null,
+      );
+      const canvas = { width: 0, height: 0, getContext: getContextSpy };
+      const createElementSpy = vi.fn(() => canvas);
+      vi.stubGlobal('document', { createElement: createElementSpy });
+      vi.stubGlobal('navigator', { deviceMemory: 8, hardwareConcurrency: 8 });
+
+      const probeResult = ensureBrowserWebGLCapabilityProbe();
+      expect(probeResult).toEqual({
+        supported: true,
+        telemetry: {
+          gpuRenderer: 'Apple M3 Pro',
+          maxTextureSize: 8192,
+          maxVertexAttribs: 16,
+        },
+      });
+      expect(getRegisteredWebGLGpuTelemetry()).toEqual(probeResult.telemetry);
+      expect(probeBrowserDeviceCapabilities()).toEqual({
+        deviceMemory: 8,
+        hardwareConcurrency: 8,
+        gpuRenderer: 'Apple M3 Pro',
+        maxTextureSize: 8192,
+        maxVertexAttribs: 16,
+      });
+      expect(createElementSpy).toHaveBeenCalledTimes(1);
+      expect(getContextSpy).toHaveBeenCalledTimes(1);
+      expect(loseContextSpy).toHaveBeenCalledTimes(1);
+
+      resetDeviceTierRuntimeState();
+      expect(ensureBrowserWebGLCapabilityProbe().supported).toBe(true);
+      expect(createElementSpy).toHaveBeenCalledTimes(2);
+      expect(loseContextSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it('preserves explicit registerWebGLGpuTelemetry over subsequent ensureBrowserWebGLCapabilityProbe calls', () => {
+      const mockGl = {
+        MAX_TEXTURE_SIZE: 0x0d33,
+        MAX_VERTEX_ATTRIBS: 0x8869,
+        RENDERER: 0x1f01,
+        getExtension: vi.fn(() => null),
+        getParameter: vi.fn((param: number) => {
+          if (param === 0x0d33) return 4096;
+          if (param === 0x8869) return 16;
+          if (param === 0x1f01) return 'Google SwiftShader';
+          return null;
+        }),
+      };
+      vi.stubGlobal('document', {
+        createElement: vi.fn(() => ({ width: 0, height: 0, getContext: vi.fn(() => mockGl) })),
+      });
+
+      registerWebGLGpuTelemetry({
+        gpuRenderer: 'NVIDIA GeForce RTX 4090',
+        maxTextureSize: 16384,
+        maxVertexAttribs: 32,
+      });
+
+      const probeResult = ensureBrowserWebGLCapabilityProbe();
+      expect(probeResult.supported).toBe(true);
+      expect(getRegisteredWebGLGpuTelemetry()).toEqual({
+        gpuRenderer: 'NVIDIA GeForce RTX 4090',
+        maxTextureSize: 16384,
+        maxVertexAttribs: 32,
+      });
     });
   });
 

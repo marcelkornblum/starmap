@@ -9,6 +9,7 @@ import { canMountWebGLCanvas } from './webglSupport';
 import { _resetWebGLSupportedForTesting } from './webglSupport.testing';
 import {
   getRegisteredWebGLGpuTelemetry,
+  probeBrowserDeviceCapabilities,
   resetDeviceTierRuntimeState,
 } from '../../../services/deviceTierService';
 import { useCanvasStageStore } from '../../../stores/useCanvasStageStore';
@@ -236,10 +237,11 @@ describe('CanvasLayer Domain Component', () => {
         }),
       } as unknown as WebGLRenderingContext;
 
-      HTMLCanvasElement.prototype.getContext = vi.fn().mockImplementation((contextId: string) => {
+      const getContextSpy = vi.fn().mockImplementation((contextId: string) => {
         if (contextId === 'webgl2') return mockGl;
         return null;
       });
+      HTMLCanvasElement.prototype.getContext = getContextSpy;
       _resetWebGLSupportedForTesting();
 
       expect(canMountWebGLCanvas()).toBe(true);
@@ -248,6 +250,12 @@ describe('CanvasLayer Domain Component', () => {
         maxTextureSize: 16384,
         maxVertexAttribs: 16,
       });
+      expect(probeBrowserDeviceCapabilities()).toMatchObject({
+        gpuRenderer: 'NVIDIA GeForce RTX 4090',
+        maxTextureSize: 16384,
+        maxVertexAttribs: 16,
+      });
+      expect(getContextSpy).toHaveBeenCalledTimes(1);
       expect(loseContext).toHaveBeenCalledTimes(1);
     });
 

@@ -139,7 +139,7 @@ Use expand → switch → contract. The old codecs, streamers and controllers ar
 - [x] Phase checkpoint, including visual review, `e2e/url-contracts.spec.ts` and the pan/search-framing journeys — all 7 gates green (`lint` 0/0, `typecheck`, `audit:guards` incl. `no-router-in-canvas`, `audit:ui` 0, `audit:r3f` 0, `audit:budgets`, `test:coverage` 496/496 files / 3,441 tests / 94.53% lines); E2E real data (`url-contracts` 16/16, `neighbourhood-ui-sync` 3/3) & CI fixture (`galaxy-view` 8/8 incl. Test 2 pan URL replace & Test 8 in-place search framing); 15 screenshots verified (11/15 byte-identical to Phase 5, max delta −0.32% vs baseline, zero unintended visual differences).
 
 ## Phase 7: GPU probe, docs and backlog (H3, L4)
-- [ ] Write one services-layer probe that runs once and calls `loseContext()`, used by `canMountWebGLCanvas`, `getRegisteredWebGLGpuTelemetry` and `probeBrowserDeviceCapabilities`. Update `resetDeviceTierRuntimeState`. Delete `webglTelemetryProbe.ts`, `hasRetainedBrowserWebGLProbeContext` and the `sessionStorage` cache.
+- [x] Write one services-layer probe that runs once and calls `loseContext()`, used by `canMountWebGLCanvas`, `getRegisteredWebGLGpuTelemetry` and `probeBrowserDeviceCapabilities`. Update `resetDeviceTierRuntimeState`. Delete `webglTelemetryProbe.ts`, `hasRetainedBrowserWebGLProbeContext` and the `sessionStorage` cache (`src/services/webglCapabilityProbe.ts`, `src/services/deviceTierService.ts`, `src/components/domain/CanvasLayer/webglSupport.ts`).
 - [ ] Docs:
   - `data-formats.md`: new formats, code table, pc;
   - `data-pipeline.md`;
