@@ -218,8 +218,8 @@ Addressing all 18 findings (`F1–F18`) from the PR #187 pre-merge review brief.
 - [x] **F11**: Add scaled `MACRO_GALAXY_FRAME` R3F tests (`RelativeVolumetricLayer`, `OuterGalaxyContourLayer`, `SpatialViewport`), port all 12 `galaxyAreaIntersection.test.ts` cases into `apertureGeometry.test.ts`, add `galaxyTileHullsController.test.ts` and `tileHullsConfig.test.ts`, and fix mixed kpc/pc fixtures in `GalaxyScene.test.tsx` and `Minimap.test.tsx`. (8/8 test files, 57/57 passed)
 
 ### Delivery & Verification
-- [~] Update docs (`3d-canvas-management.md`, `routing-and-state.md`, `3d-spatial-architecture.md`, `data-formats.md`) and `CHANGELOG.md`.
-- [ ] Rebuild real `public/data/` (`npm run data:build`) and verify F1 seeds and Redfield CLIC tiles.
+- [x] Update docs (`3d-canvas-management.md`, `routing-and-state.md`, `3d-spatial-architecture.md`, `data-formats.md`) and `CHANGELOG.md`.
+- [~] Rebuild real `public/data/` (`npm run data:build`) and verify F1 seeds and Redfield CLIC tiles.
 - [ ] Run `npm run check`, `npm run test:coverage`, `npm run build`, `npm run audit:bundle`, real-data `frame-time-baseline.spec.ts`, fixture-data `npm run test:e2e`, and restore real data + `npm run audit:budgets`.
 - [ ] Capture and inspect 5-viewport screenshots (`/galaxy`, `/galaxy?pose=solar-quadrant`, `/neighbourhood`).
 - [ ] Push PR #187, verify CI checks green, and complete Gemini review loop.
