@@ -18,10 +18,6 @@ on:
 permissions:
   contents: write
 
-env:
-  DATA_RELEASE_TAG: data-sources-v1
-  RAW_CATALOGUES_SHA256: fc57abc8fae6819e23324e409d6d9bd668213b2920de5715c515bddbca5ab8f5
-
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -51,25 +47,17 @@ jobs:
           cache: 'npm'
       - name: Install dependencies
         run: npm ci
-      - name: Cache source catalogues
-        id: raw-cache
+      - name: Cache core source catalogues
         if: inputs.refresh_upstream != true
         uses: actions/cache@v6
         with:
-          path: |
-            data/raw
-            data/hygdata_v3.csv
-          key: ${{ runner.os }}-raw-catalogues-${{ env.DATA_RELEASE_TAG }}-${{ env.RAW_CATALOGUES_SHA256 }}
-      - name: Download and verify pinned source catalogues
-        if: inputs.refresh_upstream != true && steps.raw-cache.outputs.cache-hit != 'true'
+          path: /tmp/starmap-raw-core
+          key: ${{ runner.os }}-raw-core-${{ hashFiles('.github/raw-catalogues-manifest.json') }}
+      - name: Restore and verify pinned source catalogues
+        if: inputs.refresh_upstream != true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          mkdir -p /tmp/starmap-raw
-          gh release download "$DATA_RELEASE_TAG" --pattern "raw-catalogues.tar.gz" --dir /tmp/starmap-raw
-          echo "${RAW_CATALOGUES_SHA256}  /tmp/starmap-raw/raw-catalogues.tar.gz" | sha256sum -c -
-          tar -xzf /tmp/starmap-raw/raw-catalogues.tar.gz
-          rm -rf /tmp/starmap-raw
+        run: npx tsx scripts/raw-catalogues-release.ts restore --manifest=.github/raw-catalogues-manifest.json --core-cache-dir=/tmp/starmap-raw-core
       - name: Refresh upstream source catalogues
         if: inputs.refresh_upstream == true
         run: npm run data:fetch -- --force
@@ -79,17 +67,16 @@ jobs:
         run: npm run data:build
       - name: Compress catalogue assets and compute SHA-256 checksums
         env:
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
           REFRESH_UPSTREAM: ${{ inputs.refresh_upstream == true && '1' || '0' }}
         run: |
           gzip -9 -c data/stars.json > /tmp/stars.json.gz
           if [[ "$REFRESH_UPSTREAM" == "1" ]]; then
-            tar -czf /tmp/raw-catalogues.tar.gz data/hygdata_v3.csv data/raw
+            rm -rf /tmp/starmap-release-assets
+            npx tsx scripts/raw-catalogues-release.ts package --out-dir=/tmp/starmap-release-assets --release-tag="$RELEASE_TAG"
           fi
           cd /tmp
           sha256sum stars.json.gz > stars.json.gz.sha256
-          if [[ "$REFRESH_UPSTREAM" == "1" ]]; then
-            sha256sum raw-catalogues.tar.gz > raw-catalogues.tar.gz.sha256
-          fi
       - name: Upload assets to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -97,7 +84,7 @@ jobs:
           REFRESH_UPSTREAM: ${{ inputs.refresh_upstream == true && '1' || '0' }}
         run: |
           if [[ "$REFRESH_UPSTREAM" == "1" ]]; then
-            gh release upload "$RELEASE_TAG" --clobber -- /tmp/stars.json.gz /tmp/stars.json.gz.sha256 /tmp/raw-catalogues.tar.gz /tmp/raw-catalogues.tar.gz.sha256
+            gh release upload "$RELEASE_TAG" --clobber -- /tmp/stars.json.gz /tmp/stars.json.gz.sha256 /tmp/starmap-release-assets/*
           else
             gh release upload "$RELEASE_TAG" --clobber -- /tmp/stars.json.gz /tmp/stars.json.gz.sha256
           fi

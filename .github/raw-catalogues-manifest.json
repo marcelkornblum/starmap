@@ -1,0 +1,43 @@
+{
+  "releaseTag": "data-sources-v2",
+  "coreArchive": {
+    "asset": "raw-catalogues-core.tar.gz",
+    "sha256": "e324297357a724d19cda7decaa46058e1784bb8780f1dfa91c25e4118fe7ebd0"
+  },
+  "splitFiles": [
+    {
+      "destPath": "data/raw/edenhofer_2024_1kpc_healpix.fits",
+      "expectedMd5": "10c823a5fcf81b47b6e15530bcdf54dc",
+      "expectedBytes": 3252715200,
+      "parts": [
+        {
+          "asset": "edenhofer-1kpc.fits.part-aa",
+          "sha256": "9b8f10634e1d740e396b4901b20f8cca6ac0580eac27007720976c58759b7282"
+        },
+        {
+          "asset": "edenhofer-1kpc.fits.part-ab",
+          "sha256": "47afd47d499620e5859cae7d107e24175c98203abff73a0f260348e720edb09f"
+        }
+      ]
+    },
+    {
+      "destPath": "data/raw/edenhofer_2024_2kpc_healpix.fits",
+      "expectedMd5": "0826b2f4cdfccad69bdc5e2d85bb4c54",
+      "expectedBytes": 4120937280,
+      "parts": [
+        {
+          "asset": "edenhofer-2kpc.fits.part-aa",
+          "sha256": "2d7bdd7fbb9fa067901a29444f60241c27b180a822fc5d0139cc4294b744a352"
+        },
+        {
+          "asset": "edenhofer-2kpc.fits.part-ab",
+          "sha256": "b80ad7795c9cbfac588d89d8023f092be958176c739570ce41ca97ad1367c5bb"
+        },
+        {
+          "asset": "edenhofer-2kpc.fits.part-ac",
+          "sha256": "bf35dc1ba619fb3846a6e0bee5a974eaaaaa39439387252dbc9500bc8ae738ee"
+        }
+      ]
+    }
+  ]
+}
