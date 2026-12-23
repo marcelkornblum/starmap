@@ -211,31 +211,4 @@ describe('SpatialEntityStore (FSM & Registry)', () => {
       expect(Object.keys(store.getState().entities)).toHaveLength(0);
     });
   });
-
-  it('tracks nonIsmApertureCount accurately across registry and aperture mutations', () => {
-    store.getState().registerEntities([
-      { id: 'star-1', name: 'Star 1', position: [0, 0, 0] },
-      { id: 'ism-1', name: 'ISM 1', position: [1, 0, 0], data: { isIsmStructure: true } },
-    ]);
-    expect(store.getState().nonIsmApertureCount).toBe(0);
-
-    store.getState().setApertureIds(new Set(['star-1', 'ism-1', 'unregistered-star']));
-    expect(store.getState().nonIsmApertureCount).toBe(2);
-
-    store.getState().registerEntity({ id: 'unregistered-star', name: 'ISM 2', position: [2, 0, 0], data: { isIsmStructure: true } });
-    expect(store.getState().nonIsmApertureCount).toBe(1);
-
-    store.getState().updateEntity('star-1', { data: { isIsmStructure: true } });
-    expect(store.getState().nonIsmApertureCount).toBe(0);
-
-    store.getState().setEntityInAperture('star-2', true);
-    expect(store.getState().nonIsmApertureCount).toBe(1);
-
-    store.getState().unregisterEntities(['star-2']);
-    expect(store.getState().nonIsmApertureCount).toBe(0);
-
-    store.getState().setApertureIds(new Set(['star-1', 'star-a']));
-    store.getState().clearEntities();
-    expect(store.getState().nonIsmApertureCount).toBe(0);
-  });
 });

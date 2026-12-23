@@ -24,7 +24,7 @@ interface LastApertureEvalSnapshot {
   cutoff: number;
   isHydrated: boolean;
   streamedCount: number;
-  orderedIsmIds: readonly string[];
+  ismCount: number;
   entities: SpatialEntityState['entities'] | null;
   apertureIds: SpatialEntityState['apertureIds'] | null;
 }
@@ -73,7 +73,7 @@ export const ApertureEvaluator: React.FC = () => {
     cutoff: -1,
     isHydrated: false,
     streamedCount: -1,
-    orderedIsmIds: [],
+    ismCount: -1,
     entities: null,
     apertureIds: null,
   }));
@@ -83,11 +83,13 @@ export const ApertureEvaluator: React.FC = () => {
     const { focusPoint, apertureRadius } = frameCtx.frameRef.current;
     const state = store.getState();
     const activeCutoff = getApertureActiveCutoff(r3fState?.size?.width);
-    const starsState = useActiveStarsStore.getState();
-    const isHydrated = starsState.isHydrated;
-    const streamedInApertureCount = starsState.summaries.length;
     const isGalactic = frameCtx.frameRef.current.frame.id === 'galactic';
-    const orderedIsmIds = isGalactic ? useNeighbourhoodIsmStore.getState().activeOrderedIsmIds : lastEvalRef.current.orderedIsmIds;
+    const starsState = useActiveStarsStore.getState();
+    const isHydrated = isGalactic ? starsState.isHydrated : true;
+    const streamedInApertureCount = isGalactic ? starsState.summaries.length : 0;
+    const ismInApertureCount = isGalactic
+      ? useNeighbourhoodIsmStore.getState().totalInApertureIsmCount
+      : 0;
     const prevEval = lastEvalRef.current;
     if (
       prevEval.hasEvaluated &&
@@ -98,7 +100,7 @@ export const ApertureEvaluator: React.FC = () => {
       prevEval.cutoff === activeCutoff &&
       prevEval.isHydrated === isHydrated &&
       prevEval.streamedCount === streamedInApertureCount &&
-      (!isGalactic || prevEval.orderedIsmIds === orderedIsmIds) &&
+      prevEval.ismCount === ismInApertureCount &&
       Math.abs(focusPoint.x - prevEval.fx) <= APERTURE_FRAME_EVAL_EPSILON &&
       Math.abs(focusPoint.y - prevEval.fy) <= APERTURE_FRAME_EVAL_EPSILON &&
       Math.abs(focusPoint.z - prevEval.fz) <= APERTURE_FRAME_EVAL_EPSILON &&
@@ -113,12 +115,14 @@ export const ApertureEvaluator: React.FC = () => {
     const scratchIds = scratchIdsRef.current;
     let scratchCount = 0;
 
-    if (isHydrated && streamedInApertureCount <= activeCutoff) {
+    if (isHydrated) {
       const entities = state.entities;
+      let ismInStoreCount = 0;
+      let nonIsmInStoreCount = 0;
       for (const id in entities) {
         if (!Object.prototype.hasOwnProperty.call(entities, id)) continue;
         const entity = entities[id];
-        if (!entity || entity.data?.isIsmStructure === true) continue;
+        if (!entity) continue;
         const pos = entity.position;
         let x = 0;
         let y = 0;
@@ -139,21 +143,19 @@ export const ApertureEvaluator: React.FC = () => {
         if (dSq <= rSq) {
           scratchIds[scratchCount] = id;
           scratchCount += 1;
-        }
-      }
-
-      if (scratchCount > activeCutoff) {
-        scratchCount = 0;
-      }
-
-      if (isGalactic && orderedIsmIds.length > 0 && scratchCount < activeCutoff) {
-        for (let i = 0; i < orderedIsmIds.length && scratchCount < activeCutoff; i++) {
-          const ismId = orderedIsmIds[i];
-          if (ismId && Object.prototype.hasOwnProperty.call(entities, ismId)) {
-            scratchIds[scratchCount] = ismId;
-            scratchCount += 1;
+          if (entity.data?.isIsmStructure === true) {
+            ismInStoreCount += 1;
+          } else {
+            nonIsmInStoreCount += 1;
           }
         }
+      }
+
+      const combinedInApertureCount =
+        Math.max(streamedInApertureCount, nonIsmInStoreCount) +
+        Math.max(ismInApertureCount, ismInStoreCount);
+      if (combinedInApertureCount > activeCutoff) {
+        scratchCount = 0;
       }
     }
 
@@ -202,7 +204,7 @@ export const ApertureEvaluator: React.FC = () => {
     prevEval.cutoff = activeCutoff;
     prevEval.isHydrated = isHydrated;
     prevEval.streamedCount = streamedInApertureCount;
-    if (isGalactic) prevEval.orderedIsmIds = orderedIsmIds;
+    prevEval.ismCount = ismInApertureCount;
     prevEval.entities = nextState.entities;
     prevEval.apertureIds = nextState.apertureIds;
   }, FRAME_PRIORITY.entityAperture);

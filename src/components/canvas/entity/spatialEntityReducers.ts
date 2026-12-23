@@ -112,23 +112,13 @@ export function isEntityUpdateUnchanged(
   );
 }
 
-export function areSetsEqual<T>(a: Set<T>, b: Set<T>): boolean {
+export function areSetsEqual<T>(a: ReadonlySet<T>, b: ReadonlySet<T>): boolean {
+  if (a === b) return true;
   if (a.size !== b.size) return false;
   for (const item of a) {
     if (!b.has(item)) return false;
   }
   return true;
-}
-
-export function countNonIsmApertureIds(
-  entities: Record<string, SpatialEntityDefinition>,
-  apertureIds: Set<string>,
-): number {
-  let count = 0;
-  for (const id of apertureIds) {
-    if (entities[id]?.data?.isIsmStructure !== true) count += 1;
-  }
-  return count;
 }
 
 export function findEntitiesInAperture(

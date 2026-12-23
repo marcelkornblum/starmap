@@ -133,6 +133,7 @@ export const GalaxyViewScene: React.FC<MacroGalaxyViewSceneProps> = (props) => {
         position: initialCam.position,
         up: initialCam.up,
         fov: initialCam.fov,
+        near: MACRO_GALAXY_FRAME.camera.near,
         far: MACRO_GALAXY_FRAME.camera.far,
       }}
     >

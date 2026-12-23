@@ -8,17 +8,18 @@ import {
 } from './referenceFrames';
 
 describe('referenceFrames config', () => {
-  it('defines MACRO_GALAXY_FRAME with kpc scale, 0.55 kpc clamp, and canonical Milky Way bounds', () => {
+  it('defines MACRO_GALAXY_FRAME with kpc scale, 0.08 kpc clamp, 0.01 near plane, and canonical Milky Way bounds', () => {
     expect(MACRO_GALAXY_FRAME.id).toBe('galaxy');
     expect(MACRO_GALAXY_FRAME.name).toBe('Milky Way Frame');
     expect(MACRO_GALAXY_FRAME.unit).toBe('kpc');
     expect(MACRO_GALAXY_FRAME.radius).toBe(3.0);
     expect(MACRO_GALAXY_FRAME.screenConstant).toBe(true);
     expect(MACRO_GALAXY_FRAME.referenceDistanceMultiplier).toBe(3.49);
-    expect(MACRO_GALAXY_FRAME.minApertureClampDistance).toBe(0.55);
+    expect(MACRO_GALAXY_FRAME.minApertureClampDistance).toBe(0.08);
     expect(MACRO_GALAXY_FRAME.camera.baseFov).toBe(45);
-    expect(MACRO_GALAXY_FRAME.camera.minDistance).toBe(0.55);
+    expect(MACRO_GALAXY_FRAME.camera.minDistance).toBe(0.08);
     expect(MACRO_GALAXY_FRAME.camera.maxDistance).toBe(95);
+    expect(MACRO_GALAXY_FRAME.camera.near).toBe(0.01);
     expect(MACRO_GALAXY_FRAME.camera.far).toBe(400);
     expect(MACRO_GALAXY_FRAME.camera.defaultTarget).toEqual([4.2, 0.0, 0.0]);
     const dx = MACRO_GALAXY_FRAME.camera.defaultPosition[0] - MACRO_GALAXY_FRAME.camera.defaultTarget[0];

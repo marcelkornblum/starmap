@@ -24,13 +24,14 @@ flowchart TD
 
     subgraph CanvasHost["RootCanvasHost Container"]
         CanvasLayerHost["CanvasLayer (isRootHost=true)\n(src/components/domain/CanvasLayer/CanvasLayer.tsx)"]
-        Canvas["R3F <Canvas flat dpr={1} gl={{ antialias: true, alpha: true }}>"]
-        Bridge["SceneTokenBridge (src/components/canvas/ThemeTokenBridge.tsx)"]
-        StageSwitcher{"Active Scope Switcher"}
+        Canvas["R3F <Canvas flat dpr={initialDpr} gl={{ antialias, alpha: true }}> (antialias: false on software rasterisers)"]
+        Bridge["SceneTokenBridge (src/components/canvas/SceneTokenBridge.tsx)"]
+        StageSwitcher{"CrossScaleStageHost / StageSwitcher\n(src/components/domain/CanvasLayer/CanvasLayerStageContent.tsx)"}
         
         CanvasLayerHost --> Canvas
         Canvas --> Bridge
         Canvas --> StageSwitcher
+        StageSwitcher -->|scope = 'galaxy'| GalaxyScene["GalaxySceneContent\n(src/components/canvas/scenes/GalaxySceneEntry.tsx)"]
         StageSwitcher -->|scope = 'neighbourhood'| NeighbourhoodScene["GalacticSceneContent\n(src/components/canvas/scenes/GalacticSceneEntry.tsx)"]
         StageSwitcher -->|scope = 'system'| SystemScene["SystemSceneContent\n(src/components/canvas/scenes/SystemSceneEntry.tsx)"]
         StageSwitcher -->|scope = 'planet'| PlanetScene["PlanetarySceneContent\n(src/components/canvas/scenes/PlanetarySceneEntry.tsx)"]
@@ -67,7 +68,7 @@ Starmap deliberately does **not** use `@react-three/drei <View>` scissor-testing
 Views communicate with the persistent 3D canvas via declarative stage slots powered by `useCanvasStageStore` (`src/stores/useCanvasStageStore.ts`).
 
 ### 2.1 The Slot Registration Pattern
-When a view (such as `NeighbourhoodView`, `SystemView`, or `PlanetView`) requires 3D rendering, it mounts a `<CanvasLayer>` component with its desired props:
+When a view (such as `GalaxyView`, `NeighbourhoodView`, `SystemView`, or `PlanetView`) requires 3D rendering, it mounts a `<CanvasLayer>` component with its desired props:
 
 ```tsx
 <CanvasLayer
@@ -88,10 +89,11 @@ When `RootCanvasHost` is mounted in the document:
 5. If no view provides an active stage slot (`activeSlotCount === 0`), `RootCanvasHost` sets `data-stage-inactive="true"`, placing the 3D stage into a dormant, low-overhead state.
 
 ### 2.2 Direct Scene Children & Scope Switching
-Inside `CanvasLayer` mounted by `RootCanvasHost`, active stage props are consumed to switch declaratively between direct scene components defined in `src/components/canvas/scenes/GalacticSceneEntry.tsx`, `src/components/canvas/scenes/SystemSceneEntry.tsx`, and `src/components/canvas/scenes/PlanetarySceneEntry.tsx`:
-- `scope === 'neighbourhood'`: Renders `<GalacticSceneContent>` (parsec-scale stellar cartography, travelling fins, galactic datum).
-- `scope === 'system'`: Renders `<SystemSceneContent>` (AU-scale Keplerian planetary orbits, invariant plane, host star).
-- `scope === 'planet'`: Renders `<PlanetarySceneContent>` (kilometre-scale planetary disc, axial tilt, natural satellite orbits).
+Inside `CanvasWebGLHost` (`src/components/domain/CanvasLayer/CanvasWebGLHost.tsx`) and `CrossScaleStageHost` (`src/components/domain/CanvasLayer/CanvasLayerStageContent.tsx`), active stage props are consumed by `renderCommittedSpatialScene` (`src/components/domain/CanvasLayer/crossScaleStageHelpers.ts`) to switch declaratively across the four scale entry modules:
+- `scope === 'galaxy'`: Renders `<GalaxySceneContent>` (`src/components/canvas/scenes/GalaxySceneEntry.tsx` — kiloparsec-scale Milky Way cartography in `MACRO_GALAXY_FRAME`, dual-LOD `GALX` v2 volumetric stippling, `GTIL` v1 multi-LOD hull tiles, and `Z=0` outer density contours).
+- `scope === 'neighbourhood'`: Renders `<GalacticSceneContent>` (`src/components/canvas/scenes/GalacticSceneEntry.tsx` — parsec-scale stellar cartography, `LOD 2` ISM cavity/cloud hulls, travelling fins, galactic datum).
+- `scope === 'system'`: Renders `<SystemSceneContent>` (`src/components/canvas/scenes/SystemSceneEntry.tsx` — AU-scale Keplerian planetary orbits, invariant plane, host star).
+- `scope === 'planet'`: Renders `<PlanetarySceneContent>` (`src/components/canvas/scenes/PlanetarySceneEntry.tsx` — kilometre-scale planetary disc, axial tilt, natural satellite orbits).
 
 ---
 

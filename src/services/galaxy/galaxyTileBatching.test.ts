@@ -17,6 +17,8 @@ import {
   GALAXY_CONFIDENCE_FLOAT_PROJECTED,
   mapConfidenceCodeToFloat,
   MAX_GALAXY_HULL_DRAW_CALLS,
+  MIN_LOD0_ELLIPSOID_SEMI_AXIS_KPC,
+  MIN_LOD1_ELLIPSOID_SEMI_AXIS_KPC,
 } from './galaxyTileBatching';
 
 describe('galaxyTileBatching', () => {
@@ -201,5 +203,165 @@ describe('galaxyTileBatching', () => {
     });
     expect(snap4.dirtyLods).toEqual([0, 2]);
     expect(snap4.lodBuckets[2].ownedMeshIds).toEqual(['lod2-cav', 'lod0-cloud-conf']);
+  });
+
+  it('skips sub-threshold ellipsoids on LOD 0 (< 100 pc) and LOD 1 (< 20 pc) while retaining them in activeEntities and LOD 2', () => {
+    expect(MIN_LOD0_ELLIPSOID_SEMI_AXIS_KPC).toBe(0.10);
+    expect(MIN_LOD1_ELLIPSOID_SEMI_AXIS_KPC).toBe(0.02);
+
+    const makeEll = (entityId: string, semiAxesKpc: [number, number, number]) => ({
+      entityId,
+      name: entityId,
+      kindCode: GalaxyHullKindCode.MolecularCloud,
+      confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+      characteristicRadiusPc: 10,
+      centerKpc: [0, 0, 0] as [number, number, number],
+      semiAxesKpc,
+      quaternion: [0, 0, 0, 1] as [number, number, number, number],
+    });
+
+    const lod0Tile: GalaxyTilePayload = {
+      version: 1,
+      lod: 0,
+      flags: 0,
+      sourceDigestBitmask: GALAXY_SOURCE_BIT_MIVILLE_2017_CO,
+      payloadCrc32: 1,
+      meshes: [],
+      ellipsoids: [
+        makeEll('lod0-small', [0.09, 0.05, 0.03]),
+        makeEll('lod0-large', [0.11, 0.05, 0.03]),
+      ],
+    };
+    const lod1Tile: GalaxyTilePayload = {
+      version: 1,
+      lod: 1,
+      flags: 0,
+      sourceDigestBitmask: GALAXY_SOURCE_BIT_MIVILLE_2017_CO,
+      payloadCrc32: 2,
+      meshes: [],
+      ellipsoids: [
+        makeEll('lod1-tiny', [0.019, 0.01, 0.005]),
+        makeEll('lod1-keep', [0.025, 0.015, 0.01]),
+      ],
+    };
+    const lod2Tile: GalaxyTilePayload = {
+      version: 1,
+      lod: 2,
+      flags: 0,
+      sourceDigestBitmask: GALAXY_SOURCE_BIT_MIVILLE_2017_CO,
+      payloadCrc32: 3,
+      meshes: [],
+      ellipsoids: [makeEll('lod2-tiny', [0.002, 0.002, 0.001])],
+    };
+
+    const resident = new Map<string, GalaxyTilePayload>([
+      ['t0', lod0Tile],
+      ['t1', lod1Tile],
+      ['t2', lod2Tile],
+    ]);
+    const snapshot = buildHullBatchSnapshot(resident, 1);
+
+    expect(snapshot.activeEntities.map((e) => e.entityId)).toEqual([
+      'lod0-small',
+      'lod0-large',
+      'lod1-tiny',
+      'lod1-keep',
+      'lod2-tiny',
+    ]);
+    expect(snapshot.lodBuckets[0].ownedEllipsoidIds).toEqual(['lod0-large']);
+    expect(snapshot.lodBuckets[1].ownedEllipsoidIds).toEqual(['lod1-keep']);
+    expect(snapshot.lodBuckets[2].ownedEllipsoidIds).toEqual(['lod2-tiny']);
+  });
+
+  it('excludes unrendered sub-scale bulk LOD 0 clusters from activeEntities until LOD 1 / LOD 2 loads and allows LOD 1/2 hull rendering', () => {
+    const makeEll = (entityId: string, kindCode: number, semiAxesKpc: [number, number, number]) => ({
+      entityId,
+      name: entityId,
+      kindCode,
+      confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+      characteristicRadiusPc: semiAxesKpc[0] * 1000,
+      centerKpc: [0, 0, 0] as [number, number, number],
+      semiAxesKpc,
+      quaternion: [0, 0, 0, 1] as [number, number, number, number],
+    });
+
+    const bulkTinyCluster = makeEll('cluster-tombaugh-5', GalaxyHullKindCode.StellarCluster, [0.008, 0.006, 0.005]);
+    const bulkTinyCloud = makeEll('hii-wise-tiny', GalaxyHullKindCode.HiiRegion, [0.015, 0.01, 0.008]);
+    const bulkMidCloud = makeEll('co-miville-mid', GalaxyHullKindCode.MolecularCloud, [0.05, 0.03, 0.02]);
+    const seedSmall = makeEll('canonical-seed-small', GalaxyHullKindCode.StellarCluster, [0.008, 0.006, 0.005]);
+    const bulkLarge = makeEll('co-miville-large', GalaxyHullKindCode.MolecularCloud, [0.15, 0.1, 0.05]);
+
+    const lod0Tile: GalaxyTilePayload = {
+      version: 1,
+      lod: 0,
+      flags: 0,
+      sourceDigestBitmask: GALAXY_SOURCE_BIT_MIVILLE_2017_CO,
+      payloadCrc32: 1,
+      meshes: [],
+      ellipsoids: [bulkTinyCluster, bulkTinyCloud, bulkMidCloud, seedSmall, bulkLarge],
+    };
+
+    const resident = new Map<string, GalaxyTilePayload>([['t0', lod0Tile]]);
+    const snapLod0Only = buildHullBatchSnapshot(resident, 1);
+    expect(snapLod0Only.activeEntities.map((e) => e.entityId)).toEqual([
+      'canonical-seed-small',
+      'co-miville-large',
+    ]);
+    expect(snapLod0Only.lodBuckets[0].ownedEllipsoidIds).toEqual(['co-miville-large']);
+
+    const lod1Tile: GalaxyTilePayload = {
+      version: 1,
+      lod: 1,
+      flags: 0,
+      sourceDigestBitmask: GALAXY_SOURCE_BIT_MIVILLE_2017_CO,
+      payloadCrc32: 2,
+      meshes: [],
+      ellipsoids: [bulkMidCloud],
+    };
+    resident.set('t1', lod1Tile);
+    const snapWithLod1 = buildHullBatchSnapshot(resident, 2, {
+      previousSnapshot: snapLod0Only,
+      dirtyLods: new Set([1]),
+    });
+    expect(snapWithLod1.activeEntities.map((e) => e.entityId)).toEqual([
+      'co-miville-mid',
+      'canonical-seed-small',
+      'co-miville-large',
+    ]);
+    expect(snapWithLod1.lodBuckets[1].ownedEllipsoidIds).toEqual(['co-miville-mid']);
+
+    const lod2Tile: GalaxyTilePayload = {
+      version: 1,
+      lod: 2,
+      flags: 0,
+      sourceDigestBitmask: GALAXY_SOURCE_BIT_MIVILLE_2017_CO,
+      payloadCrc32: 3,
+      meshes: [],
+      ellipsoids: [bulkTinyCluster, bulkTinyCloud],
+    };
+    resident.set('t2', lod2Tile);
+    const snapWithLod2 = buildHullBatchSnapshot(resident, 3, {
+      previousSnapshot: snapWithLod1,
+      dirtyLods: new Set([2]),
+    });
+    expect(snapWithLod2.activeEntities.map((e) => e.entityId)).toEqual([
+      'cluster-tombaugh-5',
+      'hii-wise-tiny',
+      'co-miville-mid',
+      'canonical-seed-small',
+      'co-miville-large',
+    ]);
+    expect(snapWithLod2.lodBuckets[2].ownedEllipsoidIds).toEqual(['hii-wise-tiny']);
+
+    resident.delete('t1');
+    resident.delete('t2');
+    const snapBackToLod0 = buildHullBatchSnapshot(resident, 4, {
+      previousSnapshot: snapWithLod2,
+      dirtyLods: new Set([1, 2]),
+    });
+    expect(snapBackToLod0.activeEntities.map((e) => e.entityId)).toEqual([
+      'canonical-seed-small',
+      'co-miville-large',
+    ]);
   });
 });

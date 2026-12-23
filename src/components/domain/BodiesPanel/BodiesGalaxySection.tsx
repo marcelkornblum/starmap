@@ -68,7 +68,7 @@ export const BodiesGalaxySection = React.memo(function BodiesGalaxySection({
           ))
         ) : (
           <Block as="li" padding="tight" data-testid="bodies-galaxy-regions-empty">
-            Pan or zoom to inspect Galactic regions
+            Zoom in to inspect galactic regions
           </Block>
         )}
       </Stack>

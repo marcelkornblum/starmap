@@ -17,6 +17,7 @@ import type { DatasetLayerIndexEntry } from '../types/datasetLayers';
 import { SYSTEM_TAG_BITS } from '../utils/compactDataConstants';
 import type { CompactSearchEntry, SearchSummaryTuple } from '../utils/compactDataTypes';
 import { toUrlSlug } from '../utils/datasetLayerSlugs';
+import { normalizeCleanKey } from '../utils/nomenclature';
 
 const CANONICAL_ID_PREFIX_RE = /^(?:hip|gaia|hyg|exo)-/i;
 const EMPTY_ENTRIES: readonly CompactSearchEntry[] = [];
@@ -94,10 +95,14 @@ export function summaryNodeToCompactSearchEntry(node: SystemSummaryNode): Compac
 
   const entry: CompactSearchEntry = {
     i: node.id,
-    n: node.properName ?? node.name,
+    n: node.name || node.properName || node.id,
     m: summaryTuple,
     c: 'stars',
   };
+  if (node.properName && node.properName !== node.name) {
+    const properAlias = normalizeCleanKey(node.properName);
+    if (properAlias.length > 0) entry.a = properAlias;
+  }
   if (node.x !== 0 || node.y !== 0 || node.z !== 0) {
     entry.p = [node.x, node.y, node.z];
   }

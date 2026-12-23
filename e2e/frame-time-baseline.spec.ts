@@ -10,6 +10,9 @@ export interface FrameTimeMetrics {
   readonly frameCount?: number;
   readonly totalDuration?: number;
   readonly maxDrawCalls?: number;
+  readonly maxGeometryDeltaPerFrame?: number;
+  readonly longTaskCount?: number;
+  readonly maxLongTaskMs?: number;
 }
 
 export type FrameTimeBaseline = Record<string, FrameTimeMetrics>;
@@ -19,6 +22,7 @@ const ABSOLUTE_MAX_MEAN_FRAME_TIME_MS = 40;
 const WARMUP_FRAMES = 3;
 
 const SPATIAL_VIEWS = [
+  { route: '/galaxy', rootTestId: 'galaxy-view-root' },
   { route: '/neighbourhood', rootTestId: 'neighbourhood-view-root' },
   { route: '/system/sol', rootTestId: 'system-view-root' },
   { route: '/planet/earth', rootTestId: 'planet-view-root' },
@@ -98,6 +102,9 @@ async function measurePointerDragMetrics(
   const trials: TrialMetrics[] = [];
   let earlyExitTrial: TrialMetrics | undefined;
   let worstDrawCalls: number | undefined;
+  let worstGeometryDelta: number | undefined;
+  let worstLongTaskCount = 0;
+  let worstLongTaskMs = 0;
 
   for (let trial = 0; trial < MAX_DRAG_TRIALS; trial++) {
     if (trial > 0) {
@@ -127,7 +134,7 @@ async function measurePointerDragMetrics(
     const cy = box.y + box.height / 2;
 
     // Drive warm-up frames + 30-frame pointer drag and rAF timestamp collection entirely inside the browser context (zero CDP IPC roundtrip latency)
-    const trialStats = await page.evaluate(
+    const trialStats: TrialMetrics = await page.evaluate(
       ({ centerX, centerY, warmupFrames }) =>
         new Promise<{
           fps: number;
@@ -136,13 +143,36 @@ async function measurePointerDragMetrics(
           frameCount: number;
           totalDuration: number;
           maxDrawCalls?: number;
+          maxGeometryDeltaPerFrame?: number;
+          longTaskCount?: number;
+          maxLongTaskMs?: number;
         }>((resolve) => {
           const canvasEl = document.querySelector('[data-testid="root-canvas-host"] canvas');
+          const htmlCanvas = canvasEl instanceof HTMLCanvasElement ? canvasEl : null;
+          const glCtx = htmlCanvas?.getContext('webgl2') ?? htmlCanvas?.getContext('webgl') ?? null;
           const timestamps: number[] = [];
           const radius = 80;
           const totalSteps = 30;
           let frameIndex = 0;
           let maxDrawCalls: number | undefined;
+          let prevGeometries: number | undefined;
+          let maxGeometryDeltaPerFrame: number | undefined;
+          let measureStartTime: number | undefined;
+          const longTasks: { startTime: number; duration: number }[] = [];
+          let longTaskObserver: PerformanceObserver | null = null;
+
+          try {
+            if (typeof PerformanceObserver !== 'undefined') {
+              longTaskObserver = new PerformanceObserver((list) => {
+                for (const entry of list.getEntries()) {
+                  longTasks.push({ startTime: entry.startTime, duration: entry.duration });
+                }
+              });
+              longTaskObserver.observe({ entryTypes: ['longtask'] });
+            }
+          } catch {
+            longTaskObserver = null;
+          }
 
           if (canvasEl) {
             canvasEl.dispatchEvent(
@@ -156,9 +186,54 @@ async function measurePointerDragMetrics(
             );
           }
 
-          function onFrame(now: number) {
+          function finalizeLongTasks(): { longTaskCount: number; maxLongTaskMs: number } {
+            if (longTaskObserver) {
+              try {
+                const pending = longTaskObserver.takeRecords();
+                for (const entry of pending) {
+                  longTasks.push({ startTime: entry.startTime, duration: entry.duration });
+                }
+              } catch {
+                // Ignore unsupported takeRecords
+              }
+              longTaskObserver.disconnect();
+              longTaskObserver = null;
+            }
+            const windowStart = measureStartTime ?? 0;
+            let count = 0;
+            let maxDuration = 0;
+            for (const task of longTasks) {
+              if (task.startTime >= windowStart) {
+                count += 1;
+                if (task.duration > maxDuration) {
+                  maxDuration = task.duration;
+                }
+              }
+            }
+            return {
+              longTaskCount: count,
+              maxLongTaskMs: Number(maxDuration.toFixed(2)),
+            };
+          }
+
+          function onFrame() {
+            // Non-blocking command-buffer flush prevents headless Chromium from batching 25+ queued frames before submission.
+            glCtx?.flush();
+            const frameTimestamp = performance.now();
+            if (frameIndex === warmupFrames - 1 && canvasEl) {
+              const rawGeometries = canvasEl.getAttribute('data-gl-geometries');
+              if (rawGeometries !== null) {
+                const parsed = Number.parseInt(rawGeometries, 10);
+                if (Number.isFinite(parsed)) {
+                  prevGeometries = parsed;
+                }
+              }
+            }
             if (frameIndex >= warmupFrames) {
-              timestamps.push(now);
+              if (measureStartTime === undefined) {
+                measureStartTime = frameTimestamp;
+              }
+              timestamps.push(frameTimestamp);
               if (canvasEl) {
                 const rawDrawCalls = canvasEl.getAttribute('data-gl-draw-calls');
                 if (rawDrawCalls !== null) {
@@ -166,6 +241,20 @@ async function measurePointerDragMetrics(
                   if (Number.isFinite(parsed)) {
                     maxDrawCalls =
                       maxDrawCalls === undefined ? parsed : Math.max(maxDrawCalls, parsed);
+                  }
+                }
+                const rawGeometries = canvasEl.getAttribute('data-gl-geometries');
+                if (rawGeometries !== null) {
+                  const parsedGeo = Number.parseInt(rawGeometries, 10);
+                  if (Number.isFinite(parsedGeo)) {
+                    if (prevGeometries === undefined) {
+                      prevGeometries = parsedGeo;
+                      maxGeometryDeltaPerFrame = maxGeometryDeltaPerFrame ?? 0;
+                    } else {
+                      const delta = Math.max(0, parsedGeo - prevGeometries);
+                      maxGeometryDeltaPerFrame = Math.max(maxGeometryDeltaPerFrame ?? 0, delta);
+                      prevGeometries = parsedGeo;
+                    }
                   }
                 }
               }
@@ -201,6 +290,8 @@ async function measurePointerDragMetrics(
               );
             }
 
+            const { longTaskCount, maxLongTaskMs } = finalizeLongTasks();
+
             if (timestamps.length < 2) {
               resolve({
                 fps: 0,
@@ -209,6 +300,9 @@ async function measurePointerDragMetrics(
                 frameCount: timestamps.length,
                 totalDuration: 0,
                 ...(maxDrawCalls !== undefined ? { maxDrawCalls } : {}),
+                ...(maxGeometryDeltaPerFrame !== undefined ? { maxGeometryDeltaPerFrame } : {}),
+                longTaskCount,
+                maxLongTaskMs,
               });
               return;
             }
@@ -221,7 +315,10 @@ async function measurePointerDragMetrics(
             const fps = (deltas.length / totalDuration) * 1000;
             const meanFrameTimeMs = totalDuration / deltas.length;
             const sortedDeltas = [...deltas].sort((a, b) => a - b);
-            const p95Index = Math.min(sortedDeltas.length - 1, Math.floor(sortedDeltas.length * 0.95));
+            const p95Index = Math.min(
+              sortedDeltas.length - 1,
+              Math.floor(sortedDeltas.length * 0.95),
+            );
             const p95FrameTimeMs = sortedDeltas[p95Index];
 
             resolve({
@@ -231,6 +328,9 @@ async function measurePointerDragMetrics(
               frameCount: deltas.length,
               totalDuration: Number(totalDuration.toFixed(2)),
               ...(maxDrawCalls !== undefined ? { maxDrawCalls } : {}),
+              ...(maxGeometryDeltaPerFrame !== undefined ? { maxGeometryDeltaPerFrame } : {}),
+              longTaskCount,
+              maxLongTaskMs,
             });
           }
 
@@ -239,34 +339,58 @@ async function measurePointerDragMetrics(
       { centerX: cx, centerY: cy, warmupFrames: WARMUP_FRAMES },
     );
 
-    trials.push(trialStats);
     if (trialStats.maxDrawCalls !== undefined) {
       worstDrawCalls =
         worstDrawCalls === undefined
           ? trialStats.maxDrawCalls
           : Math.max(worstDrawCalls, trialStats.maxDrawCalls);
     }
+    if (trialStats.maxGeometryDeltaPerFrame !== undefined) {
+      worstGeometryDelta =
+        worstGeometryDelta === undefined
+          ? trialStats.maxGeometryDeltaPerFrame
+          : Math.max(worstGeometryDelta, trialStats.maxGeometryDeltaPerFrame);
+    }
+    worstLongTaskCount = Math.max(worstLongTaskCount, trialStats.longTaskCount ?? 0);
+    worstLongTaskMs = Math.max(worstLongTaskMs, trialStats.maxLongTaskMs ?? 0);
 
-    if (
-      trialStats.p95FrameTimeMs <= maxAllowedP95 &&
-      trialStats.meanFrameTimeMs <= ABSOLUTE_MAX_MEAN_FRAME_TIME_MS
-    ) {
+    trials.push(trialStats);
+    if (trialStats.p95FrameTimeMs <= maxAllowedP95 || (trialStats.maxLongTaskMs ?? 0) > 0) {
       earlyExitTrial = trialStats;
       break;
     }
   }
 
-  const sortedByP95 = [...trials].sort((a, b) => a.p95FrameTimeMs - b.p95FrameTimeMs);
-  const selectedTrial = earlyExitTrial ?? sortedByP95[Math.floor(sortedByP95.length / 2)];
+  if (trials.length === 0) {
+    throw new Error(`No frame-time trials completed for ${route}`);
+  }
+
+  const sortedTrials = [...trials].sort((a, b) => a.p95FrameTimeMs - b.p95FrameTimeMs);
+  const selectedTrial = earlyExitTrial ?? sortedTrials[Math.floor(sortedTrials.length / 2)];
+  if (!selectedTrial) {
+    throw new Error(`No frame-time trial selected for ${route}`);
+  }
+
   const stats: TrialMetrics = {
     ...selectedTrial,
     ...(worstDrawCalls !== undefined ? { maxDrawCalls: worstDrawCalls } : {}),
+    ...(worstGeometryDelta !== undefined ? { maxGeometryDeltaPerFrame: worstGeometryDelta } : {}),
+    longTaskCount: worstLongTaskCount,
+    maxLongTaskMs: worstLongTaskMs,
   };
 
   const drawCallsSuffix =
     stats.maxDrawCalls !== undefined ? ` | Max Draw Calls: ${stats.maxDrawCalls}` : '';
+  const geometryDeltaSuffix =
+    stats.maxGeometryDeltaPerFrame !== undefined
+      ? ` | Max Geo Delta: ${stats.maxGeometryDeltaPerFrame}`
+      : '';
+  const longTaskSuffix =
+    stats.longTaskCount !== undefined
+      ? ` | Long Tasks: ${stats.longTaskCount} (max ${stats.maxLongTaskMs ?? 0}ms)`
+      : '';
   console.log(
-    `[Frame-Time Telemetry] ${route} Measured: ${stats.fps.toFixed(1)} FPS | Mean: ${stats.meanFrameTimeMs.toFixed(2)}ms | p95: ${stats.p95FrameTimeMs.toFixed(2)}ms (${stats.frameCount} frames over ${stats.totalDuration.toFixed(0)}ms)${drawCallsSuffix}`,
+    `[Frame-Time Telemetry] ${route} Measured: ${stats.fps.toFixed(1)} FPS | Mean: ${stats.meanFrameTimeMs.toFixed(2)}ms | p95: ${stats.p95FrameTimeMs.toFixed(2)}ms (${stats.frameCount} frames over ${stats.totalDuration.toFixed(0)}ms)${drawCallsSuffix}${geometryDeltaSuffix}${longTaskSuffix}`,
   );
 
   return stats;
@@ -333,6 +457,22 @@ test.describe('Spatial View Frame-Time Baseline Guard (AUD-009, DEC-R016)', () =
           `[DEC-R016 Draw-Call Budget] ${route} measured maxDrawCalls (${measured.maxDrawCalls}) exceeded baseline (${targetBaseline.maxDrawCalls})`,
         ).toBeLessThanOrEqual(targetBaseline.maxDrawCalls);
       }
+
+      if (targetBaseline.maxGeometryDeltaPerFrame !== undefined) {
+        expect(
+          measured.maxGeometryDeltaPerFrame,
+          `[DEC-R016 GPU-Upload Telemetry] ${route} measured maxGeometryDeltaPerFrame was undefined`,
+        ).toBeDefined();
+        expect(
+          measured.maxGeometryDeltaPerFrame,
+          `[DEC-R016 GPU-Upload Budget] ${route} measured maxGeometryDeltaPerFrame (${measured.maxGeometryDeltaPerFrame}) exceeded baseline (${targetBaseline.maxGeometryDeltaPerFrame})`,
+        ).toBeLessThanOrEqual(targetBaseline.maxGeometryDeltaPerFrame);
+      }
+
+      expect(
+        measured.maxLongTaskMs ?? 0,
+        `[DEC-R016 Main-Thread Jank Budget] ${route} measured maxLongTaskMs (${measured.maxLongTaskMs ?? 0}ms) exceeded 250ms ceiling`,
+      ).toBeLessThanOrEqual(250);
     }
   });
 });

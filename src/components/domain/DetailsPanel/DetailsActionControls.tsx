@@ -2,6 +2,7 @@ import { memo, useCallback, useSyncExternalStore } from 'react';
 import { PC_PER_KPC } from '../../../config/galaxyPoseConstants';
 import { useCameraStore } from '../../../stores/useCameraStore';
 import { useCanvasStageStore } from '../../../stores/useCanvasStageStore';
+import type { SpatialEntityDefinition } from '../../../types/spatial';
 import { toUrlSlug } from '../../../utils/datasetLayerSlugs';
 import { parseSpatialRouteTarget } from '../../../utils/spatialRoute';
 import { useOptionalSpatialEntityStoreApi } from '../../canvas/entity/SpatialEntityContext';
@@ -10,7 +11,7 @@ import { Button, Cluster } from '../../interface';
 const CENTER_TOLERANCE = 1e-2;
 const GALAXY_CENTER_TOLERANCE_KPC = 1e-5;
 const NOOP_UNSUBSCRIBE = () => {};
-const EMPTY_POSITION_SNAPSHOT = () => undefined;
+const EMPTY_ENTITY_SNAPSHOT = () => undefined;
 
 export interface DetailsActionControlsProps {
   readonly id: string;
@@ -32,6 +33,23 @@ function extractTuple(
     return [pos.x, pos.y, pos.z];
   }
   return [pos[0], pos[1], pos[2]];
+}
+
+function extractTrueTupleFromEntity(
+  entity: SpatialEntityDefinition | undefined,
+): readonly [number, number, number] | undefined {
+  if (!entity) return undefined;
+  const tp = entity.data?.truePosition;
+  if (
+    Array.isArray(tp) &&
+    tp.length >= 3 &&
+    typeof tp[0] === 'number' &&
+    typeof tp[1] === 'number' &&
+    typeof tp[2] === 'number'
+  ) {
+    return [tp[0], tp[1], tp[2]];
+  }
+  return extractTuple(entity.position);
 }
 
 function resolveFallbackEntityCoordinates(
@@ -88,7 +106,7 @@ export const DetailsActionControls = memo(function DetailsActionControls({
     },
     [effectiveEntityStore],
   );
-  const getStorePositionSnapshot = useCallback(() => {
+  const getStoreEntitySnapshot = useCallback((): SpatialEntityDefinition | undefined => {
     if (!effectiveEntityStore) return undefined;
     const state = effectiveEntityStore.getState();
     const slug = toUrlSlug(id);
@@ -96,26 +114,26 @@ export const DetailsActionControls = memo(function DetailsActionControls({
       state.resolveEntityId(id) ??
       (slug ? state.resolveEntityId(slug) : null) ??
       id;
-    const direct = state.entities[resolvedId]?.position;
+    const direct = state.entities[resolvedId];
     if (direct) return direct;
     if (slug) {
       for (const entity of Object.values(state.entities)) {
         if (toUrlSlug(entity.id) === slug || toUrlSlug(entity.name) === slug) {
-          return entity.position;
+          return entity;
         }
       }
     }
     return undefined;
   }, [effectiveEntityStore, id]);
 
-  const storePosition = useSyncExternalStore(
+  const storeEntity = useSyncExternalStore(
     subscribeStore,
-    getStorePositionSnapshot,
-    EMPTY_POSITION_SNAPSHOT,
+    getStoreEntitySnapshot,
+    EMPTY_ENTITY_SNAPSHOT,
   );
 
   const entityPosition =
-    extractTuple(storePosition) ??
+    extractTrueTupleFromEntity(storeEntity) ??
     resolveFallbackEntityCoordinates(id, centerHref, coordinatesPc);
   const centerTolerance =
     centerHref && parseSpatialRouteTarget(centerHref)?.scope === 'galaxy'

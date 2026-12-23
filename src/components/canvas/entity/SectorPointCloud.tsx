@@ -3,6 +3,7 @@ import type * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useThreeTokenStore } from '../../../stores/useThreeTokenStore';
 import { useActiveStarsStore } from '../../../stores/useActiveStarsStore';
+import { useUIStore } from '../../../stores/useUIStore';
 import { useSpatialFrameSafe } from '../instrument/spatialFrameContext';
 import { useLazyRef } from '../../../hooks/useLazyRef';
 import { SectorStreamingManager } from '../../../services/sectorStreamingService';
@@ -305,7 +306,7 @@ export function SectorPointCloud({
         performance.now() - lastHydrationTimeRef.current >= 1200
       ) {
         triggerHydration(fx, fy, fz, apertureRadius);
-      } else {
+      } else if (!useUIStore.getState().isCameraTransitioning) {
         invalidate();
       }
     }

@@ -14,7 +14,7 @@ This document is the **single authoritative specification** for Starmap's 3D coo
 
 ## 1. The Tri-Axial Coordinate Architecture & Orientation
 
-Space is structured around three orthogonal axes meeting at an active camera focal origin, prioritizing the galactic disk as the primary datum surface while maintaining unconfined, open 3D navigation.
+Space is structured in a unified **Heliocentric Galactic J2000 Cartesian** frame (`+X` $\rightarrow$ `Sgr A*` / Galactic Core $l = 0^\circ$, `+Y` $\rightarrow$ Galactic Orbital Vector $l = 90^\circ$, `+Z` $\rightarrow$ North Galactic Pole $b = +90^\circ$, Sol at `[0, 0, 0]`) shared seamlessly across `/galaxy` (`kpc`, `MACRO_GALAXY_FRAME`) and `/neighbourhood` (`pc`, `GALACTIC_FRAME`) with zero axis rotation—differing strictly by metric unit (`1 kpc = 1,000 pc`). Around the active camera focal origin, three orthogonal axes prioritise the galactic disc as the primary datum surface while maintaining unconfined, open 3D navigation.
 
 ### 1.1 The Galactic Equator (Dominant Datum Plane)
 * **Authoritative Reference Surface:** The horizontal **Galactic Equator ($XY, Z=0$)** is the permanent, dominant datum plane of the coordinate system.
@@ -100,6 +100,9 @@ To resolve spatial density without falsifying astronomical positions or creating
     * *Gas Giant:* Open circle crossed by a 45° slash with a central gap (keeping the centre open).
     * *Ice Giant:* Open circle with radial ring ticks outside the circle, keeping the central disk 100% open.
   * **Stellar Clusters / Echelons:** Floating Double Top Chevron (`︽`) with no bottom chevron, crowning the cluster centroid.
+  * **Interstellar Medium (`ism`):** Paired staggered wave chevrons (two pairs of horizontal wave chevrons framing the open centre above and below).
+  * **Nebulae (`nebula`):** Broken 4-arc cloud ring (four quadrant arcs separated by cardinal gaps around the open centre).
+  * **Supernova Remnants (`supernova-remnant`):** Broken 4-arc ring with 4 radial diagonal burst ticks radiating outward from each quadrant.
   * **Artificial Constructs & Vehicles:** $90^\circ$ Orthogonal open corner box (`┌ ┐ / └ ┘`).
 * **The Four-Facet Diamond Architecture (Stellar Systems - Focus / Filtered State):**
   * **Top-Left:** Stellar multiplicity census (Approach B: 0 pips for single star; 2 pips for binary; 3 pips for trinary along outer edge).
@@ -138,10 +141,13 @@ The map operates within an **unbounded continuous galactic starfield**, eliminat
 ### 3.1 The Focal Inspection Sphere ($r \le R_{fin}$)
 * **Aperture Boundary:** The travelling coordinate fins define an active spherical inspection aperture of radius $R_{fin}$ centered on the camera focal point.
 * **Equal Internal Baseline:** Inside this aperture, physical distance from the camera introduces **zero depth fog or metric attenuation**. All systems within $R_{fin}$ possess equal baseline visual integrity.
-* **Two-Tier Data Gating:**
-  * **Geometric Reticles (Full Sphere):** Rendered across the entire interior volume ($r \le R_{fin}$), providing complete tactical contact awareness across the active inspection zone (governed by reticle priority masking).
-  * **Typographic Labels (Closest Segment Only):** Restricting labels strictly to the **closest depth segment / foreground horizon** of the inspection volume prevents high-density text collisions and "wall-of-text" occlusion. Background systems within the sphere retain their reticles, but suppress text labels until approached or hovered.
-  * **Target & Hover Immunity:** Any actively focused, selected, or hovered system displays its full typographic label immediately, completely overriding the segment threshold.
+* **Two-Tier Data Gating (Unified Across `/neighbourhood` Stars + ISM and `/galaxy` Structures):**
+  * **Aperture Membership (`d^2 <= R_fin^2` for 0D Point Stars; 3D Surface/Volume Intersection `dNearSq <= R_a^2` for Structures & ISM Hulls):** 0D point star systems belong to the active aperture iff their centroid lies inside `R_fin` (`d^2 <= R_fin^2`), whereas 3D galactic structures, landmarks, and `/neighbourhood` `LOD 2` ISM hulls (oriented ellipsoids, cavity shells/meshes, and bounded spherical regions) belong to the active aperture whenever the squared distance from the focal point to their nearest 3D surface or interior volume point satisfies `dNearSq <= R_a^2`.
+  * **$C^0$ Continuous In-Aperture Anchor Clamping (`0.68 R_a` / `0.88 R_a`) & `truePosition` Preservation:** When an overlapping 3D structure or ISM hull's true centroid lies beyond `0.68 R_a`, its interactive reticle, drop stalk, and typographic label anchor clamps $C^0$-continuously inside the aperture (using a monotonic radial linear blend to `0.68 R_a` for interior overlaps and an `0.88 R_a` entry-rim cap for deeper exterior overlaps), while preserving true centroid coordinates (`data.truePosition`, `rankedCandidates[].positionKpc`, and `rankedIsmCandidates[].positionPc`) for focus glides, camera framing, and distance readouts.
+  * **All-or-Nothing Active Cutoff (`40 / 60 / 96`):** Active reticles and `<BodiesPanel />` lists obey `deviceTierService` `activeCutoff` uniformly across mobile (`40`), tablet (`60`), and desktop (`96`) viewports — evaluated over combined `stars + ISM` on `/neighbourhood` and structures/landmarks on `/galaxy`. When the in-aperture count exceeds `activeCutoff`, `apertureIds` is empty (`0` active reticles; `<BodiesPanel />` prompts to zoom in), and only explicitly `focused`, `selected`, or `hovered` pinned targets mount their annotated reticle, 3D `<EntityLabel>`, and `<DropStalk>`.
+  * **Typographic Labels (`<= 10` Threshold):** Active 3D `<EntityLabel>` elements render only when `apertureIds.size <= 10`, with zero per-entity `alwaysShowActiveLabel` or scene-count overrides; when `apertureIds.size > 10`, active labels yield and only `focused`, `selected`, and `hovered` entities render their 3D `<EntityLabel>`.
+  * **Target & Hover Immunity:** Any actively focused, selected, or hovered entity displays its annotated reticle, full typographic label, and drop stalk immediately regardless of aperture density.
+* **Macro `/galaxy` Camera & Tile LOD Bounds (`MACRO_GALAXY_FRAME`):** `/galaxy` permits deep local inspection down to `minDistance = 0.08 kpc` (`maxDistance = 95 kpc`, `minApertureClampDistance = 0.08 kpc`), activating `LOD 1` (`1 kpc` tiles) at camera distances `<= 3.2 kpc` (exit `3.7 kpc`) and `LOD 2` (`250 pc` tiles) at `<= 0.85 kpc` (exit `1.0 kpc`) alongside macro `LOD 0` (`4 kpc`) tiles.
 * **Zoom-Level Clamping Note:** Data display and occlusion rules (such as label visibility thresholds, reticle rendering, and density limits) may require clamping to specific zoom levels (e.g. suppressing ambient labels entirely during macro zoom-out to prevent screen-space clutter). Exact thresholds will be calibrated through interactive mockups.
 
 ### 3.2 Perimeter Feathered Transition Buffer

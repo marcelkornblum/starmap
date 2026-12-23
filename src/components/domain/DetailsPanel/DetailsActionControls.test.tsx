@@ -174,6 +174,44 @@ describe('<DetailsActionControls />', () => {
     expect(screen.getByTestId('details-button-center')).toHaveAttribute('aria-disabled', 'true');
   });
 
+  it('uses entity.data.truePosition instead of clamped anchor position when checking centred state', () => {
+    const store = createSpatialEntityStore();
+    store.getState().registerEntity({
+      id: 'local-bubble',
+      name: 'Local Bubble',
+      classification: 'ism',
+      position: [0.3, 0.15, 0],
+      data: { truePosition: [0.02, 0.01, 0.02], isAnchorClamped: true },
+    });
+    useCameraStore.getState().setCameraPose({
+      position: [0.3, -1, 0.5],
+      target: [0.3, 0.15, 0],
+    });
+
+    render(
+      <SpatialEntityStoreContext.Provider value={store}>
+        <DetailsActionControls
+          id="local-bubble"
+          coordinatesPc={[20, 10, 20]}
+          centerHref="/galaxy?center=local-bubble&focus=local-bubble"
+          directionsHref="/galaxy?focus=local-bubble"
+        />
+      </SpatialEntityStoreContext.Provider>,
+    );
+
+    expect(screen.getByTestId('details-button-center')).toHaveTextContent('Centre on map');
+
+    act(() => {
+      useCameraStore.getState().setCameraPose({
+        position: [0.02, -1, 0.5],
+        target: [0.02, 0.01, 0.02],
+      });
+    });
+
+    expect(screen.getByTestId('details-button-center')).toHaveTextContent('Centred on map');
+    expect(screen.getByTestId('details-button-center')).toHaveAttribute('aria-disabled', 'true');
+  });
+
   it('ignores non-entity aperture updates on effectiveEntityStore without re-evaluating snapshots', () => {
     const sceneStore = createSpatialEntityStore();
     sceneStore.getState().registerEntity({

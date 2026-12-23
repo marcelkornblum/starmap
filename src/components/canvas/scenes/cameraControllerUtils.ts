@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 export interface OrbitControlsLike {
   target: THREE.Vector3;
+  enableDamping?: boolean;
   update?: () => void;
   addEventListener?: (type: string, listener: (event: unknown) => void) => void;
   removeEventListener?: (type: string, listener: (event: unknown) => void) => void;

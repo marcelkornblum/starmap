@@ -1,54 +1,69 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useIsomorphicLayoutEffect } from '../../../hooks/useIsomorphicLayoutEffect';
 import { useLazyRef } from '../../../hooks/useLazyRef';
 import { useThreeTokenStore } from '../../../stores/useThreeTokenStore';
-import {
-  fetchLocalGalaxyField,
-  fetchMacroGalaxyField,
-  getCachedLocalGalaxyField,
-  getCachedMacroGalaxyField,
-} from '../../../data/galaxyRepository';
+import { fetchLocalGalaxyField, fetchMacroGalaxyField, getCachedLocalGalaxyField, getCachedMacroGalaxyField } from '../../../data/galaxyRepository';
 import type { GalaxyFieldBoundsKpc, GalaxyFieldPayload } from '../../../utils/galaxyFieldCodec';
+import { classifyDeviceTier, isRegisteredGpuConstrained, subscribeDeviceTier } from '../../../services/deviceTierService';
 import { NOOP_RAYCAST } from '../engineConfig';
 import { useSpatialFrameSafe } from '../instrument/spatialFrameContext';
-import {
-  DEFAULT_MACRO_BOUNDS_KPC,
-  VOLUMETRIC_DEFAULT_APERTURE_RADIUS_KPC,
-  VOLUMETRIC_DEFAULT_CAM_DIST_KPC,
-  VOLUMETRIC_LOCKED_Z_EXAG,
-  computeFocalBaselineDensity,
-  createEmptyData3DTexture,
-  createGalaxyData3DTexture,
-  createRelativeVolumetricMaterial,
-} from '../materials/relativeVolumetricShaders';
+import { DEFAULT_MACRO_BOUNDS_KPC, VOLUMETRIC_DEFAULT_APERTURE_RADIUS_KPC, VOLUMETRIC_DEFAULT_CAM_DIST_KPC, VOLUMETRIC_LOCKED_Z_EXAG, computeFocalBaselineDensity, createEmptyData3DTexture, createGalaxyData3DTexture, createRelativeVolumetricMaterial } from '../materials/relativeVolumetricShaders';
 
-export interface RelativeVolumetricLayerProps {
-  readonly opacity?: number;
-}
-
+export interface RelativeVolumetricLayerProps { readonly opacity?: number; }
 interface VolumetricGpuResources {
-  readonly placeholderMacro: THREE.Data3DTexture;
-  readonly placeholderLocal: THREE.Data3DTexture;
-  readonly geometry: THREE.BoxGeometry;
-  readonly material: THREE.ShaderMaterial;
+  readonly placeholderMacro: THREE.Data3DTexture; readonly placeholderLocal: THREE.Data3DTexture;
+  readonly geometry: THREE.BoxGeometry; readonly material: THREE.ShaderMaterial;
 }
-
 interface VolumetricTokenColors {
-  readonly gridPrimaryColor: string;
-  readonly gridSecondaryColor: string;
-  readonly bearingCoreColor: string;
-  readonly stateFocus: string;
-  readonly categoryPlanet: string;
-  readonly categoryOrbit: string;
+  readonly gridPrimaryColor: string; readonly gridSecondaryColor: string; readonly bearingCoreColor: string;
+  readonly stateFocus: string; readonly categoryPlanet: string; readonly categoryOrbit: string;
 }
 
-const MIN_POSITIVE_METRIC = 1e-4;
-const RENDER_ORDER_BACKDROP = -10;
+const MIN_POSITIVE_METRIC = 1e-4, RENDER_ORDER_BACKDROP = -10, BASELINE_MOVE_EPSILON_SQ = 0.005 * 0.005;
+const CONSTRAINED_VOLUMETRIC_APERTURE_SCALE = 0.48;
+const CONSTRAINED_VOLUMETRIC_HALF_Z_KPC = 0.12;
+interface VolumetricStepBudget { readonly raymarchSteps: number; readonly washSteps: number; }
+interface BaselineDensityCache {
+  macroField: GalaxyFieldPayload | undefined; localField: GalaxyFieldPayload | undefined;
+  x: number; y: number; z: number; value: number; hasValue: boolean;
+}
+interface VolumetricBoundsCache {
+  constrained: boolean; bounds: GalaxyFieldBoundsKpc | null;
+  x: number; y: number; z: number; aperture: number;
+}
+function resolveVolumetricStepBudget(): VolumetricStepBudget {
+  if (isRegisteredGpuConstrained()) return { raymarchSteps: 1, washSteps: 0 };
+  return classifyDeviceTier() === 'tier1' ? { raymarchSteps: 16, washSteps: 4 } : { raymarchSteps: 26, washSteps: 6 };
+}
 
-function applyVolumetricBounds(mesh: THREE.Mesh, boundsKpc: GalaxyFieldBoundsKpc): void {
-  const { xMin, xMax, yMin, yMax, zMin, zMax } = boundsKpc;
+function syncTextureFilter(tex: THREE.Data3DTexture | null, linear: boolean): void {
+  if (!tex) return;
+  const nextFilter = linear ? THREE.LinearFilter : THREE.NearestFilter;
+  if (tex.minFilter !== nextFilter || tex.magFilter !== nextFilter) {
+    tex.minFilter = nextFilter;
+    tex.magFilter = nextFilter;
+    tex.needsUpdate = true;
+  }
+}
+
+function applyVolumetricStepBudget(mat: THREE.ShaderMaterial): void {
+  const { raymarchSteps, washSteps } = resolveVolumetricStepBudget();
+  mat.uniforms.uRaymarchSteps.value = raymarchSteps;
+  mat.uniforms.uWashRaymarchSteps.value = washSteps;
+}
+
+function applyVolumetricBounds(
+  mesh: THREE.Mesh, boundsKpc: GalaxyFieldBoundsKpc, focusVec?: THREE.Vector3, apertureRadius?: number,
+): void {
+  const r = focusVec && apertureRadius && isRegisteredGpuConstrained() ? apertureRadius * CONSTRAINED_VOLUMETRIC_APERTURE_SCALE : 0;
+  const xMin = r > 0 && focusVec ? Math.max(boundsKpc.xMin, focusVec.x - r) : boundsKpc.xMin;
+  const xMax = r > 0 && focusVec ? Math.min(boundsKpc.xMax, focusVec.x + r) : boundsKpc.xMax;
+  const yMin = r > 0 && focusVec ? Math.max(boundsKpc.yMin, focusVec.y - r) : boundsKpc.yMin;
+  const yMax = r > 0 && focusVec ? Math.min(boundsKpc.yMax, focusVec.y + r) : boundsKpc.yMax;
+  const zMin = r > 0 ? Math.max(boundsKpc.zMin, -CONSTRAINED_VOLUMETRIC_HALF_Z_KPC) : boundsKpc.zMin;
+  const zMax = r > 0 ? Math.min(boundsKpc.zMax, CONSTRAINED_VOLUMETRIC_HALF_Z_KPC) : boundsKpc.zMax;
   mesh.position.set((xMin + xMax) * 0.5, (yMin + yMax) * 0.5, (zMin + zMax) * 0.5);
   mesh.scale.set(
     Math.max(MIN_POSITIVE_METRIC, xMax - xMin),
@@ -83,6 +98,10 @@ export const RelativeVolumetricLayer: React.FC<RelativeVolumetricLayerProps> = R
     const stateFocus = useThreeTokenStore((s) => s.tokens.stateFocus);
     const categoryPlanet = useThreeTokenStore((s) => s.tokens.categoryPlanet);
     const categoryOrbit = useThreeTokenStore((s) => s.tokens.categoryOrbit);
+    const tokens = useMemo<VolumetricTokenColors>(
+      () => ({ gridPrimaryColor, gridSecondaryColor, bearingCoreColor, stateFocus, categoryPlanet, categoryOrbit }),
+      [gridPrimaryColor, gridSecondaryColor, bearingCoreColor, stateFocus, categoryPlanet, categoryOrbit],
+    );
 
     const [resources, setResources] = useState<VolumetricGpuResources | null>(null);
     const meshRef = useRef<THREE.Mesh>(null);
@@ -94,23 +113,20 @@ export const RelativeVolumetricLayer: React.FC<RelativeVolumetricLayerProps> = R
     const localTexRef = useRef<THREE.Data3DTexture | null>(null);
     const invalidateRef = useRef(invalidate);
     const opacityRef = useRef(opacity);
-    const tokensRef = useRef<VolumetricTokenColors>({
-      gridPrimaryColor,
-      gridSecondaryColor,
-      bearingCoreColor,
-      stateFocus,
-      categoryPlanet,
-      categoryOrbit,
-    });
+    const tokensRef = useRef<VolumetricTokenColors>(tokens);
     const scratchRgbaRef = useLazyRef(() => new Float32Array(4));
+    const baselineCacheRef = useRef<BaselineDensityCache>({
+      macroField: undefined, localField: undefined, x: 0, y: 0, z: 0, value: 0, hasValue: false,
+    });
+    const lastBoundsRef = useRef<VolumetricBoundsCache>({
+      constrained: false, bounds: null,
+      x: Number.NaN, y: Number.NaN, z: Number.NaN, aperture: Number.NaN,
+    });
 
     useIsomorphicLayoutEffect(() => {
       invalidateRef.current = invalidate;
       opacityRef.current = opacity;
-      tokensRef.current = {
-        gridPrimaryColor, gridSecondaryColor, bearingCoreColor,
-        stateFocus, categoryPlanet, categoryOrbit,
-      };
+      tokensRef.current = tokens;
     });
 
     useIsomorphicLayoutEffect(() => {
@@ -123,6 +139,7 @@ export const RelativeVolumetricLayer: React.FC<RelativeVolumetricLayerProps> = R
 
       applyVolumetricColors(material, tokensRef.current);
       applyVolumetricOpacity(material, opacityRef.current);
+      applyVolumetricStepBudget(material);
       materialRef.current = material;
       macroBoundsRef.current = DEFAULT_MACRO_BOUNDS_KPC;
       setResources({ placeholderMacro, placeholderLocal, geometry, material });
@@ -131,7 +148,7 @@ export const RelativeVolumetricLayer: React.FC<RelativeVolumetricLayerProps> = R
         if (!active) return;
         macroFieldRef.current = field;
         macroBoundsRef.current = field.boundsKpc;
-        const nextTex = createGalaxyData3DTexture(field);
+        const nextTex = createGalaxyData3DTexture(field, !isRegisteredGpuConstrained());
         const prevTex = macroTexRef.current;
         macroTexRef.current = nextTex;
         material.uniforms.uMacroField.value = nextTex;
@@ -147,7 +164,7 @@ export const RelativeVolumetricLayer: React.FC<RelativeVolumetricLayerProps> = R
       const applyLocalField = (field: GalaxyFieldPayload) => {
         if (!active) return;
         localFieldRef.current = field;
-        const nextTex = createGalaxyData3DTexture(field);
+        const nextTex = createGalaxyData3DTexture(field, !isRegisteredGpuConstrained());
         const prevTex = localTexRef.current;
         localTexRef.current = nextTex;
         material.uniforms.uLocalField.value = nextTex;
@@ -174,14 +191,10 @@ export const RelativeVolumetricLayer: React.FC<RelativeVolumetricLayerProps> = R
         macroFieldRef.current = undefined;
         localFieldRef.current = undefined;
         macroBoundsRef.current = DEFAULT_MACRO_BOUNDS_KPC;
-        macroTexRef.current?.dispose();
-        macroTexRef.current = null;
-        localTexRef.current?.dispose();
-        localTexRef.current = null;
-        placeholderMacro.dispose();
-        placeholderLocal.dispose();
-        geometry.dispose();
-        material.dispose();
+        macroTexRef.current?.dispose(); macroTexRef.current = null;
+        localTexRef.current?.dispose(); localTexRef.current = null;
+        placeholderMacro.dispose(); placeholderLocal.dispose();
+        geometry.dispose(); material.dispose();
       };
     }, []);
 
@@ -192,12 +205,9 @@ export const RelativeVolumetricLayer: React.FC<RelativeVolumetricLayerProps> = R
     useEffect(() => {
       const mat = materialRef.current;
       if (!mat) return;
-      applyVolumetricColors(mat, {
-        gridPrimaryColor, gridSecondaryColor, bearingCoreColor,
-        stateFocus, categoryPlanet, categoryOrbit,
-      });
+      applyVolumetricColors(mat, tokens);
       invalidateRef.current();
-    }, [resources, gridPrimaryColor, gridSecondaryColor, bearingCoreColor, stateFocus, categoryPlanet, categoryOrbit]);
+    }, [resources, tokens]);
 
     useEffect(() => {
       const mat = materialRef.current;
@@ -205,6 +215,20 @@ export const RelativeVolumetricLayer: React.FC<RelativeVolumetricLayerProps> = R
       applyVolumetricOpacity(mat, opacity);
       invalidateRef.current();
     }, [resources, opacity]);
+
+    useEffect(() => {
+      const mat = materialRef.current;
+      if (!mat) return;
+      const syncStepBudget = () => {
+        applyVolumetricStepBudget(mat);
+        const linear = !isRegisteredGpuConstrained();
+        syncTextureFilter(macroTexRef.current, linear);
+        syncTextureFilter(localTexRef.current, linear);
+        invalidateRef.current();
+      };
+      syncStepBudget();
+      return subscribeDeviceTier(syncStepBudget);
+    }, [resources]);
 
     useFrame(({ gl }) => {
       const mat = materialRef.current;
@@ -219,29 +243,42 @@ export const RelativeVolumetricLayer: React.FC<RelativeVolumetricLayerProps> = R
         focusVec.copy(frameState.focusPoint);
         uniforms.uApertureRadius.value = Math.max(
           MIN_POSITIVE_METRIC,
-          Number.isFinite(frameState.apertureRadius)
-            ? frameState.apertureRadius
-            : VOLUMETRIC_DEFAULT_APERTURE_RADIUS_KPC,
+          Number.isFinite(frameState.apertureRadius) ? frameState.apertureRadius : VOLUMETRIC_DEFAULT_APERTURE_RADIUS_KPC,
         );
         uniforms.uCamDist.value = Math.max(
           MIN_POSITIVE_METRIC,
-          Number.isFinite(frameState.cameraDistance)
-            ? frameState.cameraDistance
-            : VOLUMETRIC_DEFAULT_CAM_DIST_KPC,
+          Number.isFinite(frameState.cameraDistance) ? frameState.cameraDistance : VOLUMETRIC_DEFAULT_CAM_DIST_KPC,
         );
         uniforms.uInstrumentFade.value = Number.isFinite(frameState.instrumentFade)
           ? Math.min(1, Math.max(0, frameState.instrumentFade))
           : 1;
       }
-
-      uniforms.uBaselineDensity.value = computeFocalBaselineDensity(
-        macroFieldRef.current,
-        localFieldRef.current,
-        focusVec.x,
-        focusVec.y,
-        focusVec.z,
-        scratchRgbaRef.current,
-      );
+      const macroField = macroFieldRef.current;
+      const localField = localFieldRef.current;
+      const cache = baselineCacheRef.current;
+      const dx = focusVec.x - cache.x;
+      const dy = focusVec.y - cache.y;
+      const dz = focusVec.z - cache.z;
+      if (!cache.hasValue || cache.macroField !== macroField || cache.localField !== localField || dx * dx + dy * dy + dz * dz > BASELINE_MOVE_EPSILON_SQ) {
+        cache.macroField = macroField; cache.localField = localField;
+        cache.x = focusVec.x; cache.y = focusVec.y; cache.z = focusVec.z;
+        cache.value = computeFocalBaselineDensity(macroField, localField, focusVec.x, focusVec.y, focusVec.z, scratchRgbaRef.current);
+        cache.hasValue = true;
+      }
+      const isConstrained = isRegisteredGpuConstrained();
+      const lb = lastBoundsRef.current;
+      const curAperture = Number(uniforms.uApertureRadius.value);
+      if (meshRef.current && (isConstrained || lb.constrained)) {
+        if (
+          lb.constrained !== isConstrained || lb.bounds !== macroBoundsRef.current ||
+          (isConstrained && (lb.x !== focusVec.x || lb.y !== focusVec.y || lb.z !== focusVec.z || lb.aperture !== curAperture))
+        ) {
+          applyVolumetricBounds(meshRef.current, macroBoundsRef.current, focusVec, curAperture);
+          lb.constrained = isConstrained; lb.bounds = macroBoundsRef.current;
+          lb.x = focusVec.x; lb.y = focusVec.y; lb.z = focusVec.z; lb.aperture = curAperture;
+        }
+      }
+      uniforms.uBaselineDensity.value = cache.value;
     });
 
     if (!resources) return null;

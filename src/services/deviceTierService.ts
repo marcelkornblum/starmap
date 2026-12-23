@@ -19,6 +19,10 @@ import {
   DEFAULT_MIN_CAMERA_DISTANCE_PC,
   computeMaxSafeCameraDistancePc,
 } from './deviceTierHorizonMath';
+import {
+  probeBrowserWebGLGpuTelemetryOnce,
+  resetBrowserWebGLProbeState,
+} from './webglTelemetryProbe';
 
 export {
   DEFAULT_REFERENCE_APERTURE_RADIUS_PC,
@@ -121,14 +125,17 @@ export function registerWebGLGpuTelemetry(telemetry: WebGLGpuTelemetry): void {
 }
 
 export function getRegisteredWebGLGpuTelemetry(): WebGLGpuTelemetry | null {
+  if (registeredWebGLGpuTelemetry === null) {
+    registeredWebGLGpuTelemetry = probeBrowserWebGLGpuTelemetryOnce();
+  }
   return registeredWebGLGpuTelemetry;
 }
 
 /**
- * Reports whether the registered WebGL renderer is software or constrained.
+ * Reports whether the registered or synchronously probed WebGL renderer is software or constrained.
  */
 export function isRegisteredGpuConstrained(): boolean {
-  return isConstrainedGpuRenderer(registeredWebGLGpuTelemetry?.gpuRenderer);
+  return isConstrainedGpuRenderer(getRegisteredWebGLGpuTelemetry()?.gpuRenderer);
 }
 
 export function subscribeDeviceTier(listener: () => void): () => void {
@@ -157,6 +164,7 @@ export function resetDeviceTierRuntimeState(): void {
   registeredWebGLGpuTelemetry = null;
   runtimeCutoffMultiplier = 1.0;
   deviceTierListeners.clear();
+  resetBrowserWebGLProbeState();
 }
 
 export function getApertureActiveCutoff(widthPx?: number): number {
@@ -175,6 +183,9 @@ export const DEVICE_TIER_BUDGETS: Readonly<Record<DevicePerformanceTier, DeviceT
 
 export function probeBrowserDeviceCapabilities(): DeviceCapabilitiesInput {
   const navCaps = probeNavigatorHardwareCapabilities();
+  if (registeredWebGLGpuTelemetry === null) {
+    registeredWebGLGpuTelemetry = probeBrowserWebGLGpuTelemetryOnce();
+  }
   if (!registeredWebGLGpuTelemetry) {
     return navCaps;
   }

@@ -132,7 +132,7 @@ describe('AdaptiveQualityMonitor', () => {
     expect(getRuntimeCutoffMultiplier()).toBe(0.75);
   });
 
-  it('writes dev draw-call telemetry to gl.domElement.dataset.glDrawCalls after render only when calls change', async () => {
+  it('writes post-frame dev draw-call telemetry to gl.domElement.dataset.glDrawCalls via microtask only when calls change', async () => {
     let storedDrawCalls: string | undefined;
     const setSpy = vi.fn((next: string) => {
       storedDrawCalls = next;
@@ -146,30 +146,30 @@ describe('AdaptiveQualityMonitor', () => {
     render(<AdaptiveQualityMonitor />);
     expect(capturedFrameCallback).not.toBeNull();
 
-    await act(async () => {
+    act(() => {
       capturedFrameCallback?.({}, 0.016);
-      // Simulate gl.render() populating info.render.calls synchronously after useFrame callbacks
       mockDrawCalls = 14;
-      await Promise.resolve();
     });
+    expect(storedDrawCalls).toBeUndefined();
+    expect(setSpy).not.toHaveBeenCalled();
+
+    await Promise.resolve();
     expect(storedDrawCalls).toBe('14');
     expect(setSpy).toHaveBeenCalledTimes(1);
 
-    // Same draw-call count on subsequent frames must not redundantly overwrite dataset
-    await act(async () => {
+    act(() => {
       capturedFrameCallback?.({}, 0.016);
-      await Promise.resolve();
       capturedFrameCallback?.({}, 0.016);
-      await Promise.resolve();
     });
+    await Promise.resolve();
     expect(setSpy).toHaveBeenCalledTimes(1);
 
-    // Changed draw-call count updates dataset again
-    await act(async () => {
+    act(() => {
+      capturedFrameCallback?.({}, 0.016);
       capturedFrameCallback?.({}, 0.016);
       mockDrawCalls = 22;
-      await Promise.resolve();
     });
+    await Promise.resolve();
     expect(storedDrawCalls).toBe('22');
     expect(setSpy).toHaveBeenCalledTimes(2);
   });

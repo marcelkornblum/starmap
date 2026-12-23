@@ -7,9 +7,10 @@ import { SpatialFrameProvider } from '../instrument/SpatialFrameProvider';
 import { SpatialEntityProvider, createSpatialEntityStore } from '../entity';
 import { resetEntityPointersForTesting } from '../entity/bodyMarkerHelpers';
 
-const { domElementRef, patchedGlCache } = vi.hoisted(() => ({
+const { domElementRef, patchedGlCache, invalidateSpy } = vi.hoisted(() => ({
   domElementRef: { current: undefined as HTMLElement | undefined },
   patchedGlCache: new WeakMap<object, object>(),
+  invalidateSpy: vi.fn(),
 }));
 
 vi.mock('@react-three/fiber', async (importOriginal) => {
@@ -20,6 +21,9 @@ vi.mock('@react-three/fiber', async (importOriginal) => {
       const selected: unknown = actual.useThree(
         (selector ?? ((s: unknown) => s)) as Parameters<typeof actual.useThree>[0],
       );
+      if (typeof selected === 'function' && selector && selector.toString().includes('invalidate')) {
+        return invalidateSpy;
+      }
       if (domElementRef.current && selected && typeof selected === 'object' && 'render' in (selected as object)) {
         let patched = patchedGlCache.get(selected as object);
         if (!patched || (patched as { domElement?: HTMLElement }).domElement !== domElementRef.current) {
@@ -68,6 +72,7 @@ function createDomPointerEvent(
 describe('SpatialViewportContent Component', () => {
   beforeEach(() => {
     domElementRef.current = undefined;
+    invalidateSpy.mockClear();
     resetEntityPointersForTesting();
   });
 
@@ -258,6 +263,35 @@ describe('SpatialViewportContent Component', () => {
     await renderer.fireEvent(viewportGroup, 'pointerMissed', { type: 'click', button: 0 });
     expect(store.getState().focusedId).toBeNull();
     expect(onFocusChange).toHaveBeenCalledWith(null);
+
+    await renderer.unmount();
+  });
+
+  it('calls invalidate() when hoveredId, selectedIds, or focusedId changes in SpatialEntityStore', async () => {
+    const store = createSpatialEntityStore();
+    const renderer = await ReactThreeTest.create(
+      <SpatialFrameProvider frame={GALACTIC_FRAME}>
+        <SpatialEntityProvider store={store}>
+          <SpatialViewportContent entities={[]} />
+        </SpatialEntityProvider>
+      </SpatialFrameProvider>,
+    );
+
+    invalidateSpy.mockClear();
+    await ReactThreeTest.act(async () => {
+      store.getState().setHovered('star-a');
+    });
+    expect(invalidateSpy).toHaveBeenCalledTimes(1);
+
+    await ReactThreeTest.act(async () => {
+      store.getState().setSelected('star-a');
+    });
+    expect(invalidateSpy).toHaveBeenCalledTimes(2);
+
+    await ReactThreeTest.act(async () => {
+      store.getState().setFocused('star-a');
+    });
+    expect(invalidateSpy).toHaveBeenCalledTimes(3);
 
     await renderer.unmount();
   });

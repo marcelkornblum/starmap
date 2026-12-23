@@ -119,6 +119,7 @@ export interface GalacticInstrumentApertureResult {
   readonly apertureRadiusPc: number;
   readonly apertureRadiusLy: number;
   readonly apertureIds: Set<string>;
+  readonly inApertureStarCount: number;
   readonly ceilingApertureRadiusPc?: number | null;
   readonly systemsById: ReadonlyMap<
     string,
@@ -144,4 +145,6 @@ export interface ExtractNeighbourhoodBodiesInput {
   readonly aperture?: GalacticInstrumentApertureResult;
   readonly maxActiveEntities?: number;
   readonly ismCandidates?: readonly NeighbourhoodIsmCandidateInput[];
+  readonly totalInApertureIsmCount?: number;
+  readonly isHydrated?: boolean;
 }

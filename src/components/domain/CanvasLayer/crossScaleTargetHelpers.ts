@@ -28,6 +28,16 @@ export function resolveEntityPosition(
   const resolvedId = state.resolveEntityId(targetId) ?? targetId;
   const entity = state.entities[resolvedId];
   if (!entity?.position) return null;
+  const tp = entity.data?.truePosition;
+  if (
+    Array.isArray(tp) &&
+    tp.length >= 3 &&
+    typeof tp[0] === 'number' &&
+    typeof tp[1] === 'number' &&
+    typeof tp[2] === 'number'
+  ) {
+    return [tp[0], tp[1], tp[2]];
+  }
   return entity.position instanceof THREE.Vector3
     ? [entity.position.x, entity.position.y, entity.position.z]
     : [entity.position[0], entity.position[1], entity.position[2]];

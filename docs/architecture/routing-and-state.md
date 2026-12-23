@@ -23,12 +23,13 @@ flowchart TD
 
     subgraph URLState["URL-Governed State"]
         RootRedirect["/ → /discover (replace: true, search: {})"]
-        ActiveRoute["Route Path: /neighbourhood, /system/$id, /planet/$id, /discover, /discover/system/$id, /discover/planet/$id, /guide/*"]
+        ActiveRoute["Route Path: /galaxy, /neighbourhood, /system/$id, /planet/$id, /discover, /discover/system/$id, /discover/planet/$id, /guide/*"]
         CenterParam["?center=<coords|id>"]
         SelectParam["?select=<id|layer:slug|route,...>"]
         FocusParam["?focus=<id>"]
         RouteParam["?route=<origin[:mode],wp1[:mode],...>"]
         LayerParam["?layer=<slug[:itemSlug]>"]
+        PoseParam["?pose=<landing|solar-quadrant>"]
         SearchParam["?q=<text>&searchCategory=<cat>"]
     end
 
@@ -36,6 +37,8 @@ flowchart TD
         UIStore["useUIStore\nDetent states, drawer toggles, workspace memory"]
         CamStore["useCameraStore\nCamera mode, real-time focal pos, recentering triggers"]
         StageStore["useCanvasStageStore\nPersistent Canvas stage slots & callbacks"]
+        GalaxyApertureStore["useGalaxyApertureStore\n/galaxy aperture snapshot & focus override"]
+        IsmStore["useNeighbourhoodIsmStore\n/neighbourhood LOD 2 ISM snapshot"]
         SettingsStore["useSettingsStore\nLocal preferences, units"]
         SpatialStore["SpatialEntityStore\nRaycast hit areas, hover tracking"]
     end
@@ -43,6 +46,8 @@ flowchart TD
     subgraph DataRepositories["Reactive Repositories & Caches (Bounded LRU)"]
         DetailsRepo["detailsRepository\n(DETAIL_RECORD_CACHE_LIMIT = 500)"]
         SummaryCache["detailsSummaryCache\n(SUMMARY_NODE_CACHE_LIMIT = 2000)"]
+        GalaxyRepo["galaxyRepository\n(GALX v2 fields & Z=0 slice cache)"]
+        GalaxyTileRepo["galaxyTileRepository\n(DEFAULT_GALAXY_TILE_CACHE_LIMIT = 64)"]
         LayerRepo["layerRepository\n(LAYER_MANIFEST_CACHE_LIMIT = 200)"]
         SearchRepo["searchRepository\n(SEARCH_SHARD_CACHE_LIMIT = 50)"]
     end
@@ -58,8 +63,8 @@ Every significant view and inspection configuration produces a shareable, determ
 
 ### 1.2 Root Entry Redirect & Workspace Routes
 - **Root Index (`/`):** `indexRoute` in [`src/router/index.ts`](../../src/router/index.ts) immediately redirects (`replace: true`, empty search `{}`) to `/discover` with zero legacy query-parameter shims or parameter forwarding.
-- **Interactive Free-Roam Map:** Lives on `/neighbourhood`, `/system/$systemId`, and `/planet/$planetId`.
-- **Curated Discover Workspace:** Mirrors the same three spatial scales at `/discover`, `/discover/system/$systemId`, and `/discover/planet/$planetId`, sharing the persistent `<Canvas>` whilst isolating `?layer=` state from free-roam Map routes.
+- **Interactive Free-Roam Map (Four Spatial Scales):** Lives on `/galaxy`, `/neighbourhood`, `/system/$systemId`, and `/planet/$planetId` (`Galaxy → Neighbourhood → System → Planet`). Cold-load Map default remains `/neighbourhood` (`INITIAL_UI_STATE.lastMapHref`), while `lastMapHref` persists `/galaxy` once visited (`isSpatialRoutePathname` in [`src/utils/spatialRoute.ts`](../../src/utils/spatialRoute.ts)).
+- **Curated Discover Workspace (`GV-006`):** Remains strictly rooted at `/discover` (Neighbourhood scale, alongside `/discover/system/$systemId` and `/discover/planet/$planetId`), sharing the persistent `<Canvas>` whilst isolating `?layer=` state from free-roam Map routes. `/discover/galaxy` does not exist.
 
 ---
 
@@ -74,6 +79,7 @@ Starmap enforces a strictly orthogonal URL search query grammar governed by `DEC
 | `?focus=` | String (`id`) | Pinned celestial focal target commanding primary reticle annotations and DetailsPanel | `?focus=tau-ceti` |
 | `?route=` | Comma-separated waypoints (`<stop>[:<mode>]`) | Ordered sequence of waypoints and optional per-leg transit mode (`DEC-R014h`) | `?route=sol:torchship-1g,tau-ceti` |
 | `?layer=` | String (`slug[:itemSlug]`) | Mounts `<LayerCard />` in overview or item mode exclusively inside `/discover*` routes without implicitly selecting 3D entities (`DEC-R014f`) | `?layer=project-hail-mary` or `?layer=project-hail-mary:tau-ceti` |
+| `?pose=` | `'landing' \| 'solar-quadrant'` | Selects the canonical `/galaxy` arrival camera framing (`GALAXY_LANDING_POSE` vs `GALAXY_SOLAR_QUADRANT_POSE`) | `/galaxy?pose=solar-quadrant` |
 | `?q=` | String | Free-text search query string | `?q=trappist` |
 | `?searchCategory=` | String | Category filter for search queries (`all`, `stars`, `planets`, `structures`, `moons`, etc.) | `?searchCategory=planets` |
 
@@ -104,6 +110,7 @@ Key validation rules include:
 5. **Active Analytical Layer (`?layer=`):** Trimmed string; discarded if empty.
 6. **Transit Route Waypoints (`?route=`):** Validated comma-delimited waypoints.
 7. **Focal Centre Anchor (`?center=`):** Trimmed string coordinate or identifier; discarded if empty.
+8. **Galaxy Landing Pose (`?pose=`):** Preserved only when equal to `'solar-quadrant'` or `'landing'`.
 
 Malformed parameters, empty strings, and null characters are discarded, guaranteeing that downstream hooks receive pure, validated domain state.
 
@@ -114,8 +121,8 @@ Malformed parameters, empty strings, and null characters are discarded, guarante
 State in Starmap is strictly partitioned into two categories: **URL-Governed State** and **Ephemeral In-Memory State**. Global stores must never duplicate or conflict with URL parameters.
 
 ### 4.1 URL-Governed State
-- Navigational routes (`/neighbourhood`, `/system/$systemId`, `/planet/$planetId`, `/discover`, `/discover/system/$systemId`, `/discover/planet/$planetId`, `/guide/...`).
-- Active focal entity (`?focus=`) and focal barycentre (`?center=`).
+- Navigational routes (`/galaxy`, `/neighbourhood`, `/system/$systemId`, `/planet/$planetId`, `/discover`, `/discover/system/$systemId`, `/discover/planet/$planetId`, `/guide/...`).
+- Active focal entity (`?focus=`), focal barycentre (`?center=`), and `/galaxy` arrival pose (`?pose=`).
 - Selected entity set (`?select=`).
 - Route planning waypoints and compound departure modes (`?route=`, e.g. `?route=sol:torchship-1g,tau-ceti`).
 - Analytical layer filters (`?layer=`).
@@ -140,6 +147,10 @@ Ephemeral stores hold high-frequency, transient, or hardware-specific state that
 5. **`SpatialEntityStore` (`src/components/canvas/entity/SpatialEntityStore.ts`):**
    - Scoped per viewport instance via `SpatialEntityProvider` (`src/components/canvas/entity/SpatialEntityProvider.tsx`).
    - Dynamic 3D raycast hitarea bounding boxes, screen coordinates, and hover tracking.
+6. **`useGalaxyApertureStore` (`src/stores/useGalaxyApertureStore.ts`):**
+   - Bridges `/galaxy` 3D surface/volume (`dNearSq <= R_a^2`) spatial-hash aperture commits (`GalaxyApertureSync` / `GalaxyScene`, with `MACRO_GALAXY_FRAME` `minDistance = 0.08 kpc` and `LOD 1` / `LOD 2` tile thresholds at `3.2 kpc` / `0.85 kpc`) with HUD panels (`useGalaxyViewModel` $\rightarrow$ `<BodiesPanel scope="galaxy" />`) and URL-hydrated focus overrides (`focusedOverrideEntity`) under the unified all-or-nothing `activeCutoff` (`40 / 60 / 96`). Overlapping structures with centroids beyond `0.68 R_a` receive $C^0$ continuous in-aperture reticle anchors (`0.68 R_a` / `0.88 R_a`) while preserving `data.truePosition` and `rankedCandidates[].positionKpc` for focus glides and dossiers.
+7. **`useNeighbourhoodIsmStore` (`src/stores/useNeighbourhoodIsmStore.ts`):**
+   - Bridges `/neighbourhood` `LOD 2` ISM 3D surface/volume (`dNearSq <= R_a^2`) evaluation (`rankedIsmCandidates`, `activeOrderedIsmIds`, `activeIsmSpatialEntities`, `pinnedIsmSpatialEntities`, `totalInApertureIsmCount`, `focusPointPc`, `apertureRadiusPc`, `revision`) with HUD panels and scene overlays under the unified combined `stars + ISM <= activeCutoff` rule (with 0D point stars remaining centroid-gated), clamping overlapping ISM anchors $C^0$-continuously (`0.68 R_a` / `0.88 R_a`) while preserving `truePosition` across focus hydration.
 
 ---
 
@@ -152,20 +163,23 @@ Views and domain panels consume data via dedicated hooks:
 - **`useEntityDetails(id)`:** Resolves comprehensive astronomical dossiers for stars, planets, and minor bodies, backed by `detailsRepository` (`src/data/detailsRepository.ts`) and `detailsSummaryCache` (`src/data/detailsSummaryCache.ts`).
 - **`useSystemData(systemId)`:** Fetches multi-body system manifests, Keplerian orbital parameters, and planetary hierarchies, backed by `detailsRepository` and `detailsSummaryCache`.
 - **`useLoadedLayerManifests(search)` / `useLayerData`:** Retrieves analytical dataset layers, fictional canon records, and scientific overlays via `layerRepository` (`src/data/layerRepository.ts`).
-- **`useSearchCorpus(category)`:** Loads compact search shards and performs client-side indexing via `searchRepository` (`src/data/searchRepository.ts`).
+- **`useSearchCorpus(category)`:** Loads compact search shards and performs client-side indexing via `searchRepository` (`src/data/searchRepository.ts`) and lazy galactic-catalog prefix shards via `galacticCatalogSearchRepository` (`src/data/galacticCatalogSearchRepository.ts`).
+- **Galaxy Volumetric & Tile Repositories:** [`galaxyRepository`](../../src/data/galaxyRepository.ts) fetches, CRC32-verifies, and caches `GALX` v2 volumetric fields (`fetchMacroGalaxyField`, `fetchLocalGalaxyField`) and `Z=0` midplane contour slices (`getMacroGalaxyMidplaneSlice`, bounded by `MIDPLANE_SLICE_CACHE_LIMIT = 8` inside `galaxyRepository.ts`); [`galaxyTileRepository`](../../src/data/galaxyTileRepository.ts) fetches, verifies, and LRU-caches `galaxy/shards/index.json` (`fetchGalaxyShardsIndex`) and `GTIL` v1 multi-LOD spatial hull tiles (`fetchGalaxyTile`, `prefetchGalaxyTiles`). All logical paths resolve to content-hashed filenames via [`dataManifestRepository`](../../src/data/dataManifestRepository.ts) and [`detailsRouting`](../../src/data/detailsRouting.ts).
 
 ### 5.2 Bounded LRU Caches & Eviction Limits
-To prevent unbounded memory growth during prolonged exploration across the 100pc volume, all repositories enforce strict Least-Recently-Used (LRU) cache boundaries defined in `src/config/cacheConfig.ts` (`AUD-090` & `DEC-R043`):
+To prevent unbounded memory growth during prolonged exploration across the galactic and local volumes, all repositories enforce strict Least-Recently-Used (LRU) cache boundaries defined in [`src/config/cacheConfig.ts`](../../src/config/cacheConfig.ts) (`AUD-090` & `DEC-R043`), [`src/data/galaxyTileRepository.ts`](../../src/data/galaxyTileRepository.ts), and [`src/data/galaxyRepository.ts`](../../src/data/galaxyRepository.ts):
 
 ```typescript
 export const DETAIL_RECORD_CACHE_LIMIT = 500;
 export const SUMMARY_NODE_CACHE_LIMIT = 2_000;
-export const SUMMARY_BUCKET_CACHE_LIMIT = 36;
-export const DETAIL_BUCKET_CACHE_LIMIT = 36;
+export const SUMMARY_BUCKET_CACHE_LIMIT = 64;
+export const DETAIL_BUCKET_CACHE_LIMIT = 64;
 export const LAYER_MANIFEST_CACHE_LIMIT = 200;
 export const LAYER_ENTITY_BUCKET_CACHE_LIMIT = 36;
 export const SEARCH_SHARD_CACHE_LIMIT = 50;
 export const SLUG_CACHE_LIMIT = 100_000;
+export const DEFAULT_GALAXY_TILE_CACHE_LIMIT = 64;
+export const MIDPLANE_SLICE_CACHE_LIMIT = 8;
 ```
 
 When cache sizes exceed these limits, oldest unreferenced entries are automatically purged.

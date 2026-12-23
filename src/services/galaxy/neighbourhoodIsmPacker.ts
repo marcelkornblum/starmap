@@ -1,14 +1,11 @@
 import { PC_PER_KPC } from '../../config/galaxyPoseConstants';
 import { isBulkGalacticStructureId } from '../../types/galaxyShards';
-import type { CelestialClassification, SpatialEntityDefinition } from '../../types/spatial';
 import type { GalaxyTileEllipsoidRecord, GalaxyTileMeshBlock, GalaxyTilePayload } from '../../utils/galaxyTileCodec';
-import type { GalaxyApertureEvaluationResult } from './galaxyApertureRanking';
 import { GalaxySpatialHashGrid, computeOrientedEllipsoidAabbKpc, type GalaxySpatialAabbKpc, type GalaxySpatialIndexItem } from './galaxySpatialHash';
 import {
   classifyHullPatternMode, isRenderableVolumetricEllipsoid, isRenderableVolumetricHullKind,
   packLodBatches, type GalaxyEllipsoidInstanceBatch, type GalaxyMergedMeshChunk,
 } from './galaxyTileMeshPacker';
-import { DEFAULT_ISM_HULL_CLASSIFICATION, resolveHullKindClassification } from './hullKindClassification';
 
 /** Maximum draw calls permitted per Neighbourhood ISM hull batch snapshot. */
 export const MAX_NEIGHBOURHOOD_ISM_DRAW_CALLS = 4;
@@ -16,10 +13,7 @@ export const MAX_NEIGHBOURHOOD_ISM_DRAW_CALLS = 4;
 /** Spatial hash grid cell size in parsecs for `/neighbourhood` ISM queries. */
 export const NEIGHBOURHOOD_ISM_CELL_SIZE_PC = 80;
 
-/** Maximum number of ISM 3D scene reticles/overlays mounted simultaneously in `/neighbourhood`. */
-export const MAX_NEIGHBOURHOOD_ISM_SCENE_ENTITIES = 8;
 const NEIGHBOURHOOD_LOD = 2, AXIS_COMPONENTS = 3, HALF_SCALE = 0.5;
-const CLOSE_INSPECTION_APERTURE_PC = 1.5, CLOSE_INSPECTION_RADIUS_RATIO = 2.5, MACRO_ISM_LABEL_MIN_RADIUS_PC = 40;
 
 /** Parsec-typed metadata for an active volumetric ISM hull or cavity entity. */
 export interface NeighbourhoodIsmEntityMetadata {
@@ -54,11 +48,7 @@ export interface NeighbourhoodIsmBatchSnapshot {
 
 /** Empty Neighbourhood ISM batch snapshot used prior to LOD 2 tile upload or after eviction. */
 export const EMPTY_NEIGHBOURHOOD_ISM_BATCH_SNAPSHOT: NeighbourhoodIsmBatchSnapshot = {
-  revision: 0,
-  totalDrawCalls: 0,
-  meshChunks: [],
-  ellipsoidBatches: [],
-  activeIsmEntities: [],
+  revision: 0, totalDrawCalls: 0, meshChunks: [], ellipsoidBatches: [], activeIsmEntities: [],
   spatialGridPc: new GalaxySpatialHashGrid([], NEIGHBOURHOOD_ISM_CELL_SIZE_PC),
 };
 
@@ -135,7 +125,8 @@ function collectMeshEntity(
   indexItemsPc.push({
     entityId: mesh.entityId, name: mesh.name, kindCode: mesh.kindCode, confidenceCode: mesh.confidenceCode,
     centerKpc: bounds.centerPc, characteristicRadiusKpc: metaRadiusPc > 0 ? metaRadiusPc : bounds.halfDiagPc,
-    aabbKpc: bounds.aabbPc, isLandmark: !isBulkGalacticStructureId(mesh.entityId),
+    aabbKpc: bounds.aabbPc, meshPositions: positionsPc, meshIndices: mesh.indices,
+    isLandmark: !isBulkGalacticStructureId(mesh.entityId),
   });
 }
 
@@ -258,43 +249,4 @@ export function buildNeighbourhoodIsmBatchSnapshot(
     meshChunks: packed.meshChunks, ellipsoidBatches: packed.ellipsoidBatches, activeIsmEntities,
     spatialGridPc: new GalaxySpatialHashGrid(indexItemsPc, NEIGHBOURHOOD_ISM_CELL_SIZE_PC),
   };
-}
-
-export interface NeighbourhoodIsmCommitOutputOptions {
-  readonly apertureRadiusPc?: number; readonly focusedId?: string | null; readonly selectedId?: string | null; readonly hoveredId?: string | null;
-}
-
-/** Maps ranked parsec-space aperture items into store candidates and `SpatialEntityDefinition` overlays. */
-export function buildNeighbourhoodIsmCommitOutputs(
-  evaluation: GalaxyApertureEvaluationResult, options?: NeighbourhoodIsmCommitOutputOptions,
-): { readonly rankedIsmCandidates: readonly NeighbourhoodIsmBodyCandidate[]; readonly activeIsmSpatialEntities: readonly SpatialEntityDefinition[] } {
-  const rankedIsmCandidates: NeighbourhoodIsmBodyCandidate[] = [], activeIsmSpatialEntities: SpatialEntityDefinition[] = [];
-  const maxEnclosingRadiusPc = options?.apertureRadiusPc && options.apertureRadiusPc > 0 && options.apertureRadiusPc < CLOSE_INSPECTION_APERTURE_PC
-    ? options.apertureRadiusPc * CLOSE_INSPECTION_RADIUS_RATIO : Number.POSITIVE_INFINITY;
-  for (let i = 0; i < evaluation.rankedItems.length; i++) {
-    const ranked = evaluation.rankedItems[i];
-    if (!ranked) continue;
-    const { item, alwaysShowActiveLabel } = ranked;
-    const cxPc = item.centerKpc[0], cyPc = item.centerKpc[1], czPc = item.centerKpc[2];
-    const radiusPc = item.characteristicRadiusKpc;
-    const resolved = resolveHullKindClassification(item.kindCode);
-    const reticleType: CelestialClassification =
-      resolved && resolved.reticleType !== 'stellar-cluster' ? resolved.reticleType : DEFAULT_ISM_HULL_CLASSIFICATION.reticleType;
-    rankedIsmCandidates.push({
-      id: item.entityId, name: item.name, positionPc: [cxPc, cyPc, czPc],
-      ...(radiusPc > 0 ? { characteristicRadiusPc: radiusPc } : {}),
-      ...(item.kindCode >= 0 ? { kindCode: item.kindCode } : {}),
-      ...(item.confidenceCode > 0 ? { confidenceCode: item.confidenceCode } : {}),
-      isLandmark: item.isLandmark,
-    });
-    const isPinned = item.entityId === options?.focusedId || item.entityId === options?.selectedId || item.entityId === options?.hoveredId;
-    if (isPinned || (activeIsmSpatialEntities.length < MAX_NEIGHBOURHOOD_ISM_SCENE_ENTITIES && radiusPc <= maxEnclosingRadiusPc)) {
-      activeIsmSpatialEntities.push({
-        id: item.entityId, name: item.name, position: [cxPc, cyPc, czPc], classification: reticleType,
-        ...(alwaysShowActiveLabel && radiusPc >= MACRO_ISM_LABEL_MIN_RADIUS_PC ? { alwaysShowActiveLabel: true } : {}),
-        data: { isIsmStructure: true, reticleType, radiusPc },
-      });
-    }
-  }
-  return { rankedIsmCandidates, activeIsmSpatialEntities };
 }

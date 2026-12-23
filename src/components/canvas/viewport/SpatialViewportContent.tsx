@@ -58,6 +58,7 @@ export const SpatialViewportContent: React.FC<SpatialViewportContentProps> = Rea
   const occlusionManager = useOcclusionManager();
   const invalidate = useThree((s) => s.invalidate);
   const gl = useThree((s) => s.gl);
+  const getThreeState = useThree((s) => s.get);
   const { transitionTo } = useCameraTransition();
   const prevEntityIdsRef = useRef<Set<string>>(new Set());
   const frameCtx = useSpatialFrameSafe();
@@ -94,14 +95,20 @@ export const SpatialViewportContent: React.FC<SpatialViewportContentProps> = Rea
     }
 
     if (frameCtx?.frameRef?.current && frameCtx.frame.id !== 'galaxy') {
-      const { summaries, isHydrated } = useActiveStarsStore.getState();
-      const activeCutoff = getApertureActiveCutoff();
+      const isGalactic = frameCtx.frame.id === 'galactic';
+      const starsState = useActiveStarsStore.getState();
+      const isHydrated = isGalactic ? starsState.isHydrated : true;
+      const streamedCount = isGalactic ? starsState.summaries.length : 0;
+      const r3fWidth = typeof getThreeState === 'function' ? getThreeState()?.size?.width : undefined;
+      const activeCutoff = getApertureActiveCutoff(r3fWidth);
+      const ismStoreCount = isGalactic ? useNeighbourhoodIsmStore.getState().totalInApertureIsmCount : 0;
       const nextAperture = new Set<string>();
-      if (isHydrated && summaries.length <= activeCutoff) {
+      if (isHydrated) {
         const { focusPoint, apertureRadius } = frameCtx.frameRef.current;
         const rSq = apertureRadius * apertureRadius;
+        let ismInEntitiesCount = 0;
+        let nonIsmInEntitiesCount = 0;
         for (const ent of entities) {
-          if (ent.data?.isIsmStructure === true) continue;
           const p = ent.position;
           let x = 0, y = 0, z = 0;
           if (p instanceof THREE.Vector3) {
@@ -114,39 +121,42 @@ export const SpatialViewportContent: React.FC<SpatialViewportContentProps> = Rea
           const dz = z - focusPoint.z;
           if (dx * dx + dy * dy + dz * dz <= rSq) {
             nextAperture.add(ent.id);
+            if (ent.data?.isIsmStructure === true) {
+              ismInEntitiesCount += 1;
+            } else {
+              nonIsmInEntitiesCount += 1;
+            }
           }
         }
-        if (nextAperture.size > activeCutoff) {
+        const combinedInApertureCount =
+          Math.max(streamedCount, nonIsmInEntitiesCount) +
+          Math.max(ismStoreCount, ismInEntitiesCount);
+        if (combinedInApertureCount > activeCutoff) {
           nextAperture.clear();
         }
       }
-      if (frameCtx.frame.id === 'galactic') {
-        if (isHydrated && summaries.length <= activeCutoff) {
-          const orderedIsmIds = useNeighbourhoodIsmStore.getState().activeOrderedIsmIds;
-          for (let i = 0; i < orderedIsmIds.length && nextAperture.size < activeCutoff; i++) {
-            const ismId = orderedIsmIds[i];
-            if (ismId && nextIds.has(ismId)) {
-              nextAperture.add(ismId);
-            }
-          }
-          if (nextAperture.size <= activeCutoff) {
-            store.setApertureIds(nextAperture);
-          }
-        } else {
-          store.setApertureIds(nextAperture);
-        }
-      } else if (isHydrated && summaries.length <= activeCutoff && nextAperture.size <= activeCutoff) {
-        store.setApertureIds(nextAperture);
-      }
+      store.setApertureIds(nextAperture);
     }
     invalidate();
-  }, [entities, storeApi, frameCtx, invalidate]);
+  }, [entities, storeApi, frameCtx, invalidate, getThreeState]);
 
   useViewportStoreSync({
     storeApi,
     outerStore,
     initialSelectedId,
   });
+
+  useEffect(() => {
+    return storeApi.subscribe((state, prev) => {
+      if (
+        state.hoveredId !== prev.hoveredId ||
+        state.selectedIds !== prev.selectedIds ||
+        state.focusedId !== prev.focusedId
+      ) {
+        invalidate();
+      }
+    });
+  }, [storeApi, invalidate]);
 
   const {
     handleEntityClick,

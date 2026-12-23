@@ -3,6 +3,7 @@ import { createElement, useEffect, type ReactNode } from 'react';
 import { render, act } from '@testing-library/react';
 import * as THREE from 'three';
 import { MACRO_GALAXY_FRAME } from '../../../config/referenceFrames';
+import { CanvasRouterBridgeContext, type AppRouterAdapter } from '../../../hooks/useSpaLocation';
 import { ALL_CANVAS_CLAMP_EDGES, useCameraStore } from '../../../stores/useCameraStore';
 import { useSettingsStore } from '../../../stores/useSettingsStore';
 import { useUIStore } from '../../../stores/useUIStore';
@@ -142,7 +143,7 @@ describe('GalaxyCameraController', () => {
     setMockReducedMotion(false);
   });
 
-  it('applies canonical landing pose, enforces 0.55–95 kpc limits, restores baseFov 45, and never reads or overwrites savedNeighbourhoodCamera', () => {
+  it('applies canonical landing pose, enforces 0.08–95 kpc limits, restores baseFov 45, and never reads or overwrites savedNeighbourhoodCamera', () => {
     const sentinelNeighbourhood = {
       position: [12, -30, 18] as [number, number, number],
       target: [3, 4, -1] as [number, number, number],
@@ -155,7 +156,7 @@ describe('GalaxyCameraController', () => {
 
     render(withTransitionProvider(createElement(GalaxyCameraController)));
 
-    expect(mockControls.minDistance).toBe(0.55);
+    expect(mockControls.minDistance).toBe(0.08);
     expect(mockControls.maxDistance).toBe(95.0);
     expect(mockCamera.fov).toBe(MACRO_GALAXY_FRAME.camera.baseFov);
     expect(mockControls.target.x).toBeCloseTo(GALAXY_LANDING_POSE.target[0], 5);
@@ -220,7 +221,7 @@ describe('GalaxyCameraController', () => {
     expect(triggerSpy).not.toHaveBeenCalled();
   });
 
-  it('clamps distance bounds [0.55, 95] when controls drift outside range and emits zoom-out clamp bump', () => {
+  it('clamps distance bounds [0.08, 95] when controls drift outside range and emits zoom-out clamp bump', () => {
     const triggerSpy = vi.spyOn(useCameraStore.getState(), 'triggerClampBump');
 
     render(withTransitionProvider(createElement(GalaxyCameraController)));
@@ -232,9 +233,9 @@ describe('GalaxyCameraController', () => {
     expect(mockCamera.position.distanceTo(mockControls.target)).toBeCloseTo(95.0, 4);
     expect(triggerSpy).toHaveBeenCalledWith(ALL_CANVAS_CLAMP_EDGES, 'zoom-out', expect.any(Number));
 
-    mockCamera.position.set(4.2, -0.1, 0);
+    mockCamera.position.set(4.2, -0.02, 0);
     for (const cb of mockControls.listeners['change'] ?? []) cb();
-    expect(mockCamera.position.distanceTo(mockControls.target)).toBeCloseTo(0.55, 4);
+    expect(mockCamera.position.distanceTo(mockControls.target)).toBeCloseTo(0.08, 4);
   });
 
   it('glides smoothly on pendingSearchFrame and saves savedGalaxyCamera without altering savedNeighbourhoodCamera', () => {
@@ -500,5 +501,80 @@ describe('GalaxyCameraController', () => {
     expect(mockControls.target.x).toBeCloseTo(GALAXY_LANDING_POSE.target[0], 4);
     expect(mockControls.target.y).toBeCloseTo(GALAXY_LANDING_POSE.target[1], 4);
     expect(mockControls.target.z).toBeCloseTo(GALAXY_LANDING_POSE.target[2], 4);
+  });
+
+  it('replaces URL ?center with numeric coordinates after right-button pan and skips redundant transitionTo on matching prop echo', () => {
+    const navigate = vi.fn();
+    const mockRouter: AppRouterAdapter = {
+      navigate,
+      state: { location: { pathname: '/galaxy', search: { center: 'sol' } } },
+    };
+
+    const { rerender } = render(
+      createElement(
+        CanvasRouterBridgeContext.Provider,
+        { value: mockRouter },
+        withTransitionProvider(
+          createElement(GalaxyCameraController, {
+            target: [0, 0, 0],
+            hasExplicitCenter: true,
+          }),
+        ),
+      ),
+    );
+
+    mockControls.target.set(1.24, -0.51, 0.12);
+    mockCamera.position.set(1.24, -20.51, 10.12);
+    for (const cb of mockControls.listeners['end'] ?? []) cb();
+
+    expect(navigate).toHaveBeenCalledTimes(1);
+    const navCall = navigate.mock.calls[0]?.[0];
+    expect(navCall.to).toBe('.');
+    expect(navCall.replace).toBe(true);
+    expect(navCall.search({ center: 'sol' })).toEqual({ center: '1.2,-0.5,0.1' });
+
+    const transitionSpy = vi.spyOn(CameraTransitionController.prototype, 'start');
+    rerender(
+      createElement(
+        CanvasRouterBridgeContext.Provider,
+        { value: mockRouter },
+        withTransitionProvider(
+          createElement(GalaxyCameraController, {
+            target: [1.2, -0.5, 0.1],
+            hasExplicitCenter: true,
+          }),
+        ),
+      ),
+    );
+    expect(transitionSpy).not.toHaveBeenCalled();
+    expect(useUIStore.getState().isCameraTransitioning).toBe(false);
+  });
+
+  it('re-snaps target and camera pose when OrbitControls instance is replaced under StrictMode after initial restore', () => {
+    const { rerender } = render(
+      withTransitionProvider(createElement(GalaxyCameraController, { poseMode: 'landing' })),
+    );
+
+    expect(mockControls.target.x).toBeCloseTo(GALAXY_LANDING_POSE.target[0], 4);
+    expect(mockCamera.position.distanceTo(mockControls.target)).toBeCloseTo(28.0, 2);
+
+    const freshControls = {
+      ...mockControls,
+      target: new THREE.Vector3(0, 0, 0),
+      update: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      listeners: {},
+    };
+    activeMockControls = freshControls;
+
+    rerender(
+      withTransitionProvider(createElement(GalaxyCameraController, { poseMode: 'landing' })),
+    );
+
+    expect(freshControls.target.x).toBeCloseTo(GALAXY_LANDING_POSE.target[0], 4);
+    expect(freshControls.target.y).toBeCloseTo(GALAXY_LANDING_POSE.target[1], 4);
+    expect(freshControls.target.z).toBeCloseTo(GALAXY_LANDING_POSE.target[2], 4);
+    expect(mockCamera.position.distanceTo(freshControls.target)).toBeCloseTo(28.0, 2);
   });
 });

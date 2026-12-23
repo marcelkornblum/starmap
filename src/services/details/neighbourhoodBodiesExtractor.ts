@@ -52,7 +52,6 @@ function roundPcMetric(value: number): number {
 
 function buildIsmRegionItems(params: {
   readonly ismCandidates: readonly NeighbourhoodIsmCandidateInput[];
-  readonly remainingIsmBudget: number;
   readonly excludedIds: ReadonlySet<string>;
   readonly referenceOrigin: readonly [number, number, number];
   readonly focusedSystemId?: string;
@@ -60,14 +59,11 @@ function buildIsmRegionItems(params: {
   readonly selectedSet: ReadonlySet<string>;
   readonly currentSearch: string;
 }): readonly GalaxyBodyRegionItem[] {
-  const { ismCandidates, remainingIsmBudget, excludedIds, referenceOrigin, focusedSystemId, focusedSysSlug, selectedSet, currentSearch } = params;
-  if (ismCandidates.length === 0 || remainingIsmBudget <= 0) return [];
+  const { ismCandidates, excludedIds, referenceOrigin, focusedSystemId, focusedSysSlug, selectedSet, currentSearch } = params;
+  if (ismCandidates.length === 0) return [];
 
   let focusedOrigin: GalaxyBodyRegionItem | null = null;
-  const focusedPinned: GalaxyBodyRegionItem[] = [];
-  const selectedPinned: GalaxyBodyRegionItem[] = [];
-  const activeItems: GalaxyBodyRegionItem[] = [];
-  const rankedItems: GalaxyBodyRegionItem[] = [];
+  const remainingItems: GalaxyBodyRegionItem[] = [];
 
   for (const candidate of ismCandidates) {
     const candidateSlug = toUrlSlug(candidate.id);
@@ -101,26 +97,11 @@ function buildIsmRegionItems(params: {
     if (isFocusedOrigin && focusedOrigin === null) {
       focusedOrigin = item;
     } else {
-      rankedItems.push(item);
-      if (isFocused) focusedPinned.push(item);
-      else if (isSelected) selectedPinned.push(item);
-      else activeItems.push(item);
+      remainingItems.push(item);
     }
   }
 
-  const totalEligible = (focusedOrigin ? 1 : 0) + rankedItems.length;
-  if (totalEligible <= remainingIsmBudget) {
-    return focusedOrigin ? [focusedOrigin, ...rankedItems] : rankedItems;
-  }
-
-  const result: GalaxyBodyRegionItem[] = focusedOrigin ? [focusedOrigin] : [];
-  for (const group of [focusedPinned, selectedPinned, activeItems]) {
-    for (const item of group) {
-      if (result.length >= remainingIsmBudget) return result;
-      result.push(item);
-    }
-  }
-  return result;
+  return focusedOrigin ? [focusedOrigin, ...remainingItems] : remainingItems;
 }
 
 export function extractNeighbourhoodBodies(
@@ -129,6 +110,13 @@ export function extractNeighbourhoodBodies(
   const { corpus = [], focusedEntity, selectedEntities = [], hoveredEntityId, cameraState, centerEntity, urlSystemSlug, currentSearch = '', aperture } = input;
   const instrumentAperture = aperture ?? resolveGalacticInstrumentAperture({ cameraState, corpus, focusedEntity, centerEntity, urlSystemSlug, maxActiveEntities: input.maxActiveEntities });
   const { focusedSystemId, focusedSystemName, focusedSystemCoords, focusedSysSlug } = resolveNeighbourhoodFocusContext(focusedEntity, urlSystemSlug, corpus);
+
+  const effectiveMaxActive = input.maxActiveEntities ?? getApertureActiveCutoff();
+  const effectiveIsmCount = input.totalInApertureIsmCount ?? (input.ismCandidates?.length ?? 0);
+  const isHydrated = input.isHydrated ?? true;
+  const isWithinCutoff =
+    isHydrated &&
+    instrumentAperture.inApertureStarCount + effectiveIsmCount <= effectiveMaxActive;
 
   const selectedSet = new Set<string>();
   for (const sel of selectedEntities) {
@@ -150,11 +138,13 @@ export function extractNeighbourhoodBodies(
     }
   >();
 
-  for (const id of instrumentAperture.apertureIds) {
-    const sysSlug = instrumentAperture.systemsById.has(id) ? id : toUrlSlug(id);
-    const sysData = instrumentAperture.systemsById.get(sysSlug);
-    if (sysData) {
-      candidateMap.set(sysSlug, sysData);
+  if (isWithinCutoff) {
+    for (const id of instrumentAperture.apertureIds) {
+      const sysSlug = instrumentAperture.systemsById.has(id) ? id : toUrlSlug(id);
+      const sysData = instrumentAperture.systemsById.get(sysSlug);
+      if (sysData) {
+        candidateMap.set(sysSlug, sysData);
+      }
     }
   }
 
@@ -249,16 +239,17 @@ export function extractNeighbourhoodBodies(
     excludedIsmIds.add(slug);
     excludedIsmIds.add(sysData.id);
   }
-  const ismRegions = buildIsmRegionItems({
-    ismCandidates: input.ismCandidates ?? [],
-    remainingIsmBudget: Math.max(0, (input.maxActiveEntities ?? getApertureActiveCutoff()) - systems.length),
-    excludedIds: excludedIsmIds,
-    referenceOrigin,
-    focusedSystemId,
-    focusedSysSlug,
-    selectedSet,
-    currentSearch,
-  });
+  const ismRegions = isWithinCutoff
+    ? buildIsmRegionItems({
+        ismCandidates: input.ismCandidates ?? [],
+        excludedIds: excludedIsmIds,
+        referenceOrigin,
+        focusedSystemId,
+        focusedSysSlug,
+        selectedSet,
+        currentSearch,
+      })
+    : [];
 
   return {
     scope: 'neighbourhood',

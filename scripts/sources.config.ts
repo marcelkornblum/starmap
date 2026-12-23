@@ -332,7 +332,7 @@ export const DATA_SOURCES_REGISTRY: DataSourceRegistry = {
       citation: 'Cantat-Gaudin et al. (2020) A&A 640, A1; Harris, W.E. (2010); Manchester et al. (2005) AJ 129.',
       license: 'Public Scientific Domain',
       format: 'declarative-seed',
-      localCachePath: 'data/raw/galactic-structures.json',
+      localCachePath: 'data/seed/galactic-structures.json',
       status: 'integrated',
       enabled: true,
       sizeEstimate: '< 50 KB',
@@ -789,7 +789,7 @@ export const DATA_SOURCES_REGISTRY: DataSourceRegistry = {
       remoteUrl:
         'https://gea.esac.esa.int/tap-server/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=csv&QUERY=SELECT+hpx5,dist_bin,AVG(l)+AS+glon,AVG(b)+AS+glat,COUNT(*)+AS+star_count+FROM+(SELECT+gaia_healpix_index(5,source_id)+AS+hpx5,l,b,CAST(FLOOR(1.0/parallax*10.0)+AS+INTEGER)+AS+dist_bin+FROM+gaiadr3.gaia_source+WHERE+parallax>=0.2+AND+parallax_over_error>=5+AND+random_index<5000000)+AS+sub+GROUP+BY+hpx5,dist_bin',
       fallbackUrl:
-        'https://gaia.ari.uni-heidelberg.de/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=csv&QUERY=SELECT+source_id,l,b,parallax,parallax_error+FROM+gaiadr4.gaia_source+WHERE+random_index<100000',
+        'https://gaia.ari.uni-heidelberg.de/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=csv&QUERY=SELECT+hpx5,dist_bin,AVG(l)+AS+glon,AVG(b)+AS+glat,COUNT(*)+AS+star_count+FROM+(SELECT+gaia_healpix_index(5,source_id)+AS+hpx5,l,b,CAST(FLOOR(1.0/parallax*10.0)+AS+INTEGER)+AS+dist_bin+FROM+gaiadr3.gaia_source+WHERE+parallax>=0.2+AND+parallax_over_error>=5+AND+random_index<5000000)+AS+sub+GROUP+BY+hpx5,dist_bin',
       localCachePath: 'data/raw/gaia_dr3_3d_star_grid.csv',
       status: 'integrated',
       enabled: true,
@@ -928,7 +928,7 @@ export const DATA_SOURCES_REGISTRY: DataSourceRegistry = {
       citation: 'Giorgini, J.D. et al. (1996). NASA JPL Horizons On-Line Ephemeris System.',
       license: 'NASA Open Data / Public Domain',
       format: 'declarative-seed',
-      localCachePath: 'data/raw/solar-system-bodies.json',
+      localCachePath: 'data/seed/solar-system-bodies.json',
       status: 'integrated',
       enabled: true,
       sizeEstimate: '7.5 KB',

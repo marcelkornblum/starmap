@@ -22,6 +22,8 @@ export interface UseNeighbourhoodStoreSyncParams {
   readonly urlSelectedEntities: readonly SpatialEntityDefinition[];
   readonly hasExplicitSelection: boolean;
   readonly apertureIds: Set<string>;
+  readonly inApertureStarCount?: number;
+  readonly isHydrated?: boolean;
   readonly liveApertureRadius: number | null;
   readonly pathname: string;
   readonly search: string;
@@ -37,11 +39,15 @@ export function useNeighbourhoodStoreSync({
   urlSelectedEntities,
   hasExplicitSelection,
   apertureIds,
+  inApertureStarCount,
+  isHydrated = true,
   liveApertureRadius,
   pathname,
   search,
   isExplicitLocation,
 }: UseNeighbourhoodStoreSyncParams): void {
+  const activeOrderedIsmIds = useNeighbourhoodIsmStore((s) => s.activeOrderedIsmIds);
+  const totalInApertureIsmCount = useNeighbourhoodIsmStore((s) => s.totalInApertureIsmCount);
   const prevUrlFocusSlugRef = useRef<string | null>(urlFocusSlug);
   const prevActualUrlFocusSlugRef = useRef<string | null | undefined>(actualUrlFocusSlug);
 
@@ -124,12 +130,14 @@ export function useNeighbourhoodStoreSync({
 
   useEffect(() => {
     if (liveApertureRadius === null) {
-      const orderedIsmIds = useNeighbourhoodIsmStore.getState().activeOrderedIsmIds;
-      if (orderedIsmIds.length > 0) {
-        const activeCutoff = getApertureActiveCutoff();
+      const activeCutoff = getApertureActiveCutoff();
+      const combinedCount = (inApertureStarCount ?? apertureIds.size) + totalInApertureIsmCount;
+      if (!isHydrated || combinedCount > activeCutoff) {
+        storeApi.getState().setApertureIds(new Set());
+      } else if (activeOrderedIsmIds.length > 0) {
         const combined = new Set(apertureIds);
-        for (let i = 0; i < orderedIsmIds.length && combined.size < activeCutoff; i++) {
-          const ismId = orderedIsmIds[i];
+        for (let i = 0; i < activeOrderedIsmIds.length; i++) {
+          const ismId = activeOrderedIsmIds[i];
           if (ismId) combined.add(ismId);
         }
         storeApi.getState().setApertureIds(combined);
@@ -137,5 +145,13 @@ export function useNeighbourhoodStoreSync({
         storeApi.getState().setApertureIds(apertureIds);
       }
     }
-  }, [storeApi, apertureIds, liveApertureRadius]);
+  }, [
+    storeApi,
+    apertureIds,
+    inApertureStarCount,
+    isHydrated,
+    activeOrderedIsmIds,
+    totalInApertureIsmCount,
+    liveApertureRadius,
+  ]);
 }

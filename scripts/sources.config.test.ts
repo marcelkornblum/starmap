@@ -203,7 +203,7 @@ describe('Declarative Data Sources Registry', () => {
     }
   });
 
-  it('configures ESA Gaia DR3 grouped ADQL as primary remoteUrl and Heidelberg DR4 TAP as fallbackUrl on galaxy-gaia-dr3-star-grid', () => {
+  it('configures ESA Gaia DR3 grouped ADQL as primary remoteUrl and ARI Heidelberg Gaia DR3 mirror as fallbackUrl on galaxy-gaia-dr3-star-grid', () => {
     const gaiaGrid = getDataSource('galaxy-gaia-dr3-star-grid');
     expect(gaiaGrid).toBeDefined();
     expect(gaiaGrid?.remoteUrl).toContain('https://gea.esac.esa.int/tap-server/tap/sync');
@@ -212,7 +212,7 @@ describe('Declarative Data Sources Registry', () => {
     expect(gaiaGrid?.remoteUrl).toContain('COUNT(*)+AS+star_count');
     expect(gaiaGrid?.remoteUrl).toContain('GROUP+BY+hpx5,dist_bin');
     expect(gaiaGrid?.fallbackUrl).toBe(
-      'https://gaia.ari.uni-heidelberg.de/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=csv&QUERY=SELECT+source_id,l,b,parallax,parallax_error+FROM+gaiadr4.gaia_source+WHERE+random_index<100000',
+      'https://gaia.ari.uni-heidelberg.de/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=csv&QUERY=SELECT+hpx5,dist_bin,AVG(l)+AS+glon,AVG(b)+AS+glat,COUNT(*)+AS+star_count+FROM+(SELECT+gaia_healpix_index(5,source_id)+AS+hpx5,l,b,CAST(FLOOR(1.0/parallax*10.0)+AS+INTEGER)+AS+dist_bin+FROM+gaiadr3.gaia_source+WHERE+parallax>=0.2+AND+parallax_over_error>=5+AND+random_index<5000000)+AS+sub+GROUP+BY+hpx5,dist_bin',
     );
   });
 });

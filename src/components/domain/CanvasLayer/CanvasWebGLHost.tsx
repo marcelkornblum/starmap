@@ -85,7 +85,10 @@ export const CanvasWebGLHost: React.FC<CanvasWebGLHostProps> = React.memo(({
   const outerStore = useOptionalSpatialEntityStoreApi();
   const outerRouter = useOptionalRouter();
   const initialDpr = useMemo(() => getInitialCanvasDpr(), []);
-  const antialias = useMemo(() => !isRegisteredGpuConstrained(), []);
+  const antialias = useMemo(
+    () => !isRegisteredGpuConstrained(),
+    [],
+  );
 
   return (
     <div className={styles.canvasWrapper}>

@@ -76,6 +76,8 @@ export const NeighbourhoodScene: React.FC<NeighbourhoodSceneProps> = React.memo(
     return getApertureActiveCutoff();
   }, [tierSnapshot]);
   const activeIsmEntities = useNeighbourhoodIsmStore((s) => s.activeIsmSpatialEntities);
+  const pinnedIsmEntities = useNeighbourhoodIsmStore((s) => s.pinnedIsmSpatialEntities);
+  const totalInApertureIsmCount = useNeighbourhoodIsmStore((s) => s.totalInApertureIsmCount);
 
   const lastCeilingRadiusRef = useRef<number | null>(null);
   const hasReceivedFirstSummariesRef = useRef(false);
@@ -145,11 +147,13 @@ export const NeighbourhoodScene: React.FC<NeighbourhoodSceneProps> = React.memo(
         hasHydrated,
         budget.maxActiveEntities,
         activeCutoff,
+        totalInApertureIsmCount,
       ),
-    [streamedSummaries, hasHydrated, budget.maxActiveEntities, activeCutoff],
+    [streamedSummaries, hasHydrated, budget.maxActiveEntities, activeCutoff, totalInApertureIsmCount],
   );
 
-  const withinCutoff = hasHydrated && streamedSummaries.length <= activeCutoff;
+  const withinCutoff =
+    hasHydrated && streamedSummaries.length + totalInApertureIsmCount <= activeCutoff;
 
   const entities = useMemo<SpatialEntityDefinition[]>(
     () =>
@@ -160,6 +164,7 @@ export const NeighbourhoodScene: React.FC<NeighbourhoodSceneProps> = React.memo(
         focusPointPc,
         budget.maxActiveEntities,
         withinCutoff ? activeIsmEntities : undefined,
+        pinnedIsmEntities,
       ),
     [
       additionalEntities,
@@ -169,6 +174,7 @@ export const NeighbourhoodScene: React.FC<NeighbourhoodSceneProps> = React.memo(
       budget.maxActiveEntities,
       withinCutoff,
       activeIsmEntities,
+      pinnedIsmEntities,
     ],
   );
 

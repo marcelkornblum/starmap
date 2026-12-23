@@ -112,7 +112,15 @@ export function useGalaxyViewModel({ initialCorpus, locationPathname, locationSe
         effectiveCenterId;
       const ent = storeState.entities[resolvedId];
       if (!ent || ent.data?.isPlaceholder === true) return undefined;
-      const pos = ent.position;
+      const tp = ent.data?.truePosition;
+      const pos =
+        Array.isArray(tp) &&
+        tp.length >= 3 &&
+        typeof tp[0] === 'number' &&
+        typeof tp[1] === 'number' &&
+        typeof tp[2] === 'number'
+          ? tp
+          : ent.position;
       const tuple: readonly [number, number, number] = Array.isArray(pos) ? [pos[0], pos[1], pos[2]] : [pos.x, pos.y, pos.z];
       const isNonZero = tuple[0] !== 0 || tuple[1] !== 0 || tuple[2] !== 0;
       return resolvedId !== SOL_REFERENCE_TARGET.id && !isNonZero ? undefined : internGalaxyCoords(tuple);
@@ -194,7 +202,12 @@ export function useGalaxyViewModel({ initialCorpus, locationPathname, locationSe
     prevUrlFocusSlugRef.current = urlFocusSlug;
   }, [urlFocusSlug, focusedEntity, storeApi, activeSceneStore]);
 
-  useEffect(() => () => { useGalaxyApertureStore.getState().setFocusedOverrideEntity(null); }, []);
+  useEffect(() => () => {
+    useGalaxyApertureStore.getState().setFocusedOverrideEntity(null);
+    useCameraStore.getState().setPendingCenterSlug(null);
+    useCameraStore.getState().setInFlightFocusSlug(undefined);
+    syncSpatialStoreFocus(storeApi, null, null);
+  }, [storeApi]);
 
   const { focusedDetails, focusedPreview } = useMemo(() => {
     void detailsVersion;

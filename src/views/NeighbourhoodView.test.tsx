@@ -307,18 +307,19 @@ describe('<NeighbourhoodView />', () => {
             id: 'local-bubble',
             name: 'Local Bubble',
             position: [12, -5, 4],
-            classification: 'barycentre',
-            alwaysShowActiveLabel: true,
+            classification: 'ism',
             data: { isIsmStructure: true, reticleType: 'ism', radiusPc: 150 },
           },
           {
             id: 'coalsack-nebula',
             name: 'Coalsack Nebula',
             position: [145, -100, -2],
-            classification: 'stellar-cluster',
+            classification: 'nebula',
             data: { isIsmStructure: true, reticleType: 'nebula', radiusPc: 18 },
           },
         ],
+        pinnedIsmSpatialEntities: [],
+        totalInApertureIsmCount: 2,
         focusPointPc: [0, 0, 0],
         apertureRadiusPc: 200,
         revision: 1,
@@ -397,11 +398,12 @@ describe('<NeighbourhoodView />', () => {
           id: 'local-bubble',
           name: 'Local Bubble',
           position: [12, -5, 4],
-          classification: 'barycentre',
-          alwaysShowActiveLabel: true,
+          classification: 'ism',
           data: { isIsmStructure: true, reticleType: 'ism', radiusPc: 150 },
         },
       ],
+      pinnedIsmSpatialEntities: [],
+      totalInApertureIsmCount: 1,
       focusPointPc: [0, 0, 0],
       apertureRadiusPc: 200,
       revision: 1,
@@ -439,7 +441,7 @@ describe('<NeighbourhoodView />', () => {
     expect(canvasEntity?.data?.isIsmStructure).toBe(true);
   });
 
-  it('upgrades a cold-loaded placeholder focus to the hydrated ISM entity once useNeighbourhoodIsmStore populates', async () => {
+  it('upgrades a cold-loaded placeholder focus to the hydrated pinned ISM entity even when zoomed out past activeCutoff', async () => {
     seedDetailRecord('local-bubble', {
       kind: 'structure',
       record: {
@@ -477,28 +479,19 @@ describe('<NeighbourhoodView />', () => {
 
     await act(async () => {
       useNeighbourhoodIsmStore.getState().commitIsmSnapshot({
-        rankedIsmCandidates: [
-          {
-            id: 'local-bubble',
-            name: 'Local Bubble',
-            positionPc: [12, -5, 4],
-            characteristicRadiusPc: 150,
-            kindCode: GalaxyHullKindCode.CavityBubble,
-            confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
-            isLandmark: true,
-          },
-        ],
-        activeOrderedIsmIds: ['local-bubble'],
-        activeIsmSpatialEntities: [
+        rankedIsmCandidates: [],
+        activeOrderedIsmIds: [],
+        activeIsmSpatialEntities: [],
+        pinnedIsmSpatialEntities: [
           {
             id: 'local-bubble',
             name: 'Local Bubble',
             position: [12, -5, 4],
-            classification: 'barycentre',
-            alwaysShowActiveLabel: true,
+            classification: 'ism',
             data: { isIsmStructure: true, reticleType: 'ism', radiusPc: 150 },
           },
         ],
+        totalInApertureIsmCount: 150,
         focusPointPc: [0, 0, 0],
         apertureRadiusPc: 200,
         revision: 1,

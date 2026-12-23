@@ -3,6 +3,7 @@ import type { GalacticStructureRecord } from '../../src/types/astroStructures';
 import { isBulkGalacticStructureId } from '../../src/types/galaxyShards';
 import {
   ALL_EMPIRICAL_GALAXY_SOURCES_MASK,
+  GALAXY_CONFIDENCE_CONFIRMED,
   decodeGalaxyField,
   extractMidplaneSlice,
 } from '../../src/utils/galaxyFieldCodec';
@@ -771,6 +772,49 @@ describe('galaxyShards', () => {
     expect(lod2Ids.has('cloud-cahlon-taurus-1')).toBe(true);
     expect(lod2Ids.has('radcliffe-orion-a')).toBe(true);
     expect(lod2Ids.has('hii-wise-g030-500-00-100')).toBe(true);
+
+    // Tightened memberCount LOD 0 promotion: < 25 pc bulk open clusters with >= 400 members stay in LOD 2,
+    // while >= 10,000 members or >= 400 members with >= 25 pc promote to LOD 0.
+    const makeHull = (entityId: string, radiusPc: number, memberCount: number) => ({
+      entityId,
+      characteristicRadiusPc: radiusPc,
+      centerKpc: [2.5, 0, 0] as const,
+      isCanonicalSeed: false,
+      memberCount,
+      ellipsoid: {
+        entityId,
+        name: entityId,
+        kindCode: GalaxyHullKindCode.StellarCluster,
+        confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+        characteristicRadiusPc: radiusPc,
+        centerKpc: [2.5, 0, 0] as const,
+        semiAxesKpc: [radiusPc / 1000, radiusPc / 1000, radiusPc / 1000] as const,
+        quaternion: [0, 0, 0, 1] as const,
+      },
+    });
+    const clusterShards = buildGalaxySpatialShards({
+      hulls: [
+        makeHull('cluster-small-rich', 8, 750),
+        makeHull('cluster-mid-rich', 30, 500),
+        makeHull('globular-massive-compact', 18, 12_000),
+      ],
+      totalEntities: 3,
+      sourceDigestBitmask: ALL_EMPIRICAL_GALAXY_SOURCES_MASK,
+      generatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    const clusterIdsByLod = new Map<number, Set<string>>([
+      [0, new Set()],
+      [1, new Set()],
+      [2, new Set()],
+    ]);
+    for (const tile of clusterShards.manifest.tiles) {
+      const dec = decodeGalaxyTile(clusterShards.tileBuffers.get(tile.logicalPath)!);
+      for (const ell of dec.ellipsoids) clusterIdsByLod.get(tile.lod)?.add(ell.entityId);
+    }
+    expect(clusterIdsByLod.get(0)?.has('cluster-small-rich')).toBe(false);
+    expect(clusterIdsByLod.get(2)?.has('cluster-small-rich')).toBe(true);
+    expect(clusterIdsByLod.get(0)?.has('cluster-mid-rich')).toBe(true);
+    expect(clusterIdsByLod.get(0)?.has('globular-massive-compact')).toBe(true);
   }, 20_000);
 
   it('builds synthetic fixture GALX v2 fields and LOD 0/1/2 GTIL tiles cleanly without data/raw', () => {
@@ -789,12 +833,67 @@ describe('galaxyShards', () => {
     expect(fixture.manifest.tiles.some((t) => t.lod === 1)).toBe(true);
     expect(fixture.manifest.tiles.some((t) => t.lod === 2)).toBe(true);
 
+    const lod0FixtureIds = new Set<string>();
+    const nonLod0FixtureIds = new Set<string>();
     for (const tile of fixture.manifest.tiles) {
       const buf = fixture.tileBuffers.get(tile.logicalPath);
       expect(buf).toBeDefined();
       const decoded = decodeGalaxyTile(buf!);
       expect(decoded.lod).toBe(tile.lod);
+      const localBubbleMesh = decoded.meshes.find((m) => m.entityId === 'local-bubble');
+      if (localBubbleMesh) {
+        expect(localBubbleMesh.centerKpc[0]).toBeCloseTo(0.02, 3);
+        expect(localBubbleMesh.centerKpc[1]).toBeCloseTo(0.01, 3);
+        expect(localBubbleMesh.centerKpc[2]).toBeCloseTo(0.02, 3);
+      }
+      for (const ell of decoded.ellipsoids) {
+        if (!ell.entityId.startsWith('fixture-arm-region-')) continue;
+        if (tile.lod === 0) {
+          lod0FixtureIds.add(ell.entityId);
+          expect(ell.characteristicRadiusPc).toBe(100);
+          expect(ell.semiAxesKpc).toEqual([Math.fround(0.1), Math.fround(0.1), Math.fround(0.1)]);
+          const distQuadrant = Math.hypot(
+            ell.centerKpc[0] - 0.4,
+            ell.centerKpc[1] - 0.2,
+            ell.centerKpc[2],
+          );
+          const distLanding = Math.hypot(
+            ell.centerKpc[0] - 4.2,
+            ell.centerKpc[1],
+            ell.centerKpc[2],
+          );
+          const distSol = Math.hypot(ell.centerKpc[0], ell.centerKpc[1], ell.centerKpc[2]);
+          expect(distQuadrant).toBeGreaterThan(0.86);
+          expect(distQuadrant).toBeLessThanOrEqual(3.009);
+          expect(distLanding).toBeLessThanOrEqual(8.023);
+          expect(distSol).toBeGreaterThan(0.55);
+        } else {
+          nonLod0FixtureIds.add(ell.entityId);
+        }
+      }
     }
+    expect(lod0FixtureIds.size).toBe(96);
+    expect(nonLod0FixtureIds.size).toBe(0);
+
+    const lod1QuadrantRegions: Array<{ id: string; distQuadrant: number }> = [];
+    for (const tile of fixture.manifest.tiles) {
+      if (tile.lod !== 1) continue;
+      const decoded = decodeGalaxyTile(fixture.tileBuffers.get(tile.logicalPath)!);
+      for (const ell of decoded.ellipsoids) {
+        if (!ell.entityId.startsWith('fixture-lod1-region-')) continue;
+        const distQuadrant = Math.hypot(
+          ell.centerKpc[0] - 0.4,
+          ell.centerKpc[1] - 0.2,
+          ell.centerKpc[2],
+        );
+        lod1QuadrantRegions.push({ id: ell.entityId, distQuadrant });
+      }
+    }
+    expect(lod1QuadrantRegions.length).toBeGreaterThanOrEqual(14);
+    const inTier1 = lod1QuadrantRegions.filter((r) => r.distQuadrant <= 0.6304 + 0.03);
+    const inTier2 = lod1QuadrantRegions.filter((r) => r.distQuadrant <= 0.4011 + 0.03);
+    expect(inTier1.length).toBeGreaterThanOrEqual(14);
+    expect(inTier2.length).toBeLessThanOrEqual(6);
   }, 20_000);
 
   it('hard-fails empirical assertions if missing raw files or counts fall below anti-fabrication thresholds', () => {

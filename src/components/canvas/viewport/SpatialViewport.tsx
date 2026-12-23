@@ -14,6 +14,7 @@ import {
 } from '../entity';
 import type { JourneyChordLeg } from '../cartography';
 import { useActiveStarsStore } from '../../../stores/useActiveStarsStore';
+import { useNeighbourhoodIsmStore } from '../../../stores/useNeighbourhoodIsmStore';
 import { getApertureActiveCutoff } from '../../../services/deviceTierService';
 import { SpatialViewportContent } from './SpatialViewportContent';
 
@@ -115,8 +116,17 @@ const SpatialViewportComponent: React.FC<SpatialViewportProps> = (props) => {
     const initialAperture = new Set<string>();
 
     if (resolvedFrame.id !== 'galaxy') {
-      const { summaries, isHydrated } = useActiveStarsStore.getState();
-      if (props.entities && isHydrated && summaries.length <= getApertureActiveCutoff()) {
+      const isGalactic = resolvedFrame.id === 'galactic';
+      const starsState = useActiveStarsStore.getState();
+      const isHydrated = isGalactic ? starsState.isHydrated : true;
+      const streamedCount = isGalactic ? starsState.summaries.length : 0;
+      const activeCutoff = getApertureActiveCutoff();
+      const ismStoreCount = isGalactic
+        ? useNeighbourhoodIsmStore.getState().totalInApertureIsmCount
+        : 0;
+      if (props.entities && isHydrated) {
+        let ismInEntitiesCount = 0;
+        let nonIsmInEntitiesCount = 0;
         for (const e of props.entities) {
           const p = e.position;
           const x = p instanceof THREE.Vector3 ? p.x : p[0];
@@ -127,7 +137,18 @@ const SpatialViewportComponent: React.FC<SpatialViewportProps> = (props) => {
           const dz = z - focusPoint.z;
           if (dx * dx + dy * dy + dz * dz <= rSq) {
             initialAperture.add(e.id);
+            if (e.data?.isIsmStructure === true) {
+              ismInEntitiesCount += 1;
+            } else {
+              nonIsmInEntitiesCount += 1;
+            }
           }
+        }
+        const combinedInApertureCount =
+          Math.max(streamedCount, nonIsmInEntitiesCount) +
+          Math.max(ismStoreCount, ismInEntitiesCount);
+        if (combinedInApertureCount > activeCutoff) {
+          initialAperture.clear();
         }
       }
     }

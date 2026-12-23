@@ -12,10 +12,13 @@ import {
   extractMidplaneSlice,
   type GalaxyFieldPayload,
 } from '../../../utils/galaxyFieldCodec';
+import { isRegisteredGpuConstrained, subscribeDeviceTier } from '../../../services/deviceTierService';
 import { NOOP_RAYCAST } from '../engineConfig';
 import { useSpatialFrameSafe } from '../instrument/spatialFrameContext';
 import {
   CONTOUR_DEFAULT_APERTURE_RADIUS_KPC,
+  CONTOUR_GALACTIC_CENTER_X_KPC,
+  CONTOUR_GALACTIC_CENTER_Y_KPC,
   CONTOUR_SLICE_HEIGHT,
   CONTOUR_SLICE_WIDTH,
   DEFAULT_CONTOUR_BOUNDS_XY,
@@ -50,12 +53,18 @@ interface ContourTokenColors {
 
 const MIN_POSITIVE_BOUND = 1e-4;
 const RENDER_ORDER_CONTOURS = -5;
+const CONSTRAINED_CONTOUR_DISC_MARGIN_KPC = 17.85;
 
 function applyContourBounds(mesh: THREE.Mesh, bounds: ContourBoundsXy): void {
-  mesh.position.set((bounds.xMin + bounds.xMax) * 0.5, (bounds.yMin + bounds.yMax) * 0.5, 0);
+  const constrained = isRegisteredGpuConstrained();
+  const xMin = constrained ? Math.max(bounds.xMin, CONTOUR_GALACTIC_CENTER_X_KPC - CONSTRAINED_CONTOUR_DISC_MARGIN_KPC) : bounds.xMin;
+  const xMax = constrained ? Math.min(bounds.xMax, CONTOUR_GALACTIC_CENTER_X_KPC + CONSTRAINED_CONTOUR_DISC_MARGIN_KPC) : bounds.xMax;
+  const yMin = constrained ? Math.max(bounds.yMin, CONTOUR_GALACTIC_CENTER_Y_KPC - CONSTRAINED_CONTOUR_DISC_MARGIN_KPC) : bounds.yMin;
+  const yMax = constrained ? Math.min(bounds.yMax, CONTOUR_GALACTIC_CENTER_Y_KPC + CONSTRAINED_CONTOUR_DISC_MARGIN_KPC) : bounds.yMax;
+  mesh.position.set((xMin + xMax) * 0.5, (yMin + yMax) * 0.5, 0);
   mesh.scale.set(
-    Math.max(MIN_POSITIVE_BOUND, bounds.xMax - bounds.xMin),
-    Math.max(MIN_POSITIVE_BOUND, bounds.yMax - bounds.yMin),
+    Math.max(MIN_POSITIVE_BOUND, xMax - xMin),
+    Math.max(MIN_POSITIVE_BOUND, yMax - yMin),
     1,
   );
 }
@@ -71,6 +80,28 @@ function applyContourColors(mat: THREE.ShaderMaterial, colors: ContourTokenColor
 function applyContourOpacity(mat: THREE.ShaderMaterial, opacity: number): void {
   const safeOpacity = Number.isFinite(opacity) ? Math.min(1, Math.max(0, opacity)) : 1;
   mat.uniforms.uOpacity.value = safeOpacity;
+}
+
+function syncContourTextureFilter(tex: THREE.DataTexture | null, linear: boolean): void {
+  if (!tex) return;
+  const nextFilter = linear ? THREE.LinearFilter : THREE.NearestFilter;
+  if (tex.minFilter !== nextFilter || tex.magFilter !== nextFilter) {
+    tex.minFilter = nextFilter;
+    tex.magFilter = nextFilter;
+    tex.needsUpdate = true;
+  }
+}
+
+function syncConstrainedDefine(mat: THREE.ShaderMaterial): boolean {
+  const constrained = isRegisteredGpuConstrained();
+  const hasDefine = Boolean(mat.defines?.CONSTRAINED_CONTOUR_GPU);
+  if (constrained === hasDefine) return false;
+  const nextDefines = { ...mat.defines };
+  if (constrained) nextDefines.CONSTRAINED_CONTOUR_GPU = 1;
+  else delete nextDefines.CONSTRAINED_CONTOUR_GPU;
+  mat.defines = nextDefines;
+  mat.needsUpdate = true;
+  return true;
 }
 
 export const OuterGalaxyContourLayer: React.FC<OuterGalaxyContourLayerProps> = React.memo(
@@ -117,6 +148,7 @@ export const OuterGalaxyContourLayer: React.FC<OuterGalaxyContourLayerProps> = R
 
       applyContourColors(material, tokensRef.current);
       applyContourOpacity(material, opacityRef.current);
+      syncConstrainedDefine(material);
       materialRef.current = material;
       contourBoundsRef.current = DEFAULT_CONTOUR_BOUNDS_XY;
 
@@ -128,7 +160,7 @@ export const OuterGalaxyContourLayer: React.FC<OuterGalaxyContourLayerProps> = R
           getMacroGalaxyMidplaneSlice(CONTOUR_SLICE_WIDTH, CONTOUR_SLICE_HEIGHT) ??
           extractMidplaneSlice(field, CONTOUR_SLICE_WIDTH, CONTOUR_SLICE_HEIGHT);
 
-        const nextTex = createMidplaneDataTexture(slice);
+        const nextTex = createMidplaneDataTexture(slice, !isRegisteredGpuConstrained());
         const prevTex = sliceTexRef.current;
         sliceTexRef.current = nextTex;
 
@@ -190,6 +222,23 @@ export const OuterGalaxyContourLayer: React.FC<OuterGalaxyContourLayerProps> = R
       applyContourOpacity(mat, opacity);
       invalidateRef.current();
     }, [resources, opacity]);
+
+    useEffect(() => {
+      const mat = materialRef.current;
+      if (!mat) return;
+      const syncDefine = () => {
+        const defineChanged = syncConstrainedDefine(mat);
+        syncContourTextureFilter(sliceTexRef.current, !isRegisteredGpuConstrained());
+        if (defineChanged) {
+          if (meshRef.current) {
+            applyContourBounds(meshRef.current, contourBoundsRef.current);
+          }
+          invalidateRef.current();
+        }
+      };
+      syncDefine();
+      return subscribeDeviceTier(syncDefine);
+    }, [resources]);
 
     useFrame(({ gl }) => {
       const mat = materialRef.current;

@@ -63,7 +63,6 @@ export interface SpatialEntityDefinition {
   bodyRadius?: number;
   bodyMinPixelSize?: number;
   bodyFadeRange?: number;
-  readonly alwaysShowActiveLabel?: boolean;
   data?: Record<string, unknown>;
 }
 
@@ -152,6 +151,7 @@ export interface CameraRigConfig {
   baseFov: number;
   minDistance: number;
   maxDistance: number;
+  near?: number;
   far?: number;
   defaultPosition: [number, number, number];
   defaultTarget: [number, number, number];

@@ -584,7 +584,7 @@ describe('<BodiesPanel />', () => {
     expect(store.getState().hoveredId).toBeNull();
   });
 
-  it('renders galaxy empty state and reports galaxy scope as active in hasActiveBodiesSummary', () => {
+  it('renders galaxy empty state and reports empty galaxy scope as inactive in hasActiveBodiesSummary', () => {
     const emptyGalaxyFixture: GalaxyBodiesSummary = {
       ...mockGalaxyFixture,
       focusedEntityId: undefined,
@@ -594,11 +594,11 @@ describe('<BodiesPanel />', () => {
     };
 
     expect(hasActiveBodiesSummary(mockGalaxyFixture)).toBe(true);
-    expect(hasActiveBodiesSummary(emptyGalaxyFixture)).toBe(true);
+    expect(hasActiveBodiesSummary(emptyGalaxyFixture)).toBe(false);
 
     renderWithProvider(<BodiesPanel elements={emptyGalaxyFixture} />);
     expect(screen.getByTestId('bodies-galaxy-regions-empty')).toHaveTextContent(
-      'Pan or zoom to inspect Galactic regions',
+      'Zoom in to inspect galactic regions',
     );
   });
 

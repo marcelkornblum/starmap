@@ -330,7 +330,7 @@ describe('NeighbourhoodScene - Streamed Stars Deduplication & Classification Der
     expect(onCeilingApertureRadiusChange).toHaveBeenLastCalledWith(450);
   });
 
-  it('mounts NeighbourhoodIsmHullsLayer, suppresses ambient ISM when stars > activeCutoff, merges activeIsmSpatialEntities when <= activeCutoff, and resets store on unmount', () => {
+  it('mounts NeighbourhoodIsmHullsLayer, merges activeIsmSpatialEntities when combined stars + ISM <= activeCutoff, suppresses active ISM when > activeCutoff, and resets store on unmount', () => {
     const budget = getDeviceTierBudget();
     const maxActive = Math.min(budget.maxActiveEntities, NEIGHBOURHOOD_SCENE_MAX_STREAMED_ENTITIES);
     const hydratedOverCutoff = Array.from({ length: maxActive }, (_, idx) => {
@@ -342,10 +342,9 @@ describe('NeighbourhoodScene - Streamed Stars Deduplication & Classification Der
     const ismEntity: SpatialEntityDefinition = {
       id: 'local-bubble',
       name: 'Local Bubble',
-      classification: 'barycentre',
-      position: [120, 40, -15],
-      alwaysShowActiveLabel: true,
-      data: { isIsmStructure: true, reticleType: 'ism', radiusPc: 150 },
+      classification: 'ism',
+      position: [20, 10, 20],
+      data: { isIsmStructure: true, reticleType: 'ism', radiusPc: 165 },
     };
 
     const { getByTestId, unmount } = render(<NeighbourhoodScene additionalEntities={[]} />);
@@ -355,17 +354,11 @@ describe('NeighbourhoodScene - Streamed Stars Deduplication & Classification Der
     act(() => {
       triggerHydration?.(hydratedOverCutoff);
       useNeighbourhoodIsmStore.getState().commitIsmSnapshot({
-        rankedIsmCandidates: [
-          {
-            id: 'local-bubble',
-            name: 'Local Bubble',
-            positionPc: [120, 40, -15],
-            characteristicRadiusPc: 150,
-            isLandmark: true,
-          },
-        ],
-        activeOrderedIsmIds: ['local-bubble'],
-        activeIsmSpatialEntities: [ismEntity],
+        rankedIsmCandidates: [],
+        activeOrderedIsmIds: [],
+        activeIsmSpatialEntities: [],
+        pinnedIsmSpatialEntities: [],
+        totalInApertureIsmCount: 1,
         focusPointPc: [0, 0, 0],
         apertureRadiusPc: 200,
         revision: 1,
@@ -376,11 +369,29 @@ describe('NeighbourhoodScene - Streamed Stars Deduplication & Classification Der
 
     act(() => {
       triggerHydration?.(hydratedWithinCutoff);
+      useNeighbourhoodIsmStore.getState().commitIsmSnapshot({
+        rankedIsmCandidates: [
+          {
+            id: 'local-bubble',
+            name: 'Local Bubble',
+            positionPc: [20, 10, 20],
+            characteristicRadiusPc: 165,
+            isLandmark: true,
+          },
+        ],
+        activeOrderedIsmIds: ['local-bubble'],
+        activeIsmSpatialEntities: [ismEntity],
+        pinnedIsmSpatialEntities: [],
+        totalInApertureIsmCount: 1,
+        focusPointPc: [0, 0, 0],
+        apertureRadiusPc: 200,
+        revision: 2,
+      });
     });
 
     const mergedIsm = capturedEntities.find((e) => e.id === 'local-bubble');
     expect(mergedIsm).toBeDefined();
-    expect(mergedIsm?.position).toEqual([120, 40, -15]);
+    expect(mergedIsm?.position).toEqual([20, 10, 20]);
     expect(mergedIsm?.data?.isIsmStructure).toBe(true);
 
     unmount();
@@ -404,6 +415,8 @@ describe('NeighbourhoodScene - Streamed Stars Deduplication & Classification Der
         ],
         activeOrderedIsmIds: ['g-cloud'],
         activeIsmSpatialEntities: [ismEntity],
+        pinnedIsmSpatialEntities: [],
+        totalInApertureIsmCount: 1,
         focusPointPc: [0, 0, 0],
         apertureRadiusPc: 1.15,
         revision: 1,
@@ -417,14 +430,6 @@ describe('NeighbourhoodScene - Streamed Stars Deduplication & Classification Der
       triggerHydration?.([makeStreamedSummary('sol', 'Sol', 0, 0, 0)]);
     });
     expect(capturedEntities.find((e) => e.id === 'g-cloud')).toBeDefined();
-
-    const overflowStars = Array.from({ length: 120 }, (_, i) =>
-      makeStreamedSummary(`star-${i}`, `Star ${i}`, i, 0, 0),
-    );
-    act(() => {
-      triggerHydration?.(overflowStars);
-    });
-    expect(capturedEntities.find((e) => e.id === 'g-cloud')).toBeUndefined();
     unmount();
   });
 
@@ -440,7 +445,6 @@ describe('NeighbourhoodScene - Streamed Stars Deduplication & Classification Der
       name: 'Local Bubble',
       classification: 'ism',
       position: [-14, 22, 3],
-      alwaysShowActiveLabel: true,
       data: { isIsmStructure: true, reticleType: 'ism', radiusPc: 145 },
     };
 
@@ -451,6 +455,7 @@ describe('NeighbourhoodScene - Streamed Stars Deduplication & Classification Der
       [],
       [0, 0, 0],
       96,
+      undefined,
       [richIsm],
     );
 
@@ -458,6 +463,5 @@ describe('NeighbourhoodScene - Streamed Stars Deduplication & Classification Der
     expect(merged[0]).toEqual(richIsm);
     expect(merged[0]?.classification).toBe('ism');
     expect(merged[0]?.data?.isIsmStructure).toBe(true);
-    expect(merged[0]?.alwaysShowActiveLabel).toBe(true);
   });
 });
