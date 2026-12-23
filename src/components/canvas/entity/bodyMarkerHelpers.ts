@@ -144,6 +144,30 @@ export function resetEntityPointersForTesting(): void {
   activeEntityPointerIds.clear();
 }
 
+const activeHoveredMarkerTokens = new Set<symbol>();
+
+export function markMarkerHovered(token: symbol): void {
+  activeHoveredMarkerTokens.add(token);
+  if (typeof document !== 'undefined' && document.body.style.cursor !== 'pointer') {
+    document.body.style.cursor = 'pointer';
+  }
+}
+
+export function unmarkMarkerHovered(token: symbol): void {
+  if (
+    activeHoveredMarkerTokens.delete(token) &&
+    activeHoveredMarkerTokens.size === 0 &&
+    typeof document !== 'undefined' &&
+    document.body.style.cursor !== 'auto'
+  ) {
+    document.body.style.cursor = 'auto';
+  }
+}
+
+export function resetHoveredMarkersForTesting(): void {
+  activeHoveredMarkerTokens.clear();
+}
+
 export function computeMarkerDotWorldScale(
   camera: THREE.Camera,
   camDist: number,
