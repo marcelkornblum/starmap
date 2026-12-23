@@ -9,10 +9,6 @@ on:
 permissions:
   contents: read
 
-env:
-  DATA_RELEASE_TAG: data-sources-v1
-  RAW_CATALOGUES_SHA256: fc57abc8fae6819e23324e409d6d9bd668213b2920de5715c515bddbca5ab8f5
-
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' }}
@@ -98,25 +94,17 @@ jobs:
       - name: Build fixture data (PR)
         if: github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master'
         run: npm run data:fixture
-      - name: Cache source catalogues
+      - name: Cache core source catalogues
         if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
-        id: raw-cache
         uses: actions/cache@v6
         with:
-          path: |
-            data/raw
-            data/hygdata_v3.csv
-          key: ${{ runner.os }}-raw-catalogues-${{ env.DATA_RELEASE_TAG }}-${{ env.RAW_CATALOGUES_SHA256 }}
-      - name: Download and verify pinned source catalogues (main)
-        if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && steps.raw-cache.outputs.cache-hit != 'true'
+          path: /tmp/starmap-raw-core
+          key: ${{ runner.os }}-raw-core-${{ hashFiles('.github/raw-catalogues-manifest.json') }}
+      - name: Restore and verify pinned source catalogues (main)
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          mkdir -p /tmp/starmap-raw
-          gh release download "$DATA_RELEASE_TAG" --pattern "raw-catalogues.tar.gz" --dir /tmp/starmap-raw
-          echo "${RAW_CATALOGUES_SHA256}  /tmp/starmap-raw/raw-catalogues.tar.gz" | sha256sum -c -
-          tar -xzf /tmp/starmap-raw/raw-catalogues.tar.gz
-          rm -rf /tmp/starmap-raw
+        run: npx tsx scripts/raw-catalogues-release.ts restore --manifest=.github/raw-catalogues-manifest.json --core-cache-dir=/tmp/starmap-raw-core
       - name: Build full data pipeline and verify budgets (main)
         if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
         run: |
