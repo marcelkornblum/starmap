@@ -18,6 +18,20 @@ function makePoint(id: string, pos: readonly [number, number, number]): Aperture
   };
 }
 
+function makeIsm(id: string, pos: readonly [number, number, number]): ApertureCandidate {
+  return {
+    id,
+    name: id,
+    sourceKind: 'ism',
+    position: pos,
+    characteristicRadius: 1,
+    aabb: [pos[0] - 1, pos[1] - 1, pos[2] - 1, pos[0] + 1, pos[1] + 1, pos[2] + 1],
+    geometry: { kind: 'sphere', radius: 1 },
+    isLandmark: false,
+    confidenceCode: 255,
+  };
+}
+
 describe('ApertureEngineController', () => {
   beforeEach(() => {
     useApertureStore.getState().resetApertureStore();
@@ -44,7 +58,9 @@ describe('ApertureEngineController', () => {
     controller.seedInitial([0, 0, 0], 10, 1440);
 
     expect(Array.from(storeApi.getState().apertureIds)).toEqual(['sol']);
+    expect(Array.from(storeApi.getState().activeLabelIds)).toEqual(['sol']);
     expect(Array.from(outerStore.getState().apertureIds)).toEqual(['sol']);
+    expect(Array.from(outerStore.getState().activeLabelIds)).toEqual(['sol']);
     expect(useApertureStore.getState().scope).toBe('galactic');
     expect(useApertureStore.getState().focusPoint).toEqual([0, 0, 0]);
     expect(useApertureStore.getState().apertureRadius).toBe(10);
@@ -149,6 +165,54 @@ describe('ApertureEngineController', () => {
     vi.advanceTimersByTime(150);
     await Promise.resolve();
     expect(useApertureStore.getState().activeOrderedIds).toEqual(['sol']);
+
+    controller.dispose();
+  });
+
+  it('commits primary-first activeLabelIds across 390 / 768 / 1440 px while preserving all 17 apertureIds and resyncs divergent activeLabelIds', async () => {
+    let nowMs = 0;
+    const storeApi = createSpatialEntityStore();
+    const outerStore = createSpatialEntityStore();
+    const mixed: ApertureCandidate[] = [
+      ...Array.from({ length: 12 }, (_, i) => makeIsm(`ism-${i}`, [1 + i * 0.05, 0, 0])),
+      ...Array.from({ length: 5 }, (_, i) => makePoint(`star-${i}`, [2 + i * 0.1, 0, 0])),
+    ];
+    const controller = new ApertureEngineController({
+      scope: 'galactic',
+      source: mixed,
+      storeApi,
+      outerStore,
+      throttleMs: 100,
+      now: () => nowMs,
+    });
+
+    controller.seedInitial([0, 0, 0], 10, 390);
+    expect(storeApi.getState().apertureIds.size).toBe(17);
+    expect(storeApi.getState().activeLabelIds.size).toBe(8);
+    expect(Array.from(storeApi.getState().activeLabelIds)).toEqual([
+      'star-0', 'star-1', 'star-2', 'star-3', 'star-4', 'ism-0', 'ism-1', 'ism-2',
+    ]);
+    expect(outerStore.getState().activeLabelIds.size).toBe(8);
+
+    nowMs = 150;
+    controller.tickFrame([0, 0, 0], 10, 768, null, new Set(), null);
+    await Promise.resolve();
+    expect(storeApi.getState().apertureIds.size).toBe(17);
+    expect(storeApi.getState().activeLabelIds.size).toBe(10);
+
+    nowMs = 300;
+    controller.tickFrame([0, 0, 0], 10, 1440, null, new Set(), null);
+    await Promise.resolve();
+    expect(storeApi.getState().apertureIds.size).toBe(17);
+    expect(storeApi.getState().activeLabelIds.size).toBe(15);
+
+    // Diverging only activeLabelIds triggers resync
+    const sameAperture = new Set(storeApi.getState().apertureIds);
+    storeApi.getState().setApertureIds(sameAperture, new Set());
+    expect(controller.matchesCommittedApertureIds(sameAperture, storeApi.getState().activeLabelIds)).toBe(false);
+    controller.resyncIfOutOfSync();
+    await Promise.resolve();
+    expect(storeApi.getState().activeLabelIds.size).toBe(15);
 
     controller.dispose();
   });

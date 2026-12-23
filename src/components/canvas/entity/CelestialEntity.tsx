@@ -129,7 +129,9 @@ const CelestialEntityComponent: React.FC<CelestialEntityProps> = ({
 
   const storeTier = useEntityTier(id);
   const activeState = stateOverride ?? storeTier;
-  const suppressActiveLabels = useSpatialEntityStore((s) => s.apertureIds.size > 10);
+  const isActiveLabelAllowed = useSpatialEntityStore(
+    (s) => stateOverride === 'active' || s.activeLabelIds.has(id),
+  );
 
   const resolvedVelocity = useMemo(() => resolveEntityVelocity(velocity, orbit), [velocity, orbit]);
   const orbitOffset = useMemo(() => calculateOrbitOffset(resolvedPrimaryPos, resolvedPos), [resolvedPrimaryPos, resolvedPos]);
@@ -211,7 +213,7 @@ const CelestialEntityComponent: React.FC<CelestialEntityProps> = ({
         )}
       </group>
 
-      {(activeState === 'focused' || activeState === 'selected' || (activeState === 'active' && !suppressActiveLabels)) && (
+      {(activeState === 'focused' || activeState === 'selected' || (activeState === 'active' && isActiveLabelAllowed)) && (
         <EntityLabel
           id={id} name={name} position={labelLocalOffset} worldPosition={labelWorldPos}
           spectralType={spectralType} state={activeState} reticleSize={DEFAULT_RETICLE_SIZE} footprintRef={footprintRef}

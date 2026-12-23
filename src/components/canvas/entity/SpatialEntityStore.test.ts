@@ -200,4 +200,35 @@ describe('SpatialEntityStore (FSM & Registry)', () => {
       expect(Object.keys(store.getState().entities)).toHaveLength(0);
     });
   });
+
+  describe('activeLabelIds atomic updates', () => {
+    it('stores activeLabelIds atomically with setApertureIds, deduplicates identical pairs, updates on label changes, and clears in clearEntities', () => {
+      let notifications = 0;
+      const unsub = store.subscribe(() => {
+        notifications += 1;
+      });
+
+      store.getState().setApertureIds(new Set(['sol', 'ism-0']), new Set(['sol']));
+      expect(notifications).toBe(1);
+      expect(Array.from(store.getState().apertureIds)).toEqual(['sol', 'ism-0']);
+      expect(Array.from(store.getState().activeLabelIds)).toEqual(['sol']);
+
+      store.getState().setApertureIds(new Set(['sol', 'ism-0']), new Set(['sol']));
+      expect(notifications).toBe(1);
+
+      store.getState().setApertureIds(new Set(['sol', 'ism-0']), new Set(['sol', 'ism-0']));
+      expect(notifications).toBe(2);
+      expect(Array.from(store.getState().activeLabelIds)).toEqual(['sol', 'ism-0']);
+
+      store.getState().clearEntities();
+      expect(notifications).toBe(3);
+      expect(store.getState().apertureIds.size).toBe(0);
+      expect(store.getState().activeLabelIds.size).toBe(0);
+
+      // Second clear is a no-op
+      store.getState().clearEntities();
+      expect(notifications).toBe(3);
+      unsub();
+    });
+  });
 });

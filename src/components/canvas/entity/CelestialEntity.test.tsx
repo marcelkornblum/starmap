@@ -55,11 +55,11 @@ describe('CelestialEntity - Active Label Density Suppression Rule', () => {
     document.body.innerHTML = '';
   });
 
-  it('renders EntityLabel for an active entity when aperture count <= 10', async () => {
+  it('renders EntityLabel for an active entity when present in activeLabelIds', async () => {
     const store = createSpatialEntityStore();
     const { unmount: unmountOutlet } = render(<SafeHtmlPortalOutlet />);
     const apertureIds = new Set<string>(['star-1', 'star-2', 'star-3', 'star-4', 'target-star']);
-    store.getState().setApertureIds(apertureIds);
+    store.getState().setApertureIds(apertureIds, new Set<string>(['target-star']));
 
     const renderer = await ReactThreeTest.create(
       <SpatialEntityProvider store={store}>
@@ -77,12 +77,12 @@ describe('CelestialEntity - Active Label Density Suppression Rule', () => {
     unmountOutlet();
   });
 
-  it('suppresses EntityLabel for an active entity when aperture count > 10', async () => {
+  it('suppresses EntityLabel for an active entity when omitted from activeLabelIds', async () => {
     const store = createSpatialEntityStore();
     const { unmount: unmountOutlet } = render(<SafeHtmlPortalOutlet />);
     const ids = Array.from({ length: 11 }, (_, i) => `star-${i}`);
     ids.push('target-star');
-    store.getState().setApertureIds(new Set(ids));
+    store.getState().setApertureIds(new Set(ids), new Set(['star-0']));
 
     const renderer = await ReactThreeTest.create(
       <SpatialEntityProvider store={store}>
@@ -100,12 +100,12 @@ describe('CelestialEntity - Active Label Density Suppression Rule', () => {
     unmountOutlet();
   });
 
-  it('keeps EntityLabel rendered when entity is selected even if aperture count > 10', async () => {
+  it('keeps EntityLabel rendered when entity is selected even if omitted from activeLabelIds', async () => {
     const store = createSpatialEntityStore();
     const { unmount: unmountOutlet } = render(<SafeHtmlPortalOutlet />);
     const ids = Array.from({ length: 15 }, (_, i) => `star-${i}`);
     ids.push('target-star');
-    store.getState().setApertureIds(new Set(ids));
+    store.getState().setApertureIds(new Set(ids), new Set());
     store.getState().setSelected('target-star');
 
     const renderer = await ReactThreeTest.create(
@@ -124,12 +124,12 @@ describe('CelestialEntity - Active Label Density Suppression Rule', () => {
     unmountOutlet();
   });
 
-  it('keeps EntityLabel rendered when entity is focused even if aperture count > 10', async () => {
+  it('keeps EntityLabel rendered when entity is focused even if omitted from activeLabelIds', async () => {
     const store = createSpatialEntityStore();
     const { unmount: unmountOutlet } = render(<SafeHtmlPortalOutlet />);
     const ids = Array.from({ length: 20 }, (_, i) => `star-${i}`);
     ids.push('target-star');
-    store.getState().setApertureIds(new Set(ids));
+    store.getState().setApertureIds(new Set(ids), new Set());
     store.getState().setFocused('target-star');
 
     const renderer = await ReactThreeTest.create(
@@ -151,7 +151,7 @@ describe('CelestialEntity - Active Label Density Suppression Rule', () => {
   it('does not render EntityLabel when entity is passive', async () => {
     const store = createSpatialEntityStore();
     const { unmount: unmountOutlet } = render(<SafeHtmlPortalOutlet />);
-    store.getState().setApertureIds(new Set(['other-1', 'other-2']));
+    store.getState().setApertureIds(new Set(['other-1', 'other-2']), new Set(['other-1']));
 
     const renderer = await ReactThreeTest.create(
       <SpatialEntityProvider store={store}>
@@ -169,10 +169,10 @@ describe('CelestialEntity - Active Label Density Suppression Rule', () => {
     unmountOutlet();
   });
 
-  it('respects stateOverride when provided', async () => {
+  it('respects stateOverride="selected" and stateOverride="active" without activeLabelIds', async () => {
     const store = createSpatialEntityStore();
     const { unmount: unmountOutlet } = render(<SafeHtmlPortalOutlet />);
-    store.getState().setApertureIds(new Set(Array.from({ length: 15 }, (_, i) => `star-${i}`)));
+    store.getState().setApertureIds(new Set(Array.from({ length: 15 }, (_, i) => `star-${i}`)), new Set());
 
     const renderer = await ReactThreeTest.create(
       <SpatialEntityProvider store={store}>
@@ -191,11 +191,28 @@ describe('CelestialEntity - Active Label Density Suppression Rule', () => {
     expect(labelNodes).toHaveLength(1);
     expect(screen.queryByTestId('entity-label-target-star')).not.toBeNull();
 
+    await renderer.update(
+      <SpatialEntityProvider store={store}>
+        <CelestialEntity
+          id="target-star"
+          name="Target Star"
+          position={[0, 0, 0]}
+          stateOverride="active"
+        />
+      </SpatialEntityProvider>,
+    );
+
+    const activeLabelNodes = renderer.scene.findAll((node) =>
+      typeof node.props.name === 'string' && node.props.name.startsWith('entity-label-target-star'),
+    );
+    expect(activeLabelNodes).toHaveLength(1);
+    expect(screen.queryByTestId('entity-label-target-star')).not.toBeNull();
+
     await renderer.unmount();
     unmountOutlet();
   });
 
-  it('includes isIsmStructure entities in the > 10 active-label suppression count', async () => {
+  it('allows an active entity label when activeLabelIds contains it even with > 10 apertureIds', async () => {
     const store = createSpatialEntityStore();
     const { unmount: unmountOutlet } = render(<SafeHtmlPortalOutlet />);
     const ismIds = Array.from({ length: 7 }, (_, i) => `ism-${i}`);
@@ -209,7 +226,7 @@ describe('CelestialEntity - Active Label Density Suppression Rule', () => {
       });
     }
     const ids = ['target-star', ...Array.from({ length: 4 }, (_, i) => `star-${i}`), ...ismIds];
-    store.getState().setApertureIds(new Set(ids));
+    store.getState().setApertureIds(new Set(ids), new Set(['target-star']));
 
     const renderer = await ReactThreeTest.create(
       <SpatialEntityProvider store={store}>
@@ -220,8 +237,8 @@ describe('CelestialEntity - Active Label Density Suppression Rule', () => {
     const labelNodes = renderer.scene.findAll((node) =>
       typeof node.props.name === 'string' && node.props.name.startsWith('entity-label-target-star'),
     );
-    expect(labelNodes).toHaveLength(0);
-    expect(screen.queryByTestId('entity-label-target-star')).toBeNull();
+    expect(labelNodes).toHaveLength(1);
+    expect(screen.queryByTestId('entity-label-target-star')).not.toBeNull();
 
     await renderer.unmount();
     unmountOutlet();

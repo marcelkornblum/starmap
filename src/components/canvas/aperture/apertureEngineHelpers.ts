@@ -1,3 +1,4 @@
+import { computeActiveLabelIds } from '../../../services/aperture/apertureActiveLabels';
 import { buildApertureCommitOutputs, hasClampedAnchorDrifted } from '../../../services/aperture/apertureCommitOutputs';
 import { cloneApertureEvaluation } from '../../../services/aperture/apertureRanking';
 import { areOrderedIdsEqual } from '../../../services/aperture/apertureThrottle';
@@ -8,6 +9,7 @@ import type {
   PinnedEntityIds,
   RankedApertureItem,
 } from '../../../services/aperture/apertureTypes';
+import { resolveApertureActiveLabelLimitForViewportWidth } from '../../../services/deviceTierProfiles';
 import { useApertureStore, type ApertureSnapshotPayload } from '../../../stores/useApertureStore';
 import type { SpatialEntityDefinition } from '../../../types/spatial';
 import { areSetsEqual } from '../entity/spatialEntityReducers';
@@ -59,35 +61,18 @@ export function arePinnedInputsUnchanged(
   selectedIds: ReadonlySet<string>,
   hoveredId: string | null,
 ): boolean {
-  return (
-    focusedId === ev.focusedId &&
-    hoveredId === ev.hoveredId &&
-    areSetsEqual(selectedIds, ev.selectedIds)
-  );
+  return focusedId === ev.focusedId && hoveredId === ev.hoveredId && areSetsEqual(selectedIds, ev.selectedIds);
 }
 
 export function updateLastEvalState(
-  ev: LastEvalState,
-  focus: readonly [number, number, number],
-  radius: number,
-  cutoff: number,
-  revision: number,
-  isHydrated: boolean,
-  pinned: PinnedEntityIds,
-  isTransitioning: boolean,
+  ev: LastEvalState, focus: readonly [number, number, number], radius: number, cutoff: number,
+  revision: number, isHydrated: boolean, pinned: PinnedEntityIds, isTransitioning: boolean,
 ): boolean {
   const hydrationChanged = ev.hydrated !== isHydrated;
   ev.whileTransitioning = isTransitioning;
-  ev.focus[0] = focus[0];
-  ev.focus[1] = focus[1];
-  ev.focus[2] = focus[2];
-  ev.hasEvaluated = true;
-  ev.radius = radius;
-  ev.cutoff = cutoff;
-  ev.revision = revision;
-  ev.hydrated = isHydrated;
-  ev.focusedId = pinned.focusedId;
-  ev.hoveredId = pinned.hoveredId;
+  ev.focus[0] = focus[0]; ev.focus[1] = focus[1]; ev.focus[2] = focus[2];
+  ev.hasEvaluated = true; ev.radius = radius; ev.cutoff = cutoff; ev.revision = revision;
+  ev.hydrated = isHydrated; ev.focusedId = pinned.focusedId; ev.hoveredId = pinned.hoveredId;
   if (!areSetsEqual(pinned.selectedIds, ev.selectedIds)) {
     ev.selectedIds.clear();
     for (const id of pinned.selectedIds) ev.selectedIds.add(id);
@@ -97,12 +82,24 @@ export function updateLastEvalState(
 
 export interface ApertureCommitSnapshot {
   readonly orderedIds: readonly string[];
+  readonly activeLabelIds: readonly string[];
   readonly evaluation: ApertureEvaluationResult;
   readonly focusPoint: readonly [number, number, number];
   readonly apertureRadius: number;
   readonly viewportWidthPx: number;
   readonly sourceRevision: number;
   readonly isHydrated: boolean;
+}
+
+export function hasActiveLabelLimitChanged(
+  lastSnapshot: ApertureCommitSnapshot | null,
+  viewportWidthPx: number,
+): boolean {
+  if (lastSnapshot === null) return false;
+  return (
+    resolveApertureActiveLabelLimitForViewportWidth(lastSnapshot.viewportWidthPx) !==
+    resolveApertureActiveLabelLimitForViewportWidth(viewportWidthPx)
+  );
 }
 
 export interface PendingMicrotaskCommit {
@@ -162,6 +159,20 @@ export function areEntityIdListsEqual(
   return true;
 }
 
+function recordEntityGroupPositions(
+  entities: readonly SpatialEntityDefinition[],
+  labelAnchorsById: Readonly<Record<string, ApertureLabelAnchor>>,
+  outMap: Map<string, readonly [number, number, number]>,
+): void {
+  for (let i = 0; i < entities.length; i++) {
+    const e = entities[i];
+    if (!e) continue;
+    const anchor = labelAnchorsById[e.id]?.labelAnchor;
+    if (anchor) outMap.set(e.id, [anchor[0], anchor[1], anchor[2]]);
+    else if (Array.isArray(e.position)) outMap.set(e.id, [e.position[0], e.position[1], e.position[2]]);
+  }
+}
+
 export function recordCommittedEntityPositions(
   activeEntities: readonly SpatialEntityDefinition[],
   pinnedEntities: readonly SpatialEntityDefinition[],
@@ -169,34 +180,13 @@ export function recordCommittedEntityPositions(
   outMap: Map<string, readonly [number, number, number]>,
 ): void {
   outMap.clear();
-  for (let i = 0; i < activeEntities.length; i++) {
-    const e = activeEntities[i];
-    if (!e) continue;
-    const anchor = labelAnchorsById[e.id]?.labelAnchor;
-    if (anchor) {
-      outMap.set(e.id, [anchor[0], anchor[1], anchor[2]]);
-    } else if (Array.isArray(e.position)) {
-      outMap.set(e.id, [e.position[0], e.position[1], e.position[2]]);
-    }
-  }
-  for (let i = 0; i < pinnedEntities.length; i++) {
-    const e = pinnedEntities[i];
-    if (!e) continue;
-    const anchor = labelAnchorsById[e.id]?.labelAnchor;
-    if (anchor) {
-      outMap.set(e.id, [anchor[0], anchor[1], anchor[2]]);
-    } else if (Array.isArray(e.position)) {
-      outMap.set(e.id, [e.position[0], e.position[1], e.position[2]]);
-    }
-  }
+  recordEntityGroupPositions(activeEntities, labelAnchorsById, outMap);
+  recordEntityGroupPositions(pinnedEntities, labelAnchorsById, outMap);
 }
 
 export function hasApertureFrameMoved(
-  prevFocus: readonly [number, number, number] | null,
-  prevRadius: number | null,
-  focus: readonly [number, number, number],
-  radius: number,
-  epsilon: number,
+  prevFocus: readonly [number, number, number] | null, prevRadius: number | null,
+  focus: readonly [number, number, number], radius: number, epsilon: number,
 ): boolean {
   if (prevFocus === null || prevRadius === null) return true;
   return (
@@ -238,6 +228,7 @@ export function createCommitSnapshot(
   const cloned = cloneApertureEvaluation(evaluation);
   return {
     orderedIds: cloned.orderedIds,
+    activeLabelIds: computeActiveLabelIds(cloned.rankedItems, viewportWidthPx),
     evaluation: cloned,
     focusPoint: [focus[0], focus[1], focus[2]],
     apertureRadius,

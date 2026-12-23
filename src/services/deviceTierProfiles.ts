@@ -53,16 +53,26 @@ export const APERTURE_ACTIVE_CUTOFF_MOBILE = 40;
 export const APERTURE_ACTIVE_CUTOFF_TABLET = 60;
 export const APERTURE_ACTIVE_CUTOFF_DESKTOP = 96;
 
-export function resolveApertureCutoffForViewportWidth(widthPx: number): number {
-  const resolvedWidth =
-    Number.isFinite(widthPx) && widthPx > 0
-      ? widthPx
-      : typeof globalThis !== 'undefined' &&
-          typeof (globalThis as { innerWidth?: number }).innerWidth === 'number' &&
-          (globalThis as { innerWidth: number }).innerWidth > 0
-        ? (globalThis as { innerWidth: number }).innerWidth
-        : 1440;
+export const APERTURE_ACTIVE_LABEL_LIMIT_MOBILE = 8;
+export const APERTURE_ACTIVE_LABEL_LIMIT_TABLET = 10;
+export const APERTURE_ACTIVE_LABEL_LIMIT_DESKTOP = 15;
 
+function resolveViewportWidth(widthPx: number): number {
+  if (Number.isFinite(widthPx) && widthPx > 0) {
+    return widthPx;
+  }
+  if (
+    typeof globalThis !== 'undefined' &&
+    typeof (globalThis as { innerWidth?: number }).innerWidth === 'number' &&
+    (globalThis as { innerWidth: number }).innerWidth > 0
+  ) {
+    return (globalThis as { innerWidth: number }).innerWidth;
+  }
+  return 1440;
+}
+
+export function resolveApertureCutoffForViewportWidth(widthPx: number): number {
+  const resolvedWidth = resolveViewportWidth(widthPx);
   if (resolvedWidth <= 767) {
     return APERTURE_ACTIVE_CUTOFF_MOBILE;
   }
@@ -70,6 +80,17 @@ export function resolveApertureCutoffForViewportWidth(widthPx: number): number {
     return APERTURE_ACTIVE_CUTOFF_TABLET;
   }
   return APERTURE_ACTIVE_CUTOFF_DESKTOP;
+}
+
+export function resolveApertureActiveLabelLimitForViewportWidth(widthPx: number): number {
+  const resolvedWidth = resolveViewportWidth(widthPx);
+  if (resolvedWidth <= 767) {
+    return APERTURE_ACTIVE_LABEL_LIMIT_MOBILE;
+  }
+  if (resolvedWidth < 1024) {
+    return APERTURE_ACTIVE_LABEL_LIMIT_TABLET;
+  }
+  return APERTURE_ACTIVE_LABEL_LIMIT_DESKTOP;
 }
 
 interface NetworkInformationLike {

@@ -4,7 +4,11 @@ import {
   APERTURE_ACTIVE_CUTOFF_MOBILE,
   APERTURE_ACTIVE_CUTOFF_TABLET,
   APERTURE_ACTIVE_CUTOFF_DESKTOP,
+  APERTURE_ACTIVE_LABEL_LIMIT_MOBILE,
+  APERTURE_ACTIVE_LABEL_LIMIT_TABLET,
+  APERTURE_ACTIVE_LABEL_LIMIT_DESKTOP,
   resolveApertureCutoffForViewportWidth,
+  resolveApertureActiveLabelLimitForViewportWidth,
   probeNavigatorHardwareCapabilities,
   isConstrainedGpuRenderer,
   isHighPerformanceGpuRenderer,
@@ -52,6 +56,37 @@ describe('deviceTierProfiles', () => {
     it('falls back to window.innerWidth or default 1440 when width is non-positive', () => {
       vi.stubGlobal('innerWidth', 800);
       expect(resolveApertureCutoffForViewportWidth(0)).toBe(APERTURE_ACTIVE_CUTOFF_TABLET);
+    });
+  });
+
+  describe('resolveApertureActiveLabelLimitForViewportWidth', () => {
+    it('defines 8 / 10 / 15 limits across mobile, tablet, and desktop breakpoints', () => {
+      expect(APERTURE_ACTIVE_LABEL_LIMIT_MOBILE).toBe(8);
+      expect(APERTURE_ACTIVE_LABEL_LIMIT_TABLET).toBe(10);
+      expect(APERTURE_ACTIVE_LABEL_LIMIT_DESKTOP).toBe(15);
+    });
+
+    it('returns mobile limit for width <= 767', () => {
+      expect(resolveApertureActiveLabelLimitForViewportWidth(390)).toBe(APERTURE_ACTIVE_LABEL_LIMIT_MOBILE);
+      expect(resolveApertureActiveLabelLimitForViewportWidth(767)).toBe(APERTURE_ACTIVE_LABEL_LIMIT_MOBILE);
+    });
+
+    it('returns tablet limit for 768 <= width < 1024', () => {
+      expect(resolveApertureActiveLabelLimitForViewportWidth(768)).toBe(APERTURE_ACTIVE_LABEL_LIMIT_TABLET);
+      expect(resolveApertureActiveLabelLimitForViewportWidth(1023)).toBe(APERTURE_ACTIVE_LABEL_LIMIT_TABLET);
+    });
+
+    it('returns desktop limit for width >= 1024', () => {
+      expect(resolveApertureActiveLabelLimitForViewportWidth(1024)).toBe(APERTURE_ACTIVE_LABEL_LIMIT_DESKTOP);
+      expect(resolveApertureActiveLabelLimitForViewportWidth(1440)).toBe(APERTURE_ACTIVE_LABEL_LIMIT_DESKTOP);
+      expect(resolveApertureActiveLabelLimitForViewportWidth(2560)).toBe(APERTURE_ACTIVE_LABEL_LIMIT_DESKTOP);
+    });
+
+    it('falls back to innerWidth or desktop default 1440 when width is non-positive or NaN', () => {
+      vi.stubGlobal('innerWidth', 768);
+      expect(resolveApertureActiveLabelLimitForViewportWidth(0)).toBe(APERTURE_ACTIVE_LABEL_LIMIT_TABLET);
+      vi.stubGlobal('innerWidth', 0);
+      expect(resolveApertureActiveLabelLimitForViewportWidth(Number.NaN)).toBe(APERTURE_ACTIVE_LABEL_LIMIT_DESKTOP);
     });
   });
 

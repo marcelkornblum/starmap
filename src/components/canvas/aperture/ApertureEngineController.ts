@@ -10,8 +10,9 @@ import type { SpatialEntityStore } from '../entity/SpatialEntityStore';
 import {
   DEFAULT_EVAL_EPSILON, EMPTY_ID_SET, areEntityIdListsEqual, arePinnedInputsUnchanged,
   buildAndTrackCommitOutputs, computeCommitTrigger, createCommitSnapshot, createEmptyEvaluation,
-  createLastEvalState, createResyncMicrotask, isFrameEvalUnchanged, publishApertureProjection,
-  updateLastEvalState, type ApertureCommitSnapshot, type LastEvalState, type PendingMicrotaskCommit,
+  createLastEvalState, createResyncMicrotask, hasActiveLabelLimitChanged, isFrameEvalUnchanged,
+  publishApertureProjection, updateLastEvalState,
+  type ApertureCommitSnapshot, type LastEvalState, type PendingMicrotaskCommit,
 } from './apertureEngineHelpers';
 
 export interface ApertureEngineControllerOptions {
@@ -46,6 +47,7 @@ export class ApertureEngineController {
   private lastCommittedFocus: readonly [number, number, number] | null = null;
   private lastCommittedRadius: number | null = null;
   private lastCommittedApertureSet: Set<string> | null = null;
+  private lastCommittedActiveLabelSet: Set<string> | null = null;
   private lastCommittedActiveIds: readonly string[] = [];
   private lastCommittedPinnedIds: readonly string[] = [];
   private readonly lastCommittedPositions = new Map<string, readonly [number, number, number]>();
@@ -118,13 +120,17 @@ export class ApertureEngineController {
     this.throttle.cancelPending();
   }
 
-  matchesCommittedApertureIds(ids: ReadonlySet<string>): boolean {
-    return this.lastCommittedApertureSet === null || areSetsEqual(ids, this.lastCommittedApertureSet);
+  matchesCommittedApertureIds(ids: ReadonlySet<string>, activeLabelIds?: ReadonlySet<string>): boolean {
+    if (this.lastCommittedApertureSet === null) return true;
+    if (!areSetsEqual(ids, this.lastCommittedApertureSet)) return false;
+    if (activeLabelIds === undefined || this.lastCommittedActiveLabelSet === null) return true;
+    return areSetsEqual(activeLabelIds, this.lastCommittedActiveLabelSet);
   }
 
   resyncIfOutOfSync(): void {
     if (this.disposed || this.lastCommittedApertureSet === null || !this.lastCommittedSnapshot) return;
-    if (areSetsEqual(this.storeApi.getState().apertureIds, this.lastCommittedApertureSet) || this.pendingMicrotask) return;
+    const { apertureIds, activeLabelIds } = this.storeApi.getState();
+    if (this.matchesCommittedApertureIds(apertureIds, activeLabelIds) || this.pendingMicrotask) return;
     this.pendingMicrotask = createResyncMicrotask();
     this.scheduleMicrotask();
   }
@@ -176,10 +182,12 @@ export class ApertureEngineController {
       const pinnedUnchanged = arePinnedInputsUnchanged(ev, pinnedFocusedId, pinnedSelectedIds, pinnedHoveredId);
       if (isTransitioning && ev.hasEvaluated && !this.sourceDirty && pinnedUnchanged) { ev.whileTransitioning = true; return; }
       const evalEps = Math.max(DEFAULT_EVAL_EPSILON, apertureRadius * 1e-5);
-      const storeOutOfSync = !this.matchesCommittedApertureIds(this.storeApi.getState().apertureIds);
+      const { apertureIds, activeLabelIds } = this.storeApi.getState();
+      const storeOutOfSync = !this.matchesCommittedApertureIds(apertureIds, activeLabelIds);
       if (
         !storeOutOfSync && !this.sourceDirty && pinnedUnchanged &&
-        isFrameEvalUnchanged(ev, focus, apertureRadius, cutoff, this.sourceRevision, this.isHydrated, evalEps)
+        isFrameEvalUnchanged(ev, focus, apertureRadius, cutoff, this.sourceRevision, this.isHydrated, evalEps) &&
+        !hasActiveLabelLimitChanged(this.lastCommittedSnapshot, viewportWidthPx)
       ) return;
       const pinned: PinnedEntityIds = { focusedId: pinnedFocusedId, selectedIds: pinnedSelectedIds, hoveredId: pinnedHoveredId };
       const hydrationChanged = this.recordEvalState(focus, apertureRadius, cutoff, pinned, isTransitioning);
@@ -188,7 +196,9 @@ export class ApertureEngineController {
         evaluation, this.source, pinned, focus, apertureRadius, this.throttle.getLastCommittedIds(),
         this.lastCommittedFocus, this.lastCommittedRadius, this.lastCommittedPositions, isTransitioning,
       );
-      const cutoffChanged = this.lastCommittedSnapshot !== null && this.lastCommittedSnapshot.evaluation.effectiveCutoff !== cutoff;
+      const cutoffChanged =
+        (this.lastCommittedSnapshot !== null && this.lastCommittedSnapshot.evaluation.effectiveCutoff !== cutoff) ||
+        hasActiveLabelLimitChanged(this.lastCommittedSnapshot, viewportWidthPx);
       if (!idsChanged && !storeOutOfSync && !hydrationChanged && !frameMoved && !anchorDrifted && !cutoffChanged) {
         if (!pinnedUnchanged) this.rebuildActiveEntities();
         return;
@@ -267,10 +277,9 @@ export class ApertureEngineController {
   private writeApertureIds(): void {
     if (!this.lastCommittedApertureSet) return;
     const nextIds = this.lastCommittedApertureSet;
-    this.storeApi.getState().setApertureIds(nextIds);
-    if (this.outerStore && this.outerStore !== this.storeApi) {
-      this.outerStore.getState().setApertureIds(nextIds);
-    }
+    const nextLabelIds = this.lastCommittedActiveLabelSet ?? new Set<string>();
+    this.storeApi.getState().setApertureIds(nextIds, nextLabelIds);
+    if (this.outerStore && this.outerStore !== this.storeApi) this.outerStore.getState().setApertureIds(nextIds, nextLabelIds);
   }
 
   private commitToStores(
@@ -281,6 +290,7 @@ export class ApertureEngineController {
     labelAnchorsById: Readonly<Record<string, ApertureLabelAnchor>>,
   ): void {
     this.lastCommittedApertureSet = new Set(snapshot.orderedIds);
+    this.lastCommittedActiveLabelSet = new Set(snapshot.activeLabelIds);
     this.writeApertureIds();
     publishApertureProjection(
       this.scope, snapshot, activeSpatialEntities, pinnedSpatialEntities,
