@@ -375,6 +375,9 @@ test.describe('3D Canvas Interaction & FPS Telemetry', () => {
     // At dist=10 (where nearby star reticles are active), search for Sirius, click the search result,
     // and then click Sol [0, 0, 0] on the 3D canvas (which projects to the open centre-right of the stage)
     await page.goto('/neighbourhood?dist=10');
+    await expect(rootHost).toBeVisible({ timeout: 15_000 });
+    await expect(canvas).toBeVisible({ timeout: 15_000 });
+    await expect(rootHost).toHaveAttribute('data-camera-dist', '10.00', { timeout: 10_000 });
     await expect(searchInput).toBeVisible({ timeout: 10_000 });
     await searchInput.fill('Sirius');
     const siriusResultLink = page
@@ -400,20 +403,16 @@ test.describe('3D Canvas Interaction & FPS Telemetry', () => {
     });
     await page.waitForTimeout(450);
 
-    const canvasBox = await canvas.boundingBox();
-    expect(canvasBox).not.toBeNull();
-    const targetAttr = await rootHost.getAttribute('data-camera-target');
-    const posAttr = await rootHost.getAttribute('data-camera-pos');
-    const { ox, oy } = await getViewOffsetPx(page);
-    expect(targetAttr).not.toBeNull();
-    expect(posAttr).not.toBeNull();
-    if (!canvasBox || !targetAttr || !posAttr) {
-      throw new Error('Missing canvas bounding box or camera telemetry');
-    }
-    const [tX, tY, tZ] = targetAttr.split(',').map(Number);
-    const [pX, pY, pZ] = posAttr.split(',').map(Number);
-
-    const projectPoint = (pt: [number, number, number]) => {
+    const resolveSolPoint = async (): Promise<{ x: number; y: number } | null> => {
+      const canvasBox = await canvas.boundingBox();
+      const targetAttr = await rootHost.getAttribute('data-camera-target');
+      const posAttr = await rootHost.getAttribute('data-camera-pos');
+      if (!canvasBox || !targetAttr || !posAttr) {
+        return null;
+      }
+      const { ox, oy } = await getViewOffsetPx(page);
+      const [tX, tY, tZ] = targetAttr.split(',').map(Number);
+      const [pX, pY, pZ] = posAttr.split(',').map(Number);
       let zx = pX - tX;
       let zy = pY - tY;
       let zz = pZ - tZ;
@@ -429,9 +428,9 @@ test.describe('3D Canvas Interaction & FPS Telemetry', () => {
       const yx = -zz * xy;
       const yy = zz * xx;
       const yz = zx * xy - zy * xx;
-      const dx = pt[0] - pX;
-      const dy = pt[1] - pY;
-      const dz = pt[2] - pZ;
+      const dx = -pX;
+      const dy = -pY;
+      const dz = -pZ;
       const xCam = dx * xx + dy * xy;
       const yCam = dx * yx + dy * yy + dz * yz;
       const zCam = -(dx * zx + dy * zy + dz * zz);
@@ -445,10 +444,15 @@ test.describe('3D Canvas Interaction & FPS Telemetry', () => {
       };
     };
 
-    const solPt = projectPoint([0, 0, 0]);
+    const lastSolPt: { current: { x: number; y: number } | null } = { current: null };
     await expect
       .poll(
         async () => {
+          const solPt = await resolveSolPoint();
+          if (!solPt) {
+            return '';
+          }
+          lastSolPt.current = solPt;
           await page.mouse.move(solPt.x + 1, solPt.y + 1);
           await page.mouse.move(solPt.x, solPt.y);
           return page.evaluate(() => document.body.style.cursor);
@@ -456,7 +460,10 @@ test.describe('3D Canvas Interaction & FPS Telemetry', () => {
         { timeout: 10_000 },
       )
       .toBe('pointer');
-    await page.mouse.click(solPt.x, solPt.y);
+    if (!lastSolPt.current) {
+      throw new Error('Missing projected Sol coordinates');
+    }
+    await page.mouse.click(lastSolPt.current.x, lastSolPt.current.y);
 
     // Clicking Sol on the canvas after searching Sirius focuses Sol without jumping/recentering camera
     await expect(peekName).toHaveText(/^Sol$/i, { timeout: 10_000 });

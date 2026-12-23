@@ -2,10 +2,13 @@ import { describe, it, expect, vi } from 'vitest';
 import * as THREE from 'three';
 import type { ThreeEvent } from '@react-three/fiber';
 import {
+  SHARED_HITAREA_GEOMETRY,
+  SHARED_HITAREA_INVISIBLE_MATERIAL,
   computeMarkerDotWorldScale,
   getPointerCoord,
   getThreePointerDetail,
   invalidateBillboardSyncState,
+  raycastSyncedHitarea,
   syncBodyMarkerHitareaTransform,
   captureThreePointer,
   releaseThreePointer,
@@ -196,5 +199,25 @@ describe('bodyMarkerHelpers', () => {
     markEntityPointerActive(12);
     resetEntityPointersForTesting();
     expect(consumeEntityPointerActive(12)).toBe(false);
+  });
+
+  it('skips raycasting while hitarea scale is zero and delegates once scaled and synced', () => {
+    const hitarea = new THREE.Mesh(SHARED_HITAREA_GEOMETRY, SHARED_HITAREA_INVISIBLE_MATERIAL);
+    hitarea.raycast = raycastSyncedHitarea;
+    hitarea.scale.set(0, 0, 0);
+
+    const raycaster = new THREE.Raycaster(
+      new THREE.Vector3(0, 0, 10),
+      new THREE.Vector3(0, 0, -1),
+    );
+    const unsyncedHits: THREE.Intersection[] = [];
+    hitarea.raycast(raycaster, unsyncedHits);
+    expect(unsyncedHits).toHaveLength(0);
+
+    hitarea.scale.set(0.2, 0.2, 1);
+    hitarea.updateMatrixWorld(true);
+    const syncedHits: THREE.Intersection[] = [];
+    hitarea.raycast(raycaster, syncedHits);
+    expect(syncedHits.length).toBeGreaterThan(0);
   });
 });
