@@ -241,4 +241,22 @@ describe('focusedEntityDetails', () => {
     expect(belt.diskTelemetry.classification).toBe('asteroid-belt');
     expect(belt.centerHref).toBe('/system/sol?center=sol-asteroid-belt&focus=sol-asteroid-belt');
   });
+
+  it('resolves an unprefixed ISM entity with classification ism and data.isIsmStructure without structureRecord yet', () => {
+    const details = buildFocusedEntityDetails({
+      focusedEntity: {
+        id: 'local-bubble',
+        name: 'Local Bubble',
+        position: [-14, 22, 3],
+        classification: 'ism',
+        data: { isIsmStructure: true },
+      },
+      hasExplicitFocus: true,
+      urlSystemSlug: null,
+    });
+
+    expect(details).not.toBeNull();
+    expect(details?.focusedKind).toBe('structure');
+    expect(details?.reticleType).toBe('ism');
+  });
 });

@@ -23,6 +23,7 @@ export interface RankGalaxyApertureOptions {
   readonly maxActiveEntities?: number;
   readonly focusedEntityId?: string | null;
   readonly selectedEntityId?: string | null;
+  readonly onlyLabelLandmarks?: boolean;
   readonly scratchIndices?: number[];
 }
 
@@ -146,9 +147,11 @@ export function rankGalaxyApertureCandidates(options: RankGalaxyApertureOptions)
     const entry = selected[i];
     if (entry?.item.isLandmark) labelSet.add(entry.item.entityId);
   }
-  for (let i = 0; i < selected.length && labelSet.size < MAX_GALAXY_ALWAYS_LABELLED_ENTITIES; i++) {
-    const entry = selected[i];
-    if (entry && !labelSet.has(entry.item.entityId)) labelSet.add(entry.item.entityId);
+  if (options.onlyLabelLandmarks !== true) {
+    for (let i = 0; i < selected.length && labelSet.size < MAX_GALAXY_ALWAYS_LABELLED_ENTITIES; i++) {
+      const entry = selected[i];
+      if (entry && !labelSet.has(entry.item.entityId)) labelSet.add(entry.item.entityId);
+    }
   }
 
   const rankedItems: GalaxyRankedApertureItem[] = [];

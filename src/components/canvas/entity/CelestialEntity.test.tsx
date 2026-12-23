@@ -3,6 +3,7 @@ import ReactThreeTest from '@react-three/test-renderer';
 import { screen, render, act } from '@testing-library/react';
 import * as THREE from 'three';
 import { CelestialEntity } from './CelestialEntity';
+import { areCelestialEntityPropsEqual } from './celestialEntityHelpers';
 import { SpatialEntityProvider } from './SpatialEntityProvider';
 import { createSpatialEntityStore } from './SpatialEntityStore';
 import { CelestialOcclusionManager } from '../cartography/celestialOcclusionRegistry';
@@ -12,8 +13,10 @@ import {
   resetCrossScaleSceneScale,
 } from '../instrument/crossScaleVisualState';
 import { SpatialFrameProvider } from '../instrument/SpatialFrameProvider';
-import { MACRO_GALAXY_FRAME } from '../../../config/referenceFrames';
+import { MACRO_GALAXY_FRAME, GALACTIC_FRAME } from '../../../config/referenceFrames';
 import { useActiveStarsStore } from '../../../stores/useActiveStarsStore';
+import { useNeighbourhoodIsmStore } from '../../../stores/useNeighbourhoodIsmStore';
+import { getApertureActiveCutoff } from '../../../services/deviceTierService';
 
 const { mockInvalidate, wrappedInvalidateCache } = vi.hoisted(() => ({
   mockInvalidate: vi.fn(),
@@ -222,6 +225,38 @@ describe('CelestialEntity - Active Label Density Suppression Rule', () => {
     unmountOutlet();
   });
 
+  it('excludes isIsmStructure entities from the > 10 active-label suppression count', async () => {
+    const store = createSpatialEntityStore();
+    const { unmount: unmountOutlet } = render(<SafeHtmlPortalOutlet />);
+    const ismIds = Array.from({ length: 12 }, (_, i) => `ism-${i}`);
+    for (const ismId of ismIds) {
+      store.getState().registerEntity({
+        id: ismId,
+        name: `ISM ${ismId}`,
+        position: [1, 0, 0],
+        classification: 'ism',
+        data: { isIsmStructure: true },
+      });
+    }
+    const ids = ['target-star', ...Array.from({ length: 5 }, (_, i) => `star-${i}`), ...ismIds];
+    store.getState().setApertureIds(new Set(ids));
+
+    const renderer = await ReactThreeTest.create(
+      <SpatialEntityProvider store={store}>
+        <CelestialEntity id="target-star" name="Target Star" position={[0, 0, 0]} />
+      </SpatialEntityProvider>,
+    );
+
+    const labelNodes = renderer.scene.findAll((node) =>
+      typeof node.props.name === 'string' && node.props.name.startsWith('entity-label-target-star'),
+    );
+    expect(labelNodes).toHaveLength(1);
+    expect(screen.queryByTestId('entity-label-target-star')).not.toBeNull();
+
+    await renderer.unmount();
+    unmountOutlet();
+  });
+
   it('does not run useActiveStarsStore star-count aperture fallback in MACRO_GALAXY_FRAME', async () => {
     const store = createSpatialEntityStore();
     useActiveStarsStore.getState().setSummaries([
@@ -255,6 +290,176 @@ describe('CelestialEntity - Active Label Density Suppression Rule', () => {
     );
 
     expect(store.getState().apertureIds.has('galaxy-landmark')).toBe(false);
+
+    await renderer.unmount();
+    useActiveStarsStore.getState().clear();
+  });
+
+  it('forwards data prop to entity store and activates ISM structure in GALACTIC_FRAME even when stars exceed activeCutoff', async () => {
+    const store = createSpatialEntityStore();
+    const cutoff = getApertureActiveCutoff();
+    const denseSummaries = Array.from({ length: cutoff + 5 }, (_, i) => ({
+      id: `dense-star-${i}`,
+      name: `Dense Star ${i}`,
+      x: i + 1,
+      y: 0,
+      z: 0,
+      dist: i + 1,
+      mag: 5,
+      absmag: 4,
+      spect: 'G2V',
+      starCount: 1,
+      planetCount: 0,
+      hasHabitableCandidate: false,
+      sectorId: 'sector_+000_+000_+000',
+    }));
+    useActiveStarsStore.getState().setSummaries(denseSummaries);
+    useNeighbourhoodIsmStore.getState().commitIsmSnapshot({
+      rankedIsmCandidates: [
+        {
+          id: 'ism-cavity-1',
+          name: 'Local Cavity',
+          positionPc: [10, 0, 0],
+          characteristicRadiusPc: 80,
+          isLandmark: true,
+        },
+      ],
+      activeOrderedIsmIds: ['ism-cavity-1'],
+      activeIsmSpatialEntities: [
+        {
+          id: 'ism-cavity-1',
+          name: 'Local Cavity',
+          position: [10, 0, 0],
+          classification: 'barycentre',
+          data: { isIsmStructure: true, reticleType: 'ism', radiusPc: 80 },
+        },
+      ],
+      focusPointPc: [0, 0, 0],
+      apertureRadiusPc: 150,
+      revision: 1,
+    });
+
+    const ismData = { isIsmStructure: true, reticleType: 'ism', radiusPc: 80 };
+    const renderer = await ReactThreeTest.create(
+      <SpatialFrameProvider frame={GALACTIC_FRAME}>
+        <SpatialEntityProvider store={store}>
+          <CelestialEntity
+            id="ism-cavity-1"
+            name="Local Cavity"
+            position={[10, 0, 0]}
+            classification="barycentre"
+            data={ismData}
+          />
+        </SpatialEntityProvider>
+      </SpatialFrameProvider>,
+    );
+
+    expect(store.getState().entities['ism-cavity-1']?.data).toEqual(ismData);
+    expect(store.getState().apertureIds.has('ism-cavity-1')).toBe(true);
+
+    const updatedData = { isIsmStructure: true, reticleType: 'nebula', radiusPc: 90 };
+    expect(
+      areCelestialEntityPropsEqual(
+        { id: 'ism-cavity-1', name: 'Local Cavity', data: ismData },
+        { id: 'ism-cavity-1', name: 'Local Cavity', data: updatedData },
+      ),
+    ).toBe(false);
+    expect(
+      areCelestialEntityPropsEqual(
+        { id: 'ism-cavity-1', name: 'Local Cavity', data: ismData },
+        { id: 'ism-cavity-1', name: 'Local Cavity', data: ismData },
+      ),
+    ).toBe(true);
+
+    await renderer.unmount();
+    useActiveStarsStore.getState().clear();
+    useNeighbourhoodIsmStore.getState().resetNeighbourhoodIsmStore();
+  });
+
+  it('does not exceed getApertureActiveCutoff() when mounting an active ISM entity in GALACTIC_FRAME', async () => {
+    const store = createSpatialEntityStore();
+    const cutoff = getApertureActiveCutoff();
+    const fullIds = new Set(Array.from({ length: cutoff }, (_, i) => `existing-${i}`));
+    store.getState().setApertureIds(fullIds);
+
+    useNeighbourhoodIsmStore.getState().commitIsmSnapshot({
+      rankedIsmCandidates: [
+        { id: 'ism-overflow', name: 'Overflow ISM', positionPc: [5, 0, 0], isLandmark: false },
+      ],
+      activeOrderedIsmIds: ['ism-overflow'],
+      activeIsmSpatialEntities: [
+        {
+          id: 'ism-overflow',
+          name: 'Overflow ISM',
+          position: [5, 0, 0],
+          classification: 'stellar-cluster',
+          data: { isIsmStructure: true },
+        },
+      ],
+      focusPointPc: [0, 0, 0],
+      apertureRadiusPc: 50,
+      revision: 1,
+    });
+
+    const renderer = await ReactThreeTest.create(
+      <SpatialFrameProvider frame={GALACTIC_FRAME}>
+        <SpatialEntityProvider store={store}>
+          <CelestialEntity
+            id="ism-overflow"
+            name="Overflow ISM"
+            position={[5, 0, 0]}
+            data={{ isIsmStructure: true }}
+          />
+        </SpatialEntityProvider>
+      </SpatialFrameProvider>,
+    );
+
+    expect(store.getState().apertureIds.has('ism-overflow')).toBe(false);
+    expect(store.getState().apertureIds.size).toBe(cutoff);
+
+    await renderer.unmount();
+    useNeighbourhoodIsmStore.getState().resetNeighbourhoodIsmStore();
+  });
+
+  it('does not exceed getApertureActiveCutoff() when mounting a late star inside apertureRadius', async () => {
+    const store = createSpatialEntityStore();
+    const cutoff = getApertureActiveCutoff();
+    const fullIds = new Set(Array.from({ length: cutoff }, (_, i) => `existing-${i}`));
+    store.getState().setApertureIds(fullIds);
+
+    useActiveStarsStore.getState().setSummaries([
+      {
+        id: 'late-star',
+        name: 'Late Star',
+        x: 1,
+        y: 0,
+        z: 0,
+        dist: 1,
+        mag: 5,
+        absmag: 4,
+        spect: 'G2V',
+        starCount: 1,
+        planetCount: 0,
+        hasHabitableCandidate: false,
+        sectorId: 'sector_+000_+000_+000',
+      },
+    ]);
+
+    const renderer = await ReactThreeTest.create(
+      <SpatialFrameProvider frame={GALACTIC_FRAME}>
+        <SpatialEntityProvider store={store}>
+          <CelestialEntity
+            id="late-star"
+            name="Late Star"
+            position={[1, 0, 0]}
+            classification="star"
+          />
+        </SpatialEntityProvider>
+      </SpatialFrameProvider>,
+    );
+
+    expect(store.getState().apertureIds.has('late-star')).toBe(false);
+    expect(store.getState().apertureIds.size).toBe(cutoff);
 
     await renderer.unmount();
     useActiveStarsStore.getState().clear();

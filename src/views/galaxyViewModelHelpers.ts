@@ -10,11 +10,12 @@ import type { FocusedPreviewSummary } from '../services/details/detailsNavigatio
 import { buildFocusedEntityDetails } from '../services/details/focusedEntityDetails';
 import { extractGalaxyBodies, type GalaxyApertureBodyCandidate } from '../services/details/galaxyBodiesExtractor';
 import { buildOrbitalSchematic } from '../services/details/orbitalSchematicBuilder';
+import { resolveCelestialClassification } from '../services/galaxy/hullKindClassification';
 import { findFocusedEntryInCorpus, resolveResultDisplayTitle, resolveReticleType } from '../services/search/searchCorpusHelpers';
 import { useCameraStore } from '../stores/useCameraStore';
 import type { ActiveSceneEntityStoreReader } from '../stores/useCanvasStageStore';
 import { isBulkGalacticStructureId } from '../types/galaxyShards';
-import type { CelestialClassification, SpatialEntityDefinition } from '../types/spatial';
+import type { SpatialEntityDefinition } from '../types/spatial';
 import type { CompactSearchEntry } from '../utils/compactDataTypes';
 import { toUrlSlug } from '../utils/datasetLayerSlugs';
 import { BoundedLruCache } from '../utils/lruCache';
@@ -22,10 +23,6 @@ import { formatSlugFallbackTitle } from '../utils/starNaming';
 import { parseGalaxyPoseModeFromSearch, setPendingSpatialNavigationHref, type GalaxyPoseMode } from '../utils/spatialRoute';
 
 const COORD_TUPLE_CACHE = new BoundedLruCache<string, readonly [number, number, number]>(64);
-const VALID_CLASSIFICATIONS: ReadonlySet<string> = new Set<CelestialClassification>([
-  'star', 'white-dwarf', 'brown-dwarf', 'neutron-star', 'black-hole', 'stellar-system',
-  'hazard', 'barycentre', 'stellar-cluster', 'construct', 'terrestrial', 'super-earth', 'ice-giant', 'gas-giant',
-]);
 
 interface StoreHoverMutator { readonly setHovered: (id: string | null) => void; }
 interface StoreFocusMutator {
@@ -36,8 +33,6 @@ interface StoreFocusMutator {
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const isValidClassification = (v: unknown): v is CelestialClassification => typeof v === 'string' && VALID_CLASSIFICATIONS.has(v);
-const resolveClassification = (v: unknown, fb: CelestialClassification): CelestialClassification => (isValidClassification(v) ? v : fb);
 const hasHoverMutator = (s: unknown): s is StoreHoverMutator => isRecord(s) && typeof s.setHovered === 'function';
 const hasFocusMutator = (s: unknown): s is StoreFocusMutator =>
   isRecord(s) && isRecord(s.entities) && typeof s.registerEntity === 'function' && typeof s.setFocused === 'function';
@@ -143,7 +138,7 @@ export function resolveGalaxyFocusedEntity(params: {
     const rec = detail.record;
     return {
       id: rec.id, name: rec.name, position: scalePcToKpc([rec.x, rec.y, rec.z]),
-      classification: resolveClassification(rec.reticleType, 'stellar-cluster'),
+      classification: resolveCelestialClassification(rec.reticleType, 'stellar-cluster'),
       data: {
         ...(rec.reticleType ? { reticleType: rec.reticleType } : {}),
         ...(rec.radiusPc !== undefined ? { radiusPc: rec.radiusPc } : {}),
@@ -154,7 +149,7 @@ export function resolveGalaxyFocusedEntity(params: {
     return {
       id: candidate.id, name: candidate.name,
       position: [candidate.positionKpc[0], candidate.positionKpc[1], candidate.positionKpc[2]],
-      classification: resolveClassification(candidate.classification, candidate.isLandmark ? 'barycentre' : 'stellar-cluster'),
+      classification: resolveCelestialClassification(candidate.classification, candidate.isLandmark ? 'barycentre' : 'stellar-cluster'),
       ...(candidate.classification ? { data: { reticleType: candidate.classification } } : {}),
     };
   }
@@ -163,7 +158,7 @@ export function resolveGalaxyFocusedEntity(params: {
     const star = rec.stars[0];
     return {
       id: rec.id, name: rec.name, position: scalePcToKpc([rec.x, rec.y, rec.z]),
-      classification: resolveClassification(star?.reticleType, 'stellar-system'),
+      classification: resolveCelestialClassification(star?.reticleType, 'stellar-system'),
       ...(star?.spectralType ? { spectralType: star.spectralType } : {}),
       ...(rec.stars.length > 0 ? { multiplicity: rec.stars.length } : {}),
     };
@@ -172,7 +167,7 @@ export function resolveGalaxyFocusedEntity(params: {
   if (summary) {
     return {
       id: summary.id, name: summary.name, position: scalePcToKpc([summary.x, summary.y, summary.z]),
-      classification: resolveClassification(summary.reticleType ?? summary.classification, 'stellar-system'),
+      classification: resolveCelestialClassification(summary.reticleType ?? summary.classification, 'stellar-system'),
       ...(summary.spect ? { spectralType: summary.spect } : {}),
       ...(summary.starCount > 0 ? { multiplicity: summary.starCount } : {}),
     };
@@ -189,7 +184,7 @@ export function resolveGalaxyFocusedEntity(params: {
     if (rawCoords) {
       return {
         id: matchedEntry.i, name: resolveResultDisplayTitle(matchedEntry), position: scalePcToKpc(rawCoords),
-        classification: resolveClassification(resolveReticleType(matchedEntry), matchedEntry.k === 5 ? 'stellar-cluster' : 'stellar-system'),
+        classification: resolveCelestialClassification(resolveReticleType(matchedEntry), matchedEntry.k === 5 ? 'stellar-cluster' : 'stellar-system'),
         ...(matchedEntry.m?.[1] ? { spectralType: matchedEntry.m[1] } : {}),
       };
     }

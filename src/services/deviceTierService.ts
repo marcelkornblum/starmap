@@ -11,6 +11,7 @@ import {
   resolveApertureCutoffForViewportWidth,
   probeNavigatorHardwareCapabilities,
   classifyHardwareTier,
+  isConstrainedGpuRenderer,
   resolveInitialDprForTier,
   type WebGLGpuTelemetry,
 } from './deviceTierProfiles';
@@ -121,6 +122,13 @@ export function registerWebGLGpuTelemetry(telemetry: WebGLGpuTelemetry): void {
 
 export function getRegisteredWebGLGpuTelemetry(): WebGLGpuTelemetry | null {
   return registeredWebGLGpuTelemetry;
+}
+
+/**
+ * Reports whether the registered WebGL renderer is software or constrained.
+ */
+export function isRegisteredGpuConstrained(): boolean {
+  return isConstrainedGpuRenderer(registeredWebGLGpuTelemetry?.gpuRenderer);
 }
 
 export function subscribeDeviceTier(listener: () => void): () => void {

@@ -8,7 +8,10 @@ import type { CompactSearchEntry } from '../../utils/compactDataTypes';
 import type {
   FocusedEntityKind,
 } from './detailsEntityTypes';
-import type { OrbitalSchematicEntityKind } from './detailsHierarchyTypes';
+import type {
+  NeighbourhoodIsmCandidateInput,
+  OrbitalSchematicEntityKind,
+} from './detailsHierarchyTypes';
 
 export interface BreadcrumbRouteLink {
   readonly label: string;
@@ -140,4 +143,5 @@ export interface ExtractNeighbourhoodBodiesInput {
   readonly currentSearch?: string;
   readonly aperture?: GalacticInstrumentApertureResult;
   readonly maxActiveEntities?: number;
+  readonly ismCandidates?: readonly NeighbourhoodIsmCandidateInput[];
 }

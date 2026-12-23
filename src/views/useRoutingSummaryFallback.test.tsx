@@ -2,13 +2,17 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import {
   clearDetailsRepositoryCache,
+  seedDetailRecord,
   seedSummaryNode,
 } from '../data/detailsRepository';
 import { clearDataManifestCache, seedDataManifest } from '../data/dataManifestRepository';
 import {
   collectUnresolvedUrlSlugs,
+  structureRecordToCompactSearchEntry,
   useRoutingSummaryFallback,
 } from './useRoutingSummaryFallback';
+import { getShardKey } from '../utils/compactDataCodec';
+import type { GalacticStructureRecord } from '../types/astroStructures';
 
 describe('useRoutingSummaryFallback', () => {
   beforeEach(() => {
@@ -241,5 +245,265 @@ describe('useRoutingSummaryFallback', () => {
     });
     expect(result.current).toEqual([]);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('converts GalacticStructureRecord into CompactSearchEntry via structureRecordToCompactSearchEntry', () => {
+    const withRadius: GalacticStructureRecord = {
+      id: 'local-bubble',
+      name: 'Local Bubble',
+      type: 'InterstellarMedium',
+      x: -14.2,
+      y: 22.8,
+      z: 3.1,
+      dist: 27.04,
+      radiusPc: 145,
+      designations: ['Local Cavity'],
+      description: 'Local superbubble cavity.',
+    };
+    expect(structureRecordToCompactSearchEntry(withRadius)).toEqual({
+      i: 'local-bubble',
+      n: 'Local Bubble',
+      k: 5,
+      c: 'structures',
+      p: [-14.2, 22.8, 3.1],
+      r: 145,
+    });
+
+    const withoutRadius: GalacticStructureRecord = {
+      ...withRadius,
+      id: 'radcliffe-wave',
+      name: 'Radcliffe Wave',
+      radiusPc: 0,
+    };
+    expect(structureRecordToCompactSearchEntry(withoutRadius)).toEqual({
+      i: 'radcliffe-wave',
+      n: 'Radcliffe Wave',
+      k: 5,
+      c: 'structures',
+      p: [-14.2, 22.8, 3.1],
+    });
+  });
+
+  it('resolves unprefixed seed ISM structures when routing.d[slug] === -2 via structure detail shards', async () => {
+    const shardPath = `details/structures/${getShardKey('local-bubble')}.json`;
+    seedDataManifest({
+      v: 1,
+      generatedAt: '2026-01-01T00:00:00.000Z',
+      files: {
+        'details/routing.json': 'details/routing.json',
+        [shardPath]: shardPath,
+      },
+    });
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
+      if (url.includes('details/routing.json')) {
+        return new Response(
+          JSON.stringify({
+            v: 1,
+            k: [],
+            s: {},
+            d: { 'local-bubble': -2 },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.includes(shardPath)) {
+        return new Response(
+          JSON.stringify({
+            v: 1,
+            i: shardPath,
+            c: 1,
+            d: {
+              'local-bubble': {
+                t: 'str',
+                i: 'local-bubble',
+                n: 'Local Bubble',
+                k: 6,
+                p: [-15.5, 24.0, 2.5],
+                r: 145,
+              },
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response('Not Found', { status: 404 });
+    });
+
+    const { result } = renderHook(() => useRoutingSummaryFallback(['local-bubble']));
+
+    await waitFor(() => {
+      expect(result.current).toHaveLength(1);
+    });
+
+    expect(result.current[0]).toEqual({
+      i: 'local-bubble',
+      n: 'Local Bubble',
+      k: 5,
+      c: 'structures',
+      p: [-15.5, 24.0, 2.5],
+      r: 145,
+    });
+  });
+
+  it('resolves bulk galactic structure IDs directly via fetchDetailRecord without routing lookup and returns cached synchronously', async () => {
+    const bulkId = 'clic-local-leo';
+    const shardPath = `details/structures/${getShardKey(bulkId)}.json`;
+    seedDataManifest({
+      v: 1,
+      generatedAt: '2026-01-01T00:00:00.000Z',
+      files: {
+        [shardPath]: shardPath,
+      },
+    });
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
+      if (url.includes(shardPath)) {
+        return new Response(
+          JSON.stringify({
+            v: 1,
+            i: shardPath,
+            c: 1,
+            d: {
+              [bulkId]: {
+                t: 'str',
+                i: bulkId,
+                n: 'Leo Cloud',
+                k: 6,
+                p: [2.1, -3.4, 1.8],
+                r: 4.5,
+              },
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response('Not Found', { status: 404 });
+    });
+
+    const { result, unmount } = renderHook(() => useRoutingSummaryFallback([bulkId]));
+
+    await waitFor(() => {
+      expect(result.current).toHaveLength(1);
+    });
+
+    expect(result.current[0]).toEqual({
+      i: bulkId,
+      n: 'Leo Cloud',
+      k: 5,
+      c: 'structures',
+      p: [2.1, -3.4, 1.8],
+      r: 4.5,
+    });
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    unmount();
+    fetchSpy.mockClear();
+
+    const { result: cachedResult } = renderHook(() => useRoutingSummaryFallback([bulkId]));
+    expect(cachedResult.current).toHaveLength(1);
+    expect(cachedResult.current[0]?.p).toEqual([2.1, -3.4, 1.8]);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('resolves cached unprefixed structure detail synchronously with zero network calls and uses custom fetchImpl when uncached', async () => {
+    seedDetailRecord('local-bubble', {
+      kind: 'structure',
+      record: {
+        id: 'local-bubble',
+        name: 'Local Bubble',
+        type: 'InterstellarMedium',
+        x: -14.2,
+        y: 22.8,
+        z: 3.1,
+        dist: 27.04,
+        radiusPc: 145,
+        designations: ['Local Cavity'],
+        description: 'Local superbubble cavity.',
+      },
+    });
+
+    const customFetch = vi.fn<typeof fetch>();
+    const globalFetchSpy = vi.spyOn(globalThis, 'fetch');
+
+    const { result: cachedResult } = renderHook(() =>
+      useRoutingSummaryFallback(['local-bubble'], customFetch),
+    );
+
+    expect(cachedResult.current).toEqual([
+      {
+        i: 'local-bubble',
+        n: 'Local Bubble',
+        k: 5,
+        c: 'structures',
+        p: [-14.2, 22.8, 3.1],
+        r: 145,
+      },
+    ]);
+    expect(customFetch).not.toHaveBeenCalled();
+    expect(globalFetchSpy).not.toHaveBeenCalled();
+
+    clearDetailsRepositoryCache();
+    const shardPath = `details/structures/${getShardKey('gum-nebula')}.json`;
+    seedDataManifest({
+      v: 1,
+      generatedAt: '2026-01-01T00:00:00.000Z',
+      files: {
+        'details/routing.json': 'details/routing.json',
+        [shardPath]: shardPath,
+      },
+    });
+
+    customFetch.mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
+      if (url.includes('details/routing.json')) {
+        return new Response(
+          JSON.stringify({ v: 1, k: [], s: {}, d: { 'gum-nebula': -2 } }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.includes(shardPath)) {
+        return new Response(
+          JSON.stringify({
+            v: 1,
+            i: shardPath,
+            c: 1,
+            d: {
+              'gum-nebula': {
+                t: 'str',
+                i: 'gum-nebula',
+                n: 'Gum Nebula',
+                k: 6,
+                p: [100, -200, 15],
+                r: 120,
+              },
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response('Not Found', { status: 404 });
+    });
+
+    const { result: uncachedResult } = renderHook(() =>
+      useRoutingSummaryFallback(['gum-nebula'], customFetch),
+    );
+
+    await waitFor(() => {
+      expect(uncachedResult.current).toHaveLength(1);
+    });
+
+    expect(uncachedResult.current[0]).toEqual({
+      i: 'gum-nebula',
+      n: 'Gum Nebula',
+      k: 5,
+      c: 'structures',
+      p: [100, -200, 15],
+      r: 120,
+    });
+    expect(customFetch).toHaveBeenCalledTimes(2);
+    expect(globalFetchSpy).not.toHaveBeenCalled();
   });
 });

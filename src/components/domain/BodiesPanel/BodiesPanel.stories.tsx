@@ -1,7 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { BodiesPanel } from './BodiesPanel';
 import { Stack } from '../../interface/layouts/Stack/Stack';
-import type { GalaxyBodiesSummary } from '../../../services/details/detailsHierarchyTypes';
+import type {
+  GalaxyBodiesSummary,
+  NeighbourhoodBodiesSummary,
+} from '../../../services/details/detailsHierarchyTypes';
 import {
   earthPlanetaryBodiesFixture,
   solNeighbourhoodBodiesFixture,
@@ -56,6 +59,34 @@ const galaxyBodiesFixture: GalaxyBodiesSummary = {
   ],
 };
 
+const neighbourhoodBodiesWithIsmFixture: NeighbourhoodBodiesSummary = {
+  ...solNeighbourhoodBodiesFixture,
+  ismRegions: [
+    {
+      id: 'local-bubble',
+      name: 'Local Bubble',
+      href: '/neighbourhood?focus=local-bubble',
+      tier: 'active',
+      reticleType: 'ism',
+      categoryLabel: 'Superbubble Cavity',
+      confidence: 'confirmed',
+      distanceFromFocus: { value: 27, unit: 'pc' },
+      characteristicRadius: { value: 145, unit: 'pc' },
+    },
+    {
+      id: 'clic-lic',
+      name: 'Local Interstellar Cloud',
+      href: '/neighbourhood?focus=clic-lic',
+      tier: 'active',
+      reticleType: 'ism',
+      categoryLabel: 'Local ISM Cloud',
+      confidence: 'confirmed',
+      distanceFromFocus: { value: 1.5, unit: 'pc' },
+      characteristicRadius: { value: 3.2, unit: 'pc' },
+    },
+  ],
+};
+
 interface BodiesPanelStoryArgs {
   scope: 'galaxy' | 'system' | 'planet' | 'neighbourhood';
 }
@@ -89,7 +120,7 @@ export const BodiesPanelStory: Story = {
         : args.scope === 'planet'
           ? earthPlanetaryBodiesFixture
           : args.scope === 'neighbourhood'
-            ? solNeighbourhoodBodiesFixture
+            ? neighbourhoodBodiesWithIsmFixture
             : solSystemBodiesFixture;
 
     return (
@@ -126,7 +157,7 @@ export const BodiesPanelStory: Story = {
           <section className={storyStyles.section}>
             <h2 className={storyStyles.sectionTitle}>Neighbourhood Scope (Sol Neighbourhood)</h2>
             <div className={storyStyles.panelContainer}>
-              <BodiesPanel elements={solNeighbourhoodBodiesFixture} />
+              <BodiesPanel elements={neighbourhoodBodiesWithIsmFixture} />
             </div>
           </section>
 

@@ -9,6 +9,8 @@ import {
   resetDeviceTierRuntimeState,
   setRuntimeCutoffMultiplier,
 } from '../../../services/deviceTierService';
+import { useActiveStarsStore } from '../../../stores/useActiveStarsStore';
+import { useNeighbourhoodIsmStore } from '../../../stores/useNeighbourhoodIsmStore';
 
 let capturedEntities: SpatialEntityDefinition[] = [];
 let capturedViewportProps: {
@@ -46,18 +48,27 @@ vi.mock('../entity/SectorPointCloud', () => ({
   },
 }));
 
+vi.mock('../galaxy/NeighbourhoodIsmHullsLayer', () => ({
+  NeighbourhoodIsmHullsLayer: () => <div data-testid="neighbourhood-ism-hulls-layer" />,
+}));
+
 import { NeighbourhoodScene, NEIGHBOURHOOD_SCENE_MAX_STREAMED_ENTITIES } from './NeighbourhoodScene';
+import { buildStreamedEntitiesIndex, mergeNeighbourhoodEntities } from './neighbourhoodEntityMerge';
 
 describe('NeighbourhoodScene - Streamed Stars Deduplication & Classification Derivation', () => {
   beforeEach(() => {
     capturedEntities = [];
     capturedViewportProps = {};
     triggerHydration = undefined;
+    useActiveStarsStore.getState().clear();
+    useNeighbourhoodIsmStore.getState().resetNeighbourhoodIsmStore();
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
     resetDeviceTierRuntimeState();
+    useActiveStarsStore.getState().clear();
+    useNeighbourhoodIsmStore.getState().resetNeighbourhoodIsmStore();
   });
 
   const baseEntity: SpatialEntityDefinition = {
@@ -317,5 +328,136 @@ describe('NeighbourhoodScene - Streamed Stars Deduplication & Classification Der
       registerWebGLGpuTelemetry({ gpuRenderer: 'SwiftShader' });
     });
     expect(onCeilingApertureRadiusChange).toHaveBeenLastCalledWith(450);
+  });
+
+  it('mounts NeighbourhoodIsmHullsLayer, suppresses ambient ISM when stars > activeCutoff, merges activeIsmSpatialEntities when <= activeCutoff, and resets store on unmount', () => {
+    const budget = getDeviceTierBudget();
+    const maxActive = Math.min(budget.maxActiveEntities, NEIGHBOURHOOD_SCENE_MAX_STREAMED_ENTITIES);
+    const hydratedOverCutoff = Array.from({ length: maxActive }, (_, idx) => {
+      const dist = idx === maxActive - 1 ? 10 : (idx / maxActive) * 9.5;
+      return makeStreamedSummary(`star-${idx}`, `Star ${idx}`, dist, 0, 0);
+    });
+    const hydratedWithinCutoff = [makeStreamedSummary('sol', 'Sol', 0, 0, 0)];
+
+    const ismEntity: SpatialEntityDefinition = {
+      id: 'local-bubble',
+      name: 'Local Bubble',
+      classification: 'barycentre',
+      position: [120, 40, -15],
+      alwaysShowActiveLabel: true,
+      data: { isIsmStructure: true, reticleType: 'ism', radiusPc: 150 },
+    };
+
+    const { getByTestId, unmount } = render(<NeighbourhoodScene additionalEntities={[]} />);
+    expect(getByTestId('sector-point-cloud')).toBeInTheDocument();
+    expect(getByTestId('neighbourhood-ism-hulls-layer')).toBeInTheDocument();
+
+    act(() => {
+      triggerHydration?.(hydratedOverCutoff);
+      useNeighbourhoodIsmStore.getState().commitIsmSnapshot({
+        rankedIsmCandidates: [
+          {
+            id: 'local-bubble',
+            name: 'Local Bubble',
+            positionPc: [120, 40, -15],
+            characteristicRadiusPc: 150,
+            isLandmark: true,
+          },
+        ],
+        activeOrderedIsmIds: ['local-bubble'],
+        activeIsmSpatialEntities: [ismEntity],
+        focusPointPc: [0, 0, 0],
+        apertureRadiusPc: 200,
+        revision: 1,
+      });
+    });
+
+    expect(capturedEntities.find((e) => e.id === 'local-bubble')).toBeUndefined();
+
+    act(() => {
+      triggerHydration?.(hydratedWithinCutoff);
+    });
+
+    const mergedIsm = capturedEntities.find((e) => e.id === 'local-bubble');
+    expect(mergedIsm).toBeDefined();
+    expect(mergedIsm?.position).toEqual([120, 40, -15]);
+    expect(mergedIsm?.data?.isIsmStructure).toBe(true);
+
+    unmount();
+    expect(useNeighbourhoodIsmStore.getState().activeIsmSpatialEntities).toHaveLength(0);
+    expect(useNeighbourhoodIsmStore.getState().activeOrderedIsmIds).toHaveLength(0);
+  });
+
+  it('defers ambient ISM entities until starfield hydrates', () => {
+    const ismEntity: SpatialEntityDefinition = {
+      id: 'g-cloud',
+      name: 'G-Cloud',
+      classification: 'nebula',
+      position: [1.3, -1.2, 0],
+      data: { isIsmStructure: true, reticleType: 'nebula', radiusPc: 3.5 },
+    };
+
+    act(() => {
+      useNeighbourhoodIsmStore.getState().commitIsmSnapshot({
+        rankedIsmCandidates: [
+          { id: 'g-cloud', name: 'G-Cloud', positionPc: [1.3, -1.2, 0], characteristicRadiusPc: 3.5, isLandmark: true },
+        ],
+        activeOrderedIsmIds: ['g-cloud'],
+        activeIsmSpatialEntities: [ismEntity],
+        focusPointPc: [0, 0, 0],
+        apertureRadiusPc: 1.15,
+        revision: 1,
+      });
+    });
+
+    const { unmount } = render(<NeighbourhoodScene additionalEntities={[]} />);
+    expect(capturedEntities.find((e) => e.id === 'g-cloud')).toBeUndefined();
+
+    act(() => {
+      triggerHydration?.([makeStreamedSummary('sol', 'Sol', 0, 0, 0)]);
+    });
+    expect(capturedEntities.find((e) => e.id === 'g-cloud')).toBeDefined();
+
+    const overflowStars = Array.from({ length: 120 }, (_, i) =>
+      makeStreamedSummary(`star-${i}`, `Star ${i}`, i, 0, 0),
+    );
+    act(() => {
+      triggerHydration?.(overflowStars);
+    });
+    expect(capturedEntities.find((e) => e.id === 'g-cloud')).toBeUndefined();
+    unmount();
+  });
+
+  it('preserves rich ISM classification and data.isIsmStructure when additionalEntities contains a bare fallback entry for local-bubble', () => {
+    const bareFallback: SpatialEntityDefinition = {
+      id: 'local-bubble',
+      name: 'Local Bubble',
+      classification: 'stellar-system',
+      position: [0, 0, 0],
+    };
+    const richIsm: SpatialEntityDefinition = {
+      id: 'local-bubble',
+      name: 'Local Bubble',
+      classification: 'ism',
+      position: [-14, 22, 3],
+      alwaysShowActiveLabel: true,
+      data: { isIsmStructure: true, reticleType: 'ism', radiusPc: 145 },
+    };
+
+    const index = buildStreamedEntitiesIndex([], true, 96, 96);
+    const merged = mergeNeighbourhoodEntities(
+      [bareFallback],
+      index,
+      [],
+      [0, 0, 0],
+      96,
+      [richIsm],
+    );
+
+    expect(merged).toHaveLength(1);
+    expect(merged[0]).toEqual(richIsm);
+    expect(merged[0]?.classification).toBe('ism');
+    expect(merged[0]?.data?.isIsmStructure).toBe(true);
+    expect(merged[0]?.alwaysShowActiveLabel).toBe(true);
   });
 });

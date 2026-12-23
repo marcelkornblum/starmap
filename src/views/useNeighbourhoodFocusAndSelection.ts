@@ -4,6 +4,7 @@ import { findFocusedEntryInCorpus } from '../services/search/searchCorpusHelpers
 import { resolveFocusedEntityFromCorpus } from '../services/search/searchSelection';
 import { resolveSelectedSystemsFromUrlSelect } from '../services/search/searchUrlSelectionResolvers';
 import { SOL_REFERENCE_TARGET } from '../config/referenceTargets';
+import { useNeighbourhoodIsmStore } from '../stores/useNeighbourhoodIsmStore';
 import { toUrlSlug } from '../utils/datasetLayerSlugs';
 import type { DatasetLayerIndexEntry, DatasetLayerManifest } from '../types/datasetLayers';
 import type { CompactSearchEntry } from '../utils/compactDataTypes';
@@ -35,13 +36,24 @@ export function useNeighbourhoodFocusAndSelection({
   loadedLayers,
   selectQuery,
 }: UseNeighbourhoodFocusAndSelectionParams) {
-  const urlFocusEntity = useMemo(
-    () =>
-      urlFocusSlug
-        ? resolveFocusedEntityFromCorpus(urlFocusSlug, apertureCorpus)
-        : null,
-    [urlFocusSlug, apertureCorpus],
-  );
+  const activeIsmEntities = useNeighbourhoodIsmStore((s) => s.activeIsmSpatialEntities);
+
+  const urlFocusEntity = useMemo(() => {
+    if (!urlFocusSlug) return null;
+    const corpusEntity = resolveFocusedEntityFromCorpus(urlFocusSlug, apertureCorpus);
+    if (!corpusEntity || corpusEntity.data?.isPlaceholder === true) {
+      const ismMatch = activeIsmEntities.find(
+        (e) =>
+          e.id === urlFocusSlug ||
+          toUrlSlug(e.id) === urlFocusSlug ||
+          toUrlSlug(e.name) === urlFocusSlug,
+      );
+      if (ismMatch) {
+        return ismMatch;
+      }
+    }
+    return corpusEntity;
+  }, [urlFocusSlug, apertureCorpus, activeIsmEntities]);
 
   const focusedEntity = useMemo(() => {
     if (!urlFocusSlug) return storeFocusedEntity;
@@ -77,7 +89,16 @@ export function useNeighbourhoodFocusAndSelection({
           position: nextPosition,
         };
       }
-      if (!realEntry) return storeFocusedEntity;
+      if (!realEntry) {
+        if (
+          storeFocusedEntity.data?.isPlaceholder === true &&
+          urlFocusEntity &&
+          urlFocusEntity.data?.isPlaceholder !== true
+        ) {
+          return urlFocusEntity;
+        }
+        return storeFocusedEntity;
+      }
     }
     return urlFocusEntity ?? storeFocusedEntity;
   }, [urlFocusSlug, storeFocusedEntity, apertureCorpus, urlFocusEntity]);

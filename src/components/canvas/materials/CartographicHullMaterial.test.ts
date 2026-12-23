@@ -115,7 +115,10 @@ describe('CartographicHullMaterial & cartographicHullShaders', () => {
     // Zero-axis and zero-length normalisation guards
     expect(CARTOGRAPHIC_HULL_VERTEX_SHADER).toContain('max(1e-6,');
     expect(CARTOGRAPHIC_HULL_VERTEX_SHADER).toContain('max(1e-4, length(');
-    expect(CARTOGRAPHIC_HULL_FRAGMENT_SHADER).toContain('max(1e-4, length(');
+    expect(CARTOGRAPHIC_HULL_FRAGMENT_SHADER).toContain('inversesqrt(max(1e-8, dot(');
+    expect(CARTOGRAPHIC_HULL_VERTEX_SHADER).toContain('maxSemiAxisSq');
+    expect(CARTOGRAPHIC_HULL_VERTEX_SHADER).toContain('minProjRadius');
+    expect(CARTOGRAPHIC_HULL_VERTEX_SHADER).toContain('gl_Position = vec4(2.0, 2.0, 2.0, 1.0);');
   });
 
   it('supports instanced analytical ellipsoids with instanceMatrix and aConfidence attribute', () => {

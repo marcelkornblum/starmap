@@ -3,7 +3,9 @@ import type { SpatialEntityStore } from '../components/canvas/entity/SpatialEnti
 import { SOL_REFERENCE_TARGET } from '../config/referenceTargets';
 import type { SpatialEntityDefinition } from '../types/spatial';
 import { useCameraStore } from '../stores/useCameraStore';
+import { useNeighbourhoodIsmStore } from '../stores/useNeighbourhoodIsmStore';
 import { useUIStore } from '../stores/useUIStore';
+import { getApertureActiveCutoff } from '../services/deviceTierService';
 
 function isZeroPosition(pos: SpatialEntityDefinition['position']): boolean {
   return Array.isArray(pos)
@@ -58,7 +60,14 @@ export function useNeighbourhoodStoreSync({
 
     if (urlFocusSlug) {
       if (focusedEntity) {
-        if (!store.entities[focusedEntity.id]) {
+        const existing = store.entities[focusedEntity.id];
+        if (
+          !existing ||
+          (existing.data?.isPlaceholder === true && focusedEntity.data?.isPlaceholder !== true) ||
+          (existing.id !== SOL_REFERENCE_TARGET.id &&
+            isZeroPosition(existing.position) &&
+            !isZeroPosition(focusedEntity.position))
+        ) {
           store.registerEntity(focusedEntity);
         }
         if (store.focusedId !== focusedEntity.id) {
@@ -115,7 +124,18 @@ export function useNeighbourhoodStoreSync({
 
   useEffect(() => {
     if (liveApertureRadius === null) {
-      storeApi.getState().setApertureIds(apertureIds);
+      const orderedIsmIds = useNeighbourhoodIsmStore.getState().activeOrderedIsmIds;
+      if (orderedIsmIds.length > 0) {
+        const activeCutoff = getApertureActiveCutoff();
+        const combined = new Set(apertureIds);
+        for (let i = 0; i < orderedIsmIds.length && combined.size < activeCutoff; i++) {
+          const ismId = orderedIsmIds[i];
+          if (ismId) combined.add(ismId);
+        }
+        storeApi.getState().setApertureIds(combined);
+      } else {
+        storeApi.getState().setApertureIds(apertureIds);
+      }
     }
   }, [storeApi, apertureIds, liveApertureRadius]);
 }

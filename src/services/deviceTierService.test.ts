@@ -17,6 +17,7 @@ import {
   getApertureActiveCutoff,
   registerWebGLGpuTelemetry,
   getRegisteredWebGLGpuTelemetry,
+  isRegisteredGpuConstrained,
   subscribeDeviceTier,
   resetDeviceTierRuntimeState,
   getRuntimeCutoffMultiplier,
@@ -615,6 +616,16 @@ describe('deviceTierService', () => {
 
       registerWebGLGpuTelemetry({ gpuRenderer: 'Google SwiftShader', maxTextureSize: 8192 });
       expect(getInitialCanvasDpr(2)).toBe(1);
+    });
+
+    it('reports constrained GPU state via isRegisteredGpuConstrained()', () => {
+      expect(isRegisteredGpuConstrained()).toBe(false);
+      registerWebGLGpuTelemetry({ gpuRenderer: 'Apple M2 Max', maxTextureSize: 16384 });
+      expect(isRegisteredGpuConstrained()).toBe(false);
+      registerWebGLGpuTelemetry({ gpuRenderer: 'ANGLE (Google, SwiftShader)', maxTextureSize: 8192 });
+      expect(isRegisteredGpuConstrained()).toBe(true);
+      registerWebGLGpuTelemetry({ gpuRenderer: 'llvmpipe (LLVM 15.0.7)', maxTextureSize: 8192 });
+      expect(isRegisteredGpuConstrained()).toBe(true);
     });
   });
 

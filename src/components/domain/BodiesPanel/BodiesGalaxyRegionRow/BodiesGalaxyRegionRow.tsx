@@ -51,7 +51,7 @@ const areBodiesGalaxyRegionRowsEqual = (
   areQuantitiesEqual(prev.region.distanceFromFocus, next.region.distanceFromFocus) &&
   areQuantitiesEqual(prev.region.characteristicRadius, next.region.characteristicRadius);
 
-/** Renders a single galactic region or landmark row inside `<BodiesPanel scope="galaxy" />`. */
+/** Renders a single galactic region, landmark, or Interstellar Medium row inside `<BodiesPanel scope="galaxy" />` and `<BodiesPanel scope="neighbourhood" />`. */
 export const BodiesGalaxyRegionRow = React.memo(function BodiesGalaxyRegionRow({
   region,
   isItemFocused,

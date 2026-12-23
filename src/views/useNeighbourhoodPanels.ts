@@ -24,6 +24,7 @@ import { toAnnotationLookupKey } from '../utils/datasetLayerSlugs';
 import { isDiscoverPathname } from '../utils/spatialRoute';
 import { getCachedDetailRecord } from '../data/detailsRepository';
 import { useEntityAnnotations } from '../hooks/useLayerData';
+import { useNeighbourhoodIsmStore } from '../stores/useNeighbourhoodIsmStore';
 
 export interface UseNeighbourhoodPanelsParams {
   readonly focusedEntity: SpatialEntityDefinition | null;
@@ -176,6 +177,7 @@ export function useNeighbourhoodPanels({
   );
 
   const nonFocusSearch = useMemo(() => stripFocusFromSearch(search), [search]);
+  const rankedIsmCandidates = useNeighbourhoodIsmStore((s) => s.rankedIsmCandidates);
 
   const neighbourhoodBodies = useMemo(
     () =>
@@ -189,6 +191,7 @@ export function useNeighbourhoodPanels({
         hasExplicitFocus,
         currentSearch: nonFocusSearch,
         aperture: instrumentAperture,
+        ismCandidates: rankedIsmCandidates,
       }),
     [
       apertureCorpus,
@@ -200,6 +203,7 @@ export function useNeighbourhoodPanels({
       hasExplicitFocus,
       nonFocusSearch,
       instrumentAperture,
+      rankedIsmCandidates,
     ],
   );
 

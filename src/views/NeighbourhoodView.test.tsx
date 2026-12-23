@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, act } from '@testing-library/react';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { render, screen, act, fireEvent, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { NeighbourhoodView } from './NeighbourhoodView';
 
@@ -9,6 +9,14 @@ vi.mock('@tanstack/react-router', () => ({
   useRouter: vi.fn(() => undefined),
 }));
 import { SpatialEntityProvider } from '../components/canvas/entity/SpatialEntityProvider';
+import { createSpatialEntityStore } from '../components/canvas/entity/SpatialEntityStore';
+import { useCanvasStageStore } from '../stores/useCanvasStageStore';
+import { useNeighbourhoodIsmStore } from '../stores/useNeighbourhoodIsmStore';
+import { GalaxyHullKindCode } from '../utils/galaxyTileCodec';
+import {
+  GALAXY_CONFIDENCE_CANDIDATE,
+  GALAXY_CONFIDENCE_CONFIRMED,
+} from '../utils/galaxyFieldCodec';
 import {
   clearDetailsRepositoryCache,
   seedDetailRecord,
@@ -92,6 +100,11 @@ const corpus: CompactSearchEntry[] = [
 describe('<NeighbourhoodView />', () => {
   beforeEach(() => {
     clearDetailsRepositoryCache();
+    useNeighbourhoodIsmStore.getState().resetNeighbourhoodIsmStore();
+  });
+
+  afterEach(() => {
+    useNeighbourhoodIsmStore.getState().resetNeighbourhoodIsmStore();
   });
 
   it('renders spatial shell, console dock, breadcrumbs, visor scale pill, search, and canvas layer without control bar', async () => {
@@ -249,5 +262,254 @@ describe('<NeighbourhoodView />', () => {
     } finally {
       buildBreadcrumbsSpy.mockRestore();
     }
+  });
+
+  it('renders ranked LOD 2 ISM candidates in BodiesPanel with bidirectional hover sync', async () => {
+    const entityStore = createSpatialEntityStore();
+
+    await act(async () => {
+      render(
+        <SpatialEntityProvider store={entityStore}>
+          <NeighbourhoodView
+            initialCorpus={corpus}
+            locationPathname="/neighbourhood"
+            locationSearch=""
+          />
+        </SpatialEntityProvider>,
+      );
+    });
+
+    await act(async () => {
+      useNeighbourhoodIsmStore.getState().commitIsmSnapshot({
+        rankedIsmCandidates: [
+          {
+            id: 'local-bubble',
+            name: 'Local Bubble',
+            positionPc: [12, -5, 4],
+            characteristicRadiusPc: 150,
+            kindCode: GalaxyHullKindCode.CavityBubble,
+            confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+            isLandmark: true,
+          },
+          {
+            id: 'coalsack-nebula',
+            name: 'Coalsack Nebula',
+            positionPc: [145, -100, -2],
+            characteristicRadiusPc: 18,
+            kindCode: GalaxyHullKindCode.MolecularCloud,
+            confidenceCode: GALAXY_CONFIDENCE_CANDIDATE,
+            isLandmark: false,
+          },
+        ],
+        activeOrderedIsmIds: ['local-bubble', 'coalsack-nebula'],
+        activeIsmSpatialEntities: [
+          {
+            id: 'local-bubble',
+            name: 'Local Bubble',
+            position: [12, -5, 4],
+            classification: 'barycentre',
+            alwaysShowActiveLabel: true,
+            data: { isIsmStructure: true, reticleType: 'ism', radiusPc: 150 },
+          },
+          {
+            id: 'coalsack-nebula',
+            name: 'Coalsack Nebula',
+            position: [145, -100, -2],
+            classification: 'stellar-cluster',
+            data: { isIsmStructure: true, reticleType: 'nebula', radiusPc: 18 },
+          },
+        ],
+        focusPointPc: [0, 0, 0],
+        apertureRadiusPc: 200,
+        revision: 1,
+      });
+    });
+
+    const ismSection = screen.getByTestId('bodies-neighbourhood-ism-section');
+    expect(ismSection).toBeInTheDocument();
+
+    const items = screen.getAllByTestId('bodies-galaxy-region-item');
+    expect(items.map((el) => el.getAttribute('data-region-id'))).toEqual([
+      'local-bubble',
+      'coalsack-nebula',
+    ]);
+
+    const firstItem = items[0];
+    if (!firstItem) {
+      throw new Error('Expected ISM region row');
+    }
+
+    await act(async () => {
+      fireEvent.mouseEnter(firstItem);
+    });
+    expect(entityStore.getState().hoveredId).toBe('local-bubble');
+
+    await act(async () => {
+      fireEvent.mouseLeave(firstItem);
+    });
+    expect(entityStore.getState().hoveredId).toBeNull();
+
+    await act(async () => {
+      entityStore.getState().setHovered('coalsack-nebula');
+    });
+    expect(
+      screen
+        .getAllByTestId('bodies-galaxy-region-item')
+        .find((el) => el.getAttribute('data-region-id') === 'coalsack-nebula')
+        ?.getAttribute('data-hovered'),
+    ).toBe('true');
+  });
+
+  it('cold-loads /neighbourhood?focus=local-bubble with seeded structure record in parsecs and prefers hydrated ISM entity over placeholder', async () => {
+    seedDetailRecord('local-bubble', {
+      kind: 'structure',
+      record: {
+        id: 'local-bubble',
+        name: 'Local Bubble',
+        type: 'InterstellarMedium',
+        reticleType: 'ism',
+        x: 12,
+        y: -5,
+        z: 4,
+        dist: 13.6,
+        radiusPc: 150,
+        confidence: 'confirmed',
+        designations: ['Local Bubble', 'Local Cavity'],
+        description: 'A supernova-excavated low-density cavity surrounding the Solar neighbourhood.',
+      },
+    });
+
+    useNeighbourhoodIsmStore.getState().commitIsmSnapshot({
+      rankedIsmCandidates: [
+        {
+          id: 'local-bubble',
+          name: 'Local Bubble',
+          positionPc: [12, -5, 4],
+          characteristicRadiusPc: 150,
+          kindCode: GalaxyHullKindCode.CavityBubble,
+          confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+          isLandmark: true,
+        },
+      ],
+      activeOrderedIsmIds: ['local-bubble'],
+      activeIsmSpatialEntities: [
+        {
+          id: 'local-bubble',
+          name: 'Local Bubble',
+          position: [12, -5, 4],
+          classification: 'barycentre',
+          alwaysShowActiveLabel: true,
+          data: { isIsmStructure: true, reticleType: 'ism', radiusPc: 150 },
+        },
+      ],
+      focusPointPc: [0, 0, 0],
+      apertureRadiusPc: 200,
+      revision: 1,
+    });
+
+    const entityStore = createSpatialEntityStore();
+
+    await act(async () => {
+      render(
+        <SpatialEntityProvider store={entityStore}>
+          <NeighbourhoodView
+            initialCorpus={corpus}
+            locationPathname="/neighbourhood"
+            locationSearch="?focus=local-bubble"
+          />
+        </SpatialEntityProvider>,
+      );
+    });
+
+    const panel = screen.getByTestId('details-panel');
+    expect(panel).toBeInTheDocument();
+    expect(panel.getAttribute('data-entity-id')).toBe('local-bubble');
+    expect(panel.getAttribute('data-focused-kind')).toBe('structure');
+    expect(panel.textContent).toContain('Local Bubble');
+    const astrometryCoords = screen.getByTestId('details-astrometry-coords');
+    expect(astrometryCoords.textContent).toContain('12, -5, 4');
+    expect(within(astrometryCoords).getByTestId('details-metric-unit-link').textContent).toBe('pc');
+    expect(screen.getByTestId('details-structure-telemetry-distance').textContent).toContain('pc');
+    expect(useCanvasStageStore.getState().stageProps?.centerCoordinates).toEqual([12, -5, 4]);
+    const canvasEntity = useCanvasStageStore
+      .getState()
+      .stageProps?.selectedEntities?.find((e) => e.id === 'local-bubble');
+    expect(canvasEntity?.position).toEqual([12, -5, 4]);
+    expect(canvasEntity?.data?.isPlaceholder).toBeUndefined();
+    expect(canvasEntity?.data?.isIsmStructure).toBe(true);
+  });
+
+  it('upgrades a cold-loaded placeholder focus to the hydrated ISM entity once useNeighbourhoodIsmStore populates', async () => {
+    seedDetailRecord('local-bubble', {
+      kind: 'structure',
+      record: {
+        id: 'local-bubble',
+        name: 'Local Bubble',
+        type: 'InterstellarMedium',
+        reticleType: 'ism',
+        x: 12,
+        y: -5,
+        z: 4,
+        dist: 13.6,
+        radiusPc: 150,
+        confidence: 'confirmed',
+        designations: ['Local Bubble'],
+        description: 'A supernova-excavated low-density cavity surrounding the Solar neighbourhood.',
+      },
+    });
+
+    const entityStore = createSpatialEntityStore();
+
+    await act(async () => {
+      render(
+        <SpatialEntityProvider store={entityStore}>
+          <NeighbourhoodView
+            initialCorpus={corpus}
+            locationPathname="/neighbourhood"
+            locationSearch="?focus=local-bubble"
+          />
+        </SpatialEntityProvider>,
+      );
+    });
+
+    expect(entityStore.getState().focusedId).toBe('local-bubble');
+    expect(entityStore.getState().entities['local-bubble']?.data?.isPlaceholder).toBe(true);
+
+    await act(async () => {
+      useNeighbourhoodIsmStore.getState().commitIsmSnapshot({
+        rankedIsmCandidates: [
+          {
+            id: 'local-bubble',
+            name: 'Local Bubble',
+            positionPc: [12, -5, 4],
+            characteristicRadiusPc: 150,
+            kindCode: GalaxyHullKindCode.CavityBubble,
+            confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+            isLandmark: true,
+          },
+        ],
+        activeOrderedIsmIds: ['local-bubble'],
+        activeIsmSpatialEntities: [
+          {
+            id: 'local-bubble',
+            name: 'Local Bubble',
+            position: [12, -5, 4],
+            classification: 'barycentre',
+            alwaysShowActiveLabel: true,
+            data: { isIsmStructure: true, reticleType: 'ism', radiusPc: 150 },
+          },
+        ],
+        focusPointPc: [0, 0, 0],
+        apertureRadiusPc: 200,
+        revision: 1,
+      });
+    });
+
+    expect(useCanvasStageStore.getState().stageProps?.centerCoordinates).toEqual([12, -5, 4]);
+    expect(
+      useCanvasStageStore.getState().stageProps?.selectedEntities?.find(
+        (e) => e.id === 'local-bubble',
+      )?.position,
+    ).toEqual([12, -5, 4]);
   });
 });

@@ -1,6 +1,5 @@
 import type * as THREE from 'three';
 import { SOL_REFERENCE_TARGET } from '../../../config/referenceTargets';
-import { toUrlSlug } from '../../../utils/datasetLayerSlugs';
 import type {
   SpatialEntityDefinition,
   CelestialInteractionState,
@@ -43,6 +42,7 @@ export function isEntityRegistrationIdentical(
     existing.spectralType === entity.spectralType &&
     existing.multiplicity === entity.multiplicity &&
     existing.planets === entity.planets &&
+    existing.data === entity.data &&
     isSameSpatialPosition(existing.position, entity.position)
   );
 }
@@ -107,7 +107,8 @@ export function isEntityUpdateUnchanged(
     (updates.position === undefined || isSameSpatialPosition(existing.position, updates.position)) &&
     (updates.velocity === undefined || isSameSpatialPosition(existing.velocity, updates.velocity)) &&
     (updates.orbit === undefined || updates.orbit === existing.orbit) &&
-    (updates.bodyRadius === undefined || updates.bodyRadius === existing.bodyRadius)
+    (updates.bodyRadius === undefined || updates.bodyRadius === existing.bodyRadius) &&
+    (updates.data === undefined || updates.data === existing.data)
   );
 }
 
@@ -119,6 +120,17 @@ export function areSetsEqual<T>(a: Set<T>, b: Set<T>): boolean {
   return true;
 }
 
+export function countNonIsmApertureIds(
+  entities: Record<string, SpatialEntityDefinition>,
+  apertureIds: Set<string>,
+): number {
+  let count = 0;
+  for (const id of apertureIds) {
+    if (entities[id]?.data?.isIsmStructure !== true) count += 1;
+  }
+  return count;
+}
+
 export function findEntitiesInAperture(
   entities: Record<string, SpatialEntityDefinition>,
   center: THREE.Vector3,
@@ -126,9 +138,7 @@ export function findEntitiesInAperture(
 ): SpatialEntityDefinition[] {
   const radiusSq = radius * radius;
   const matches: SpatialEntityDefinition[] = [];
-  let px = 0;
-  let py = 0;
-  let pz = 0;
+  let px = 0, py = 0, pz = 0;
 
   for (const id in entities) {
     const entity = entities[id];
@@ -211,93 +221,8 @@ export function resolveInitialEntitySelection(initial?: {
   };
 }
 
-export function indexEntitySlugs(
-  currentIndex: Record<string, string>,
-  entity: SpatialEntityDefinition,
-  existing?: SpatialEntityDefinition,
-): Record<string, string> {
-  const idSlug = toUrlSlug(entity.id);
-  const nameSlug = entity.name ? toUrlSlug(entity.name) : undefined;
-  const oldNameSlug = existing?.name ? toUrlSlug(existing.name) : undefined;
-
-  let next: Record<string, string> | null = null;
-
-  if (oldNameSlug && oldNameSlug !== nameSlug && currentIndex[oldNameSlug] === entity.id) {
-    next = { ...currentIndex };
-    delete next[oldNameSlug];
-  }
-
-  const base = next ?? currentIndex;
-  const needsIdSlug = Boolean(idSlug && base[idSlug] !== entity.id);
-
-  const currentOwnerOfNameSlug = nameSlug ? base[nameSlug] : undefined;
-  const nameSlugClaimedById = currentOwnerOfNameSlug
-    ? toUrlSlug(currentOwnerOfNameSlug) === nameSlug
-    : false;
-  const canSetOrKeepNameSlug = Boolean(
-    nameSlug &&
-      (!currentOwnerOfNameSlug ||
-        currentOwnerOfNameSlug === entity.id ||
-        !nameSlugClaimedById),
-  );
-  const needsNameSlug = Boolean(canSetOrKeepNameSlug && nameSlug && base[nameSlug] !== entity.id);
-
-  if (needsIdSlug || needsNameSlug) {
-    if (!next) next = { ...currentIndex };
-    if (needsIdSlug && idSlug) {
-      next[idSlug] = entity.id;
-    }
-    if (needsNameSlug && nameSlug) {
-      next[nameSlug] = entity.id;
-    }
-  }
-
-  return next ?? currentIndex;
-}
-
-export function removeEntityFromSlugIndex(
-  currentIndex: Record<string, string>,
-  id: string,
-  existing?: SpatialEntityDefinition,
-): Record<string, string> {
-  const idSlug = toUrlSlug(id);
-  const nameSlug = existing?.name ? toUrlSlug(existing.name) : undefined;
-  let next: Record<string, string> | null = null;
-
-  if (idSlug && currentIndex[idSlug] === id) {
-    next = { ...currentIndex };
-    delete next[idSlug];
-  }
-  if (nameSlug && (next ?? currentIndex)[nameSlug] === id) {
-    if (!next) next = { ...currentIndex };
-    delete next[nameSlug];
-  }
-  const target = next ?? currentIndex;
-  for (const slug in target) {
-    if (target[slug] === id) {
-      if (!next) next = { ...currentIndex };
-      delete next[slug];
-    }
-  }
-
-  return next ?? currentIndex;
-}
-
-export function resolveEntityIdFromState(
-  entities: Record<string, SpatialEntityDefinition>,
-  entityIdBySlug: Record<string, string>,
-  idOrSlug: string,
-): string | null {
-  if (!idOrSlug) return null;
-  if (entities[idOrSlug]) {
-    return idOrSlug;
-  }
-  const slug = toUrlSlug(idOrSlug);
-  if (slug) {
-    const targetId = entityIdBySlug[slug];
-    if (targetId && entities[targetId]) {
-      return targetId;
-    }
-  }
-  return null;
-}
+export {
+  indexEntitySlugs,
+  removeEntityFromSlugIndex,
+  resolveEntityIdFromState,
+} from './spatialEntitySlugIndex';

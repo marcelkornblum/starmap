@@ -10,6 +10,7 @@ import {
 } from '../../utils/galaxyFieldCodec';
 import { GalaxyHullKindCode } from '../../utils/galaxyTileCodec';
 import { computeEuclideanDistance3D } from '../../utils/transitDynamics';
+import { resolveHullKindClassification } from '../galaxy/hullKindClassification';
 import type {
   GalaxyBodiesSummary,
   GalaxyBodyRegionItem,
@@ -52,16 +53,6 @@ interface ClassificationResolution {
   readonly reticleType: CelestialSymbolType;
   readonly categoryLabel: string;
 }
-
-const HULL_KIND_MAP: ReadonlyMap<number, ClassificationResolution> = new Map([
-  [GalaxyHullKindCode.MolecularCloud, { reticleType: 'nebula', categoryLabel: 'Molecular Cloud' }],
-  [GalaxyHullKindCode.HiiRegion, { reticleType: 'nebula', categoryLabel: 'H II Region' }],
-  [GalaxyHullKindCode.CavityBubble, { reticleType: 'ism', categoryLabel: 'Superbubble Cavity' }],
-  [GalaxyHullKindCode.SupernovaRemnant, { reticleType: 'supernova-remnant', categoryLabel: 'Supernova Remnant' }],
-  [GalaxyHullKindCode.StellarCluster, { reticleType: 'stellar-cluster', categoryLabel: 'Stellar Cluster' }],
-  [GalaxyHullKindCode.RadcliffeSpine, { reticleType: 'ism', categoryLabel: 'Radcliffe Wave' }],
-  [GalaxyHullKindCode.LocalIsmCloud, { reticleType: 'ism', categoryLabel: 'Local ISM Cloud' }],
-]);
 
 const CLASSIFICATION_LABELS: ReadonlyMap<CelestialSymbolType, string> = new Map([
   ['star', 'Star System'],
@@ -123,10 +114,7 @@ function resolveRegionClassification(
     };
   }
 
-  const fromKind =
-    candidate.kindCode !== undefined
-      ? HULL_KIND_MAP.get(candidate.kindCode)
-      : undefined;
+  const fromKind = resolveHullKindClassification(candidate.kindCode);
 
   if (fromKind) {
     return {

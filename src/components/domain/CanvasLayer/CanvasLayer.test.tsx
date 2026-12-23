@@ -9,6 +9,7 @@ import { canMountWebGLCanvas } from './webglSupport';
 import { _resetWebGLSupportedForTesting } from './webglSupport.testing';
 import {
   getRegisteredWebGLGpuTelemetry,
+  registerWebGLGpuTelemetry,
   resetDeviceTierRuntimeState,
 } from '../../../services/deviceTierService';
 import { useCanvasStageStore } from '../../../stores/useCanvasStageStore';
@@ -97,14 +98,21 @@ vi.mock('@react-three/fiber', async (importOriginal) => {
       children,
       className,
       frameloop,
+      gl,
     }: {
       children?: React.ReactNode;
       className?: string;
       frameloop?: string;
+      gl?: { antialias?: boolean; alpha?: boolean };
     }) =>
       createElement(
         'div',
-        { 'data-testid': 'mock-canvas', 'data-frameloop': frameloop, className },
+        {
+          'data-testid': 'mock-canvas',
+          'data-frameloop': frameloop,
+          'data-gl-antialias': gl?.antialias !== undefined ? String(gl.antialias) : undefined,
+          className,
+        },
         children,
       ),
     useFrame: vi.fn(),
@@ -548,6 +556,28 @@ describe('CanvasLayer Domain Component', () => {
       expect(slot.getAttribute('data-scope')).toBe('galaxy');
       expect(slot.getAttribute('data-pose-mode')).toBe('solar-quadrant');
       expect(useCanvasStageStore.getState().stageProps?.poseMode).toBe('solar-quadrant');
+    });
+
+    it('disables Canvas antialias when registered WebGL GPU telemetry is constrained', async () => {
+      HTMLCanvasElement.prototype.getContext = vi.fn().mockImplementation((contextId: string) => {
+        if (contextId === 'webgl2' || contextId === 'webgl') {
+          return {} as WebGLRenderingContext;
+        }
+        return null;
+      });
+      _resetWebGLSupportedForTesting();
+      registerWebGLGpuTelemetry({ gpuRenderer: 'Apple M2 Max' });
+
+      const { unmount } = render(<CanvasLayer scope="neighbourhood" />);
+      const defaultCanvas = await screen.findByTestId('mock-canvas');
+      expect(defaultCanvas.getAttribute('data-gl-antialias')).toBe('true');
+      unmount();
+
+      _resetWebGLSupportedForTesting();
+      registerWebGLGpuTelemetry({ gpuRenderer: 'Google SwiftShader' });
+      render(<CanvasLayer scope="neighbourhood" />);
+      const swiftCanvas = await screen.findByTestId('mock-canvas');
+      expect(swiftCanvas.getAttribute('data-gl-antialias')).toBe('false');
     });
   });
 });

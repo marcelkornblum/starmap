@@ -80,6 +80,16 @@ export interface NeighbourhoodBodySystemItem {
   readonly distanceGuideHref?: string;
 }
 
+export interface NeighbourhoodIsmCandidateInput {
+  readonly id: string;
+  readonly name: string;
+  readonly positionPc: readonly [number, number, number];
+  readonly characteristicRadiusPc?: number;
+  readonly kindCode?: number;
+  readonly confidenceCode?: number;
+  readonly isLandmark?: boolean;
+}
+
 export interface NeighbourhoodBodiesSummary {
   readonly scope: 'neighbourhood';
   readonly centerId: string;
@@ -92,6 +102,7 @@ export interface NeighbourhoodBodiesSummary {
   readonly selectedEntityIds?: readonly string[];
   readonly hoveredEntityId?: string | null;
   readonly systems: readonly NeighbourhoodBodySystemItem[];
+  readonly ismRegions?: readonly GalaxyBodyRegionItem[];
 }
 
 export interface StructuredMetricQuantity {

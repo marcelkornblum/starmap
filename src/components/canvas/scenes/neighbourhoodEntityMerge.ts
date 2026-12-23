@@ -100,6 +100,7 @@ export function mergeNeighbourhoodEntities(
   streamedSummaries: readonly SystemSummaryNode[],
   focusPointPc: readonly [number, number, number],
   maxActiveEntities: number,
+  ismEntities?: readonly SpatialEntityDefinition[],
 ): SpatialEntityDefinition[] {
   const {
     streamedEntities,
@@ -111,6 +112,7 @@ export function mergeNeighbourhoodEntities(
 
   if (
     streamedEntities.length > 0 &&
+    (!ismEntities || ismEntities.length === 0) &&
     (!additionalEntities ||
       additionalEntities.length === 0 ||
       additionalEntities.every(
@@ -131,6 +133,20 @@ export function mergeNeighbourhoodEntities(
       (boundaryStar.y - focusPointPc[1]) ** 2 +
       (boundaryStar.z - focusPointPc[2]) ** 2
     : Number.POSITIVE_INFINITY;
+
+  const ismById = new Map<string, SpatialEntityDefinition>();
+  const ismBySlug = new Map<string, SpatialEntityDefinition>();
+  if (ismEntities) {
+    for (const ismEntity of ismEntities) {
+      ismById.set(ismEntity.id, ismEntity);
+      const idSlug = toUrlSlug(ismEntity.id);
+      if (idSlug) ismBySlug.set(idSlug, ismEntity);
+      if (ismEntity.name) {
+        const nameSlug = toUrlSlug(ismEntity.name);
+        if (nameSlug && !ismBySlug.has(nameSlug)) ismBySlug.set(nameSlug, ismEntity);
+      }
+    }
+  }
 
   const existingIds = new Set<string>();
   const baseEntities: SpatialEntityDefinition[] = [];
@@ -160,6 +176,21 @@ export function mergeNeighbourhoodEntities(
         summaryById.get(entity.id) ??
         summaryBySlug.get(entityIdSlug) ??
         (entityNameSlug ? summaryBySlug.get(entityNameSlug) : undefined);
+
+      if (!matchedSummary) {
+        const matchedIsm =
+          ismById.get(entity.id) ??
+          ismBySlug.get(entityIdSlug) ??
+          (entityNameSlug ? ismBySlug.get(entityNameSlug) : undefined);
+        if (matchedIsm) {
+          if (!existingIds.has(matchedIsm.id)) {
+            existingIds.add(matchedIsm.id);
+            baseEntities.push(matchedIsm);
+          }
+          existingIds.add(entity.id);
+          continue;
+        }
+      }
 
       const effectivePos: SpatialEntityDefinition['position'] = matchedSummary
         ? [matchedSummary.x, matchedSummary.y, matchedSummary.z]
@@ -195,6 +226,15 @@ export function mergeNeighbourhoodEntities(
     if (!existingIds.has(definition.id)) {
       existingIds.add(definition.id);
       baseEntities.push(definition);
+    }
+  }
+
+  if (ismEntities) {
+    for (const ismEntity of ismEntities) {
+      if (!existingIds.has(ismEntity.id)) {
+        existingIds.add(ismEntity.id);
+        baseEntities.push(ismEntity);
+      }
     }
   }
 

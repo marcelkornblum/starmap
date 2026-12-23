@@ -12,7 +12,10 @@ import { SafeHtmlPortalOutlet } from '../../canvas/SafeHtml';
 import { CameraTransitionProvider } from '../../canvas/instrument/useCameraTransition';
 import { CrossScaleChoreographyProvider } from '../../canvas/instrument/CrossScaleChoreographyContext';
 import { GALACTIC_FRAME } from '../../../config/referenceFrames';
-import { getInitialCanvasDpr } from '../../../services/deviceTierService';
+import {
+  getInitialCanvasDpr,
+  isRegisteredGpuConstrained,
+} from '../../../services/deviceTierService';
 import {
   SpatialEntityStoreContext,
   useOptionalSpatialEntityStoreApi,
@@ -82,6 +85,7 @@ export const CanvasWebGLHost: React.FC<CanvasWebGLHostProps> = React.memo(({
   const outerStore = useOptionalSpatialEntityStoreApi();
   const outerRouter = useOptionalRouter();
   const initialDpr = useMemo(() => getInitialCanvasDpr(), []);
+  const antialias = useMemo(() => !isRegisteredGpuConstrained(), []);
 
   return (
     <div className={styles.canvasWrapper}>
@@ -96,7 +100,7 @@ export const CanvasWebGLHost: React.FC<CanvasWebGLHostProps> = React.memo(({
           fov: initialPersistentCam.fov,
           far: GALACTIC_FRAME.camera.far,
         }}
-        gl={{ antialias: true, alpha: true }}
+        gl={{ antialias, alpha: true }}
         className={styles.persistentCanvas}
       >
         <CanvasRouterBridgeContext.Provider value={outerRouter}>

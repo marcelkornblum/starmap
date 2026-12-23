@@ -15,9 +15,10 @@ import {
   buildSpatialIndexItemsFromTileEntities,
   type GalaxySpatialIndexItem,
 } from '../../../services/galaxy/galaxySpatialHash';
+import { resolveCelestialClassification } from '../../../services/galaxy/hullKindClassification';
 import { useGalaxyApertureStore } from '../../../stores/useGalaxyApertureStore';
 import { isBulkGalacticStructureId } from '../../../types/galaxyShards';
-import type { CelestialClassification, SpatialEntityDefinition } from '../../../types/spatial';
+import type { SpatialEntityDefinition } from '../../../types/spatial';
 import { toUrlSlug } from '../../../utils/datasetLayerSlugs';
 import {
   GALAXY_CONFIDENCE_CANDIDATE,
@@ -35,20 +36,6 @@ export interface GalaxySpatialIndexData {
   readonly landmarkById: ReadonlyMap<string, SpatialEntityDefinition>;
 }
 
-const VALID_CLASSIFICATIONS: ReadonlySet<string> = new Set<CelestialClassification>([
-  'star', 'white-dwarf', 'brown-dwarf', 'neutron-star', 'black-hole', 'stellar-system',
-  'hazard', 'barycentre', 'stellar-cluster', 'construct', 'terrestrial', 'super-earth',
-  'ice-giant', 'gas-giant',
-]);
-
-function isCelestialClassification(value: unknown): value is CelestialClassification {
-  return typeof value === 'string' && VALID_CLASSIFICATIONS.has(value);
-}
-
-function resolveClassification(candidate: unknown, fallback: CelestialClassification): CelestialClassification {
-  return isCelestialClassification(candidate) ? candidate : fallback;
-}
-
 /** Resolves the Sol origin landmark from cached detail or summary records without hardcoded display literals. */
 export function resolveSolLandmarkEntity(): SpatialEntityDefinition {
   const position: [number, number, number] = [
@@ -63,7 +50,7 @@ export function resolveSolLandmarkEntity(): SpatialEntityDefinition {
       id: SOL_REFERENCE_TARGET.id,
       name: systemDetail.record.name,
       position,
-      classification: resolveClassification(primaryStar?.reticleType, 'stellar-system'),
+      classification: resolveCelestialClassification(primaryStar?.reticleType, 'stellar-system'),
       ...(primaryStar?.spectralType ? { spectralType: primaryStar.spectralType } : {}),
       ...(systemDetail.record.stars.length > 0 ? { multiplicity: systemDetail.record.stars.length } : {}),
     };
@@ -74,7 +61,7 @@ export function resolveSolLandmarkEntity(): SpatialEntityDefinition {
       id: SOL_REFERENCE_TARGET.id,
       name: summary.name,
       position,
-      classification: resolveClassification(summary.reticleType ?? summary.classification, 'stellar-system'),
+      classification: resolveCelestialClassification(summary.reticleType ?? summary.classification, 'stellar-system'),
       ...(summary.spect ? { spectralType: summary.spect } : {}),
       ...(summary.starCount > 0 ? { multiplicity: summary.starCount } : {}),
     };
@@ -85,7 +72,7 @@ export function resolveSolLandmarkEntity(): SpatialEntityDefinition {
       id: SOL_REFERENCE_TARGET.id,
       name: primaryBodyDetail.record.name,
       position,
-      classification: resolveClassification(primaryBodyDetail.record.reticleType, 'stellar-system'),
+      classification: resolveCelestialClassification(primaryBodyDetail.record.reticleType, 'stellar-system'),
     };
   }
   return {
@@ -106,7 +93,7 @@ export function resolveGalacticCentreLandmarkEntity(): SpatialEntityDefinition |
       id: GALACTIC_CENTRE_TARGET_ID,
       name: rec.name,
       position: [rec.x / PC_PER_KPC, rec.y / PC_PER_KPC, rec.z / PC_PER_KPC],
-      classification: resolveClassification(rec.reticleType, 'stellar-cluster'),
+      classification: resolveCelestialClassification(rec.reticleType, 'stellar-cluster'),
     };
   }
   if (detail.kind === 'system') {
@@ -115,7 +102,7 @@ export function resolveGalacticCentreLandmarkEntity(): SpatialEntityDefinition |
       id: GALACTIC_CENTRE_TARGET_ID,
       name: rec.name,
       position: [rec.x / PC_PER_KPC, rec.y / PC_PER_KPC, rec.z / PC_PER_KPC],
-      classification: resolveClassification(rec.stars[0]?.reticleType, 'stellar-cluster'),
+      classification: resolveCelestialClassification(rec.stars[0]?.reticleType, 'stellar-cluster'),
     };
   }
   return null;

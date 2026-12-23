@@ -13,6 +13,7 @@ const mockSetDpr = vi.fn();
 let capturedFrameCallback: FrameCallback | null = null;
 let mockGlContext: WebGLRenderingContext | null = null;
 let mockDrawCalls = 0;
+let mockGeometries = 0;
 let mockDataset: Record<string, string | undefined> = {};
 
 vi.mock('@react-three/fiber', async (importOriginal) => {
@@ -33,6 +34,11 @@ vi.mock('@react-three/fiber', async (importOriginal) => {
                 return mockDrawCalls;
               },
             },
+            memory: {
+              get geometries() {
+                return mockGeometries;
+              },
+            },
           },
           domElement: {
             dataset: mockDataset,
@@ -47,6 +53,7 @@ describe('AdaptiveQualityMonitor', () => {
     capturedFrameCallback = null;
     mockSetDpr.mockClear();
     mockDrawCalls = 0;
+    mockGeometries = 0;
     mockDataset = {};
     resetDeviceTierRuntimeState();
     vi.stubGlobal('navigator', {
@@ -165,5 +172,71 @@ describe('AdaptiveQualityMonitor', () => {
     });
     expect(storedDrawCalls).toBe('22');
     expect(setSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('writes post-frame dev geometry telemetry to gl.domElement.dataset.glGeometries via microtask only when count changes', async () => {
+    let storedGeometries: string | undefined;
+    const setSpy = vi.fn((next: string) => {
+      storedGeometries = next;
+    });
+    Object.defineProperty(mockDataset, 'glGeometries', {
+      configurable: true,
+      get: () => storedGeometries,
+      set: setSpy,
+    });
+
+    render(<AdaptiveQualityMonitor />);
+    expect(capturedFrameCallback).not.toBeNull();
+
+    act(() => {
+      capturedFrameCallback?.({}, 0.016);
+      mockGeometries = 9;
+    });
+    expect(storedGeometries).toBeUndefined();
+    expect(setSpy).not.toHaveBeenCalled();
+
+    await Promise.resolve();
+    expect(storedGeometries).toBe('9');
+    expect(setSpy).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      capturedFrameCallback?.({}, 0.016);
+      capturedFrameCallback?.({}, 0.016);
+    });
+    await Promise.resolve();
+    expect(setSpy).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      capturedFrameCallback?.({}, 0.016);
+      mockGeometries = 12;
+    });
+    await Promise.resolve();
+    expect(storedGeometries).toBe('12');
+    expect(setSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('no-ops pending dev telemetry microtask if unmounted before microtask flushes', async () => {
+    let storedDrawCalls: string | undefined;
+    const setSpy = vi.fn((next: string) => {
+      storedDrawCalls = next;
+    });
+    Object.defineProperty(mockDataset, 'glDrawCalls', {
+      configurable: true,
+      get: () => storedDrawCalls,
+      set: setSpy,
+    });
+
+    const { unmount } = render(<AdaptiveQualityMonitor />);
+    expect(capturedFrameCallback).not.toBeNull();
+
+    act(() => {
+      mockDrawCalls = 18;
+      capturedFrameCallback?.({}, 0.016);
+    });
+    unmount();
+
+    await Promise.resolve();
+    expect(setSpy).not.toHaveBeenCalled();
+    expect(storedDrawCalls).toBeUndefined();
   });
 });

@@ -87,14 +87,21 @@ export const CARTOGRAPHIC_HULL_VERTEX_SHADER = /* glsl */ `
         max(1e-6, dot(im[1], im[1])),
         max(1e-6, dot(im[2], im[2]))
       );
+      vec4 mvPosition = viewMatrix * worldPosition;
+      float maxSemiAxisSq = max(invScaleSq.x, max(invScaleSq.y, invScaleSq.z));
+      float minProjRadius = max(1e-5, abs(mvPosition.z) * 0.0025);
+      if (maxSemiAxisSq < minProjRadius * minProjRadius) {
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+        return;
+      }
       vec3 instNormalRaw = im * (safeNormal / invScaleSq);
       vec3 objNormal = instNormalRaw / max(1e-4, length(instNormalRaw));
     #else
       vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+      vec4 mvPosition = viewMatrix * worldPosition;
       vec3 objNormal = safeNormal / max(1e-4, length(safeNormal));
     #endif
 
-    vec4 mvPosition = viewMatrix * worldPosition;
     vWorldPos = worldPosition.xyz;
     vViewPos = mvPosition.xyz;
 
@@ -135,7 +142,7 @@ export const CARTOGRAPHIC_HULL_FRAGMENT_SHADER = /* glsl */ `
   varying vec3 vViewNormal;
   varying float vConfidence;
 
-  float evaluateCloudHachure(vec2 screenPx, float confidence) {
+  float evaluateCloudHachure(vec2 screenPx, float confidence, float interiorWash) {
     float rowPitch = 6.0;
     float dashCycle = 12.0;
     float rowIdx = floor(screenPx.y / rowPitch);
@@ -144,23 +151,25 @@ export const CARTOGRAPHIC_HULL_FRAGMENT_SHADER = /* glsl */ `
     float dashDist = abs(fract((screenPx.x + stagger) / dashCycle) - 0.5) * dashCycle;
 
     float halfWidth = mix(0.35, 0.90, confidence);
+    if (interiorWash <= 0.001 && distY >= halfWidth + 0.42) { return 0.0; }
     float strokeY = 1.0 - smoothstep(max(0.0, halfWidth - 0.42), halfWidth + 0.42, distY);
 
     float duty = mix(0.24, 0.76, confidence);
     float dashHalf = 0.5 * duty * dashCycle;
     float dashMask = 1.0 - smoothstep(max(0.0, dashHalf - 0.55), dashHalf + 0.55, dashDist);
     float hachure = strokeY * dashMask;
-    return mix(0.05, 0.54, hachure);
+    return mix(interiorWash, 0.54, hachure);
   }
 
-  float evaluateCavityHatch(vec2 screenPx, float confidence) {
+  float evaluateCavityHatch(vec2 screenPx, float confidence, float interiorWash) {
     float u45 = (screenPx.x + screenPx.y) * 0.70710678;
-    float v45 = (screenPx.x - screenPx.y) * 0.70710678;
     float pitch = 7.0;
-    float lineIdx = floor(u45 / pitch);
     float distPerp = abs(fract(u45 / pitch) - 0.5) * pitch;
-
     float halfWidth = mix(0.32, 0.85, confidence);
+    if (interiorWash <= 0.001 && distPerp >= halfWidth + 0.40) { return 0.0; }
+
+    float v45 = (screenPx.x - screenPx.y) * 0.70710678;
+    float lineIdx = floor(u45 / pitch);
     float lineMask = 1.0 - smoothstep(max(0.0, halfWidth - 0.40), halfWidth + 0.40, distPerp);
 
     float dashCycle = 14.0;
@@ -172,36 +181,83 @@ export const CARTOGRAPHIC_HULL_FRAGMENT_SHADER = /* glsl */ `
     float dashMask = confidence >= 0.85 ? 1.0 : brokenDash;
 
     float hatch = lineMask * dashMask;
-    return mix(0.04, 0.46, hatch);
+    return mix(interiorWash, 0.46, hatch);
   }
 
   void main() {
-    vec2 screenPx = gl_FragCoord.xy / max(1.0, uPixelRatio);
-
-    vec3 nView = vViewNormal / max(1e-4, length(vViewNormal));
-    vec3 vDir = (-vViewPos) / max(1e-4, length(vViewPos));
-    float ndotv = abs(dot(nView, vDir));
-    float edgeFeather = smoothstep(0.10, 0.64, ndotv);
-
-    float viewDist = length(vViewPos);
-    float nearEdge0 = uNearFadeRange.x;
-    float nearEdge1 = max(nearEdge0 + 1e-4, uNearFadeRange.y);
-    float nearFade = smoothstep(nearEdge0, nearEdge1, viewDist);
+    if (uOpacity <= 0.004) {
+      discard;
+    }
 
     float zoomEdge0 = uZoomFadeRange.x;
     float zoomEdge1 = max(zoomEdge0 + 1e-4, uZoomFadeRange.y);
     float scaleFactor = mix(uCloseOpacityScale, uOpacityScale, smoothstep(zoomEdge0, zoomEdge1, uCamDist));
+    if (scaleFactor * uOpacity <= 0.004) {
+      discard;
+    }
 
     float safeAperture = max(1e-4, uApertureRadius);
-    float r = length(vWorldPos - uFocusTarget);
-    float apertureMix = smoothstep(0.92 * safeAperture, 1.06 * safeAperture, r);
-    float scopeAlpha = mix(1.0, uOutsideAlphaScale, apertureMix);
+    vec3 dWorld = vWorldPos - uFocusTarget;
+    float rSq = dot(dWorld, dWorld);
+    float farEdge = 6.5 * safeAperture;
+    if (rSq >= farEdge * farEdge) {
+      discard;
+    }
+    float innerEdge = 0.92 * safeAperture;
+    float outerEdge = 1.06 * safeAperture;
+    float farFadeStart = 3.2 * safeAperture;
+    float rWorld = (rSq > innerEdge * innerEdge && rSq < outerEdge * outerEdge) || rSq > farFadeStart * farFadeStart
+      ? sqrt(rSq)
+      : 0.0;
+    float apertureMix = rSq <= innerEdge * innerEdge
+      ? 0.0
+      : (rSq >= outerEdge * outerEdge ? 1.0 : smoothstep(innerEdge, outerEdge, rWorld));
+    float farFade = rSq <= farFadeStart * farFadeStart
+      ? 1.0
+      : 1.0 - smoothstep(farFadeStart, farEdge, rWorld);
+    float scopeAlpha = mix(1.0, uOutsideAlphaScale, apertureMix) * farFade;
+    if (scopeAlpha * scaleFactor * uOpacity <= 0.004) {
+      discard;
+    }
 
+    vec2 screenPx = gl_FragCoord.xy / max(1.0, uPixelRatio);
+    if (apertureMix >= 0.999) {
+      float gapDist = (uPatternMode == 1)
+        ? abs(fract(((screenPx.x + screenPx.y) * 0.70710678) / 7.0) - 0.5) * 7.0
+        : abs(fract(screenPx.y / 6.0) - 0.5) * 6.0;
+      if (gapDist >= 1.32) {
+        discard;
+      }
+    }
+
+    vec3 nView = vViewNormal * inversesqrt(max(1e-8, dot(vViewNormal, vViewNormal)));
+    float viewDistSq = max(1e-8, dot(vViewPos, vViewPos));
+    float invViewDist = inversesqrt(viewDistSq);
+    float viewDist = viewDistSq * invViewDist;
+    vec3 vDir = (-vViewPos) * invViewDist;
+    float ndotv = abs(dot(nView, vDir));
+    if (ndotv <= 0.105) {
+      discard;
+    }
+    float edgeFeather = smoothstep(0.10, 0.64, ndotv);
+
+    float nearEdge0 = uNearFadeRange.x;
+    float nearEdge1 = max(nearEdge0 + 1e-4, uNearFadeRange.y);
+    float nearFade = smoothstep(nearEdge0, nearEdge1, viewDist);
+
+    float baseEnvelope = edgeFeather * nearFade * scaleFactor * scopeAlpha * uOpacity;
+    if (baseEnvelope <= 0.004) {
+      discard;
+    }
+
+    float interiorWash = (uPatternMode == 1)
+      ? mix(0.04, 0.0, apertureMix)
+      : mix(0.05, 0.0, apertureMix);
     float patternAlpha = (uPatternMode == 1)
-      ? evaluateCavityHatch(screenPx, vConfidence)
-      : evaluateCloudHachure(screenPx, vConfidence);
+      ? evaluateCavityHatch(screenPx, vConfidence, interiorWash)
+      : evaluateCloudHachure(screenPx, vConfidence, interiorWash);
 
-    float finalAlpha = patternAlpha * edgeFeather * nearFade * scaleFactor * scopeAlpha * uOpacity;
+    float finalAlpha = patternAlpha * baseEnvelope;
     if (finalAlpha <= 0.002) {
       discard;
     }
