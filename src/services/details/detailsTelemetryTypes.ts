@@ -1,4 +1,4 @@
-import type { ObservationalConfidence, CircumstellarDiskKind } from '../../types/astro';
+import type { DataConfidence, CircumstellarDiskKind } from '../../types/astro';
 import type { PlanetCompositionClass } from '../../content/guide';
 import type { EntityHazardItem } from './detailsEntityTypes';
 
@@ -17,7 +17,7 @@ export interface FocusedPlanetTelemetry {
   readonly composition: PlanetCompositionClass;
   readonly isHabitableCandidate: boolean;
   readonly semiMajorAxisAu?: number;
-  readonly isTheoreticalOrbit?: boolean;
+  readonly isProjectedOrbit?: boolean;
   readonly periodDays?: number;
   readonly eccentricity?: number;
   readonly inclinationDeg?: number;
@@ -52,13 +52,39 @@ export type StructureSymbolType =
   | 'nebula'
   | 'ism'
   | 'supernova-remnant'
-  | 'neutron-star';
+  | 'neutron-star'
+  | 'pulsar'
+  | 'black-hole'
+  | 'barycentre';
+
+export interface StructuredDistanceQuantity {
+  readonly value: number;
+  readonly unit: 'kpc' | 'pc';
+}
+
+export interface StructuredDimensionsQuantity {
+  readonly value: string;
+  readonly semiAxes: readonly [number, number, number];
+  readonly unit: 'kpc' | 'pc';
+}
 
 export interface FocusedStructureTelemetry {
   readonly structureType: string;
+  readonly structureTypeLabel?: string;
   readonly symbolType: StructureSymbolType;
+  readonly confidence?: DataConfidence;
+  readonly sourceCitation?: string;
+  readonly designations?: readonly string[];
+  readonly distance?: StructuredDistanceQuantity;
+  readonly distanceUncertainty?: StructuredDistanceQuantity;
+  readonly radius?: StructuredDistanceQuantity;
   readonly radiusPc?: number;
+  readonly dimensions?: StructuredDimensionsQuantity;
   readonly dimensionsPc?: readonly [number, number, number];
+  readonly vlsr?: { readonly value: number; readonly unit: 'km/s' };
+  readonly mass?: { readonly value: number; readonly unit: 'M☉' };
+  readonly age?: { readonly value: number; readonly unit: 'Myr' | 'Gyr' };
+  readonly memberCount?: number;
 }
 
 export interface FocusedDiskTelemetry {
@@ -69,5 +95,5 @@ export interface FocusedDiskTelemetry {
   readonly semiMajorAxisAu: number;
   readonly tempK?: number;
   readonly composition: string;
-  readonly confidence?: ObservationalConfidence;
+  readonly confidence?: DataConfidence;
 }

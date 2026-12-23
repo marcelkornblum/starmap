@@ -65,6 +65,7 @@ export const DetailsTelemetrySections = memo(function DetailsTelemetrySections({
         sectorId={sectorId}
         coordinatesPc={coordinatesPc}
         tags={tags}
+        focusedKind={details.focusedKind}
       />
     </>
   );

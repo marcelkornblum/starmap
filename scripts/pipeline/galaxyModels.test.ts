@@ -183,13 +183,35 @@ describe('galaxyModels (peer-reviewed Milky Way analytical models)', () => {
       const bar = evaluateWegg2015BarDensity(px, py, pz);
       const disc = evaluateRobin2022DiscDensity(px, py, pz);
       const spiral = evaluateReid2019SpiralArmEnhancement(px, py, pz);
-      const expectedSpiralStars = disc.thin * 0.45 * spiral.stellarEnhancement;
+      const expectedSpiralStars = spiral.stellarEnhancement;
       expect(combined.bar).toBeCloseTo(bar, 12);
       expect(combined.disc).toBeCloseTo(disc.total, 12);
       expect(combined.spiralStars).toBeCloseTo(expectedSpiralStars, 12);
       expect(combined.stars).toBeCloseTo(bar + disc.total + expectedSpiralStars, 12);
       expect(combined.gas).toBeCloseTo(spiral.gasArmDensity, 12);
     }
+  });
+
+  it('decouples outer spiral-arm enhancement from thinRadial and sustains strong crest-over-trough contrast in both Solar Quadrant and far disc', () => {
+    const farScutum = evaluateFarDiscAstrophysicalModel(20.16, 0, 0);
+    const farScutumTrough = evaluateFarDiscAstrophysicalModel(17.9, 0, 0);
+    expect(farScutum.spiralStars).toBeGreaterThanOrEqual(0.5);
+    expect(farScutum.spiralStars - farScutumTrough.spiralStars).toBeGreaterThanOrEqual(0.35);
+
+    const farPerseusWarpZ = evaluateGalacticWarpKpc(12.18, -60 * DEG_TO_RAD);
+    const farPerseusWarped = evaluateFarDiscAstrophysicalModel(2.09, -10.55, farPerseusWarpZ);
+    const farPerseusTrough = evaluateFarDiscAstrophysicalModel(-3.2, -0.5, 0);
+    expect(farPerseusWarped.spiralStars).toBeGreaterThanOrEqual(0.5);
+    expect(farPerseusWarped.spiralStars - farPerseusTrough.spiralStars).toBeGreaterThanOrEqual(0.35);
+
+    const solarPerseus = evaluateFarDiscAstrophysicalModel(-1.5, 1.4, 0);
+    const solarLocal = evaluateFarDiscAstrophysicalModel(0.019, 1.292, 0);
+    const solarSag = evaluateFarDiscAstrophysicalModel(1.0, -1.8, 0);
+    const solarTrough = evaluateFarDiscAstrophysicalModel(0.85, 1.15, 0);
+
+    expect(solarPerseus.spiralStars - solarTrough.spiralStars).toBeGreaterThanOrEqual(0.35);
+    expect(solarLocal.spiralStars - solarTrough.spiralStars).toBeGreaterThanOrEqual(0.35);
+    expect(solarSag.spiralStars - solarTrough.spiralStars).toBeGreaterThanOrEqual(0.35);
   });
 
   it('evaluates Reid et al. (2019) Table 2 log-periodic spiral loci for all 5 arms', () => {
@@ -203,8 +225,8 @@ describe('galaxyModels (peer-reviewed Milky Way analytical models)', () => {
       'local-orion',
     ]);
 
-    expect(computeSpiralArmWidthKpc(4.0)).toBeCloseTo(0.18, 6);
-    expect(computeSpiralArmWidthKpc(10.0)).toBeCloseTo(0.18 + 0.035 * 6.0, 6);
+    expect(computeSpiralArmWidthKpc(4.0)).toBeCloseTo(0.36, 6);
+    expect(computeSpiralArmWidthKpc(10.0)).toBeCloseTo(0.36 + 0.032 * 6.0, 6);
 
     for (const arm of REID_2019_SPIRAL_ARMS) {
       const rAtRef = evaluateSpiralArmRadiusKpc(arm, arm.betaRefDeg);
@@ -215,7 +237,7 @@ describe('galaxyModels (peer-reviewed Milky Way analytical models)', () => {
       const onArmY = arm.rRefKpc * Math.sin(betaRad);
       const warpZ = evaluateGalacticWarpKpc(arm.rRefKpc, betaRad);
 
-      const stepDirection = arm.id === 'norma-outer' ? -1 : 1;
+      const stepDirection = arm.id === 'norma-outer' || arm.id === 'local-orion' ? -1 : 1;
       const offArmR = arm.rRefKpc + stepDirection * 1.8 * computeSpiralArmWidthKpc(arm.rRefKpc);
       const offArmX = GALACTIC_CENTRE_X_KPC - offArmR * Math.cos(betaRad);
       const offArmY = offArmR * Math.sin(betaRad);

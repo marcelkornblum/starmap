@@ -636,4 +636,86 @@ describe('galaxyField (two-regime GALX v2 dual-LOD synthesis)', () => {
     expect(voxels[off + 2]).toBe(0);
     expect(voxels[off + 3]).toBe(GALAXY_CONFIDENCE_CONFIRMED);
   });
+
+  it('preserves PoC-calibrated spiral-arm contrast (>= 0.25) across both Solar Quadrant and far disc, Local Bubble hollow, and 3-regime confidence', { timeout: 15_000 }, () => {
+    const dir = makeTempDir();
+    const paths = createSyntheticEmpiricalFixtures(dir);
+    writeSyntheticEdenhoferFits(paths.edenhofer1kpcPath, [150, 500, 900, 1250], 2, () => 0.00045);
+    writeSyntheticEdenhoferFits(paths.edenhofer2kpcPath, [1100, 1500, 2000], 2, () => 0.00045);
+
+    const nsideSmall = 2;
+    const npixSmall = nsideToNpix(nsideSmall);
+    const votRows: string[] = [];
+    for (let p = 0; p < npixSmall; p++) {
+      const { lDeg, bDeg } = healpixNestToGalacticLb(nsideSmall, p);
+      votRows.push(`<TR><TD>${lDeg.toFixed(3)}</TD><TD>${bDeg.toFixed(3)}</TD><TD>${p}</TD><TD>350.0</TD></TR>`);
+    }
+    fs.writeFileSync(
+      paths.vergelyLallementVotPath,
+      `<VOTABLE><RESOURCE><TABLE><FIELD name="l" datatype="double"/><FIELD name="b" datatype="double"/><FIELD name="hpx" datatype="long"/><FIELD name="dist" datatype="float"/><DATA><TABLEDATA>${votRows.join('')}</TABLEDATA></DATA></TABLE></RESOURCE></VOTABLE>`,
+    );
+
+    const result = buildEmpiricalGalaxyFields(paths);
+    const { macroField } = result;
+
+    const sol = sampleGalaxyFieldTrilinear(macroField, 0, 0, 0);
+    const sgrA = sampleGalaxyFieldTrilinear(macroField, 8.178, 0, 0);
+    const barMajor = sampleGalaxyFieldTrilinear(macroField, 6.84, 0.68, 0);
+    const barMinor = sampleGalaxyFieldTrilinear(macroField, 7.5, -1.34, 0);
+    expect(sgrA[0]!).toBeGreaterThanOrEqual(0.9);
+    expect(barMajor[0]! - barMinor[0]!).toBeGreaterThanOrEqual(0.5);
+
+    const solarPerseus = sampleGalaxyFieldTrilinear(macroField, -1.5, 1.4, 0);
+    const solarLocal = sampleGalaxyFieldTrilinear(macroField, 0.019, 1.292, 0);
+    const solarSagCrest = sampleGalaxyFieldTrilinear(macroField, 1.0, -1.8, 0);
+    const solarSagLandmark = sampleGalaxyFieldTrilinear(macroField, 1.4, -1.8, 0);
+    const solarTroughInner = sampleGalaxyFieldTrilinear(macroField, 0.85, 1.15, 0);
+    const solarTroughOuter = sampleGalaxyFieldTrilinear(macroField, -3.2, -0.5, 0);
+
+    for (const crest of [solarPerseus, solarLocal, solarSagCrest, solarSagLandmark]) {
+      expect(crest[0]!).toBeGreaterThanOrEqual(0.46);
+      expect(crest[0]!).toBeLessThanOrEqual(0.84);
+      expect(crest[3]!).toBeCloseTo(1.0, 2);
+    }
+    expect(solarTroughInner[0]!).toBeGreaterThanOrEqual(0.06);
+    expect(solarTroughInner[0]!).toBeLessThanOrEqual(0.24);
+    expect(solarTroughOuter[0]!).toBeGreaterThanOrEqual(0.06);
+    expect(solarTroughOuter[0]!).toBeLessThanOrEqual(0.24);
+
+    expect(solarPerseus[0]! - solarTroughInner[0]!).toBeGreaterThanOrEqual(0.28);
+    expect(solarLocal[0]! - solarTroughInner[0]!).toBeGreaterThanOrEqual(0.28);
+    expect(solarSagCrest[0]! - solarTroughInner[0]!).toBeGreaterThanOrEqual(0.28);
+    expect(solarSagLandmark[0]! - solarTroughOuter[0]!).toBeGreaterThanOrEqual(0.28);
+    expect(solarLocal[0]! - sol[0]!).toBeGreaterThanOrEqual(0.35);
+
+    const midScutum = sampleGalaxyFieldTrilinear(macroField, 3.658, 1.918, 0);
+    const midNorma = sampleGalaxyFieldTrilinear(macroField, 3.936, 1.378, 0);
+    expect(midScutum[0]!).toBeGreaterThanOrEqual(0.46);
+    expect(midScutum[0]!).toBeLessThanOrEqual(0.84);
+    expect(midNorma[0]!).toBeGreaterThanOrEqual(0.46);
+    expect(midNorma[0]!).toBeLessThanOrEqual(0.84);
+    expect(midScutum[3]!).toBeCloseTo(GALAXY_CONFIDENCE_CANDIDATE / 255, 2);
+    expect(midNorma[3]!).toBeCloseTo(GALAXY_CONFIDENCE_CANDIDATE / 255, 2);
+
+    const farPerseus = sampleGalaxyFieldTrilinear(macroField, 2.09, -10.55, 0);
+    const farScutum = sampleGalaxyFieldTrilinear(macroField, 12.77, -7.96, 0);
+    const farScutumLine = sampleGalaxyFieldTrilinear(macroField, 20.16, 0, 0);
+    const farTroughSouth = sampleGalaxyFieldTrilinear(macroField, 13.73, -9.61, 0);
+    const farTroughNorth = sampleGalaxyFieldTrilinear(macroField, 12.28, 7.1, 0);
+
+    for (const farCrest of [farPerseus, farScutum, farScutumLine]) {
+      expect(farCrest[0]!).toBeGreaterThanOrEqual(0.46);
+      expect(farCrest[0]!).toBeLessThanOrEqual(0.84);
+      expect(farCrest[3]!).toBeCloseTo(GALAXY_CONFIDENCE_PROJECTED / 255, 2);
+    }
+    expect(farTroughSouth[0]!).toBeGreaterThanOrEqual(0.06);
+    expect(farTroughSouth[0]!).toBeLessThanOrEqual(0.24);
+    expect(farTroughNorth[0]!).toBeGreaterThanOrEqual(0.06);
+    expect(farTroughNorth[0]!).toBeLessThanOrEqual(0.24);
+
+    expect(farPerseus[0]! - farTroughSouth[0]!).toBeGreaterThanOrEqual(0.28);
+    expect(farScutum[0]! - farTroughSouth[0]!).toBeGreaterThanOrEqual(0.28);
+    expect(farScutumLine[0]! - farTroughNorth[0]!).toBeGreaterThanOrEqual(0.28);
+    expect(sgrA[3]!).toBeCloseTo(GALAXY_CONFIDENCE_PROJECTED / 255, 2);
+  });
 });

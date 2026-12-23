@@ -1,7 +1,7 @@
 import type {
   CelestialSymbolType,
+  DataConfidence,
   KeplerianOrbit,
-  ObservationalConfidence,
   PlanetComposition,
   PlanetaryRingRecord,
 } from './astro';
@@ -36,6 +36,14 @@ export interface GalacticStructureRecord {
   dist: number;
   /** Approximate tidal or core radius in parsecs */
   radiusPc?: number;
+  /** Optional 3D principal semi-axes in parsecs for triaxial clouds and shells */
+  semiAxesPc?: readonly [number, number, number];
+  /** Optional parallax or kinematic distance uncertainty (1-sigma) in parsecs */
+  distanceSigmaPc?: number;
+  /** Optional Local Standard of Rest radial velocity in km/s */
+  vlsrKms?: number;
+  /** Optional estimated molecular or stellar mass in solar masses */
+  massSolar?: number;
   /** Estimated age in millions of years (Myr) */
   ageMyr?: number;
   /** Number of confirmed member stars */
@@ -44,8 +52,10 @@ export interface GalacticStructureRecord {
   designations: string[];
   /** Scientific description and context */
   description: string;
-  confidence?: ObservationalConfidence;
-  theoreticalFlags?: number;
+  /** Primary survey or peer-reviewed catalogue citation */
+  sourceCitation?: string;
+  confidence?: DataConfidence;
+  projectedFlags?: number;
   reticleType?: CelestialSymbolType;
 }
 
@@ -74,8 +84,8 @@ export interface SolarSystemBodyRecord {
   rings?: readonly PlanetaryRingRecord[];
   orbit?: KeplerianOrbit;
   tags?: string[];
-  confidence?: ObservationalConfidence;
-  theoreticalFlags?: number;
+  confidence?: DataConfidence;
+  projectedFlags?: number;
   targetStarId?: string;
   isHabitableCandidate?: boolean;
   beltZone?: 'belt' | 'kuiper';

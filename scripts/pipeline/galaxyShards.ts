@@ -149,6 +149,27 @@ function round2(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
+function ellipsoidToSemiAxesPc(
+  ellipsoid: GalaxyTileEllipsoidRecord,
+): [number, number, number] {
+  return [
+    round2(ellipsoid.semiAxesKpc[0] * KPC_TO_PC),
+    round2(ellipsoid.semiAxesKpc[1] * KPC_TO_PC),
+    round2(ellipsoid.semiAxesKpc[2] * KPC_TO_PC),
+  ];
+}
+
+function resolveBaseStructureCitation(base: GalacticStructureRecord): string {
+  if (base.sourceCitation) return base.sourceCitation;
+  if (base.id.startsWith('cluster-')) return 'Cantat-Gaudin et al. (2020, A&A)';
+  if (base.id.startsWith('globular-')) return 'Harris (2010)';
+  if (base.id.startsWith('pulsar-')) return 'ATNF Pulsar Catalogue (Manchester et al. 2005)';
+  if (base.id.startsWith('snr-')) return 'Green (2019) SNR Catalogue';
+  if (base.id.startsWith('pne-')) return 'HASH / Strasbourg-ESO Planetary Nebulae';
+  if (base.id.startsWith('ngc-')) return 'OpenNGC';
+  return 'IAU / SIMBAD Canonical Reference';
+}
+
 function slugifyId(raw: string): string {
   const normalized = raw
     .normalize('NFD')
@@ -371,6 +392,7 @@ export function deduplicateGalacticAndIsmCatalog(
       description:
         seedLocalBubble?.description ??
         "Evacuated local superbubble shell traced via 3D dust mapping (O'Neill et al. 2024).",
+      sourceCitation: "O'Neill et al. (2024, ApJ)",
       confidence: 'confirmed',
       reticleType: resolveStructureReticleType('InterstellarMedium'),
     },
@@ -420,6 +442,10 @@ export function deduplicateGalacticAndIsmCatalog(
         z: round2(czPc),
         dist: distPc,
         radiusPc: maxAxisPc,
+        semiAxesPc: ellipsoidToSemiAxesPc(ellipsoid),
+        ...(clic.v0Kms !== null && Number.isFinite(clic.v0Kms)
+          ? { vlsrKms: round2(clic.v0Kms) }
+          : {}),
         designations: mergeUniqueDesignations(
           [clic.code, clic.name, `CLIC ${clic.code}`],
           matchedSeed?.designations ?? [],
@@ -427,6 +453,7 @@ export function deduplicateGalacticAndIsmCatalog(
         description:
           matchedSeed?.description ??
           `Warm local interstellar cloud in the CLIC within 15 pc (Redfield & Linsky 2008).`,
+        sourceCitation: 'Redfield & Linsky (2008, ApJ)',
         confidence: 'confirmed',
         reticleType: resolveStructureReticleType('InterstellarMedium'),
       },
@@ -476,6 +503,7 @@ export function deduplicateGalacticAndIsmCatalog(
         ...base,
         confidence: base.confidence ?? 'confirmed',
         description: base.description || resolveDefaultStructureDescription(base.type),
+        sourceCitation: resolveBaseStructureCitation(base),
         reticleType: base.reticleType ?? resolveStructureReticleType(base.type),
       },
       sourceSurvey: isSeed ? 'seed' : 'layer3',
@@ -536,12 +564,16 @@ export function deduplicateGalacticAndIsmCatalog(
         z: zPc,
         dist: distPc,
         radiusPc: round2(mesh.characteristicRadiusPc),
+        ...(meta && Number.isFinite(meta.massSolar) && meta.massSolar > 0
+          ? { massSolar: meta.massSolar }
+          : {}),
         designations: mergeUniqueDesignations(
           [mesh.name],
           meta ? [meta.complex, `Cahlon #${meta.cloud}`] : [],
         ),
         description:
           'Three-dimensional local molecular cloud envelope extracted from Gaia dust tomography (Cahlon et al. 2023).',
+        sourceCitation: 'Cahlon et al. (2023, ApJ)',
         confidence: 'confirmed',
         reticleType: resolveStructureReticleType('InterstellarMedium'),
       },
@@ -584,6 +616,7 @@ export function deduplicateGalacticAndIsmCatalog(
       designations: ['Radcliffe Wave', 'Konietzka 2024 Radcliffe Wave'],
       description:
         'Coherent ~2.7 kpc oscillating gas filament linking local star-forming complexes across the solar neighbourhood (Konietzka et al. 2024).',
+      sourceCitation: 'Konietzka et al. (2024, Nature)',
       confidence: 'confirmed',
       reticleType: resolveStructureReticleType('InterstellarMedium'),
     },
@@ -631,9 +664,12 @@ export function deduplicateGalacticAndIsmCatalog(
         z: round2(co.zPc),
         dist: round2(co.distancePc),
         radiusPc: charRadiusPc,
+        semiAxesPc: ellipsoidToSemiAxesPc(ellipsoid),
+        ...(Number.isFinite(co.vrKms) ? { vlsrKms: round2(co.vrKms) } : {}),
         designations: [co.name, `${co.name} CO Cloud`, 'Radcliffe Wave'],
         description:
           'Constituent molecular cloud along the oscillating Radcliffe Wave filament (Konietzka et al. 2024).',
+        sourceCitation: 'Konietzka et al. (2024, Nature)',
         confidence: 'confirmed',
         reticleType: resolveStructureReticleType('InterstellarMedium'),
       },
@@ -649,14 +685,22 @@ export function deduplicateGalacticAndIsmCatalog(
 
   // 6. Zucker et al. (2020) Star Formation Handbook complexes (oriented ellipsoids from sightline spread)
   const sightlinesByComplex = new Map<string, number[]>();
+  const rawSigmaByComplex = new Map<string, number[]>();
   for (const sightline of datasets.zucker.sightlines) {
     if (sightline.d16Pc !== null && sightline.d84Pc !== null && sightline.d84Pc > sightline.d16Pc) {
-      const halfSpread = Math.max(5, 0.5 * (sightline.d84Pc - sightline.d16Pc));
+      const rawHalfSpread = 0.5 * (sightline.d84Pc - sightline.d16Pc);
+      const halfSpread = Math.max(5, rawHalfSpread);
       const existingList = sightlinesByComplex.get(sightline.name);
       if (existingList) {
         existingList.push(halfSpread);
       } else {
         sightlinesByComplex.set(sightline.name, [halfSpread]);
+      }
+      const existingSigma = rawSigmaByComplex.get(sightline.name);
+      if (existingSigma) {
+        existingSigma.push(rawHalfSpread);
+      } else {
+        rawSigmaByComplex.set(sightline.name, [rawHalfSpread]);
       }
     }
   }
@@ -666,6 +710,7 @@ export function deduplicateGalacticAndIsmCatalog(
     const displayName = complex.name.replace(/_/g, ' ');
     const radialSpreadPc =
       computeMedian(sightlinesByComplex.get(complex.name) ?? []) ?? complex.radiusPc;
+    const distanceSigmaPc = computeMedian(rawSigmaByComplex.get(complex.name) ?? []);
     const charRadiusPc = round2(Math.max(complex.radiusPc, radialSpreadPc));
     const oriented = buildGalacticOrientedEllipsoid({
       entityId,
@@ -696,9 +741,14 @@ export function deduplicateGalacticAndIsmCatalog(
         z: round2(complex.zPc),
         dist: round2(complex.distancePc),
         radiusPc: charRadiusPc,
+        semiAxesPc: ellipsoidToSemiAxesPc(ellipsoid),
+        ...(distanceSigmaPc !== null && Number.isFinite(distanceSigmaPc) && distanceSigmaPc > 0
+          ? { distanceSigmaPc: round2(distanceSigmaPc) }
+          : {}),
         designations: [displayName, complex.name, `${displayName} Star-Forming Complex`],
         description:
           'Local star-forming molecular cloud complex constrained by Gaia DR2 photometric sightlines (Zucker et al. 2020).',
+        sourceCitation: 'Zucker et al. (2020, A&A)',
         confidence: 'confirmed',
         reticleType: resolveStructureReticleType('InterstellarMedium'),
       },
@@ -743,9 +793,19 @@ export function deduplicateGalacticAndIsmCatalog(
         z: round2(cloud.zKpc * KPC_TO_PC),
         dist: round2(cloud.distancePc),
         radiusPc: round2(cloud.radiusPc),
+        semiAxesPc: ellipsoidToSemiAxesPc(ellipsoid),
+        ...(cloud.distanceErrPc !== null &&
+        Number.isFinite(cloud.distanceErrPc) &&
+        cloud.distanceErrPc > 0
+          ? { distanceSigmaPc: round2(cloud.distanceErrPc) }
+          : {}),
+        ...(Number.isFinite(cloud.massSolar) && cloud.massSolar > 0
+          ? { massSolar: cloud.massSolar }
+          : {}),
         designations: [`Chen ${cloud.id}`, `Chen 2020 #${cloud.id}`],
         description:
           'Galactic plane molecular cloud catalogued via 3D Gaia DR2 dust extinction (Chen et al. 2020).',
+        sourceCitation: 'Chen et al. (2020, MNRAS)',
         confidence: 'confirmed',
         reticleType: resolveStructureReticleType('InterstellarMedium'),
       },
@@ -780,9 +840,24 @@ export function deduplicateGalacticAndIsmCatalog(
         y: round2(maser.yKpc * KPC_TO_PC),
         z: round2(maser.zKpc * KPC_TO_PC),
         dist: round2(maser.distanceKpc * KPC_TO_PC),
+        ...(maser.parallaxErrMas !== null &&
+        Number.isFinite(maser.parallaxErrMas) &&
+        maser.parallaxErrMas > 0 &&
+        Number.isFinite(maser.parallaxMas) &&
+        maser.parallaxMas > 0
+          ? {
+              distanceSigmaPc: round2(
+                maser.distanceKpc * KPC_TO_PC * (maser.parallaxErrMas / maser.parallaxMas),
+              ),
+            }
+          : {}),
+        ...(maser.vlsrKms !== null && Number.isFinite(maser.vlsrKms)
+          ? { vlsrKms: round2(maser.vlsrKms) }
+          : {}),
         designations,
         description:
           'High-mass star-forming region anchored by VLBI trigonometric maser parallax (Reid et al. 2019).',
+        sourceCitation: 'Reid et al. (2019, ApJ)',
         confidence: maser.confidence,
         reticleType: resolveStructureReticleType('EmissionNebula'),
       },
@@ -839,6 +914,13 @@ export function deduplicateGalacticAndIsmCatalog(
         z: round2(cloud.zKpc * KPC_TO_PC),
         dist: round2(cloud.distanceKpc * KPC_TO_PC),
         radiusPc: round2(cloud.radiusPc),
+        semiAxesPc: ellipsoidToSemiAxesPc(ellipsoid),
+        ...(cloud.vCentKms !== null && Number.isFinite(cloud.vCentKms)
+          ? { vlsrKms: round2(cloud.vCentKms) }
+          : {}),
+        ...(Number.isFinite(cloud.massSolar) && cloud.massSolar > 0
+          ? { massSolar: cloud.massSolar }
+          : {}),
         designations: [
           `MD17 #${cloud.cloudId}`,
           `CO ${lTag}`,
@@ -846,6 +928,7 @@ export function deduplicateGalacticAndIsmCatalog(
         ],
         description:
           'Galactic 12CO molecular cloud segmented from Planck/CfA survey data (Miville-Deschênes et al. 2017).',
+        sourceCitation: 'Miville-Deschênes et al. (2017, ApJ)',
         confidence: 'candidate',
         reticleType: resolveStructureReticleType('InterstellarMedium'),
       },
@@ -902,9 +985,19 @@ export function deduplicateGalacticAndIsmCatalog(
         z: round2(hii.zKpc * KPC_TO_PC),
         dist: round2(hii.distanceKpc * KPC_TO_PC),
         radiusPc: round2(hii.radiusPc),
+        semiAxesPc: ellipsoidToSemiAxesPc(ellipsoid),
+        ...(hii.distanceErrKpc !== null &&
+        Number.isFinite(hii.distanceErrKpc) &&
+        hii.distanceErrKpc > 0
+          ? { distanceSigmaPc: round2(hii.distanceErrKpc * KPC_TO_PC) }
+          : {}),
+        ...(hii.vlsrKms !== null && Number.isFinite(hii.vlsrKms)
+          ? { vlsrKms: round2(hii.vlsrKms) }
+          : {}),
         designations,
         description:
           'Galactic ionised H II region identified in mid-infrared WISE imagery (Anderson et al. 2014).',
+        sourceCitation: 'Anderson et al. (2014, ApJS)',
         confidence: hii.confidence,
         reticleType: resolveStructureReticleType('EmissionNebula'),
       },
@@ -972,8 +1065,15 @@ export function deduplicateGalacticAndIsmCatalog(
 
     if (mergedInto) {
       mergedDuplicates++;
+      const fallbackDistanceSigmaPc =
+        mergedInto.record.distanceSigmaPc ?? candidate.record.distanceSigmaPc;
+      const fallbackVlsrKms = mergedInto.record.vlsrKms ?? candidate.record.vlsrKms;
+      const fallbackMassSolar = mergedInto.record.massSolar ?? candidate.record.massSolar;
       mergedInto.record = {
         ...mergedInto.record,
+        ...(fallbackDistanceSigmaPc !== undefined ? { distanceSigmaPc: fallbackDistanceSigmaPc } : {}),
+        ...(fallbackVlsrKms !== undefined ? { vlsrKms: fallbackVlsrKms } : {}),
+        ...(fallbackMassSolar !== undefined ? { massSolar: fallbackMassSolar } : {}),
         designations: mergeUniqueDesignations(
           mergedInto.record.designations,
           [candidate.record.name, ...candidate.record.designations],

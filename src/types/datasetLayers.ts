@@ -1,4 +1,4 @@
-import type { ObservationalConfidence } from './astro';
+import type { DataConfidence } from './astro';
 
 /**
  * Category of a dataset layer (`FS-001` Fictional Canon Layers & `FS-002` Custom User Layers).
@@ -68,7 +68,7 @@ export interface DatasetLayerEntry {
    * `inUniverseName`, `subtitle`, or the parent `title`, nor the real-sky host name.
    */
   aliases?: string;
-  confidence?: ObservationalConfidence;
+  confidence?: DataConfidence;
 }
 
 /**

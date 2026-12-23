@@ -3,7 +3,7 @@ import type { DecodedDetailRecord } from '../../data/detailsRepository';
 import type { PlanetCompositionClass } from '../../content/guide';
 import type {
   CircumstellarDiskKind,
-  ObservationalConfidence,
+  DataConfidence,
   PlanetaryRingRecord,
   SystemSummaryNode,
 } from '../../types/astro';
@@ -52,7 +52,7 @@ export interface FocusedDiskDetail {
   readonly semiMajorAxisAu: number;
   readonly tempK?: number;
   readonly composition: string;
-  readonly confidence?: ObservationalConfidence;
+  readonly confidence?: DataConfidence;
   readonly guideHref: string;
 }
 
@@ -88,7 +88,7 @@ export interface FocusedPlanetDetail {
   readonly letter?: string;
   readonly composition: PlanetCompositionClass;
   readonly semiMajorAxisAu?: number;
-  readonly isTheoreticalOrbit?: boolean;
+  readonly isProjectedOrbit?: boolean;
   readonly periodDays?: number;
   readonly eccentricity?: number;
   readonly inclinationDeg?: number;
@@ -130,6 +130,7 @@ export interface FocusedEntityDetailsBase {
   readonly sectorName?: string;
   readonly tags: readonly string[];
   readonly systemDetailsHref?: string;
+  readonly primaryZoomActionLabel?: string;
   readonly directionsHref: string;
   readonly centerHref?: string;
   readonly stars: readonly FocusedStarDetail[];
@@ -215,7 +216,7 @@ export interface BuildFocusedEntityDetailsInput {
   readonly urlPlanetSlug?: string | null;
   readonly urlFocusSlug?: string | null;
   readonly hasExplicitFocus?: boolean;
-  readonly viewScope?: 'neighbourhood' | 'system' | 'planet';
+  readonly viewScope?: 'galaxy' | 'neighbourhood' | 'system' | 'planet';
   readonly currentPathname?: string;
   readonly currentSearch?: string;
 }

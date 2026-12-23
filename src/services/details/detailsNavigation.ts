@@ -3,7 +3,7 @@ import { toCanonicalLayerSlug, toUrlSlug } from '../../utils/datasetLayerSlugs';
 import { DEFAULT_ORIGIN_TARGETS } from '../../config/referenceTargets';
 import { filterNonLayerSelectValue } from './detailsCamera';
 
-export type OrbitTargetView = 'neighbourhood' | 'system' | 'planet';
+export type OrbitTargetView = 'galaxy' | 'neighbourhood' | 'system' | 'planet';
 
 const encodeQueryParam = (v: string): string =>
   encodeURIComponent(v)
@@ -43,6 +43,7 @@ export interface EntityOrbitTargetInput {
   readonly tagSlug?: string;
   readonly isSolarSystem?: boolean;
   readonly currentPathname?: string;
+  readonly structureTargetView?: 'galaxy' | 'neighbourhood';
 }
 
 export interface EntityOrbitTargetResult {
@@ -63,6 +64,7 @@ export function buildEntityOrbitTargetHref(
     layerId,
     tagSlug,
     currentPathname,
+    structureTargetView,
   } = input;
 
   const isParentLayer =
@@ -136,9 +138,14 @@ export function buildEntityOrbitTargetHref(
       };
     }
 
+    const isStructureKind =
+      entityKind === 'structure' || entityKind === 'galactic-structure';
+    const targetsGalaxy =
+      !layerSlug && isStructureKind && structureTargetView === 'galaxy';
+
     return {
-      targetView: 'neighbourhood',
-      href: `${layerSlug ? '/discover' : '/neighbourhood'}${buildOrbitQuerySuffix(sysSlug, layerSlug, itemSlug, tag)}`,
+      targetView: targetsGalaxy ? 'galaxy' : 'neighbourhood',
+      href: `${layerSlug ? '/discover' : targetsGalaxy ? '/galaxy' : '/neighbourhood'}${buildOrbitQuerySuffix(sysSlug, layerSlug, itemSlug, tag)}`,
     };
   }
 

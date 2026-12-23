@@ -151,7 +151,7 @@ export function resetDeviceTierRuntimeState(): void {
   deviceTierListeners.clear();
 }
 
-export function getApertureActiveCutoffForViewportWidth(widthPx?: number): number {
+export function getApertureActiveCutoff(widthPx?: number): number {
   const baseCutoff = resolveApertureCutoffForViewportWidth(widthPx);
   if (runtimeCutoffMultiplier >= 1.0) {
     return baseCutoff;

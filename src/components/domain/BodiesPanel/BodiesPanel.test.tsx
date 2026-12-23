@@ -2,12 +2,14 @@ import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { BodiesPanel } from './BodiesPanel';
+import { hasActiveBodiesSummary } from './hasActiveBodies';
 import { BodiesMinorBodyRow, type BodiesMinorBodyRowProps } from './BodiesMinorBodyRow';
 import { BodiesPrimaryRow, type BodiesPrimaryRowProps } from './BodiesPrimaryRow';
 import { SpatialEntityProvider } from '../../canvas/entity/SpatialEntityProvider';
 import { SpatialEntityStoreContext } from '../../canvas/entity/SpatialEntityContext';
 import { createSpatialEntityStore } from '../../canvas/entity/SpatialEntityStore';
 import type {
+  GalaxyBodiesSummary,
   NeighbourhoodBodiesSummary,
   PlanetaryBodiesSummary,
   SystemBodiesSummary,
@@ -142,6 +144,42 @@ const mockPlanetFixture: PlanetaryBodiesSummary = {
   ],
   minorBodiesAndSpacecraft: [],
   canonAnnotations: [],
+};
+
+const mockGalaxyFixture: GalaxyBodiesSummary = {
+  scope: 'galaxy',
+  centerId: 'solar-quadrant',
+  centerName: 'Solar Quadrant',
+  centerCoordinatesKpc: [0.4, 0.2, 0],
+  apertureRadiusKpc: 4.5,
+  focusedEntityId: 'cygnus-cavity',
+  focusedEntityName: 'Cygnus Cavity',
+  selectedEntityIds: ['carina-ridge'],
+  regions: [
+    {
+      id: 'cygnus-cavity',
+      name: 'Cygnus Cavity',
+      href: '/galaxy?focus=cygnus-cavity',
+      tier: 'focused',
+      reticleType: 'ism',
+      categoryLabel: 'Superbubble Cavity',
+      confidence: 'confirmed',
+      distanceFromFocus: { value: 0, unit: 'kpc' },
+      characteristicRadius: { value: 145, unit: 'pc' },
+      isFocusedOrigin: true,
+    },
+    {
+      id: 'carina-ridge',
+      name: 'Carina Ridge',
+      href: '/galaxy?focus=carina-ridge',
+      tier: 'selected',
+      reticleType: 'nebula',
+      categoryLabel: 'Molecular Cloud',
+      confidence: 'candidate',
+      distanceFromFocus: { value: 1.45, unit: 'kpc' },
+      characteristicRadius: { value: 420, unit: 'pc' },
+    },
+  ],
 };
 
 describe('<BodiesPanel />', () => {
@@ -497,5 +535,70 @@ describe('<BodiesPanel />', () => {
     const minorBodyLink = screen.getByTestId('bodies-minor-body-link');
     expect(minorBodyLink.tagName).toBe('A');
     expect(minorBodyLink).toHaveAttribute('data-stretch-link', 'true');
+  });
+
+  it('renders galaxy scope regions list, distance caption, stretched links, and bidirectional hover sync', () => {
+    const store = createSpatialEntityStore();
+    const onHoverEntity = vi.fn();
+
+    render(
+      <SpatialEntityStoreContext.Provider value={store}>
+        <BodiesPanel elements={mockGalaxyFixture} onHoverEntity={onHoverEntity} />
+      </SpatialEntityStoreContext.Provider>,
+    );
+
+    const panel = screen.getByTestId('bodies-panel');
+    expect(panel).toHaveAttribute('data-scope', 'galaxy');
+    expect(panel).toHaveAttribute('data-center-id', 'solar-quadrant');
+    expect(panel).toHaveAttribute('data-aperture-radius-kpc', '4.5');
+
+    const heading = screen.getByRole('heading', {
+      level: 2,
+      name: 'Galactic Regions & Landmarks',
+    });
+    expect(heading).toBeInTheDocument();
+    expect(screen.getByTestId('bodies-distance-caption')).toHaveTextContent(
+      'Distances from Cygnus Cavity',
+    );
+
+    const list = screen.getByTestId('bodies-galaxy-regions-list');
+    expect(list.tagName).toBe('UL');
+
+    const items = screen.getAllByTestId('bodies-galaxy-region-item');
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveAttribute('data-focused', 'true');
+    expect(items[1]).toHaveAttribute('data-selected', 'true');
+
+    const primaryLinks = screen.getAllByTestId('bodies-galaxy-region-link');
+    for (const link of primaryLinks) {
+      expect(link.tagName).toBe('A');
+      expect(link).toHaveAttribute('data-stretch-link', 'true');
+    }
+
+    fireEvent.mouseEnter(items[1]);
+    expect(onHoverEntity).toHaveBeenCalledWith('carina-ridge');
+    expect(store.getState().hoveredId).toBe('carina-ridge');
+
+    fireEvent.mouseLeave(items[1]);
+    expect(onHoverEntity).toHaveBeenCalledWith(null);
+    expect(store.getState().hoveredId).toBeNull();
+  });
+
+  it('renders galaxy empty state and reports galaxy scope as active in hasActiveBodiesSummary', () => {
+    const emptyGalaxyFixture: GalaxyBodiesSummary = {
+      ...mockGalaxyFixture,
+      focusedEntityId: undefined,
+      focusedEntityName: undefined,
+      selectedEntityIds: undefined,
+      regions: [],
+    };
+
+    expect(hasActiveBodiesSummary(mockGalaxyFixture)).toBe(true);
+    expect(hasActiveBodiesSummary(emptyGalaxyFixture)).toBe(true);
+
+    renderWithProvider(<BodiesPanel elements={emptyGalaxyFixture} />);
+    expect(screen.getByTestId('bodies-galaxy-regions-empty')).toHaveTextContent(
+      'Pan or zoom to inspect Galactic regions',
+    );
   });
 });

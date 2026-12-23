@@ -9,8 +9,12 @@ import {
   resolveResultDisplayTitle,
   resolveResultSystemTitle,
   resolveReticleType,
+  resolveStructureSearchTargetView,
 } from './searchCorpusHelpers';
-import { mergeActiveStarsIntoCorpus } from '../details/activeStarsCorpus';
+import {
+  appendExtraEntriesToCorpus,
+  mergeActiveStarsIntoCorpus,
+} from '../details/activeStarsCorpus';
 import type { CompactSearchEntry } from '../../utils/compactDataTypes';
 import { SAMPLE_CORPUS } from '../../../tests/fixtures/searchFixtures';
 
@@ -142,5 +146,107 @@ describe('searchCorpusHelpers', () => {
     expect(mergedIndex.base?.idMap.get('sol')?.i).toBe('sol');
     expect(findFocusedEntryInCorpus('streamed-star-1', merged)?.i).toBe('streamed-star-1');
     expect(findFocusedEntryInCorpus('sol', merged)?.i).toBe('sol');
+  });
+
+  it('indexes non-star entries in parts.extras while preserving star-preferred tie-breaking across base and extras', () => {
+    const extras: CompactSearchEntry[] = [
+      {
+        i: 'sagittarius-a-star',
+        k: 5,
+        n: 'Sagittarius A* (Galactic Center)',
+        p: [0, 0, -8178],
+        V: 'g',
+      },
+      {
+        i: 'kepler-186-f',
+        k: 2,
+        n: 'Kepler-186 f',
+        s: 'kepler-186',
+      },
+      {
+        i: 'voyager-2',
+        k: 6,
+        n: 'Voyager 2',
+        s: 'sol',
+      },
+      {
+        i: 'tau-ceti',
+        k: 5,
+        n: 'Tau Ceti Cloud (Astrophage Destination)',
+        p: [10, 0, 0],
+      },
+      {
+        i: 'vega-station',
+        k: 5,
+        n: 'Vega Station (Vega)',
+        p: [20, 0, 0],
+      },
+      {
+        i: 'vega-star',
+        k: 1,
+        n: 'Vega',
+        p: [7.68, 0, 0],
+      },
+      {
+        i: 'star-first-id',
+        k: 1,
+        n: 'Altair (Altair Prime)',
+        p: [5.13, 0, 0],
+      },
+      {
+        i: 'star-first-id',
+        k: 2,
+        n: 'Altair (Altair Prime)',
+        s: 'star-first-id',
+      },
+    ];
+
+    const merged = appendExtraEntriesToCorpus(SAMPLE_CORPUS, extras);
+
+    expect(findFocusedEntryInCorpus('sagittarius-a-star', merged)?.i).toBe('sagittarius-a-star');
+    expect(findFocusedEntryInCorpus('galactic-center', merged)?.i).toBe('sagittarius-a-star');
+    expect(findFocusedEntryInCorpus('kepler-186-f', merged)?.i).toBe('kepler-186-f');
+    expect(findFocusedEntryInCorpus('voyager-2', merged)?.i).toBe('voyager-2');
+
+    expect(findFocusedEntryInCorpus('tau-ceti', merged)?.i).toBe('gaia-2452378776434477184');
+    expect(findFocusedEntryInCorpus('vega', merged)?.i).toBe('vega-star');
+    expect(findFocusedEntryInCorpus('altair-prime', merged)?.k).toBe(1);
+  });
+
+  it('resolves structure target view from V="g" or distance > 500 pc cutoff', () => {
+    expect(resolveStructureSearchTargetView({ i: 'sgr-a', k: 5, n: 'Sagittarius A*', V: 'g' })).toBe('galaxy');
+    expect(
+      resolveStructureSearchTargetView({
+        i: 'carina',
+        k: 5,
+        n: 'Carina Nebula',
+        p: [0, 0, -2300],
+      }),
+    ).toBe('galaxy');
+    expect(
+      resolveStructureSearchTargetView({
+        i: 'boundary-over',
+        k: 5,
+        n: 'Boundary Over',
+        p: [300, 400, 1],
+      }),
+    ).toBe('galaxy');
+    expect(
+      resolveStructureSearchTargetView({
+        i: 'boundary-exact',
+        k: 5,
+        n: 'Boundary Exact',
+        p: [300, 400, 0],
+      }),
+    ).toBe('neighbourhood');
+    expect(
+      resolveStructureSearchTargetView({
+        i: 'local-bubble',
+        k: 5,
+        n: 'Local Bubble',
+        p: [10, 20, 30],
+      }),
+    ).toBe('neighbourhood');
+    expect(resolveStructureSearchTargetView({ i: 'no-coords', k: 5, n: 'No Coords' })).toBe('neighbourhood');
   });
 });

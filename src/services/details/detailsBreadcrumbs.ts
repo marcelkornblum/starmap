@@ -1,3 +1,4 @@
+import { toUrlSlug } from '../../utils/datasetLayerSlugs';
 import { formatSlugFallbackTitle } from '../../utils/starNaming';
 import type { ActiveLayerCardModel } from '../layerCardNavigation';
 import { buildSystemDetailsHref } from './detailsNavigation';
@@ -6,6 +7,16 @@ import type { PlanetaryBodiesSummary } from './detailsHierarchyTypes';
 import type { BreadcrumbRouteLink } from './detailsNavigationTypes';
 
 export const GALAXY_SOLAR_QUADRANT_HREF = '/galaxy?pose=solar-quadrant';
+
+/**
+ * Builds the `/galaxy?pose=solar-quadrant` href, preserving an optional focused system or structure slug.
+ */
+export const buildGalaxySolarQuadrantHref = (focusSlug?: string | null): string => {
+  const slug = focusSlug ? toUrlSlug(focusSlug) : '';
+  return slug
+    ? `${GALAXY_SOLAR_QUADRANT_HREF}&focus=${encodeURIComponent(slug)}`
+    : GALAXY_SOLAR_QUADRANT_HREF;
+};
 
 /**
  * Builds the root breadcrumb for `/galaxy`.
@@ -17,8 +28,10 @@ export const buildGalaxyViewBreadcrumbs = (): readonly BreadcrumbRouteLink[] => 
 /**
  * Builds the Map-workspace breadcrumbs for `/neighbourhood`.
  */
-export const buildNeighbourhoodViewBreadcrumbs = (): readonly BreadcrumbRouteLink[] => [
-  { label: 'Galaxy', href: GALAXY_SOLAR_QUADRANT_HREF },
+export const buildNeighbourhoodViewBreadcrumbs = (
+  focusedSlug?: string | null,
+): readonly BreadcrumbRouteLink[] => [
+  { label: 'Galaxy', href: buildGalaxySolarQuadrantHref(focusedSlug) },
   { label: 'Neighbourhood' },
 ];
 
@@ -55,9 +68,10 @@ export const buildSystemViewBreadcrumbs = (
   const sysName =
     details?.systemName ??
     (urlSystemSlug ? formatSlugFallbackTitle(urlSystemSlug) : 'System');
+  const preservedSlug = urlSystemSlug ?? details?.systemName ?? details?.systemId;
 
   return [
-    { label: 'Galaxy', href: GALAXY_SOLAR_QUADRANT_HREF },
+    { label: 'Galaxy', href: buildGalaxySolarQuadrantHref(preservedSlug) },
     { label: 'Neighbourhood', href: '/neighbourhood' },
     { label: sysName, reticleType: details?.reticleType ?? 'stellar-system' },
   ];
@@ -73,6 +87,11 @@ export const buildPlanetViewBreadcrumbs = (
     planetaryElements?.systemName ?? details?.systemName ?? 'System';
   const sysHref =
     planetaryElements?.systemHref ?? buildSystemDetailsHref(sysName);
+  const preservedSlug =
+    planetaryElements?.systemName ??
+    details?.systemName ??
+    planetaryElements?.systemId ??
+    details?.systemId;
 
   const planetName =
     planetaryElements?.planetName ??
@@ -80,7 +99,7 @@ export const buildPlanetViewBreadcrumbs = (
     (urlPlanetSlug ? formatSlugFallbackTitle(urlPlanetSlug) : 'Planet');
 
   return [
-    { label: 'Galaxy', href: GALAXY_SOLAR_QUADRANT_HREF },
+    { label: 'Galaxy', href: buildGalaxySolarQuadrantHref(preservedSlug) },
     { label: 'Neighbourhood', href: '/neighbourhood' },
     { label: sysName, href: sysHref, reticleType: 'stellar-system' },
     {

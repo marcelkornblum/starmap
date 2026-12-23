@@ -14,7 +14,26 @@ import type { CompactSearchEntry } from '../../../utils/compactDataTypes';
 import type { SpatialScale } from '../../../utils/referenceFrameOrientation';
 import { extractUrlRouteStops } from '../../../services/journey/journeyProfilesAndUrls';
 import type { SpatialEntityStore } from '../../canvas/entity/SpatialEntityStore';
+import type { SpatialEntityDefinition } from '../../../types/spatial';
+import { PC_PER_KPC } from '../../../config/galaxyPoseConstants';
 import { SOL_REFERENCE_TARGET } from '../../../config/referenceTargets';
+
+const scaleEntityPositionToKpc = (
+  entity: SpatialEntityDefinition,
+): SpatialEntityDefinition => ({
+  ...entity,
+  position: Array.isArray(entity.position)
+    ? [
+        entity.position[0] / PC_PER_KPC,
+        entity.position[1] / PC_PER_KPC,
+        entity.position[2] / PC_PER_KPC,
+      ]
+    : [
+        entity.position.x / PC_PER_KPC,
+        entity.position.y / PC_PER_KPC,
+        entity.position.z / PC_PER_KPC,
+      ],
+});
 
 export const syncSelectedSystemsToStore = (
   store: SpatialEntityStore,
@@ -36,7 +55,7 @@ export const syncSelectedSystemsToStore = (
       : [];
   const state = store.getState();
 
-  if (activeScope !== 'neighbourhood') {
+  if (activeScope !== 'neighbourhood' && activeScope !== 'galaxy') {
     const candidateIds =
       urlSelected.length > 0
         ? urlSelected.map((s) => s.id)
@@ -46,10 +65,14 @@ export const syncSelectedSystemsToStore = (
     return;
   }
 
-  const selectedSystems =
+  const rawSystems =
     urlSelected.length > 0
       ? urlSelected
       : resolveSelectedSystemsFromSearchResults(results);
+  const selectedSystems =
+    activeScope === 'galaxy'
+      ? rawSystems.map(scaleEntityPositionToKpc)
+      : rawSystems;
   for (const system of selectedSystems) {
     state.registerEntity(system);
   }
@@ -62,6 +85,7 @@ export const syncUrlFocusToStore = (
   corpus: readonly CompactSearchEntry[],
   fallbackFocusIdRef?: { current: string | null },
   activeSearch = '',
+  activeScope: SpatialScale = 'neighbourhood',
 ): void => {
   const state = store.getState();
   const routeStops = extractUrlRouteStops(activeSearch);
@@ -88,6 +112,7 @@ export const syncUrlFocusToStore = (
     const existingMatch = matchedId ? state.entities[matchedId] : undefined;
     hasValidPosition = Boolean(
       existingMatch &&
+        existingMatch.data?.isPlaceholder !== true &&
         (existingMatch.id === SOL_REFERENCE_TARGET.id ||
           (Array.isArray(existingMatch.position)
             ? existingMatch.position[0] !== 0 ||
@@ -98,14 +123,21 @@ export const syncUrlFocusToStore = (
               existingMatch.position.z !== 0)),
     );
 
+    const resolvedFromCorpus = resolveFocusedEntityFromCorpus(focusSlug, corpus);
     primaryEntity =
       hasValidPosition && existingMatch
         ? existingMatch
-        : resolveFocusedEntityFromCorpus(focusSlug, corpus);
+        : resolvedFromCorpus && activeScope === 'galaxy'
+          ? scaleEntityPositionToKpc(resolvedFromCorpus)
+          : resolvedFromCorpus;
   }
-  const routeOriginEntity = firstRouteStop
+  const rawRouteOrigin = firstRouteStop
     ? resolveFocusedEntityFromCorpus(firstRouteStop, corpus)
     : null;
+  const routeOriginEntity =
+    rawRouteOrigin && activeScope === 'galaxy'
+      ? scaleEntityPositionToKpc(rawRouteOrigin)
+      : rawRouteOrigin;
 
   if (!primaryEntity && !routeOriginEntity) {
     state.setFocused(null);

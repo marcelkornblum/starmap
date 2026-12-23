@@ -464,6 +464,22 @@ describe('GalaxyCameraController', () => {
     });
   });
 
+  it('does not poison savedGalaxyCamera with [0, 0, 0] (27.1 kpc) if unmounted before controls restoration completes', () => {
+    activeMockControls = undefined;
+    const { unmount } = render(
+      withTransitionProvider(createElement(GalaxyCameraController)),
+    );
+
+    unmount();
+    expect(useCameraStore.getState().savedGalaxyCamera).toBeNull();
+
+    // Subsequent remount with controls present must still land on [4.2, 0, 0] at 28.0 kpc
+    activeMockControls = mockControls;
+    render(withTransitionProvider(createElement(GalaxyCameraController)));
+    expect(mockControls.target.x).toBeCloseTo(GALAXY_LANDING_POSE.target[0], 5);
+    expect(useCameraStore.getState().focalDistance).toBeCloseTo(28.0, 4);
+  });
+
   it('recenters back to landing pose on triggerRecenter when hasExplicitCenter is false', () => {
     const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(15000);
     render(withTransitionProvider(createElement(GalaxyCameraController)));

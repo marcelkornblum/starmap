@@ -25,7 +25,7 @@ export interface ResolveFocusedTargetOptions {
   readonly urlPlanetSlug?: string | null;
   readonly urlFocusSlug?: string | null;
   readonly hasExplicitFocus?: boolean;
-  readonly viewScope?: 'neighbourhood' | 'system' | 'planet';
+  readonly viewScope?: 'galaxy' | 'neighbourhood' | 'system' | 'planet';
 }
 
 export interface ResolvedFocusedTarget {

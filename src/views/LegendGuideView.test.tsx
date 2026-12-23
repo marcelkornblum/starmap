@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { render, screen, within, fireEvent } from '@testing-library/react';
 import { CELESTIAL_SYMBOL_META } from '../components/interface';
 import {
+  LEGEND_CARTOGRAPHIC_CONFIDENCE_TIERS,
+  LEGEND_CARTOGRAPHIC_SHADING_ENTRIES,
   LEGEND_CHROMATIC_ENTRIES,
   LEGEND_CONFIDENCE_LEVELS,
   LEGEND_LINE_ENTRIES,
@@ -40,7 +42,13 @@ describe('<LegendGuideView />', () => {
     const lineItems = within(linesSection).getAllByTestId('legend-line-item');
     expect(lineItems).toHaveLength(LEGEND_LINE_ENTRIES.length);
     expect(linesSection.textContent).toContain('Confirmed Keplerian Orbit');
+    expect(linesSection.textContent).toContain('Projected / Inferred Orbit & Hyperbolic Trajectory');
     expect(linesSection.textContent).toContain('Journey Route Chord');
+    const projectedOrbitItem = lineItems.find(
+      (item) => item.getAttribute('data-line-kind') === 'projected-orbit',
+    );
+    expect(projectedOrbitItem).toBeDefined();
+    expect(projectedOrbitItem?.querySelector('[data-line-style="dotted"]')).not.toBeNull();
 
     const zonesSection = screen.getByTestId('legend-zones-section');
     const zoneItems = within(zonesSection).getAllByTestId('legend-zone-item');
@@ -78,12 +86,35 @@ describe('<LegendGuideView />', () => {
     expect(confidenceItems.map((el) => el.getAttribute('data-confidence'))).toEqual([
       'confirmed',
       'candidate',
-      'theoretical',
+      'projected',
     ]);
 
     const swatchItems = within(chromaticitySection).getAllByTestId('legend-swatch-item');
     expect(swatchItems).toHaveLength(LEGEND_CHROMATIC_ENTRIES.length);
     expect(chromaticitySection.textContent).toContain('Confirmed Observation');
+    expect(chromaticitySection.textContent).toContain('Projected / Model-Completed');
+    expect(
+      swatchItems.find((item) => item.getAttribute('data-swatch-kind') === 'projected'),
+    ).toBeDefined();
+
+    const cartographySection = screen.getByTestId('legend-cartography-section');
+    expect(cartographySection.textContent).toContain('Galactic Cartography & Confidence Cadence');
+    const cartoItems = within(cartographySection).getAllByTestId('legend-cartography-item');
+    expect(cartoItems).toHaveLength(LEGEND_CARTOGRAPHIC_SHADING_ENTRIES.length);
+    expect(cartoItems.map((el) => el.getAttribute('data-carto-pattern'))).toEqual([
+      'stellar-disc-stipple',
+      'molecular-cloud-hachure',
+      'cavity-diagonal-hatch',
+      'outer-contour-isolines',
+    ]);
+
+    const cadenceTiers = within(cartographySection).getAllByTestId('legend-cartography-confidence-tier');
+    expect(cadenceTiers).toHaveLength(LEGEND_CARTOGRAPHIC_CONFIDENCE_TIERS.length);
+    expect(cadenceTiers.map((el) => el.getAttribute('data-confidence'))).toEqual([
+      'confirmed',
+      'candidate',
+      'projected',
+    ]);
   });
 
   it('covers 100% of CELESTIAL_SYMBOL_META keys across symbol groups and habitable-zone rail documentation', () => {

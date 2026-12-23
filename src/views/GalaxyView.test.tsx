@@ -1,21 +1,32 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { useRouter } from '@tanstack/react-router';
+import { shouldSuppressSolOriginLandmark } from '../components/canvas/scenes/galaxyLandmarkResolver';
 import { SpatialEntityProvider } from '../components/canvas/entity/SpatialEntityProvider';
 import { createSpatialEntityStore } from '../components/canvas/entity/SpatialEntityStore';
 import { SpatialEntityStoreContext } from '../components/canvas/entity/SpatialEntityContext';
 import { RootCanvasStageContext } from '../components/domain/CanvasLayer/RootCanvasStageContext';
 import {
+  DEFAULT_GUIDE_BENCHMARKS,
   GALACTIC_CENTRE_TARGET_ID,
   SOL_REFERENCE_TARGET,
 } from '../config/referenceTargets';
 import { clearDataManifestCache, seedDataManifest } from '../data/dataManifestRepository';
-import { clearDetailsRepositoryCache, seedDetailRecord } from '../data/detailsRepository';
+import {
+  clearDetailsRepositoryCache,
+  seedDetailRecord,
+  seedSummaryNode,
+} from '../data/detailsRepository';
 import { getStageCallbacks } from '../stores/canvasStageCallbacks';
 import { useCameraStore } from '../stores/useCameraStore';
 import { useCanvasStageStore } from '../stores/useCanvasStageStore';
+import { useGalaxyApertureStore } from '../stores/useGalaxyApertureStore';
+import { useUIStore } from '../stores/useUIStore';
 import type { CompactSearchEntry } from '../utils/compactDataTypes';
+import { getShardKey } from '../utils/compactDataCodec';
+import { GALAXY_CONFIDENCE_CANDIDATE, GALAXY_CONFIDENCE_CONFIRMED } from '../utils/galaxyFieldCodec';
+import { GalaxyHullKindCode } from '../utils/galaxyTileCodec';
 import { GalaxyView } from './GalaxyView';
 
 vi.mock('@tanstack/react-router', () => ({
@@ -36,12 +47,16 @@ describe('<GalaxyView />', () => {
     clearDataManifestCache();
     useCameraStore.getState().reset();
     useCanvasStageStore.getState().resetCanvasStageStore();
+    useGalaxyApertureStore.getState().resetGalaxyApertureStore();
+    useUIStore.getState().resetUI();
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
     clearDetailsRepositoryCache();
     clearDataManifestCache();
+    useGalaxyApertureStore.getState().resetGalaxyApertureStore();
+    useUIStore.getState().resetUI();
   });
 
   it('renders galaxy spatial shell, Map console dock, Galaxy breadcrumb, search, minimap, visor pill in kpc, and landing poseMode without bodies/details or extra sliders', async () => {
@@ -80,9 +95,8 @@ describe('<GalaxyView />', () => {
     expect(canvasLayer.getAttribute('data-scope')).toBe('galaxy');
     expect(canvasLayer.getAttribute('data-pose-mode')).toBe('landing');
 
-    // Zero extra controls, zero BodiesPanel / DetailsPanel (Track 04 scope)
-    expect(screen.queryByTestId('spatial-shell-bodies-toggle')).toBeNull();
-    expect(screen.queryByTestId('bodies-panel')).toBeNull();
+    expect(screen.getByTestId('spatial-shell-bodies-toggle')).toBeInTheDocument();
+    expect(screen.getByTestId('bodies-panel').getAttribute('data-scope')).toBe('galaxy');
     expect(screen.queryByTestId('details-panel')).toBeNull();
     expect(screen.queryByTestId('control-bar')).toBeNull();
     expect(screen.queryByRole('slider')).toBeNull();
@@ -343,5 +357,325 @@ describe('<GalaxyView />', () => {
     });
 
     expect(slot.getAttribute('data-center-coords')).toBe('8.178,0,0');
+  });
+
+  it('cold-loads /galaxy?focus=radcliffe-wave from details/structures/<shard>.json into DetailsPanel and syncs override entity', async () => {
+    const radcliffeShardKey = getShardKey('radcliffe-wave');
+    const logicalShardPath = `details/structures/${radcliffeShardKey}.json`;
+    const testShardPath = `details/structures/${radcliffeShardKey}.test.json`;
+    seedDataManifest({
+      v: 1,
+      generatedAt: '2026-01-01T00:00:00.000Z',
+      files: {
+        [logicalShardPath]: testShardPath,
+      },
+    });
+
+    const fetchMock = vi.fn<typeof fetch>(async (url) => {
+      const u = String(url);
+      if (u.includes(testShardPath)) {
+        return new Response(
+          JSON.stringify({
+            v: 1,
+            i: radcliffeShardKey,
+            c: 1,
+            d: {
+              'radcliffe-wave': {
+                t: 'str',
+                n: 'Radcliffe Wave',
+                k: 10,
+                p: [100, -400, 20],
+                r: 420,
+                sc: 'Alves et al. (2020)',
+                C: 1,
+                rt: 'ism',
+              },
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response('Not Found', { status: 404 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const entityStore = createSpatialEntityStore();
+    useUIStore.getState().setDetailsDetent('collapsed');
+
+    await act(async () => {
+      render(
+        <SpatialEntityStoreContext.Provider value={entityStore}>
+          <RootCanvasStageContext.Provider value={true}>
+            <GalaxyView
+              initialCorpus={corpus}
+              locationPathname="/galaxy"
+              locationSearch="?focus=radcliffe-wave"
+            />
+          </RootCanvasStageContext.Provider>
+        </SpatialEntityStoreContext.Provider>,
+      );
+    });
+
+    await act(async () => {
+      await vi.waitFor(() => {
+        const panel = screen.getByTestId('details-panel');
+        expect(panel).toBeInTheDocument();
+        expect(panel.getAttribute('data-entity-id')).toBe('radcliffe-wave');
+        expect(panel.getAttribute('data-focused-kind')).toBe('structure');
+        expect(panel.textContent).toContain('Radcliffe Wave');
+      });
+    });
+
+    expect(useUIStore.getState().detailsDetent).toBe('peek');
+    expect(useGalaxyApertureStore.getState().focusedOverrideEntity?.id).toBe('radcliffe-wave');
+    expect(useGalaxyApertureStore.getState().focusedOverrideEntity?.position).toEqual([0.1, -0.4, 0.02]);
+    expect(useGalaxyApertureStore.getState().focusedOverrideEntity?.data?.reticleType).toBe('ism');
+    expect(screen.getByTestId('canvas-layer-slot').getAttribute('data-center-coords')).toBe('0.1,-0.4,0.02');
+    expect(entityStore.getState().focusedId).toBe('radcliffe-wave');
+    expect(entityStore.getState().entities['radcliffe-wave']?.position).toEqual([0.1, -0.4, 0.02]);
+  });
+
+  it('scales parsec search-corpus coordinates to kiloparsecs on cold-load /galaxy?focus=radcliffe-wave without 1000x inflation', async () => {
+    const corpusWithRadcliffePc: CompactSearchEntry[] = [
+      ...corpus,
+      { i: 'radcliffe-wave', n: 'Radcliffe Wave', k: 5, p: [-280, 180, 45], r: 1480, V: 'g' },
+    ];
+    const entityStore = createSpatialEntityStore();
+
+    await act(async () => {
+      render(
+        <SpatialEntityStoreContext.Provider value={entityStore}>
+          <RootCanvasStageContext.Provider value={true}>
+            <GalaxyView
+              initialCorpus={corpusWithRadcliffePc}
+              locationPathname="/galaxy"
+              locationSearch="?focus=radcliffe-wave"
+            />
+          </RootCanvasStageContext.Provider>
+        </SpatialEntityStoreContext.Provider>,
+      );
+    });
+
+    const slot = screen.getByTestId('canvas-layer-slot');
+    expect(slot.getAttribute('data-center-id')).toBe('radcliffe-wave');
+    expect(slot.getAttribute('data-center-coords')).toBe('-0.28,0.18,0.045');
+    expect(entityStore.getState().entities['radcliffe-wave']?.position).toEqual([-0.28, 0.18, 0.045]);
+  });
+
+  it('preserves Tau Ceti on climb to /galaxy?pose=solar-quadrant&focus=tau-ceti, suppresses Sol overlap, and re-enters /neighbourhood', async () => {
+    const navigateSpy = vi.fn().mockResolvedValue(undefined);
+    vi.mocked(useRouter).mockReturnValue({ navigate: navigateSpy } as never);
+    const tauId = DEFAULT_GUIDE_BENCHMARKS.stellarBenchmarkId;
+    const extendedCorpus: CompactSearchEntry[] = [
+      ...corpus,
+      { i: tauId, n: 'Tau Ceti', p: [3.1, 1.5, -1.0], m: [3.5, 'G8V', 4, 1], c: 'stars' },
+    ];
+
+    seedDetailRecord(tauId, {
+      kind: 'system',
+      record: {
+        id: tauId,
+        name: 'Tau Ceti',
+        x: 3.1,
+        y: 1.5,
+        z: -1.0,
+        dist: 3.65,
+        sectorId: 'sector_+000_+000_+000',
+        stars: [
+          {
+            id: `${tauId}-A`,
+            name: 'Tau Ceti',
+            componentDesignation: 'A',
+            spectralType: 'G8V',
+            mag: 3.5,
+            absmag: 5.69,
+            reticleType: 'stellar-system',
+          },
+        ],
+        planets: [],
+      },
+    });
+    seedSummaryNode(tauId, {
+      id: tauId,
+      name: 'Tau Ceti',
+      x: 3.1,
+      y: 1.5,
+      z: -1.0,
+      dist: 3.65,
+      mag: 3.5,
+      absmag: 5.69,
+      spect: 'G8V',
+      starCount: 1,
+      planetCount: 4,
+      hasHabitableCandidate: true,
+      sectorId: 'sector_+000_+000_+000',
+    });
+
+    useCameraStore.getState().setSavedNeighbourhoodCamera({
+      position: [10, -20, 15],
+      target: [3.1, 1.5, -1.0],
+      up: [0, 0, 1],
+      zoom: 1,
+      focalDistance: 25,
+      centerKey: '3.1,1.5,-1',
+    });
+
+    const entityStore = createSpatialEntityStore();
+    await act(async () => {
+      render(
+        <SpatialEntityStoreContext.Provider value={entityStore}>
+          <RootCanvasStageContext.Provider value={true}>
+            <GalaxyView
+              initialCorpus={extendedCorpus}
+              locationPathname="/galaxy"
+              locationSearch={`?pose=solar-quadrant&focus=${tauId}`}
+            />
+          </RootCanvasStageContext.Provider>
+        </SpatialEntityStoreContext.Provider>,
+      );
+    });
+
+    const panel = screen.getByTestId('details-panel');
+    expect(panel.getAttribute('data-entity-id')).toBe(tauId);
+    expect(panel.getAttribute('data-focused-kind')).toBe('system');
+    expect(panel.textContent).toContain('Tau Ceti');
+
+    const zoomCta = screen.getByTestId('details-button-system-details');
+    expect(zoomCta.textContent).toBe('Zoom to Neighbourhood');
+    expect(zoomCta.getAttribute('href')).toBe(`/neighbourhood?center=${tauId}&focus=${tauId}`);
+
+    const override = useGalaxyApertureStore.getState().focusedOverrideEntity;
+    expect(override?.id).toBe(tauId);
+    expect(override?.position).toEqual([0.0031, 0.0015, -0.001]);
+    expect(shouldSuppressSolOriginLandmark(override)).toBe(true);
+
+    await act(async () => {
+      getStageCallbacks().onInspect?.(tauId);
+    });
+
+    expect(useCameraStore.getState().savedNeighbourhoodCamera).toBeNull();
+    expect(navigateSpy).toHaveBeenCalledWith({
+      to: '/neighbourhood',
+      search: { center: tauId, focus: tauId },
+    });
+  });
+
+  it('renders ranked Galactic regions in BodiesPanel scope="galaxy" with bidirectional hover sync', async () => {
+    const entityStore = createSpatialEntityStore();
+
+    await act(async () => {
+      render(
+        <SpatialEntityStoreContext.Provider value={entityStore}>
+          <RootCanvasStageContext.Provider value={true}>
+            <GalaxyView
+              initialCorpus={corpus}
+              locationPathname="/galaxy"
+              locationSearch="?pose=solar-quadrant"
+            />
+          </RootCanvasStageContext.Provider>
+        </SpatialEntityStoreContext.Provider>,
+      );
+    });
+
+    await act(async () => {
+      useGalaxyApertureStore.getState().commitApertureSnapshot({
+        rankedCandidates: [
+          {
+            id: 'radcliffe-wave',
+            name: 'Radcliffe Wave',
+            positionKpc: [0.1, -0.4, 0.02],
+            characteristicRadiusKpc: 0.42,
+            kindCode: GalaxyHullKindCode.RadcliffeSpine,
+            confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+            isLandmark: true,
+          },
+          {
+            id: 'co-miville-12',
+            name: 'Cloud 12',
+            positionKpc: [1.2, 0.3, -0.05],
+            characteristicRadiusKpc: 0.2,
+            kindCode: GalaxyHullKindCode.MolecularCloud,
+            confidenceCode: GALAXY_CONFIDENCE_CANDIDATE,
+            isLandmark: false,
+          },
+        ],
+        activeOrderedIds: ['radcliffe-wave', 'co-miville-12'],
+        focusPointKpc: [0.4, 0.2, 0],
+        apertureRadiusKpc: 4.5,
+      });
+    });
+
+    const bodiesPanel = screen.getByTestId('bodies-panel');
+    expect(bodiesPanel.getAttribute('data-scope')).toBe('galaxy');
+    const items = screen.getAllByTestId('bodies-galaxy-region-item');
+    expect(items.map((el) => el.getAttribute('data-region-id'))).toEqual([
+      'radcliffe-wave',
+      'co-miville-12',
+    ]);
+
+    const firstItem = items[0];
+    if (!firstItem) {
+      throw new Error('Expected at least one galaxy region row');
+    }
+    await act(async () => {
+      fireEvent.mouseEnter(firstItem);
+    });
+    expect(entityStore.getState().hoveredId).toBe('radcliffe-wave');
+
+    await act(async () => {
+      fireEvent.mouseLeave(firstItem);
+    });
+    expect(entityStore.getState().hoveredId).toBeNull();
+
+    await act(async () => {
+      entityStore.getState().setHovered('co-miville-12');
+    });
+
+    expect(
+      screen
+        .getAllByTestId('bodies-galaxy-region-item')
+        .find((el) => el.getAttribute('data-region-id') === 'co-miville-12')
+        ?.getAttribute('data-hovered'),
+    ).toBe('true');
+  });
+
+  it('re-opens DetailsPanel when navigating to /galaxy?focus=radcliffe-wave with isDetailsOpen false and detailsDetent collapsed', async () => {
+    seedDetailRecord('radcliffe-wave', {
+      kind: 'structure',
+      record: {
+        id: 'radcliffe-wave',
+        name: 'Radcliffe Wave',
+        type: 'InterstellarMedium',
+        x: 100,
+        y: -400,
+        z: 20,
+        dist: 412,
+        designations: ['Radcliffe Wave'],
+        description: 'Local kpc-scale dense gas wave',
+        reticleType: 'ism',
+      },
+    });
+
+    useUIStore.setState({ isDetailsOpen: false, detailsDetent: 'collapsed' });
+
+    await act(async () => {
+      render(
+        <SpatialEntityProvider>
+          <RootCanvasStageContext.Provider value={true}>
+            <GalaxyView
+              initialCorpus={corpus}
+              locationPathname="/galaxy"
+              locationSearch="?focus=radcliffe-wave"
+            />
+          </RootCanvasStageContext.Provider>
+        </SpatialEntityProvider>,
+      );
+    });
+
+    const panel = screen.getByTestId('details-panel');
+    expect(panel).toBeVisible();
+    expect(panel.getAttribute('data-entity-id')).toBe('radcliffe-wave');
+    expect(useUIStore.getState().isDetailsOpen).toBe(true);
+    expect(useUIStore.getState().detailsDetent).toBe('peek');
   });
 });

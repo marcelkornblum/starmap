@@ -8,11 +8,20 @@ export interface OrbitControlsLike {
 }
 
 export function isOrbitControlsLike(value: unknown): value is OrbitControlsLike {
+  if (typeof value !== 'object' || value === null || !('target' in value)) {
+    return false;
+  }
+  const { target } = value;
+  if (target instanceof THREE.Vector3) {
+    return true;
+  }
   return (
-    typeof value === 'object' &&
-    value !== null &&
-    'target' in value &&
-    value.target instanceof THREE.Vector3
+    typeof target === 'object' &&
+    target !== null &&
+    'x' in target &&
+    typeof target.x === 'number' &&
+    'set' in target &&
+    typeof target.set === 'function'
   );
 }
 

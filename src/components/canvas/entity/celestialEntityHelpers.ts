@@ -59,6 +59,7 @@ export function areCelestialEntityPropsEqual(
     prev.bodyRadius !== next.bodyRadius ||
     prev.bodyMinPixelSize !== next.bodyMinPixelSize ||
     prev.bodyFadeRange !== next.bodyFadeRange ||
+    prev.alwaysShowActiveLabel !== next.alwaysShowActiveLabel ||
     prev.children !== next.children
   ) {
     return false;

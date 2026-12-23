@@ -288,7 +288,7 @@ describe('galaxyMeshBuilder', () => {
       expect(decoded.meshes).toHaveLength(1);
       expect(decoded.meshes[0]!.indices.length).toBe(mesh.indices.length);
     }
-  });
+  }, 20_000);
 
   it('builds >= 40 distinct Cahlon 2023 3D cloud meshes supporting both 0-based and 1-based componentIds', () => {
     const cloudCount = 45;

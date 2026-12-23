@@ -14,7 +14,7 @@ const meta = {
   argTypes: {
     confidence: {
       control: { type: 'select' },
-      options: ['confirmed', 'candidate', 'theoretical', 'projected', 'unverified', 'high', 'medium', 'low'],
+      options: ['confirmed', 'candidate', 'projected', 'unverified', 'high', 'medium', 'low'],
       description: 'Observational confidence level',
     },
     size: {
@@ -72,8 +72,8 @@ export const ConfidencePipStory: Story = {
               <ConfidencePip confidence="candidate" defaultOpen />
             </Cluster>
             <Cluster gap="loose" align="center">
-              <span>Theoretical:</span>
-              <ConfidencePip confidence="theoretical" defaultOpen />
+              <span>Projected:</span>
+              <ConfidencePip confidence="projected" defaultOpen />
             </Cluster>
             <Cluster gap="loose" align="center">
               <span>Unverified:</span>
@@ -93,8 +93,8 @@ export const ConfidencePipStory: Story = {
               <ConfidencePip confidence="candidate" />
             </Cluster>
             <Cluster gap="dense" align="center">
-              <span>Gliese 581 g (Habitable zone theoretical candidate)</span>
-              <ConfidencePip confidence="theoretical" />
+              <span>Gliese 581 g (Habitable zone projected candidate)</span>
+              <ConfidencePip confidence="projected" />
             </Cluster>
           </Stack>
         </section>

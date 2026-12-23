@@ -33,8 +33,8 @@ export type { ExoplanetHostGroup, ExoplanetHostMetadata };
 export { computeEsi, inferSpectralClassFromTeff, parseSexagesimalDecDeg, parseSexagesimalRaDeg };
 
 export function mergeExoplanetRecords(existing: ExoplanetRecord, incoming: ExoplanetRecord): ExoplanetRecord {
-  let flags = (existing.theoreticalFlags ?? 0) | (incoming.theoreticalFlags ?? 0);
-  const hasTemp = (p: ExoplanetRecord) => p.equilibriumTempK !== undefined && !((p.theoreticalFlags ?? 0) & 1);
+  let flags = (existing.projectedFlags ?? 0) | (incoming.projectedFlags ?? 0);
+  const hasTemp = (p: ExoplanetRecord) => p.equilibriumTempK !== undefined && !((p.projectedFlags ?? 0) & 1);
   if (hasTemp(existing) || hasTemp(incoming)) flags &= ~(1 | 8);
 
   return {
@@ -48,7 +48,7 @@ export function mergeExoplanetRecords(existing: ExoplanetRecord, incoming: Exopl
     orbit: existing.orbit?.semiMajorAxis ? existing.orbit : incoming.orbit ?? existing.orbit,
     confidence: existing.confidence === 'confirmed' || incoming.confidence === 'confirmed'
       ? 'confirmed' : existing.confidence ?? incoming.confidence ?? 'confirmed',
-    ...(flags > 0 ? { theoreticalFlags: flags } : {}),
+    ...(flags > 0 ? { projectedFlags: flags } : {}),
   };
 }
 

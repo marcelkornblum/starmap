@@ -14,7 +14,7 @@ import {
   APERTURE_ACTIVE_CUTOFF_MOBILE,
   APERTURE_ACTIVE_CUTOFF_TABLET,
   APERTURE_ACTIVE_CUTOFF_DESKTOP,
-  getApertureActiveCutoffForViewportWidth,
+  getApertureActiveCutoff,
   registerWebGLGpuTelemetry,
   getRegisteredWebGLGpuTelemetry,
   subscribeDeviceTier,
@@ -498,7 +498,7 @@ describe('deviceTierService', () => {
     });
   });
 
-  describe('getApertureActiveCutoffForViewportWidth', () => {
+  describe('getApertureActiveCutoff', () => {
     it('exports expected cutoff constants', () => {
       expect(APERTURE_ACTIVE_CUTOFF_MOBILE).toBe(40);
       expect(APERTURE_ACTIVE_CUTOFF_TABLET).toBe(60);
@@ -506,55 +506,55 @@ describe('deviceTierService', () => {
     });
 
     it('returns mobile cutoff (40) for width <= 767px', () => {
-      expect(getApertureActiveCutoffForViewportWidth(390)).toBe(40);
-      expect(getApertureActiveCutoffForViewportWidth(767)).toBe(40);
+      expect(getApertureActiveCutoff(390)).toBe(40);
+      expect(getApertureActiveCutoff(767)).toBe(40);
     });
 
     it('returns tablet cutoff (60) for 768px <= width < 1024px', () => {
-      expect(getApertureActiveCutoffForViewportWidth(768)).toBe(60);
-      expect(getApertureActiveCutoffForViewportWidth(1023)).toBe(60);
+      expect(getApertureActiveCutoff(768)).toBe(60);
+      expect(getApertureActiveCutoff(1023)).toBe(60);
     });
 
     it('returns desktop cutoff (96) for width >= 1024px', () => {
-      expect(getApertureActiveCutoffForViewportWidth(1024)).toBe(96);
-      expect(getApertureActiveCutoffForViewportWidth(1440)).toBe(96);
-      expect(getApertureActiveCutoffForViewportWidth(2560)).toBe(96);
+      expect(getApertureActiveCutoff(1024)).toBe(96);
+      expect(getApertureActiveCutoff(1440)).toBe(96);
+      expect(getApertureActiveCutoff(2560)).toBe(96);
     });
 
     it('falls back to window.innerWidth when width argument is omitted or non-positive', () => {
       vi.stubGlobal('innerWidth', 390);
-      expect(getApertureActiveCutoffForViewportWidth()).toBe(40);
-      expect(getApertureActiveCutoffForViewportWidth(0)).toBe(40);
-      expect(getApertureActiveCutoffForViewportWidth(-10)).toBe(40);
+      expect(getApertureActiveCutoff()).toBe(40);
+      expect(getApertureActiveCutoff(0)).toBe(40);
+      expect(getApertureActiveCutoff(-10)).toBe(40);
 
       vi.stubGlobal('innerWidth', 800);
-      expect(getApertureActiveCutoffForViewportWidth()).toBe(60);
+      expect(getApertureActiveCutoff()).toBe(60);
 
       vi.stubGlobal('innerWidth', 1440);
-      expect(getApertureActiveCutoffForViewportWidth()).toBe(96);
+      expect(getApertureActiveCutoff()).toBe(96);
     });
 
     it('defaults to desktop (1440px -> 96) if window.innerWidth is unavailable', () => {
       vi.stubGlobal('innerWidth', undefined);
-      expect(getApertureActiveCutoffForViewportWidth()).toBe(96);
+      expect(getApertureActiveCutoff()).toBe(96);
     });
 
     it('scales cutoffs by runtime cutoff multiplier and floors at 20', () => {
       expect(getRuntimeCutoffMultiplier()).toBe(1.0);
       setRuntimeCutoffMultiplier(0.75);
       expect(getRuntimeCutoffMultiplier()).toBe(0.75);
-      expect(getApertureActiveCutoffForViewportWidth(1440)).toBe(72);
-      expect(getApertureActiveCutoffForViewportWidth(800)).toBe(45);
-      expect(getApertureActiveCutoffForViewportWidth(390)).toBe(30);
+      expect(getApertureActiveCutoff(1440)).toBe(72);
+      expect(getApertureActiveCutoff(800)).toBe(45);
+      expect(getApertureActiveCutoff(390)).toBe(30);
 
-      setRuntimeCutoffMultiplier(0.25); // Clamps to 0.5
+      setRuntimeCutoffMultiplier(0.25);
       expect(getRuntimeCutoffMultiplier()).toBe(0.5);
-      expect(getApertureActiveCutoffForViewportWidth(390)).toBe(20);
-      expect(getApertureActiveCutoffForViewportWidth(1440)).toBe(48);
+      expect(getApertureActiveCutoff(390)).toBe(20);
+      expect(getApertureActiveCutoff(1440)).toBe(48);
 
-      setRuntimeCutoffMultiplier(1.5); // Clamps to 1.0
+      setRuntimeCutoffMultiplier(1.5);
       expect(getRuntimeCutoffMultiplier()).toBe(1.0);
-      expect(getApertureActiveCutoffForViewportWidth(1440)).toBe(96);
+      expect(getApertureActiveCutoff(1440)).toBe(96);
     });
   });
 

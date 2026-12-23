@@ -160,12 +160,16 @@ export function encodeExoplanet(planet: ExoplanetRecord): CompactExoplanet {
     const code = CONFIDENCE_TO_CODE[planet.confidence];
     if (code !== 1) compact.C = code;
   }
-  if (planet.theoreticalFlags && planet.theoreticalFlags > 0) compact.f = planet.theoreticalFlags;
+  if (planet.projectedFlags && planet.projectedFlags > 0) compact.f = planet.projectedFlags;
   compact.rt = planet.reticleType ?? resolvePlanetReticleType(comp);
   if (planet.satellites && planet.satellites.length > 0) {
     compact.sat = planet.satellites.map(encodeSatellite);
   }
   return compact;
+}
+
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
 }
 
 export function encodeGalacticStructure(
@@ -177,24 +181,48 @@ export function encodeGalacticStructure(
     n: struct.name,
     k,
     p: [
-      Math.round(struct.x * 100) / 100,
-      Math.round(struct.y * 100) / 100,
-      Math.round(struct.z * 100) / 100,
+      round2(struct.x),
+      round2(struct.y),
+      round2(struct.z),
     ],
   };
   if (!options?.omitId) compact.i = struct.id;
   if (struct.radiusPc !== undefined && struct.radiusPc !== null) compact.r = struct.radiusPc;
+  if (
+    struct.semiAxesPc &&
+    struct.semiAxesPc.length === 3 &&
+    Number.isFinite(struct.semiAxesPc[0]) &&
+    Number.isFinite(struct.semiAxesPc[1]) &&
+    Number.isFinite(struct.semiAxesPc[2])
+  ) {
+    compact.sa = [
+      round2(struct.semiAxesPc[0]),
+      round2(struct.semiAxesPc[1]),
+      round2(struct.semiAxesPc[2]),
+    ];
+  }
+  if (struct.distanceSigmaPc !== undefined && Number.isFinite(struct.distanceSigmaPc)) {
+    compact.ds = round2(struct.distanceSigmaPc);
+  }
+  if (struct.vlsrKms !== undefined && Number.isFinite(struct.vlsrKms)) {
+    compact.vl = round2(struct.vlsrKms);
+  }
+  if (struct.massSolar !== undefined && Number.isFinite(struct.massSolar)) {
+    compact.ms = Math.round(struct.massSolar * 10) / 10;
+  }
   if (struct.ageMyr !== undefined && struct.ageMyr !== null) compact.a = struct.ageMyr;
   if (struct.memberCount !== undefined && struct.memberCount !== null) compact.c = struct.memberCount;
   const extraDesig = struct.designations.filter((d) => d !== struct.name);
   if (extraDesig.length > 0) compact.g = extraDesig;
   const defaultDesc = resolveDefaultStructureDescription(struct.type);
   if (struct.description && struct.description !== defaultDesc) compact.d = struct.description;
+  const trimmedCitation = struct.sourceCitation?.trim();
+  if (trimmedCitation) compact.sc = trimmedCitation;
   if (struct.confidence && struct.confidence !== 'confirmed') {
     const code = CONFIDENCE_TO_CODE[struct.confidence];
     if (code !== 1) compact.C = code;
   }
-  if (struct.theoreticalFlags && struct.theoreticalFlags > 0) compact.f = struct.theoreticalFlags;
+  if (struct.projectedFlags && struct.projectedFlags > 0) compact.f = struct.projectedFlags;
   if (struct.reticleType) compact.rt = struct.reticleType;
   return compact;
 }
@@ -230,7 +258,7 @@ export function encodeSolarSystemBody(
     const code = CONFIDENCE_TO_CODE[body.confidence];
     if (code !== 1) compact.C = code;
   }
-  if (body.theoreticalFlags && body.theoreticalFlags > 0) compact.f = body.theoreticalFlags;
+  if (body.projectedFlags && body.projectedFlags > 0) compact.f = body.projectedFlags;
   if (body.reticleType) compact.rt = body.reticleType;
   if (body.isHabitableCandidate) compact.z = 1;
   if (body.beltZone) compact.e = body.beltZone;

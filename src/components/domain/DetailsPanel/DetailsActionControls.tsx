@@ -1,4 +1,5 @@
 import { memo, useCallback, useSyncExternalStore } from 'react';
+import { PC_PER_KPC } from '../../../config/galaxyPoseConstants';
 import { useCameraStore } from '../../../stores/useCameraStore';
 import { useCanvasStageStore } from '../../../stores/useCanvasStageStore';
 import { toUrlSlug } from '../../../utils/datasetLayerSlugs';
@@ -7,6 +8,7 @@ import { useOptionalSpatialEntityStoreApi } from '../../canvas/entity/SpatialEnt
 import { Button, Cluster } from '../../interface';
 
 const CENTER_TOLERANCE = 1e-2;
+const GALAXY_CENTER_TOLERANCE_KPC = 1e-5;
 const NOOP_UNSUBSCRIBE = () => {};
 const EMPTY_POSITION_SNAPSHOT = () => undefined;
 
@@ -15,6 +17,7 @@ export interface DetailsActionControlsProps {
   readonly directionsHref: string;
   readonly centerHref?: string;
   readonly systemDetailsHref?: string;
+  readonly primaryZoomActionLabel?: string;
   readonly coordinatesPc?: readonly [number, number, number];
 }
 
@@ -49,6 +52,13 @@ function resolveFallbackEntityCoordinates(
   if (parsed.scope === 'neighbourhood' && coordinatesPc) {
     return coordinatesPc;
   }
+  if (parsed.scope === 'galaxy' && coordinatesPc) {
+    return [
+      coordinatesPc[0] / PC_PER_KPC,
+      coordinatesPc[1] / PC_PER_KPC,
+      coordinatesPc[2] / PC_PER_KPC,
+    ];
+  }
   return undefined;
 }
 
@@ -57,6 +67,7 @@ export const DetailsActionControls = memo(function DetailsActionControls({
   directionsHref,
   centerHref,
   systemDetailsHref,
+  primaryZoomActionLabel,
   coordinatesPc,
 }: DetailsActionControlsProps) {
   const activeSceneStore = useCanvasStageStore((s) => s.activeSceneStore);
@@ -106,6 +117,10 @@ export const DetailsActionControls = memo(function DetailsActionControls({
   const entityPosition =
     extractTuple(storePosition) ??
     resolveFallbackEntityCoordinates(id, centerHref, coordinatesPc);
+  const centerTolerance =
+    centerHref && parseSpatialRouteTarget(centerHref)?.scope === 'galaxy'
+      ? GALAXY_CENTER_TOLERANCE_KPC
+      : CENTER_TOLERANCE;
 
   const isOffCenter = useCameraStore((s) => {
     if (!entityPosition) return true;
@@ -114,7 +129,7 @@ export const DetailsActionControls = memo(function DetailsActionControls({
       s.target[1] - entityPosition[1],
       s.target[2] - entityPosition[2],
     );
-    return !Number.isFinite(distance) || distance > CENTER_TOLERANCE;
+    return !Number.isFinite(distance) || distance > centerTolerance;
   });
 
   return (
@@ -126,7 +141,7 @@ export const DetailsActionControls = memo(function DetailsActionControls({
           variant="primary"
           data-testid="details-button-system-details"
         >
-          Zoom to
+          {primaryZoomActionLabel ?? 'Zoom to'}
         </Button>
       ) : null}
       {centerHref ? (

@@ -104,16 +104,16 @@ export async function buildGaiaDataPipeline(
       const mag = exoHostOverride ? (exoHostOverride.mag ?? 14.0) : (!isNaN(gmag) ? gmag : hygMatch?.mag ?? 15.0);
       const ci = exoHostOverride ? null : (!isNaN(bpmag) && !isNaN(rpmag) ? bpmag - rpmag : hygMatch?.ci ?? null);
       const absmag = mag - 5 * (Math.log10(dist) - 1);
-      let theoreticalFlags = 0;
+      let projectedFlags = 0;
       let spect = exoHostOverride ? exoHostOverride.spect : hygMatch?.spect;
       if (!spect && exoHostOverride?.teffK !== undefined) {
         spect = inferSpectralClassFromTeff(exoHostOverride.teffK);
-        if (spect) theoreticalFlags |= 1;
+        if (spect) projectedFlags |= 1;
       } else if (!spect && ci !== null) {
-        theoreticalFlags |= 1;
+        projectedFlags |= 1;
         spect = ci < 0.0 ? 'O/B' : ci < 0.3 ? 'A' : ci < 0.6 ? 'F' : ci < 0.9 ? 'G' : ci < 1.4 ? 'K' : 'M';
       }
-      if (rv === null || isNaN(rv)) theoreticalFlags |= 2;
+      if (rv === null || isNaN(rv)) projectedFlags |= 2;
 
       const plxMas = dist > 0 ? 1000.0 / dist : 0;
       const isCandidateParallax = ePlx !== undefined && !isNaN(ePlx) && plxMas > 0 && ePlx / plxMas >= 0.1;
@@ -149,7 +149,7 @@ export async function buildGaiaDataPipeline(
         starCount: 1, planetCount: matchedPlanets.length, planetCensus: getPlanetCensus(matchedPlanets),
         planetCompositionCounts, hasHabitableCandidate, sectorId,
         confidence: isCandidateParallax ? 'candidate' : 'confirmed',
-        ...(theoreticalFlags > 0 ? { theoreticalFlags } : {}), ...(properName ? { properName } : {}),
+        ...(projectedFlags > 0 ? { projectedFlags } : {}), ...(properName ? { properName } : {}),
         ...(ci !== null && !isNaN(ci) ? { ci: round2(ci) } : {}), ...(tags.length > 0 ? { tags } : {}),
         ...(hazardMask > 0 ? { hazardMask } : {}),
         ...(velocity ? { velocity: { vx: round2(velocity.vx), vy: round2(velocity.vy), vz: round2(velocity.vz), speed: round2(velocity.speed) } } : {}),

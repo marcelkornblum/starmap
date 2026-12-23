@@ -1,11 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearSearchRepositoryCache,
+  fetchGalacticCatalogPrefixShard,
   fetchSearchShard,
   getCachedCorpusForFilter,
+  getCachedGalacticCatalogPrefixShard,
   getCachedSearchEntryById,
   loadSearchCorpusForFilter,
   mergeSearchShards,
+  resolveGalacticCatalogBucketForQuery,
   subscribeSearchRepository,
 } from './searchRepository';
 
@@ -335,6 +338,192 @@ describe('searchRepository (AUD-090 & DEC-R043)', () => {
 
       clearSearchRepositoryCache();
       expect(getCachedSearchEntryById('entity-stars')).toBeUndefined();
+    });
+  });
+
+  describe('Galactic catalog prefix shards', () => {
+    it('normalises queries and resolves [0-9a-z] prefix buckets when normalised length >= 2', () => {
+      expect(resolveGalacticCatalogBucketForQuery('')).toBeNull();
+      expect(resolveGalacticCatalogBucketForQuery('a')).toBeNull();
+      expect(resolveGalacticCatalogBucketForQuery('---')).toBeNull();
+      expect(resolveGalacticCatalogBucketForQuery(' a- ')).toBeNull();
+      expect(resolveGalacticCatalogBucketForQuery('Sgr A*')).toBe('s');
+      expect(resolveGalacticCatalogBucketForQuery('  M 42 ')).toBe('m');
+      expect(resolveGalacticCatalogBucketForQuery('47 Tuc')).toBe('4');
+    });
+
+    it('fetches, validates, caches, notifies subscribers, and clears galactic-catalog prefix shards', async () => {
+      const listener = vi.fn();
+      const unsubscribe = subscribeSearchRepository(listener);
+      const mockFetch = vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+        json: async () => ({
+          v: 1,
+          i: `search-galactic-catalog-s`,
+          n: 'Galactic Structures Catalog (S)',
+          c: 1,
+          t: '2026-12-18T00:00:00Z',
+          d: [
+            {
+              i: 'sagittarius-a-star',
+              k: 5,
+              n: 'Sagittarius A*',
+              p: [0, 0, -8178],
+              V: 'g',
+            },
+          ],
+        }),
+      }));
+
+      expect(getCachedGalacticCatalogPrefixShard('s')).toBeUndefined();
+      const entries = await fetchGalacticCatalogPrefixShard(
+        's',
+        mockFetch as unknown as typeof fetch,
+      );
+
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining('/data/search/galactic-catalog.s.json'),
+      );
+      expect(entries.map((e) => e.i)).toEqual(['sagittarius-a-star']);
+      expect(getCachedGalacticCatalogPrefixShard('s')).toEqual(entries);
+      expect(listener).toHaveBeenCalled();
+
+      const secondRead = await fetchGalacticCatalogPrefixShard(
+        's',
+        mockFetch as unknown as typeof fetch,
+      );
+      expect(secondRead).toBe(entries);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+
+      clearSearchRepositoryCache();
+      expect(getCachedGalacticCatalogPrefixShard('s')).toBeUndefined();
+      unsubscribe();
+    });
+
+    it('forwards AbortSignal and rejects invalid envelope or HTTP errors for prefix shards', async () => {
+      const controller = new AbortController();
+      controller.abort();
+
+      const abortedFetch = vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.signal?.aborted) {
+          throw new DOMException('The user aborted a request.', 'AbortError');
+        }
+        return makeShardResponse('galactic-catalog.n') as unknown as Response;
+      });
+
+      await expect(
+        fetchGalacticCatalogPrefixShard('n', abortedFetch as unknown as typeof fetch, controller.signal),
+      ).rejects.toThrow(/aborted/);
+
+      const httpErrorFetch = vi.fn().mockResolvedValue({
+        ok: false,
+        status: 404,
+        json: async () => ({}),
+      });
+      await expect(
+        fetchGalacticCatalogPrefixShard('n', httpErrorFetch as unknown as typeof fetch),
+      ).rejects.toThrow(/Failed to load galactic catalog prefix shard "n"/);
+
+      const wrongVersionFetch = vi.fn().mockResolvedValue(
+        makeShardResponse('galactic-catalog.n', 99),
+      );
+      await expect(
+        fetchGalacticCatalogPrefixShard('n', wrongVersionFetch as unknown as typeof fetch),
+      ).rejects.toThrow(/Unsupported schema version/);
+    });
+
+    it('ignores stale in-flight prefix shard resolution after clearSearchRepositoryCache', async () => {
+      let resolveFetch: ((value: Response) => void) | undefined;
+      let notifyStarted: (() => void) | undefined;
+      const started = new Promise<void>((resolve) => {
+        notifyStarted = resolve;
+      });
+      const deferredFetch: typeof fetch = (input: string | URL | Request) => {
+        const url = typeof input === 'string' ? input : input.toString();
+        if (url.includes('manifest.json')) {
+          return Promise.resolve(new Response(null, { status: 404 }));
+        }
+        return new Promise<Response>((resolve) => {
+          resolveFetch = resolve;
+          notifyStarted?.();
+        });
+      };
+
+      const pending = fetchGalacticCatalogPrefixShard('p', deferredFetch);
+      await started;
+      clearSearchRepositoryCache();
+
+      const listener = vi.fn();
+      const unsubscribe = subscribeSearchRepository(listener);
+      resolveFetch?.(
+        new Response(
+          JSON.stringify({
+            v: 1,
+            i: 'galactic-catalog.p',
+            n: 'galactic-catalog.p',
+            c: 1,
+            t: '2026-12-18T00:00:00Z',
+            d: [{ i: 'entity-p', n: 'Entity in p', p: [0, 0, 0] }],
+          }),
+          { status: 200 },
+        ),
+      );
+      await pending;
+
+      expect(getCachedGalacticCatalogPrefixShard('p')).toBeUndefined();
+      expect(listener).not.toHaveBeenCalled();
+      unsubscribe();
+    });
+
+    it('skips populating prefix shard cache when AbortSignal aborts before resolution', async () => {
+      const controller = new AbortController();
+      let resolveFetch: ((value: Response) => void) | undefined;
+      let notifyStarted: (() => void) | undefined;
+      const started = new Promise<void>((resolve) => {
+        notifyStarted = resolve;
+      });
+      const deferredFetch: typeof fetch = (input: string | URL | Request) => {
+        const url = typeof input === 'string' ? input : input.toString();
+        if (url.includes('manifest.json')) {
+          return Promise.resolve(new Response(null, { status: 404 }));
+        }
+        return new Promise<Response>((resolve) => {
+          resolveFetch = resolve;
+          notifyStarted?.();
+        });
+      };
+
+      const pending = fetchGalacticCatalogPrefixShard(
+        'q',
+        deferredFetch,
+        controller.signal,
+      );
+      await started;
+      controller.abort();
+
+      const listener = vi.fn();
+      const unsubscribe = subscribeSearchRepository(listener);
+      resolveFetch?.(
+        new Response(
+          JSON.stringify({
+            v: 1,
+            i: 'galactic-catalog.q',
+            n: 'galactic-catalog.q',
+            c: 1,
+            t: '2026-12-18T00:00:00Z',
+            d: [{ i: 'entity-q', n: 'Entity in q', p: [0, 0, 0] }],
+          }),
+          { status: 200 },
+        ),
+      );
+      await pending;
+
+      expect(getCachedGalacticCatalogPrefixShard('q')).toBeUndefined();
+      expect(listener).not.toHaveBeenCalled();
+      unsubscribe();
     });
   });
 });

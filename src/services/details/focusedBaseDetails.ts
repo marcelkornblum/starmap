@@ -1,3 +1,9 @@
+import {
+  NEIGHBOURHOOD_HORIZON_CEILING_PC,
+  PC_PER_KPC,
+} from '../../config/galaxyPoseConstants';
+import { SOL_REFERENCE_TARGET } from '../../config/referenceTargets';
+import { toUrlSlug } from '../../utils/datasetLayerSlugs';
 import { formatSectorId } from '../../utils/sectorMath';
 import { decodeTagsMask } from '../../utils/compactDataCodec';
 import { buildDirectionsTriggerHref } from '../journey/journeyProfilesAndUrls';
@@ -71,6 +77,19 @@ export function buildFocusedBaseDetails(
     corpus = [],
   } = input;
 
+  const viewScope: 'galaxy' | 'neighbourhood' | 'system' | 'planet' =
+    inputViewScope ?? (urlPlanetSlug ? 'planet' : urlSystemSlug ? 'system' : 'neighbourhood');
+
+  const rawFallbackCoords = toCoordinatesTuple(focusedEntity?.position ?? [0, 0, 0]);
+  const scaledFallbackCoords: readonly [number, number, number] =
+    viewScope === 'galaxy'
+      ? [
+          rawFallbackCoords[0] * PC_PER_KPC,
+          rawFallbackCoords[1] * PC_PER_KPC,
+          rawFallbackCoords[2] * PC_PER_KPC,
+        ]
+      : rawFallbackCoords;
+
   const coordinatesPc: readonly [number, number, number] =
     sysManifest && Number.isFinite(sysManifest.x)
       ? [sysManifest.x, sysManifest.y, sysManifest.z]
@@ -78,7 +97,7 @@ export function buildFocusedBaseDetails(
         ? [input.summaryNode.x, input.summaryNode.y, input.summaryNode.z]
         : structureRecord && Number.isFinite(structureRecord.x)
           ? [structureRecord.x, structureRecord.y, structureRecord.z]
-          : toCoordinatesTuple(focusedEntity?.position ?? [0, 0, 0]);
+          : scaledFallbackCoords;
 
   const sectorId =
     sysManifest?.sectorId ??
@@ -128,13 +147,33 @@ export function buildFocusedBaseDetails(
     tags.push('HabitableCandidate');
   }
 
-  const viewScope: 'neighbourhood' | 'system' | 'planet' =
-    inputViewScope ?? (urlPlanetSlug ? 'planet' : urlSystemSlug ? 'system' : 'neighbourhood');
   const scopeTargetId = urlPlanetSlug ?? urlSystemSlug ?? resolvedTargetId;
   const centerHref = buildCenterEntityHref(viewScope, scopeTargetId, resolvedTargetId, currentSearch);
 
   let systemDetailsHref: string | undefined;
-  if ((focusedKind === 'system' || focusedKind === 'star') && viewScope === 'neighbourhood') {
+  let primaryZoomActionLabel: string | undefined;
+  if (viewScope === 'galaxy') {
+    if (focusedKind === 'system' || focusedKind === 'star') {
+      const sysSlug = toUrlSlug(systemId) || systemId;
+      systemDetailsHref =
+        sysSlug === SOL_REFERENCE_TARGET.id
+          ? `/neighbourhood?center=${SOL_REFERENCE_TARGET.id}`
+          : `/neighbourhood?center=${encodeURIComponent(sysSlug)}&focus=${encodeURIComponent(sysSlug)}`;
+      primaryZoomActionLabel = 'Zoom to Neighbourhood';
+    } else if (focusedKind === 'structure') {
+      const distancePc = Math.hypot(coordinatesPc[0], coordinatesPc[1], coordinatesPc[2]);
+      const radiusPc = structureRecord?.radiusPc ?? 0;
+      if (
+        structureRecord?.type !== 'DeepSkyLandmark' &&
+        distancePc <= NEIGHBOURHOOD_HORIZON_CEILING_PC &&
+        radiusPc <= NEIGHBOURHOOD_HORIZON_CEILING_PC
+      ) {
+        const structureSlug = toUrlSlug(resolvedTargetId) || resolvedTargetId;
+        systemDetailsHref = `/neighbourhood?center=${encodeURIComponent(structureSlug)}&focus=${encodeURIComponent(structureSlug)}`;
+        primaryZoomActionLabel = 'Zoom to Neighbourhood';
+      }
+    }
+  } else if ((focusedKind === 'system' || focusedKind === 'star') && viewScope === 'neighbourhood') {
     systemDetailsHref = buildSystemDetailsHref(systemName || systemId);
   } else if (focusedKind === 'planet' && (viewScope === 'neighbourhood' || viewScope === 'system')) {
     systemDetailsHref = buildPlanetDetailsHref(resolvedName || resolvedTargetId);
@@ -199,6 +238,7 @@ export function buildFocusedBaseDetails(
     sectorName: sectorId,
     tags,
     ...(systemDetailsHref ? { systemDetailsHref } : {}),
+    ...(primaryZoomActionLabel ? { primaryZoomActionLabel } : {}),
     directionsHref,
     centerHref,
     stars,

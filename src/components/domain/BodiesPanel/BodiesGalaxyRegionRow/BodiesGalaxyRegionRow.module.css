@@ -1,0 +1,15 @@
+@layer blocks {
+  .metrics {
+    display: inline-flex;
+    align-items: center;
+    font-family: var(--font-data);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .confidenceControl {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+  }
+}

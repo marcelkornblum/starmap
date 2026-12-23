@@ -220,7 +220,7 @@ describe('orbitalSchematicBuilder', () => {
             name: 'Planet Nine',
             composition: 'ice-giant',
             semiMajorAxisAu: 400,
-            isTheoreticalOrbit: true,
+            isProjectedOrbit: true,
             isHabitableCandidate: false,
           },
         ],

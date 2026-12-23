@@ -1,7 +1,6 @@
 export type ConfidenceLevel =
   | 'confirmed'
   | 'candidate'
-  | 'theoretical'
   | 'projected'
   | 'unverified'
   | 'high'
@@ -10,7 +9,7 @@ export type ConfidenceLevel =
   | 'low';
 
 export function normalizeConfidence(confidence: ConfidenceLevel): {
-  canonical: 'confirmed' | 'candidate' | 'theoretical' | 'unverified';
+  canonical: 'confirmed' | 'candidate' | 'projected' | 'unverified';
   defaultLabel: string;
 } {
   switch (confidence) {
@@ -21,10 +20,9 @@ export function normalizeConfidence(confidence: ConfidenceLevel): {
     case 'medium':
     case 'moderate':
       return { canonical: 'candidate', defaultLabel: 'Candidate' };
-    case 'theoretical':
     case 'projected':
     case 'low':
-      return { canonical: 'theoretical', defaultLabel: 'Theoretical' };
+      return { canonical: 'projected', defaultLabel: 'Projected' };
     case 'unverified':
     default:
       return { canonical: 'unverified', defaultLabel: 'Unverified' };

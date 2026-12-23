@@ -145,6 +145,7 @@ export const runSearchCorpusPrewarm = async ({
       combinedFocusCorpus,
       fallbackFocusIdRef,
       activeSearch,
+      activeScope,
     );
   }
 

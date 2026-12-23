@@ -1,99 +1,56 @@
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useSearch } from '@tanstack/react-router';
-import {
-  useSpatialEntityStore,
-  useSpatialEntityStoreApi,
-} from '../components/canvas/entity/SpatialEntityContext';
-import { PC_PER_KPC } from '../config/galaxyPoseConstants';
+import { useSpatialEntityStore, useSpatialEntityStoreApi } from '../components/canvas/entity/SpatialEntityContext';
 import { SOL_REFERENCE_TARGET } from '../config/referenceTargets';
 import {
-  fetchDetailRecord,
-  getCachedDetailRecord,
-  getDetailsRepositoryVersion,
-  subscribeDetailsRepository,
+  fetchDetailRecord, fetchSummaryNode, getCachedDetailRecord, getCachedSummaryNode,
+  getDetailsRepositoryVersion, subscribeDetailsRepository,
 } from '../data/detailsRepository';
+import { getCachedCorpusForFilter, subscribeSearchRepository } from '../data/searchRepository';
+import { useSearchCorpus } from '../hooks/useSearchCorpus';
 import { useOptionalRouter, useSpaLocation, type StarmapSearchParams } from '../hooks/useSpaLocation';
 import { extractUrlSceneCameraState } from '../services/details/detailsCamera';
 import { buildGalaxyMinimapOrientation } from '../services/details/galaxyMinimap';
+import { findFocusedEntryInCorpus } from '../services/search/searchCorpusHelpers';
 import { useCameraStore } from '../stores/useCameraStore';
+import { useCanvasStageStore } from '../stores/useCanvasStageStore';
+import { useGalaxyApertureStore } from '../stores/useGalaxyApertureStore';
+import { useUIStore } from '../stores/useUIStore';
+import { isBulkGalacticStructureId } from '../types/galaxyShards';
 import type { SpatialEntityDefinition } from '../types/spatial';
+import type { CompactSearchEntry } from '../utils/compactDataTypes';
 import { toUrlSlug } from '../utils/datasetLayerSlugs';
-import { BoundedLruCache } from '../utils/lruCache';
-import {
-  parseGalaxyPoseModeFromSearch,
-  setPendingSpatialNavigationHref,
-  type GalaxyPoseMode,
-} from '../utils/spatialRoute';
 import { useScaleCenterResolution } from './useColdLoadCenterId';
+import {
+  buildGalaxyBodiesPanelSummary, buildGalaxyFocusedPanelData, internGalaxyCoords,
+  isStarSystemInspectionTarget, navigateToNeighbourhoodTarget, readRouterSearchStringParam,
+  resolveGalaxyFocusedEntity, resolveGalaxyPoseMode, scalePcToKpc,
+  syncSpatialStoreFocus, syncSpatialStoreHover,
+} from './galaxyViewModelHelpers';
 
 export interface UseGalaxyViewModelParams {
+  readonly initialCorpus?: readonly CompactSearchEntry[];
   readonly locationPathname?: string;
   readonly locationSearch?: string;
 }
 
+const EMPTY_CORPUS: readonly CompactSearchEntry[] = [];
 const EMPTY_SELECTED_ENTITIES: readonly SpatialEntityDefinition[] = [];
-const COORD_TUPLE_CACHE = new BoundedLruCache<string, readonly [number, number, number]>(64);
-
-function internCoords(
-  coords: readonly [number, number, number] | undefined,
-): readonly [number, number, number] | undefined {
-  if (!coords) return undefined;
-  const key = `${coords[0]},${coords[1]},${coords[2]}`;
-  const existing = COORD_TUPLE_CACHE.get(key);
-  if (existing) return existing;
-  COORD_TUPLE_CACHE.set(key, coords);
-  return coords;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function readRouterSearchStringParam(rawSearch: unknown, key: string): string | undefined {
-  if (!isRecord(rawSearch)) return undefined;
-  const value = rawSearch[key];
-  return typeof value === 'string' && value.length > 0 ? value : undefined;
-}
-
-function scalePcToKpc(coords: readonly [number, number, number]): readonly [number, number, number] {
-  return [coords[0] / PC_PER_KPC, coords[1] / PC_PER_KPC, coords[2] / PC_PER_KPC];
-}
-
-function clearPendingNavWhenSettled(navResult: unknown): void {
-  if (isThenable(navResult)) {
-    void Promise.resolve(navResult).finally(() => { setPendingSpatialNavigationHref(null); }).catch(() => {});
-    return;
-  }
-  queueMicrotask(() => { setPendingSpatialNavigationHref(null); });
-}
-
-function isThenable(value: unknown): value is PromiseLike<unknown> {
-  return (
-    value !== null &&
-    (typeof value === 'object' || typeof value === 'function') &&
-    'then' in value &&
-    typeof value.then === 'function'
-  );
-}
 
 /**
- * View-model hook for `/galaxy`, resolving pose mode, URL center/focus/dist overrides,
- * minimap orientation, and SPA navigation (including Sol dive into `/neighbourhood?center=sol`).
+ * View-model hook for `/galaxy`, resolving pose mode, cold-load `/galaxy?focus=<slug>` hydration,
+ * `<DetailsPanel />`, lockstep `<BodiesPanel scope="galaxy" />`, minimap orientation, and SPA navigation.
  */
-export function useGalaxyViewModel({
-  locationPathname,
-  locationSearch,
-}: UseGalaxyViewModelParams) {
+export function useGalaxyViewModel({ initialCorpus, locationPathname, locationSearch }: UseGalaxyViewModelParams) {
   const router = useOptionalRouter();
   const storeApi = useSpatialEntityStoreApi();
+  const activeSceneStore = useCanvasStageStore((s) => s.activeSceneStore);
+  const storeFocusedId = useSpatialEntityStore((state) => state.focusedId);
+  const storeHoveredId = useSpatialEntityStore((state) => state.hoveredId);
   const storeSelected = useSpatialEntityStore(
     useShallow((state) => {
-      const ids = state.selectedIds?.size
-        ? state.selectedIds
-        : state.selectedId
-          ? [state.selectedId]
-          : null;
+      const ids = state.selectedIds?.size ? state.selectedIds : state.selectedId ? [state.selectedId] : null;
       if (!ids) return EMPTY_SELECTED_ENTITIES;
       const list: SpatialEntityDefinition[] = [];
       for (const id of ids) {
@@ -104,88 +61,172 @@ export function useGalaxyViewModel({
     }),
   );
 
+  const { corpus: startupCorpus } = useSearchCorpus('startup', initialCorpus);
+  const cachedAllCorpus = useSyncExternalStore(
+    subscribeSearchRepository, () => getCachedCorpusForFilter('all'), () => getCachedCorpusForFilter('all'),
+  );
+  const activeCorpus = (initialCorpus ? startupCorpus : (cachedAllCorpus ?? startupCorpus)) ?? EMPTY_CORPUS;
+
+  const rankedCandidates = useGalaxyApertureStore((s) => s.rankedCandidates);
+  const apertureFocusPointKpc = useGalaxyApertureStore((s) => s.focusPointKpc);
+  const apertureRadiusKpc = useGalaxyApertureStore((s) => s.apertureRadiusKpc);
+
   const { pathname, search } = useSpaLocation(locationPathname, locationSearch, '/galaxy');
   const routeSearch: unknown = useSearch({ strict: false });
   const searchParams = useMemo(() => new URLSearchParams(search), [search]);
   const isExplicitLocation = locationPathname !== undefined || locationSearch !== undefined;
-
   const readParam = (key: keyof StarmapSearchParams): string | undefined =>
     (isExplicitLocation
       ? searchParams.get(key)
       : (readRouterSearchStringParam(routeSearch, key) ?? searchParams.get(key))) ?? undefined;
 
-  const rawPose = isExplicitLocation
-    ? parseGalaxyPoseModeFromSearch(search)
-    : (parseGalaxyPoseModeFromSearch(
-        `?pose=${encodeURIComponent(readRouterSearchStringParam(routeSearch, 'pose') ?? '')}`,
-      ) ?? parseGalaxyPoseModeFromSearch(search));
-  const poseMode: GalaxyPoseMode = rawPose === 'solar-quadrant' ? 'solar-quadrant' : 'landing';
-
+  const poseMode = resolveGalaxyPoseMode(isExplicitLocation, search, routeSearch);
   const focus = readParam('focus');
   const center = readParam('center');
   const urlFocusSlug = focus ? toUrlSlug(focus) || null : null;
   const cameraState = useMemo(() => extractUrlSceneCameraState(search), [search]);
+  const centerFocusSlug = poseMode === 'solar-quadrant' ? null : urlFocusSlug;
 
   const { effectiveCenterId, resolvedCenterCoordinates: parsedCenterCoordinates } =
-    useScaleCenterResolution({
-      center,
-      cameraState,
-      urlFocusSlug,
-      clearPendingOnUrlSync: false,
-    });
+    useScaleCenterResolution({ center, cameraState, urlFocusSlug: centerFocusSlug, clearPendingOnUrlSync: false });
 
   const detailsVersion = useSyncExternalStore(
-    subscribeDetailsRepository,
-    getDetailsRepositoryVersion,
-    getDetailsRepositoryVersion,
+    subscribeDetailsRepository, getDetailsRepositoryVersion, getDetailsRepositoryVersion,
   );
+
+  const matchedCenterEntry = useMemo(
+    () => (effectiveCenterId ? findFocusedEntryInCorpus(effectiveCenterId, activeCorpus) : undefined),
+    [effectiveCenterId, activeCorpus],
+  );
+  const canonicalCenterId = matchedCenterEntry?.i ?? effectiveCenterId;
 
   const storeCenterCoords = useSyncExternalStore(
     storeApi.subscribe,
     () => {
       if (!effectiveCenterId) return undefined;
       const storeState = storeApi.getState();
-      const resolvedId = storeState.resolveEntityId(effectiveCenterId) ?? effectiveCenterId;
-      const pos = storeState.entities[resolvedId]?.position;
-      if (!pos) return undefined;
+      const resolvedId =
+        (canonicalCenterId ? storeState.resolveEntityId(canonicalCenterId) : null) ??
+        storeState.resolveEntityId(effectiveCenterId) ??
+        canonicalCenterId ??
+        effectiveCenterId;
+      const ent = storeState.entities[resolvedId];
+      if (!ent || ent.data?.isPlaceholder === true) return undefined;
+      const pos = ent.position;
       const tuple: readonly [number, number, number] = Array.isArray(pos) ? [pos[0], pos[1], pos[2]] : [pos.x, pos.y, pos.z];
       const isNonZero = tuple[0] !== 0 || tuple[1] !== 0 || tuple[2] !== 0;
-      return resolvedId !== SOL_REFERENCE_TARGET.id && !isNonZero ? undefined : internCoords(tuple);
+      return resolvedId !== SOL_REFERENCE_TARGET.id && !isNonZero ? undefined : internGalaxyCoords(tuple);
     },
     () => undefined,
   );
 
   useEffect(() => {
-    if (!effectiveCenterId || parsedCenterCoordinates || storeCenterCoords || effectiveCenterId === SOL_REFERENCE_TARGET.id || getCachedDetailRecord(effectiveCenterId)) {
+    const fetchId = canonicalCenterId ?? effectiveCenterId;
+    if (!fetchId || parsedCenterCoordinates || storeCenterCoords || fetchId === SOL_REFERENCE_TARGET.id ||
+        getCachedDetailRecord(fetchId) || (effectiveCenterId && getCachedDetailRecord(effectiveCenterId))) {
       return undefined;
     }
     const controller = new AbortController();
-    void fetchDetailRecord(effectiveCenterId, fetch, controller.signal).catch(() => undefined);
+    void fetchDetailRecord(fetchId, fetch, controller.signal).catch(() => undefined);
     return () => controller.abort();
-  }, [effectiveCenterId, parsedCenterCoordinates, storeCenterCoords, detailsVersion]);
+  }, [canonicalCenterId, effectiveCenterId, parsedCenterCoordinates, storeCenterCoords, detailsVersion]);
 
   const resolvedCenterCoordinates = useMemo(() => {
     void detailsVersion;
-    if (parsedCenterCoordinates) return internCoords(parsedCenterCoordinates);
+    if (parsedCenterCoordinates) return internGalaxyCoords(parsedCenterCoordinates);
     if (!effectiveCenterId) return undefined;
-    if (storeCenterCoords) return storeCenterCoords;
-    if (effectiveCenterId === SOL_REFERENCE_TARGET.id) return internCoords(scalePcToKpc(SOL_REFERENCE_TARGET.coordinatesPc));
-    const detail = getCachedDetailRecord(effectiveCenterId);
-    if (detail?.kind === 'structure' || detail?.kind === 'system') {
-      return internCoords(scalePcToKpc([detail.record.x, detail.record.y, detail.record.z]));
+    if (effectiveCenterId === SOL_REFERENCE_TARGET.id || canonicalCenterId === SOL_REFERENCE_TARGET.id) {
+      return internGalaxyCoords(scalePcToKpc(SOL_REFERENCE_TARGET.coordinatesPc));
     }
+    const detail = (canonicalCenterId ? getCachedDetailRecord(canonicalCenterId) : undefined) ?? getCachedDetailRecord(effectiveCenterId);
+    if (detail?.kind === 'structure' || detail?.kind === 'system') {
+      return internGalaxyCoords(scalePcToKpc([detail.record.x, detail.record.y, detail.record.z]));
+    }
+    const summary = (canonicalCenterId ? getCachedSummaryNode(canonicalCenterId) : undefined) ?? getCachedSummaryNode(effectiveCenterId);
+    if (summary) return internGalaxyCoords(scalePcToKpc([summary.x, summary.y, summary.z]));
+    if (matchedCenterEntry?.p) return internGalaxyCoords(scalePcToKpc(matchedCenterEntry.p));
+    if (storeCenterCoords) return storeCenterCoords;
     return undefined;
-  }, [parsedCenterCoordinates, effectiveCenterId, storeCenterCoords, detailsVersion]);
+  }, [parsedCenterCoordinates, effectiveCenterId, canonicalCenterId, matchedCenterEntry, storeCenterCoords, detailsVersion]);
+
+  const effectiveLookupSlug = urlFocusSlug ?? (!router ? storeFocusedId : null);
+
+  useEffect(() => {
+    if (!effectiveLookupSlug) return undefined;
+    const matchedEntry = findFocusedEntryInCorpus(effectiveLookupSlug, activeCorpus);
+    const canonicalSlug = matchedEntry?.i ?? effectiveLookupSlug;
+    const cachedDetail = getCachedDetailRecord(canonicalSlug) ?? getCachedDetailRecord(effectiveLookupSlug);
+    const cachedSummary = getCachedSummaryNode(canonicalSlug) ?? getCachedSummaryNode(effectiveLookupSlug);
+    const isStructure = isBulkGalacticStructureId(canonicalSlug) || matchedEntry?.k === 5 || cachedDetail?.kind === 'structure';
+    const needDetail = !cachedDetail;
+    const needSummary = !isStructure && !cachedSummary;
+    if (!needDetail && !needSummary) return undefined;
+    const controller = new AbortController();
+    if (needDetail) void fetchDetailRecord(canonicalSlug, fetch, controller.signal).catch(() => undefined);
+    if (needSummary) void fetchSummaryNode(canonicalSlug, fetch, controller.signal).catch(() => undefined);
+    return () => controller.abort();
+  }, [effectiveLookupSlug, activeCorpus]);
+
+  const focusedEntity = useMemo(() => {
+    void detailsVersion;
+    return resolveGalaxyFocusedEntity({
+      lookupSlug: effectiveLookupSlug, activeSceneStore, outerStore: storeApi, rankedCandidates, activeCorpus,
+    });
+  }, [effectiveLookupSlug, activeSceneStore, storeApi, rankedCandidates, activeCorpus, detailsVersion]);
+
+  const prevUrlFocusSlugRef = useRef<string | null>(urlFocusSlug);
+  useEffect(() => {
+    if (urlFocusSlug) {
+      useGalaxyApertureStore.getState().setFocusedOverrideEntity(focusedEntity);
+      const focusTargetId = focusedEntity?.id ?? urlFocusSlug;
+      syncSpatialStoreFocus(storeApi, focusedEntity, focusTargetId);
+      syncSpatialStoreFocus(activeSceneStore, focusedEntity, focusTargetId);
+      const ui = useUIStore.getState();
+      if (!ui.isDetailsOpen) ui.setDetailsOpen(true);
+      if (ui.detailsDetent === 'collapsed') ui.setDetailsDetent('peek');
+    } else {
+      useGalaxyApertureStore.getState().setFocusedOverrideEntity(null);
+      if (prevUrlFocusSlugRef.current !== null) {
+        syncSpatialStoreFocus(storeApi, null, null);
+        syncSpatialStoreFocus(activeSceneStore, null, null);
+      }
+    }
+    prevUrlFocusSlugRef.current = urlFocusSlug;
+  }, [urlFocusSlug, focusedEntity, storeApi, activeSceneStore]);
+
+  useEffect(() => () => { useGalaxyApertureStore.getState().setFocusedOverrideEntity(null); }, []);
+
+  const { focusedDetails, focusedPreview } = useMemo(() => {
+    void detailsVersion;
+    return buildGalaxyFocusedPanelData({
+      focusedEntity, effectiveLookupSlug, urlFocusSlug, activeCorpus, pathname, search,
+    });
+  }, [focusedEntity, effectiveLookupSlug, urlFocusSlug, activeCorpus, pathname, search, detailsVersion]);
+
+  const galaxyBodies = useMemo(
+    () =>
+      buildGalaxyBodiesPanelSummary({
+        rankedCandidates, apertureFocusPointKpc, apertureRadiusKpc, effectiveCenterId, poseMode,
+        resolvedCenterCoordinates, focusedEntity, urlFocusSlug,
+        focusedDetailsName: focusedDetails?.name, storeSelected, storeHoveredId,
+      }),
+    [
+      rankedCandidates, apertureFocusPointKpc, apertureRadiusKpc, effectiveCenterId, poseMode,
+      resolvedCenterCoordinates, focusedEntity, urlFocusSlug, focusedDetails?.name, storeSelected, storeHoveredId,
+    ],
+  );
 
   const minimapOrientation = useMemo(
-    () =>
-      buildGalaxyMinimapOrientation({
-        poseMode,
-        effectiveCenterId,
-        resolvedCenterCoordinates,
-        cameraState,
-      }),
+    () => buildGalaxyMinimapOrientation({ poseMode, effectiveCenterId, resolvedCenterCoordinates, cameraState }),
     [poseMode, effectiveCenterId, resolvedCenterCoordinates, cameraState],
+  );
+
+  const handleHoverEntity = useCallback(
+    (id: string | null) => {
+      syncSpatialStoreHover(storeApi, id);
+      syncSpatialStoreHover(useCanvasStageStore.getState().activeSceneStore, id);
+    },
+    [storeApi],
   );
 
   const handleFocusOrSelect = useCallback(
@@ -195,6 +236,9 @@ export function useGalaxyViewModel({
       if (id && slug) {
         cam.recordCanvasFocus([slug, id]);
         cam.setPendingCenterSlug(null);
+        const ui = useUIStore.getState();
+        if (ui.detailsDetent === 'collapsed') ui.setDetailsDetent('peek');
+        if (!ui.isDetailsOpen) ui.setDetailsOpen(true);
       } else {
         cam.clearCanvasFocus();
         cam.setPendingCenterSlug(null);
@@ -204,9 +248,7 @@ export function useGalaxyViewModel({
         router.navigate({
           to: '/galaxy',
           search: (prev: StarmapSearchParams = {}) => {
-            if (slug) {
-              return { ...prev, focus: slug };
-            }
+            if (slug) return { ...prev, focus: slug };
             const next = { ...prev };
             delete next.focus;
             return next;
@@ -221,53 +263,19 @@ export function useGalaxyViewModel({
   const handleInspectEntity = useCallback(
     (id: string) => {
       const slug = toUrlSlug(id) || id;
-      if (slug === SOL_REFERENCE_TARGET.id) {
-        const cam = useCameraStore.getState();
-        cam.setSavedNeighbourhoodCamera(null);
-        cam.clearCanvasFocus();
-        cam.setPendingCenterSlug(null);
-        cam.setInFlightFocusSlug(undefined);
-        const targetHref = `/neighbourhood?center=${SOL_REFERENCE_TARGET.id}`;
-        if (router && typeof router.navigate === 'function') {
-          setPendingSpatialNavigationHref(targetHref);
-          let navResult: unknown;
-          try {
-            navResult = router.navigate({
-              to: '/neighbourhood',
-              search: { center: SOL_REFERENCE_TARGET.id },
-            });
-          } catch (error) {
-            setPendingSpatialNavigationHref(null);
-            throw error;
-          }
-          clearPendingNavWhenSettled(navResult);
-        } else if (router?.history?.push) {
-          setPendingSpatialNavigationHref(targetHref);
-          try {
-            router.history.push(targetHref);
-          } finally {
-            queueMicrotask(() => setPendingSpatialNavigationHref(null));
-          }
-        }
+      if (isStarSystemInspectionTarget(id, slug, focusedDetails, activeCorpus)) {
+        navigateToNeighbourhoodTarget(router, slug);
         return;
       }
-
       handleFocusOrSelect(slug);
     },
-    [router, handleFocusOrSelect],
+    [router, handleFocusOrSelect, focusedDetails, activeCorpus],
   );
 
   return {
-    pathname,
-    search,
-    poseMode,
-    effectiveCenterId,
-    resolvedCenterCoordinates,
-    cameraState,
+    pathname, search, poseMode, effectiveCenterId, resolvedCenterCoordinates, cameraState,
     canvasEntities: storeSelected.length > 0 ? storeSelected : undefined,
-    minimapOrientation,
-    handleInspectEntity,
-    handleSelectEntity: handleFocusOrSelect,
-    handleFocusChange: handleFocusOrSelect,
+    focusedDetails, focusedPreview, galaxyBodies, minimapOrientation,
+    handleHoverEntity, handleInspectEntity, handleSelectEntity: handleFocusOrSelect, handleFocusChange: handleFocusOrSelect,
   };
 }

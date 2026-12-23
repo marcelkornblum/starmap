@@ -13,6 +13,7 @@ import type {
 import { Block, Button, CollapsibleSection, Heading, Stack } from '../../interface';
 import { useBoundedDeferredValue } from '../../../hooks/useBoundedDeferredValue';
 import { BodiesNeighbourhoodSystemRow } from './BodiesNeighbourhoodSystemRow';
+import { BodiesGalaxySection } from './BodiesGalaxySection';
 import { BodiesMinorBodyRow } from './BodiesMinorBodyRow';
 import { BodiesPrimaryRow } from './BodiesPrimaryRow';
 import { buildPrimaryItems } from './bodiesPrimaryItems';
@@ -87,14 +88,9 @@ const BodiesNeighbourhoodView = React.memo(function BodiesNeighbourhoodView({
   );
 });
 
-const minorBodyIdSetCache = new WeakMap<
-  readonly SystemElementBodyItem[],
-  ReadonlySet<string>
->();
+const minorBodyIdSetCache = new WeakMap<readonly SystemElementBodyItem[], ReadonlySet<string>>();
 
-function getMinorBodyIdSet(
-  list: readonly SystemElementBodyItem[],
-): ReadonlySet<string> {
+function getMinorBodyIdSet(list: readonly SystemElementBodyItem[]): ReadonlySet<string> {
   let cached = minorBodyIdSetCache.get(list);
   if (!cached) {
     cached = new Set(list.map((b) => b.id));
@@ -122,13 +118,7 @@ const BodiesMinorBodiesSection = React.memo(function BodiesMinorBodiesSection({
     [selectedMinorKey],
   );
   const { visibleItems, remainingCount } = useMemo(
-    () =>
-      resolveMinorBodiesWindow(
-        minorBodiesAndSpacecraft,
-        visibleLimit,
-        focusedMinorBodyId,
-        selectedSet,
-      ),
+    () => resolveMinorBodiesWindow(minorBodiesAndSpacecraft, visibleLimit, focusedMinorBodyId, selectedSet),
     [minorBodiesAndSpacecraft, visibleLimit, focusedMinorBodyId, selectedSet],
   );
 
@@ -183,10 +173,7 @@ const BodiesSystemOrPlanetView = React.memo(function BodiesSystemOrPlanetView({
   );
 
   const { scope, systemId, focusedEntityId, minorBodiesAndSpacecraft, selectedEntityIds } = elements;
-  const minorIdSet = useMemo(
-    () => getMinorBodyIdSet(minorBodiesAndSpacecraft),
-    [minorBodiesAndSpacecraft],
-  );
+  const minorIdSet = useMemo(() => getMinorBodyIdSet(minorBodiesAndSpacecraft), [minorBodiesAndSpacecraft]);
   const focusedMinorBodyId =
     focusedEntityId && minorIdSet.has(focusedEntityId) ? focusedEntityId : undefined;
   const selectedMinorKey = useMemo(() => {
@@ -196,10 +183,7 @@ const BodiesSystemOrPlanetView = React.memo(function BodiesSystemOrPlanetView({
     return selectedEntityIds.filter((id) => minorIdSet.has(id)).join('\0');
   }, [selectedEntityIds, minorIdSet]);
 
-  const selectedEntitySet = useMemo(
-    () => new Set(selectedEntityIds ?? []),
-    [selectedEntityIds],
-  );
+  const selectedEntitySet = useMemo(() => new Set(selectedEntityIds ?? []), [selectedEntityIds]);
   const primaryItems = useMemo(() => buildPrimaryItems(elements), [elements]);
 
   return (
@@ -253,22 +237,15 @@ const BodiesPanelInner = React.memo(function BodiesPanelInner({
 }: BodiesPanelProps) {
   if (!elements) return null;
 
-  if (elements.scope === 'neighbourhood') {
-    return (
-      <BodiesNeighbourhoodView
-        elements={elements}
-        hoveredEntityId={hoveredEntityId}
-        onHoverEntity={onHoverEntity}
-      />
-    );
+  if (elements.scope === 'galaxy') {
+    return <BodiesGalaxySection elements={elements} hoveredEntityId={hoveredEntityId} onHoverEntity={onHoverEntity} />;
   }
 
-  return (
-    <BodiesSystemOrPlanetView
-      elements={elements}
-      onHoverEntity={onHoverEntity}
-    />
-  );
+  if (elements.scope === 'neighbourhood') {
+    return <BodiesNeighbourhoodView elements={elements} hoveredEntityId={hoveredEntityId} onHoverEntity={onHoverEntity} />;
+  }
+
+  return <BodiesSystemOrPlanetView elements={elements} onHoverEntity={onHoverEntity} />;
 });
 
 export const BodiesPanel = React.memo(function BodiesPanel(props: BodiesPanelProps) {

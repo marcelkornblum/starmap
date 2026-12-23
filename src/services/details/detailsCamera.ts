@@ -30,7 +30,7 @@ export const buildPreservedContextSearch = (searchParams: URLSearchParams): stri
 };
 
 export const buildCenterEntityHref = (
-  viewScope: 'neighbourhood' | 'system' | 'planet',
+  viewScope: 'galaxy' | 'neighbourhood' | 'system' | 'planet',
   scopeTargetId?: string,
   focusId?: string,
   currentSearch?: string,
@@ -38,15 +38,17 @@ export const buildCenterEntityHref = (
   if (!focusId) {
     return undefined;
   }
-  if (viewScope !== 'neighbourhood' && !scopeTargetId) {
+  if (viewScope !== 'neighbourhood' && viewScope !== 'galaxy' && !scopeTargetId) {
     return undefined;
   }
   const basePath =
-    viewScope === 'neighbourhood'
-      ? '/neighbourhood'
-      : viewScope === 'system'
-        ? `/system/${encodeURIComponent(scopeTargetId ?? '')}`
-        : `/planet/${encodeURIComponent(scopeTargetId ?? '')}`;
+    viewScope === 'galaxy'
+      ? '/galaxy'
+      : viewScope === 'neighbourhood'
+        ? '/neighbourhood'
+        : viewScope === 'system'
+          ? `/system/${encodeURIComponent(scopeTargetId ?? '')}`
+          : `/planet/${encodeURIComponent(scopeTargetId ?? '')}`;
 
   const outParams = new URLSearchParams();
   outParams.set('center', focusId);

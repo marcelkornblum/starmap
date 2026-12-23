@@ -139,7 +139,7 @@ export function decodeSummaryNode(
   if (compact.b) result.planetCompositionCounts = [compact.b[0], compact.b[1], compact.b[2], compact.b[3]];
   const tags = decodeTagsMask(compact.g);
   if (tags) result.tags = tags;
-  if (compact.f && compact.f > 0) result.theoreticalFlags = compact.f;
+  if (compact.f && compact.f > 0) result.projectedFlags = compact.f;
   if (compact.H && compact.H > 0) result.hazardMask = compact.H;
   if (compact.pi !== undefined) result.planeInclinationDeg = compact.pi;
 

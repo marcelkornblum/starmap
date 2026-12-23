@@ -71,7 +71,7 @@ export function extractUrlJourneyOptionId(searchString: string): string | null {
  * Preserves the current top-level view pathname and existing search parameters.
  */
 export function buildDirectionsTriggerHref(input: {
-  readonly viewScope: 'neighbourhood' | 'system' | 'planet';
+  readonly viewScope: 'galaxy' | 'neighbourhood' | 'system' | 'planet';
   readonly focusedId: string;
   readonly systemId?: string;
   readonly focusedKind?: 'system' | 'star' | 'planet' | 'belt' | 'minor-body' | 'structure';
@@ -91,29 +91,34 @@ export function buildDirectionsTriggerHref(input: {
   } = input;
 
   const targetId = toUrlSlug(focusedId || systemId || '');
+  const isMacroScope = viewScope === 'neighbourhood' || viewScope === 'galaxy';
 
   const originId =
     explicitOriginId ??
-    (viewScope === 'neighbourhood'
+    (isMacroScope
       ? DEFAULT_INTERSTELLAR_ORIGIN_ID
       : DEFAULT_INTRA_SYSTEM_ORIGIN_ID);
 
   const basePath =
-    viewScope === 'neighbourhood' && (!currentPathname || currentPathname.startsWith('/neighbourhood'))
-      ? '/neighbourhood'
-      : currentPathname && currentPathname.length > 0
-        ? currentPathname
-        : viewScope === 'neighbourhood'
-          ? '/neighbourhood'
-          : viewScope === 'system'
-            ? `/system/${encodeURIComponent(systemId || targetId)}`
-            : `/planet/${encodeURIComponent(targetId)}`;
+    viewScope === 'galaxy' && (!currentPathname || currentPathname.startsWith('/galaxy'))
+      ? '/galaxy'
+      : viewScope === 'neighbourhood' && (!currentPathname || currentPathname.startsWith('/neighbourhood'))
+        ? '/neighbourhood'
+        : currentPathname && currentPathname.length > 0
+          ? currentPathname
+          : viewScope === 'galaxy'
+            ? '/galaxy'
+            : viewScope === 'neighbourhood'
+              ? '/neighbourhood'
+              : viewScope === 'system'
+                ? `/system/${encodeURIComponent(systemId || targetId)}`
+                : `/planet/${encodeURIComponent(targetId)}`;
 
   const searchParams = new URLSearchParams(
     currentSearch.startsWith('?') ? currentSearch.slice(1) : currentSearch,
   );
 
-  if (viewScope === 'neighbourhood') {
+  if (isMacroScope) {
     if (!searchParams.has('focus') && (systemId || targetId)) {
       searchParams.set('focus', toUrlSlug(focusedId || systemId || ''));
     }
