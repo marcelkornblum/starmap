@@ -98,7 +98,7 @@ describe('Precalculated Hybrid Shard Contract (H2 / M10 / M16 / P-03)', () => {
     const detailKeys = Object.keys(manifest.files).filter(
       (k) =>
         k === 'details/sol-primary.json' ||
-        k === 'details/structures.json' ||
+        (k.startsWith('details/structures/') && k.endsWith('.json')) ||
         (k.startsWith('details/sectors/') && k.endsWith('.json')) ||
         (k.startsWith('details/sol-minor/') && k.endsWith('.json')),
     );
@@ -191,7 +191,7 @@ describe('Precalculated Hybrid Shard Contract (H2 / M10 / M16 / P-03)', () => {
       if (code === -1) {
         expect(manifest.files['details/sol-primary.json']).toBeDefined();
       } else if (code === -2) {
-        expect(manifest.files['details/structures.json']).toBeDefined();
+        expect(manifest.files[`details/structures/${getShardKey(id)}.json`]).toBeDefined();
       } else if (code === -3) {
         expect(manifest.files[`details/sol-minor/${getShardKey(id)}.json`]).toBeDefined();
       } else {

@@ -238,6 +238,9 @@ describe('searchIndexBuilder', () => {
     expect(indices.planets.c).toBe(4); // tau-ceti-e, tau-ceti-f, earth, moon
     expect(indices.structures.c).toBe(2); // crab-nebula, orion-nebula
     expect(indices.minorBodies.c).toBe(4); // vesta, pha-99942, voyager-1, halley
+    expect(indices.galacticCatalogByBucket.size).toBe(36);
+    expect(indices.galacticCatalogByBucket.get('c')?.d.some((e) => e.i === 'crab-nebula')).toBe(true);
+    expect(indices.galacticCatalogByBucket.get('o')?.d.some((e) => e.i === 'orion-nebula')).toBe(true);
 
     const earth = indices.planets.d.find((e) => e.i === 'earth');
     expect(earth?.z).toBe(1);
@@ -327,5 +330,74 @@ describe('searchIndexBuilder', () => {
     expect(indices.startup.d.some((e) => e.i === 'HYG_1234')).toBe(true);
     // Startup entries still strip raw aliases
     expect(indices.startup.d.every((e) => e.a === undefined)).toBe(true);
+  });
+
+  it('keeps startup.json compact while emitting all 36 prefix-bucketed galactic-catalog envelopes keyed by leading name and ID', () => {
+    const bulkStructures: GalacticStructureRecord[] = [
+      {
+        id: 'local-bubble',
+        name: 'Local Bubble',
+        type: 'InterstellarMedium',
+        x: 20,
+        y: 10,
+        z: 20,
+        dist: 30,
+        designations: ['LHB'],
+        description: 'Local Bubble.',
+      },
+      {
+        id: 'radcliffe-wave',
+        name: 'Radcliffe Wave',
+        type: 'InterstellarMedium',
+        x: -200,
+        y: 100,
+        z: 0,
+        dist: 223,
+        designations: ['Radcliffe Wave'],
+        description: 'Radcliffe Wave.',
+      },
+      {
+        id: 'co-miville-42',
+        name: 'Miville-Deschênes #42 (G031.2-0.1)',
+        type: 'InterstellarMedium',
+        x: 4200,
+        y: 2500,
+        z: -9,
+        dist: 4888,
+        designations: ['MD17 #42'],
+        description: 'CO cloud.',
+      },
+      {
+        id: 'hii-wise-g049-5-0-4',
+        name: 'WISE G049.5-0.4',
+        type: 'EmissionNebula',
+        x: 3500,
+        y: 4100,
+        z: -30,
+        dist: 5400,
+        designations: ['G049.5-0.4'],
+        description: 'WISE H II.',
+      },
+    ];
+
+    const indices = buildSearchIndices({
+      systems: [],
+      manifests: [],
+      structures: bulkStructures,
+      solarBodies: [],
+    });
+
+    expect(indices.startup.d.some((e) => e.i === 'local-bubble')).toBe(true);
+    expect(indices.startup.d.some((e) => e.i === 'radcliffe-wave')).toBe(true);
+    expect(indices.startup.d.some((e) => e.i === 'co-miville-42')).toBe(false);
+    expect(indices.startup.d.some((e) => e.i === 'hii-wise-g049-5-0-4')).toBe(false);
+
+    expect(indices.galacticCatalogByBucket.size).toBe(36);
+    // Name leading key 'm' ('Miville-...') and secondary ID leading key 'c' ('co-miville-42')
+    expect(indices.galacticCatalogByBucket.get('m')?.d.some((e) => e.i === 'co-miville-42')).toBe(true);
+    expect(indices.galacticCatalogByBucket.get('c')?.d.some((e) => e.i === 'co-miville-42')).toBe(true);
+    // Name leading key 'w' ('WISE...') and secondary ID leading key 'h' ('hii-wise-...')
+    expect(indices.galacticCatalogByBucket.get('w')?.d.some((e) => e.i === 'hii-wise-g049-5-0-4')).toBe(true);
+    expect(indices.galacticCatalogByBucket.get('h')?.d.some((e) => e.i === 'hii-wise-g049-5-0-4')).toBe(true);
   });
 });

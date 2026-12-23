@@ -3,6 +3,7 @@ import type {
   SystemSummaryNode,
 } from '../../src/types/astro';
 import type { GalacticStructureRecord } from '../../src/types/astroStructures';
+import { isBulkGalacticStructureId } from '../../src/types/galaxyShards';
 import type {
   CompactSearchEntry,
   SearchSummaryTuple,
@@ -19,7 +20,6 @@ import {
 } from '../../src/utils/nomenclature';
 import {
   isCoreSearchStarSystem,
-  isCoreSearchStructure,
   isSearchableStarSystem,
   resolveStellarClassificationFromSpectrum,
 } from '../../src/utils/astroPrecalculation';
@@ -167,10 +167,45 @@ export function indexExoplanets(
   }
 }
 
+export function isProminentSearchStructure(struct: GalacticStructureRecord): boolean {
+  if (!isBulkGalacticStructureId(struct.id)) {
+    return true;
+  }
+  if (
+    struct.id.startsWith('clic-') ||
+    struct.id.startsWith('zucker-') ||
+    struct.id.startsWith('cloud-cahlon-') ||
+    struct.id.startsWith('radcliffe-')
+  ) {
+    return true;
+  }
+  if (
+    struct.type === 'DeepSkyLandmark' ||
+    struct.designations.some((d) => /^M\s*\d+$/i.test(d))
+  ) {
+    return true;
+  }
+  if (
+    struct.id.startsWith('cluster-') ||
+    struct.id.startsWith('globular-') ||
+    struct.id.startsWith('ngc-')
+  ) {
+    return struct.dist <= 200 || struct.name.includes('(');
+  }
+  if (struct.id.startsWith('maser-reid-')) {
+    return struct.name.includes('(');
+  }
+  if (struct.id.startsWith('hii-wise-')) {
+    return !struct.name.startsWith('WISE ');
+  }
+  return false;
+}
+
 export function indexStructures(
   structures: GalacticStructureRecord[],
   coreEntries: CompactSearchEntry[],
   structuresEntries: CompactSearchEntry[],
+  galacticCatalogEntries?: CompactSearchEntry[],
 ): void {
   for (const struct of structures) {
     const cleanKeys = pruneDerivableAliases(
@@ -191,7 +226,10 @@ export function indexStructures(
       u: struct.type === 'Pulsar' || struct.type === 'SupernovaRemnant' ? 'hazard' : 'stellar-cluster',
     };
 
-    structuresEntries.push(entry);
-    if (isCoreSearchStructure(struct)) coreEntries.push(entry);
+    galacticCatalogEntries?.push(entry);
+    if (isProminentSearchStructure(struct)) {
+      structuresEntries.push(entry);
+      coreEntries.push(entry);
+    }
   }
 }

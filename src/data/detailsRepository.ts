@@ -7,6 +7,7 @@ import type {
   GalacticStructureRecord,
   SolarSystemBodyRecord,
 } from '../types/astroStructures';
+import { isBulkGalacticStructureId } from '../types/galaxyShards';
 import { decodeSystemManifest, getShardKey } from '../utils/compactDataCodec';
 import { decodeGalacticStructure, decodeSolarSystemBody } from '../utils/compactEntityDecoder';
 import type { CompactDetailRecord } from '../utils/compactDataTypes';
@@ -48,8 +49,12 @@ export type DecodedDetailRecord =
 
 const SECTOR_SHARD_PREFIX = 'details/sectors/';
 const SOL_PRIMARY_SHARD = 'details/sol-primary.json';
-const STRUCTURES_SHARD = 'details/structures.json';
 const MINOR_INFERRED_PREFIXES = ['pha-', 'distant-', 'comet-'] as const;
+
+const resolveStructureShardPath = (id: string): string =>
+  `details/structures/${getShardKey(id)}.json`;
+
+export { isBulkGalacticStructureId };
 
 export const isBulkMinorBodyId = (id: string): boolean =>
   MINOR_INFERRED_PREFIXES.some((prefix) => id.startsWith(prefix));
@@ -190,6 +195,9 @@ function resolveFastDetailShardPath(id: string): string | undefined {
   if (isBulkMinorBodyId(id)) {
     return `details/sol-minor/${getShardKey(id)}.json`;
   }
+  if (isBulkGalacticStructureId(id)) {
+    return resolveStructureShardPath(id);
+  }
 
   const cachedSummary = getCachedSummaryNode(id);
   if (cachedSummary) {
@@ -216,7 +224,7 @@ function resolveFastDetailShardPath(id: string): string | undefined {
   } else if (searchEntry.k === 3 || searchEntry.k === 4 || searchEntry.k === 6) {
     return SOL_PRIMARY_SHARD;
   } else if (searchEntry.k === 5) {
-    return STRUCTURES_SHARD;
+    return resolveStructureShardPath(id);
   }
 
   return undefined;
@@ -249,7 +257,7 @@ export const fetchDetailRecord = async (
     if (code === -1) {
       shardPath = SOL_PRIMARY_SHARD;
     } else if (code === -2) {
-      shardPath = STRUCTURES_SHARD;
+      shardPath = resolveStructureShardPath(id);
     } else if (code === -3) {
       shardPath = `details/sol-minor/${getShardKey(id)}.json`;
     } else if (code >= 0) {
