@@ -68,7 +68,7 @@
     "jsdom": "^31.3.0",
     "oxlint": "^1.97.0",
     "playwright": "^1.66.0",
-    "storybook": "^11.0.5",
+    "storybook": "^11.0.7",
     "tsx": "^4.23.16",
     "typescript": "~7.0.2",
     "vite": "^8.4.2",
