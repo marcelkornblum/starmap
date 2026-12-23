@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { GALACTIC_FRAME, MACRO_GALAXY_FRAME } from '../../config/referenceFrames';
 import { resolveGalacticInstrumentAperture } from './galacticAperture';
 import type { CompactSearchEntry } from '../../utils/compactDataTypes';
 
@@ -119,6 +120,42 @@ describe('galacticAperture', () => {
       expect(aperture.apertureIds.has('star-9')).toBe(true);
       expect(aperture.apertureIds.has('star-10')).toBe(false);
       expect(aperture.apertureIds.size).toBe(10);
+    });
+
+    it('uses frame minApertureClampDistance so MACRO_GALAXY_FRAME scales down to 0.55 kpc while GALACTIC_FRAME clamps at 3.5 pc', () => {
+      const macroAtOne = resolveGalacticInstrumentAperture({
+        frame: MACRO_GALAXY_FRAME,
+        cameraState: { dist: 1.047, zoom: 1 },
+        corpus: SAMPLE_NEIGHBOURHOOD_CORPUS,
+      });
+      expect(macroAtOne.apertureRadiusPc).toBe(0.3);
+
+      const macroAtMin = resolveGalacticInstrumentAperture({
+        frame: MACRO_GALAXY_FRAME,
+        cameraState: { dist: 0.55, zoom: 1 },
+        corpus: SAMPLE_NEIGHBOURHOOD_CORPUS,
+      });
+      expect(macroAtMin.apertureRadiusPc).toBe(0.16);
+
+      const macroBelowMin = resolveGalacticInstrumentAperture({
+        frame: MACRO_GALAXY_FRAME,
+        cameraState: { dist: 0.2, zoom: 1 },
+        corpus: SAMPLE_NEIGHBOURHOOD_CORPUS,
+      });
+      expect(macroBelowMin.apertureRadiusPc).toBe(0.16);
+
+      const galacticClamped = resolveGalacticInstrumentAperture({
+        frame: GALACTIC_FRAME,
+        cameraState: { dist: 1.0, zoom: 1 },
+        corpus: SAMPLE_NEIGHBOURHOOD_CORPUS,
+      });
+      const galacticAtClamp = resolveGalacticInstrumentAperture({
+        frame: GALACTIC_FRAME,
+        cameraState: { dist: 3.5, zoom: 1 },
+        corpus: SAMPLE_NEIGHBOURHOOD_CORPUS,
+      });
+      expect(galacticClamped.apertureRadiusPc).toBe(1);
+      expect(galacticAtClamp.apertureRadiusPc).toBe(1);
     });
   });
 });

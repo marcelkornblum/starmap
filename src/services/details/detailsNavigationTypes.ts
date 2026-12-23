@@ -1,5 +1,6 @@
 import type {
   CelestialClassification,
+  ReferenceFrame,
   SpatialEntityDefinition,
 } from '../../types/spatial';
 import type { CelestialSymbolType } from '../../types/astro';
@@ -58,7 +59,7 @@ export interface FocusedPreviewSummary {
   readonly orbitElements: readonly PreviewOrbitElement[];
 }
 
-export type MinimapScope = 'neighbourhood' | 'system' | 'planet';
+export type MinimapScope = 'galaxy' | 'neighbourhood' | 'system' | 'planet';
 
 export interface MinimapMarkerItem {
   readonly id: string;
@@ -95,6 +96,7 @@ export interface MinimapOrientationSummary {
 }
 
 export interface ResolveGalacticInstrumentApertureInput {
+  readonly frame?: ReferenceFrame;
   readonly cameraState?: SceneCameraUrlState;
   readonly corpus?: readonly CompactSearchEntry[];
   readonly focusedEntity?: SpatialEntityDefinition | null;

@@ -117,7 +117,7 @@ export interface JourneyChordRenderData {
   readonly totalEuclideanLength: number;
 }
 
-export type SpatialUnit = 'pc' | 'AU' | 'km';
+export type SpatialUnit = 'kpc' | 'pc' | 'AU' | 'km';
 
 export interface BearingDefinition {
   id: string;
@@ -170,6 +170,7 @@ export interface ReferenceFrame {
   radius: number;
   screenConstant: boolean;
   referenceDistanceMultiplier: number;
+  readonly minApertureClampDistance?: number;
   camera: CameraRigConfig;
   lighting?: FrameLightingConfig;
   datumPlane: {

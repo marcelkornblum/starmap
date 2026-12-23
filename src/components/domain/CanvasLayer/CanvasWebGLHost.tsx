@@ -22,11 +22,13 @@ import {
   useOptionalRouter,
 } from '../../../hooks/useSpaLocation';
 import { CrossScaleStageHost } from './CanvasLayerStageContent';
+import type { SpatialScale } from '../../../utils/referenceFrameOrientation';
 import { CanvasClampGlow } from './CanvasClampGlow';
 import styles from './CanvasLayer.module.css';
 
 export interface CanvasWebGLHostProps {
-  readonly scope: 'neighbourhood' | 'system' | 'planet';
+  readonly scope: SpatialScale;
+  readonly poseMode?: 'landing' | 'solar-quadrant';
   readonly targetId?: string;
   readonly centerId?: string;
   readonly centerCoordinates?: readonly [number, number, number];
@@ -65,6 +67,7 @@ const createDragSafeCanvasEvents: NonNullable<
 
 export const CanvasWebGLHost: React.FC<CanvasWebGLHostProps> = React.memo(({
   scope,
+  poseMode,
   targetId,
   centerId,
   centerCoordinates,
@@ -104,6 +107,7 @@ export const CanvasWebGLHost: React.FC<CanvasWebGLHostProps> = React.memo(({
                 <AdaptiveQualityMonitor />
                 <CrossScaleStageHost
                   scope={scope}
+                  poseMode={poseMode}
                   targetId={targetId}
                   centerId={centerId}
                   centerCoordinates={centerCoordinates}

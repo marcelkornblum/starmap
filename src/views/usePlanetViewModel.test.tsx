@@ -104,7 +104,11 @@ describe('usePlanetViewModel', () => {
     expect(hookResult.result.current.targetId).toBe('earth');
     expect(hookResult.result.current.pathname).toBe('/planet/earth');
     expect(hookResult.result.current.resolvedBreadcrumbs.length).toBeGreaterThan(0);
-    expect(hookResult.result.current.resolvedBreadcrumbs[0]?.label).toBe('Neighbourhood');
+    expect(hookResult.result.current.resolvedBreadcrumbs[0]).toEqual({
+      label: 'Galaxy',
+      href: '/galaxy?pose=solar-quadrant',
+    });
+    expect(hookResult.result.current.resolvedBreadcrumbs[1]?.label).toBe('Neighbourhood');
   });
 
   it('updates neighbourhood breadcrumb link when lastNeighbourhoodSearch is in camera store', async () => {

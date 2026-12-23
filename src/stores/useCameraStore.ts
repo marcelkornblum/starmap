@@ -30,6 +30,14 @@ export interface SavedNeighbourhoodCameraPose {
   centerKey: string;
 }
 
+export interface SavedGalaxyCameraPose {
+  position: [number, number, number];
+  target: [number, number, number];
+  up: [number, number, number];
+  zoom: number;
+  focalDistance: number;
+}
+
 export interface SearchFrameRequestOptions {
   readonly direction?: readonly [number, number, number];
   readonly up?: readonly [number, number, number];
@@ -70,6 +78,8 @@ export interface CameraState {
   recenterTick: number;
   /** Saved neighbourhood camera pose for state restoration when navigating back from system/planet views */
   savedNeighbourhoodCamera: SavedNeighbourhoodCameraPose | null;
+  /** Saved galaxy camera pose for state restoration when returning to /galaxy */
+  savedGalaxyCamera: SavedGalaxyCameraPose | null;
   /** Last neighbourhood URL search parameters to preserve query on back/breadcrumbs navigation */
   lastNeighbourhoodSearch: string;
   /** Pending focus slug to center the camera upon (e.g. from search result selection) */
@@ -114,6 +124,7 @@ export interface CameraActions {
     focalDistance?: number;
   }) => void;
   setSavedNeighbourhoodCamera: (pose: SavedNeighbourhoodCameraPose | null) => void;
+  setSavedGalaxyCamera: (pose: SavedGalaxyCameraPose | null) => void;
   setLastNeighbourhoodSearch: (search: string) => void;
   setPendingCenterSlug: (slug: string | null) => void;
   requestSearchFrame: (
@@ -163,6 +174,7 @@ export const INITIAL_CAMERA_STATE: CameraState = {
   pendingPresetRequest: null,
   recenterTick: 0,
   savedNeighbourhoodCamera: null,
+  savedGalaxyCamera: null,
   lastNeighbourhoodSearch: '',
   pendingCenterSlug: null,
   pendingSearchFrame: null,
@@ -217,6 +229,7 @@ export const useCameraStore = create<CameraStore>()((set, get) => ({
       ...(pose.zoom !== undefined ? { zoom: pose.zoom } : {}),
     })),
   setSavedNeighbourhoodCamera: (savedNeighbourhoodCamera) => set({ savedNeighbourhoodCamera }),
+  setSavedGalaxyCamera: (savedGalaxyCamera) => set({ savedGalaxyCamera }),
   setLastNeighbourhoodSearch: (lastNeighbourhoodSearch) =>
     set((state) => (state.lastNeighbourhoodSearch === lastNeighbourhoodSearch ? state : { lastNeighbourhoodSearch })),
   setPendingCenterSlug: (pendingCenterSlug) =>

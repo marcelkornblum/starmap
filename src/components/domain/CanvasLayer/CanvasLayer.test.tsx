@@ -42,6 +42,13 @@ vi.mock('@react-three/drei', async (importOriginal) => {
   };
 });
 
+vi.mock('../../canvas/scenes/GalaxySceneEntry', () => ({
+  default: (props: { poseMode?: string }) =>
+    createElement('div', { 'data-testid': 'mock-galaxy-scene', 'data-pose-mode': props.poseMode }),
+  GalaxySceneContent: (props: { poseMode?: string }) =>
+    createElement('div', { 'data-testid': 'mock-galaxy-scene', 'data-pose-mode': props.poseMode }),
+}));
+
 vi.mock('../../canvas/scenes/GalacticSceneEntry', () => ({
   default: () => createElement('div', { 'data-testid': 'mock-galactic-scene' }),
   GalacticSceneContent: () => createElement('div', { 'data-testid': 'mock-galactic-scene' }),
@@ -514,6 +521,33 @@ describe('CanvasLayer Domain Component', () => {
       expect(scenes).toHaveLength(2);
       expect(observedChoreographyControllers).toHaveLength(2);
       expect(observedChoreographyControllers[0]).not.toBe(observedChoreographyControllers[1]);
+    });
+
+    it('forwards scope="galaxy" and poseMode="solar-quadrant" in both direct and slot modes', async () => {
+      HTMLCanvasElement.prototype.getContext = vi.fn().mockImplementation((contextId: string) => {
+        if (contextId === 'webgl2' || contextId === 'webgl') {
+          return {} as WebGLRenderingContext;
+        }
+        return null;
+      });
+      _resetWebGLSupportedForTesting();
+
+      const { unmount } = render(<CanvasLayer scope="galaxy" poseMode="solar-quadrant" />);
+      const directLayer = screen.getByTestId('canvas-layer');
+      expect(directLayer.getAttribute('data-scope')).toBe('galaxy');
+      expect(directLayer.getAttribute('data-pose-mode')).toBe('solar-quadrant');
+      const galaxyScene = await screen.findByTestId('mock-galaxy-scene');
+      expect(galaxyScene.getAttribute('data-pose-mode')).toBe('solar-quadrant');
+      unmount();
+
+      act(() => {
+        useCanvasStageStore.getState().setRootCanvasMounted(true);
+      });
+      render(<CanvasLayer scope="galaxy" poseMode="solar-quadrant" />);
+      const slot = screen.getByTestId('canvas-layer-slot');
+      expect(slot.getAttribute('data-scope')).toBe('galaxy');
+      expect(slot.getAttribute('data-pose-mode')).toBe('solar-quadrant');
+      expect(useCanvasStageStore.getState().stageProps?.poseMode).toBe('solar-quadrant');
     });
   });
 });

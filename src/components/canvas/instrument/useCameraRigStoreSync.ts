@@ -10,88 +10,18 @@ import { getCameraZoom } from '../scenes/cameraControllerUtils';
 import { handleDiscreteSnapOnEnd } from './cameraRigControls';
 import { isOrbitControlsLike, type OrbitControlsLike } from './cameraRigZoomAndPan';
 import {
-  STANDARD_CAMERA_DISTANCES,
-  getStandardInitialCamera,
-} from '../cartography/cartographyCamera';
+  ensurePerspectiveMode,
+  persistGalacticSavedPose,
+  persistGalaxySavedPose,
+  resolvePerspectivePresetPose,
+  resolveScopeStandardDistance,
+} from './cameraRigStoreSyncHelpers';
 import { useCameraTransition } from './useCameraTransition';
 import type { CameraRigThreeState } from './useCameraRigProjection';
 
+export { resolveScopeStandardDistance };
+
 const FALLBACK_TARGET = new THREE.Vector3(0, 0, 0);
-
-const SCOPE_STANDARD_DISTANCES: Record<string, number> = {
-  galactic: STANDARD_CAMERA_DISTANCES.galactic,
-  system: STANDARD_CAMERA_DISTANCES.system,
-  planetary: STANDARD_CAMERA_DISTANCES.planetary,
-};
-
-export function resolveScopeStandardDistance(frameId: string): number {
-  return SCOPE_STANDARD_DISTANCES[frameId] ?? STANDARD_CAMERA_DISTANCES.galactic;
-}
-
-function persistGalacticSavedPose(
-  cam: THREE.PerspectiveCamera,
-  target: readonly [number, number, number],
-  onlyIfPresent: boolean,
-  explicitDist?: number,
-): void {
-  const store = useCameraStore.getState();
-  if (onlyIfPresent && !store.savedNeighbourhoodCamera) return;
-  const focalDistance = explicitDist ?? Math.hypot(cam.position.x - target[0], cam.position.y - target[1], cam.position.z - target[2]);
-  store.setSavedNeighbourhoodCamera({
-    position: [cam.position.x, cam.position.y, cam.position.z],
-    target: [target[0], target[1], target[2]],
-    up: [cam.up.x, cam.up.y, cam.up.z],
-    zoom: cam.zoom,
-    focalDistance,
-    centerKey: `${target[0]},${target[1]},${target[2]}`,
-  });
-}
-
-function resolvePerspectivePresetPose(
-  preset: 'reset' | 'radial' | 'reset-zoom' | 'reset-position',
-  frame: ReferenceFrame,
-  perspCam: THREE.PerspectiveCamera,
-  activeTarget: THREE.Vector3,
-  fov: number,
-) {
-  const defaultDist = resolveScopeStandardDistance(frame.id);
-  const currentTarget: [number, number, number] = [activeTarget.x, activeTarget.y, activeTarget.z];
-  const resetTarget: [number, number, number] = frame.camera.defaultTarget
-    ? [frame.camera.defaultTarget[0], frame.camera.defaultTarget[1], frame.camera.defaultTarget[2]]
-    : [0, 0, 0];
-
-  if (preset === 'reset') {
-    const defPos = frame.camera.defaultPosition;
-    const position: [number, number, number] = defPos ? [defPos[0], defPos[1], defPos[2]] : [0, -35, 20];
-    return { target: resetTarget, position, resetZoom: true, saveGalacticMode: 'none' as const, defaultDist };
-  }
-  if (preset === 'radial') {
-    const dist = Math.max(frame.camera.minDistance, perspCam.position.distanceTo(activeTarget));
-    const cam = getStandardInitialCamera(dist, currentTarget, fov);
-    return { target: cam.target, position: cam.position, resetZoom: false, saveGalacticMode: 'if-present' as const, defaultDist };
-  }
-  if (preset === 'reset-zoom') {
-    const cam = getStandardInitialCamera(defaultDist, currentTarget, fov);
-    return { target: cam.target, position: cam.position, resetZoom: true, saveGalacticMode: 'if-present' as const, defaultDist };
-  }
-  useCameraStore.getState().setPendingCenterSlug(null);
-  const cam = getStandardInitialCamera(defaultDist, resetTarget, fov);
-  return { target: resetTarget, position: cam.position, resetZoom: true, saveGalacticMode: 'always' as const, defaultDist };
-}
-
-function ensurePerspectiveMode(
-  currentCamera: THREE.Camera | undefined,
-  orthoCam: THREE.OrthographicCamera | null,
-  perspCam: THREE.PerspectiveCamera | null,
-  unlockFromOrthographic: () => void,
-): void {
-  if (useSettingsStore.getState().projection === 'top-down') {
-    useSettingsStore.getState().setProjection('3d');
-  }
-  if (currentCamera instanceof THREE.OrthographicCamera && orthoCam && perspCam) {
-    unlockFromOrthographic();
-  }
-}
 
 export interface UseCameraRigStoreSyncOptions {
   camera: THREE.Camera;
@@ -190,13 +120,14 @@ export function useCameraRigStoreSync({
             perspCam.updateProjectionMatrix();
           }
           syncPoseToStore();
-          if (frame.id === 'galactic' && plan.saveGalacticMode !== 'none') {
-            persistGalacticSavedPose(
-              perspCam,
-              plan.target,
-              plan.saveGalacticMode === 'if-present',
-              plan.saveGalacticMode === 'always' ? plan.defaultDist : undefined,
-            );
+          if (plan.saveScopeMode !== 'none') {
+            const onlyIfPresent = plan.saveScopeMode === 'if-present';
+            const explicitDist = plan.saveScopeMode === 'always' ? plan.defaultDist : undefined;
+            if (frame.id === 'galactic') {
+              persistGalacticSavedPose(perspCam, plan.target, onlyIfPresent, explicitDist);
+            } else if (frame.id === 'galaxy') {
+              persistGalaxySavedPose(perspCam, plan.target, onlyIfPresent, explicitDist);
+            }
           }
           state.invalidate?.();
         },

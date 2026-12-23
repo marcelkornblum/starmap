@@ -2,6 +2,26 @@ import type { SpatialEntityDefinition } from '../entity';
 import type { StarDossierData } from './SystemScene';
 import type { ExoplanetRecord } from '../../../types/astro';
 
+export interface MacroGalaxySceneContentProps {
+  initialSelectedId?: string | null;
+  poseMode?: 'landing' | 'solar-quadrant';
+  onInspectEntity?: (entityId: string) => void;
+  onSelectEntity?: (entityId: string | null) => void;
+  onFocusChange?: (entityId: string | null) => void;
+  centerCoordinates?:
+    | readonly [number, number, number]
+    | [number, number, number]
+    | { x: number; y: number; z: number };
+  centerId?: string;
+  cameraDistance?: number;
+  additionalEntities?: readonly SpatialEntityDefinition[];
+}
+
+export interface MacroGalaxyViewSceneProps extends MacroGalaxySceneContentProps {
+  className?: string;
+  variant?: 'card' | 'fullscreen';
+}
+
 export interface GalacticSceneContentProps {
   initialSelectedId?: string | null;
   onInspectSystem?: (systemId: string) => void;

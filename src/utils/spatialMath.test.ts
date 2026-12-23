@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_MIN_APERTURE_CLAMP_DISTANCE,
   QUADRANTS,
   buildJourneyChordRenderData,
   computeApertureRadius,
@@ -14,6 +15,12 @@ import {
 import type { JourneyChordLeg } from '../types/spatial';
 
 describe('spatialMath', () => {
+  describe('DEFAULT_MIN_APERTURE_CLAMP_DISTANCE', () => {
+    it('exports default minimum aperture clamp distance of 3.5', () => {
+      expect(DEFAULT_MIN_APERTURE_CLAMP_DISTANCE).toBe(3.5);
+    });
+  });
+
   describe('computeApertureRadius', () => {
     it('returns baseRadius when screenConstant is false', () => {
       expect(computeApertureRadius(100, 10, 35, false)).toBe(10);

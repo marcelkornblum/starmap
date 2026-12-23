@@ -1,5 +1,10 @@
 export * from './referenceFrame';
-export { GALACTIC_FRAME, PLANETARY_FRAME, SYSTEM_FRAME } from '../../../config/referenceFrames';
+export {
+  GALACTIC_FRAME,
+  MACRO_GALAXY_FRAME,
+  PLANETARY_FRAME,
+  SYSTEM_FRAME,
+} from '../../../config/referenceFrames';
 export * from './spatialFrameContext';
 export * from './SpatialFrameProvider';
 export * from './crossScaleFadeState';

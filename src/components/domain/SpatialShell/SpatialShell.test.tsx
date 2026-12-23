@@ -113,7 +113,7 @@ describe('SpatialShell Domain Component', () => {
       expect(document.querySelector('[data-spatial-region="bodies"]')).not.toBeNull();
     });
 
-    it('renders base regions and omits bodies trigger and VisorScalePill when optional slots are omitted', () => {
+    it('renders base regions and omits bodies region, bodies trigger, and VisorScalePill when optional slots are omitted', () => {
       render(<SpatialShell testId="empty-shell" />);
 
       const root = screen.getByTestId('empty-shell');
@@ -124,7 +124,8 @@ describe('SpatialShell Domain Component', () => {
       expect(document.querySelector('[data-spatial-region="top-bar"]')).not.toBeNull();
       expect(document.querySelector('[data-spatial-region="floating-left"]')).not.toBeNull();
       expect(document.querySelector('[data-spatial-region="minimap"]')).not.toBeNull();
-      expect(document.querySelector('[data-spatial-region="bodies"]')).not.toBeNull();
+      expect(document.querySelector('[data-spatial-region="bodies"]')).toBeNull();
+      expect(screen.queryByTestId('spatial-shell-bodies-backdrop')).toBeNull();
       expect(screen.queryByTestId('spatial-shell-bodies-toggle')).toBeNull();
       expect(screen.queryByTestId('visor-scale-pill')).toBeNull();
     });
@@ -1038,6 +1039,47 @@ describe('SpatialShell Domain Component', () => {
       unmount();
       expect(disconnectSpy).toHaveBeenCalled();
       expect(useUIStore.getState().viewportSafeRect).toBeNull();
+    });
+
+    it('omits bodies drawer slab when bodies prop is undefined so desktop viewportSafeRect keeps right: 0 and mounts cleanly when bodies is added', () => {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1440 });
+      Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 900 });
+
+      const { rerender } = render(
+        <SpatialShell breadcrumbs={<div data-testid="obs-breadcrumbs">Galaxy</div>} />,
+      );
+
+      const root = screen.getByTestId('spatial-shell-root');
+      expect(root.querySelector('[data-spatial-region="bodies"]')).toBeNull();
+      setRect(root, { left: 0, top: 0, width: 1440, height: 900 });
+
+      vi.useFakeTimers();
+      try {
+        act(() => {
+          window.dispatchEvent(new Event('resize'));
+          vi.runAllTimers();
+        });
+      } finally {
+        vi.useRealTimers();
+      }
+
+      expect(useUIStore.getState().viewportSafeRect).toEqual({
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: 0,
+        width: 1440,
+        height: 900,
+        bypass: false,
+      });
+
+      rerender(
+        <SpatialShell
+          breadcrumbs={<div data-testid="obs-breadcrumbs">Galaxy</div>}
+          bodies={<div data-testid="obs-bodies">Bodies</div>}
+        />,
+      );
+      expect(root.querySelector('[data-spatial-region="bodies"]')).not.toBeNull();
     });
 
     it('gracefully handles missing ResizeObserver and clamps mobile full detent sheet at partial ceiling without bypass', () => {

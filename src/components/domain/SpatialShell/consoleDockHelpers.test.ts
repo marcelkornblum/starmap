@@ -8,6 +8,8 @@ import {
 
 describe('consoleDockHelpers - isSpatialMapPath', () => {
   it('returns true only for map scale routes', () => {
+    expect(isSpatialMapPath('/galaxy')).toBe(true);
+    expect(isSpatialMapPath('/galaxy/')).toBe(true);
     expect(isSpatialMapPath('/neighbourhood')).toBe(true);
     expect(isSpatialMapPath('/neighbourhood/')).toBe(true);
     expect(isSpatialMapPath('/system/sol')).toBe(true);
@@ -18,6 +20,7 @@ describe('consoleDockHelpers - isSpatialMapPath', () => {
   it('returns false for root, discover, guide, and search routes', () => {
     expect(isSpatialMapPath('/')).toBe(false);
     expect(isSpatialMapPath('/discover')).toBe(false);
+    expect(isSpatialMapPath('/discover/galaxy')).toBe(false);
     expect(isSpatialMapPath('/discover/system/tau-ceti')).toBe(false);
     expect(isSpatialMapPath('/discover/planet/earth')).toBe(false);
     expect(isSpatialMapPath('/guide/star-types')).toBe(false);
@@ -126,6 +129,49 @@ describe('consoleDockHelpers - resolveConsoleDockConfig', () => {
       activeItem: 'map',
       mapHref: '/planet/earth?focus=moon',
       discoverHref: '/discover/planet/mars',
+      guideHref: '/guide/star-types',
+      suppressActiveNavigation: true,
+    });
+    expect(
+      resolveConsoleDockConfig({
+        mode: 'spatial',
+        lastMapHref: '/neighbourhood',
+        pathname: '/galaxy',
+        locationSearch: '?pose=solar-quadrant',
+      }),
+    ).toEqual({
+      activeItem: 'map',
+      mapHref: '/galaxy?pose=solar-quadrant',
+      discoverHref: '/discover',
+      guideHref: '/guide/star-types',
+      suppressActiveNavigation: true,
+    });
+
+    expect(
+      resolveConsoleDockConfig({
+        mode: 'spatial',
+        lastMapHref: '/galaxy?pose=solar-quadrant',
+        pathname: '/discover',
+      }),
+    ).toEqual({
+      activeItem: 'discover',
+      mapHref: '/galaxy?pose=solar-quadrant',
+      discoverHref: '/discover',
+      guideHref: '/guide/star-types',
+      suppressActiveNavigation: true,
+    });
+
+    expect(
+      resolveConsoleDockConfig({
+        mode: 'document',
+        companionMapHref: '/neighbourhood?focus=sol',
+        lastMapHref: '/galaxy?pose=solar-quadrant',
+        pathname: '/guide/star-types',
+      }),
+    ).toEqual({
+      activeItem: 'guide',
+      mapHref: '/galaxy?pose=solar-quadrant',
+      discoverHref: '/discover',
       guideHref: '/guide/star-types',
       suppressActiveNavigation: true,
     });

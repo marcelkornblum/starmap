@@ -10,7 +10,10 @@ import {
 } from '../engineConfig';
 import type { ReferenceFrame } from '../../../types/spatial';
 import { GALACTIC_FRAME } from '../../../config/referenceFrames';
-import { computeApertureRadius } from '../math/aperture';
+import {
+  DEFAULT_MIN_APERTURE_CLAMP_DISTANCE,
+  computeApertureRadius,
+} from '../math/aperture';
 import {
   computeCardinalAlignment,
   computeAllPlaneQuadrantWeights,
@@ -39,6 +42,19 @@ export interface SpatialFrameProviderProps {
   children?: React.ReactNode;
 }
 
+const DEFAULT_INITIAL_CAMERA_DISTANCE = 35;
+
+function computeDefaultCameraDistance(frame: ReferenceFrame): number {
+  const pos = frame.camera.defaultPosition;
+  const target = frame.camera.defaultTarget;
+  const dist = Math.hypot(
+    pos[0] - target[0],
+    pos[1] - target[1],
+    pos[2] - target[2],
+  );
+  return Number.isFinite(dist) && dist > 0 ? dist : DEFAULT_INITIAL_CAMERA_DISTANCE;
+}
+
 export const SpatialFrameProvider: React.FC<SpatialFrameProviderProps> = ({
   frame = GALACTIC_FRAME,
   focusPoint: explicitFocusPoint,
@@ -52,7 +68,7 @@ export const SpatialFrameProvider: React.FC<SpatialFrameProviderProps> = ({
       Array.isArray(explicitFocusPoint) ? explicitFocusPoint[1] : explicitFocusPoint?.y ?? 0,
       Array.isArray(explicitFocusPoint) ? explicitFocusPoint[2] : explicitFocusPoint?.z ?? 0,
     ),
-    cameraDistance: 35,
+    cameraDistance: computeDefaultCameraDistance(frame),
     apertureRadius: frame.radius,
     cardinalAlignment: DEFAULT_CARDINAL_ALIGNMENT,
     planeWeights: DEFAULT_PLANE_WEIGHTS,
@@ -142,7 +158,15 @@ export const SpatialFrameProvider: React.FC<SpatialFrameProviderProps> = ({
 
     // 3. Aperture Radius
     const refDist = frame.radius * frame.referenceDistanceMultiplier;
-    s.apertureRadius = computeApertureRadius(effectiveApertureDist, frame.radius, refDist, frame.screenConstant, 3.5);
+    const minClampDist =
+      frame.minApertureClampDistance ?? DEFAULT_MIN_APERTURE_CLAMP_DISTANCE;
+    s.apertureRadius = computeApertureRadius(
+      effectiveApertureDist,
+      frame.radius,
+      refDist,
+      frame.screenConstant,
+      minClampDist,
+    );
 
     // 4. Cardinal alignment & Plane Quadrant weights
     const startThresh = frame.camera.thresholdStart ?? DEFAULT_CAMERA_THRESHOLD_START;

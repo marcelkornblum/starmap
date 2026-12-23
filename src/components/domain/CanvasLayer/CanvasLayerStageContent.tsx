@@ -2,6 +2,7 @@ import React, { Suspense, useEffect, useRef, useState } from 'react';
 import type * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useIsomorphicLayoutEffect } from '../../../hooks/useIsomorphicLayoutEffect';
+import { useSpaLocation } from '../../../hooks/useSpaLocation';
 import { preloadTargetScaleEntry } from '../../../services/navigation/scalePreloader';
 import { prefersReducedMotion } from '../../../utils/reducedMotion';
 import type { SpatialScale } from '../../../utils/referenceFrameOrientation';
@@ -15,11 +16,12 @@ import { isOrbitControlsLike } from '../../canvas/scenes/cameraControllerUtils';
 import { launchCrossScaleDeparture } from './crossScaleChoreography';
 import { useCrossScaleReadySwap, useRequestedSpatialTarget } from './useCrossScaleReadySwap';
 import {
+  clearSavedNeighbourhoodCameraIfSolDive,
   isMatchingSceneTarget,
   renderCommittedSpatialScene,
   resetAllCrossScaleVisualState,
   resolveStageSwapProps,
-  snapshotPreDiveNeighbourhoodCamera,
+  snapshotPreDiveCameraForScope,
   type SpatialStageSceneProps,
 } from './crossScaleStageHelpers';
 
@@ -48,8 +50,9 @@ export const CrossScaleStageHost: React.FC<CrossScaleStageHostProps> = React.mem
   const { clearPendingReadySwap, flushPendingReadySwap, scheduleReadySwap } =
     useCrossScaleReadySwap();
 
-  const { router, requestedScope, requestedTargetId, requestedWorkspace } =
+  const { router, requestedScope, requestedTargetId, requestedWorkspace, requestedPoseMode } =
     useRequestedSpatialTarget(props.scope, props.targetId, props.isSpatialSceneMounted);
+  const { pathname: spaPathname, search: spaSearch } = useSpaLocation();
   const committedWorkspaceRef = useRef<SpatialWorkspace>(requestedWorkspace);
   const camera = useThree((s) => s.camera);
   const rawControls = useThree((s) => s.controls);
@@ -60,16 +63,10 @@ export const CrossScaleStageHost: React.FC<CrossScaleStageHostProps> = React.mem
 
   const isUnmountedBoundary = !props.isSpatialSceneMounted || !committedProps.isSpatialSceneMounted;
   const isSameAsCommitted = isMatchingSceneTarget(
-    requestedScope,
-    requestedTargetId,
-    committedProps.scope,
-    committedProps.targetId,
+    requestedScope, requestedTargetId, committedProps.scope, committedProps.targetId,
   );
   const doPropsMatchRequested = isMatchingSceneTarget(
-    props.scope,
-    props.targetId,
-    requestedScope,
-    requestedTargetId,
+    props.scope, props.targetId, requestedScope, requestedTargetId,
   );
   const shouldMirrorLiveProps =
     !isDeparting && (isUnmountedBoundary || (isSameAsCommitted && doPropsMatchRequested));
@@ -115,7 +112,12 @@ export const CrossScaleStageHost: React.FC<CrossScaleStageHostProps> = React.mem
 
   useEffect(() => {
     const baseProps = latestMirroredPropsRef.current;
+    const clearSolDive = (toScope: SpatialScale, centerId?: string) =>
+      clearSavedNeighbourhoodCameraIfSolDive({
+        fromScope: baseProps.scope, toScope, centerId, spaPathname, spaSearch, routerState: router?.state,
+      });
     const commitProps = (nextProps: CrossScaleStageHostProps) => {
+      clearSolDive(nextProps.scope, nextProps.centerId);
       committedWorkspaceRef.current = requestedWorkspace;
       latestMirroredPropsRef.current = nextProps;
       setCommittedProps(nextProps);
@@ -136,12 +138,8 @@ export const CrossScaleStageHost: React.FC<CrossScaleStageHostProps> = React.mem
     };
     const resolveFinalProps = (): CrossScaleStageHostProps =>
       resolveStageSwapProps(
-        inFlightTargetRef.current?.latestProps,
-        props,
-        baseProps,
-        doPropsMatchRequested,
-        requestedScope,
-        requestedTargetId,
+        inFlightTargetRef.current?.latestProps, props, baseProps,
+        doPropsMatchRequested, requestedScope, requestedTargetId, requestedPoseMode,
       );
 
     if (isUnmountedBoundary) {
@@ -170,14 +168,10 @@ export const CrossScaleStageHost: React.FC<CrossScaleStageHostProps> = React.mem
     const isWorkspaceSwitch = committedWorkspaceRef.current !== requestedWorkspace;
 
     if (
-      !isWorkspaceSwitch &&
-      isDepartingRef.current &&
-      inFlightTargetRef.current &&
+      !isWorkspaceSwitch && isDepartingRef.current && inFlightTargetRef.current &&
       isMatchingSceneTarget(
-        requestedScope,
-        requestedTargetId,
-        inFlightTargetRef.current.scope,
-        inFlightTargetRef.current.targetId,
+        requestedScope, requestedTargetId,
+        inFlightTargetRef.current.scope, inFlightTargetRef.current.targetId,
       )
     ) {
       if (doPropsMatchRequested) {
@@ -215,8 +209,11 @@ export const CrossScaleStageHost: React.FC<CrossScaleStageHostProps> = React.mem
     clearPendingReadySwap();
     if (wasDeparting) cancelTransition();
 
-    if (baseProps.scope === 'neighbourhood' && !wasDeparting) {
-      snapshotPreDiveNeighbourhoodCamera(activeCamera, activeControls, baseProps.centerCoordinates ?? [0, 0, 0]);
+    if (!wasDeparting) {
+      clearSolDive(requestedScope, doPropsMatchRequested ? props.centerId : undefined);
+      snapshotPreDiveCameraForScope(
+        baseProps.scope, requestedScope, activeCamera, activeControls, baseProps.centerCoordinates,
+      );
     }
 
     if (committedProps !== baseProps) setCommittedProps(baseProps);
@@ -277,9 +274,9 @@ export const CrossScaleStageHost: React.FC<CrossScaleStageHostProps> = React.mem
     });
   }, [
     props, committedProps, router, requestedScope, requestedTargetId, requestedWorkspace,
-    doPropsMatchRequested, isUnmountedBoundary, isSameAsCommitted,
-    camera, rawControls, invalidate, get, outerStore, transitionToPose,
-    cancelTransition, clearPendingReadySwap, flushPendingReadySwap, scheduleReadySwap,
+    requestedPoseMode, doPropsMatchRequested, isUnmountedBoundary, isSameAsCommitted,
+    spaPathname, spaSearch, camera, rawControls, invalidate, get, outerStore,
+    transitionToPose, cancelTransition, clearPendingReadySwap, flushPendingReadySwap, scheduleReadySwap,
   ]);
 
   return (

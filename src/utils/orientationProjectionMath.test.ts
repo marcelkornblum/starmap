@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { FRAME_BY_SCALE } from './referenceFrameOrientation';
 import {
   CANONICAL_ISOMETRIC_POSE,
   FRAME_BY_SCOPE,
@@ -183,7 +184,9 @@ describe('orientationProjectionMath', () => {
     expect(rotatedNode.y).toBeCloseTo(100 - 50 * Math.sin((30 * Math.PI) / 180), 2);
   });
 
-  it('exports FRAME_BY_SCOPE, formatDistanceValue, and resolveEffectiveCameraOrientation', () => {
+  it('exports FRAME_BY_SCOPE reusing FRAME_BY_SCALE, formatDistanceValue, and resolveEffectiveCameraOrientation', () => {
+    expect(FRAME_BY_SCOPE).toBe(FRAME_BY_SCALE);
+    expect(FRAME_BY_SCOPE.galaxy.unit).toBe('kpc');
     expect(FRAME_BY_SCOPE.neighbourhood.unit).toBe('pc');
     expect(FRAME_BY_SCOPE.system.unit).toBe('AU');
     expect(FRAME_BY_SCOPE.planet.unit).toBe('km');
@@ -238,5 +241,36 @@ describe('orientationProjectionMath', () => {
     });
     expect(fromLive?.distance).toBeCloseTo(14.14, 2);
     expect(fromLive?.basis.elevationDeg).toBeCloseTo(45, 1);
+  });
+
+  it('uses MACRO_GALAXY_FRAME default target [4.2, 0, 0] and 28.0 kpc spherical fallback pose for galaxy scope', () => {
+    const galaxyPose = resolveSphericalFallbackPose({ scope: 'galaxy' });
+    expect(galaxyPose.distance).toBe(28);
+    expect(galaxyPose.target).toEqual([4.2, 0, 0]);
+    expect(galaxyPose.up).toEqual([0, 0, 1]);
+    expect(galaxyPose.position[0]).toBeCloseTo(-3.8, 5);
+    expect(galaxyPose.position[1]).toBeCloseTo(-24, 5);
+    expect(galaxyPose.position[2]).toBeCloseTo(12, 5);
+
+    const galaxyCustomDist = resolveSphericalFallbackPose({
+      scope: 'galaxy',
+      cameraDistance: 14,
+    });
+    expect(galaxyCustomDist.distance).toBe(14);
+    expect(galaxyCustomDist.target).toEqual([4.2, 0, 0]);
+    expect(galaxyCustomDist.position[0]).toBeCloseTo(0.2, 5);
+    expect(galaxyCustomDist.position[1]).toBeCloseTo(-12, 5);
+    expect(galaxyCustomDist.position[2]).toBeCloseTo(6, 5);
+
+    const galaxyCustomAngles = resolveSphericalFallbackPose({
+      scope: 'galaxy',
+      cameraAzimuthDeg: 0,
+      cameraElevationDeg: 0,
+      cameraDistance: 10,
+    });
+    expect(galaxyCustomAngles.target).toEqual([4.2, 0, 0]);
+    expect(galaxyCustomAngles.position[0]).toBeCloseTo(-5.8, 5);
+    expect(galaxyCustomAngles.position[1]).toBeCloseTo(0, 5);
+    expect(galaxyCustomAngles.position[2]).toBeCloseTo(0, 5);
   });
 });

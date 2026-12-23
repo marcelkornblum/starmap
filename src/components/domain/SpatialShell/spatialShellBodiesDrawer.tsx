@@ -42,7 +42,7 @@ export const SpatialShellBodiesDrawer = memo(function SpatialShellBodiesDrawer({
   const touchStartRef = useRef<{ readonly x: number; readonly y: number } | null>(null);
 
   useEffect(() => {
-    if (!isBodiesDrawerOpen || typeof window === 'undefined') {
+    if (!isBodiesDrawerOpen || !bodies || typeof window === 'undefined') {
       return;
     }
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -52,7 +52,11 @@ export const SpatialShellBodiesDrawer = memo(function SpatialShellBodiesDrawer({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isBodiesDrawerOpen, onClose]);
+  }, [isBodiesDrawerOpen, bodies, onClose]);
+
+  if (!bodies) {
+    return null;
+  }
 
   const handleTouchStart = (event: React.TouchEvent<HTMLElement>) => {
     if (

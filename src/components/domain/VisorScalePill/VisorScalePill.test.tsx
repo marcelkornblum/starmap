@@ -11,6 +11,18 @@ import {
 import { STANDARD_CAMERA_DISTANCES, getStandardInitialCamera } from '../../canvas/cartography/cartographyCamera';
 import { VisorScalePill } from './VisorScalePill';
 
+const mockGalaxyOrientation: MinimapOrientationSummary = {
+  scope: 'galaxy',
+  anchorId: 'milky-way',
+  anchorName: 'Milky Way',
+  systemId: 'milky-way',
+  systemName: 'Milky Way',
+  coordinatesPc: [4.2, 0, 0],
+  focusedMarker: null,
+  selectedMarkers: [],
+  markers: [],
+};
+
 const mockNeighbourhoodOrientation: MinimapOrientationSummary = {
   scope: 'neighbourhood',
   anchorId: 'anchor-a',
@@ -149,6 +161,14 @@ describe('<VisorScalePill />', () => {
     rerender(<VisorScalePill orientation={mockPlanetOrientation} />);
     expect(screen.getByTestId('visor-focal-distance')).toHaveTextContent('14.1km');
     expect(screen.getByTestId('visor-attitude-cue')).toHaveTextContent('N▲ 45°');
+  });
+
+  it('formats kpc distance and [4.2, 0, 0] default target cleanly in galaxy scope', () => {
+    render(<VisorScalePill orientation={mockGalaxyOrientation} />);
+    expect(screen.getByTestId('visor-scale-pill')).toHaveAttribute('data-next-action', 'all-ready');
+    expect(screen.getByTestId('visor-position')).toHaveTextContent('4.2,0,0');
+    expect(screen.getByTestId('visor-focal-distance')).toHaveTextContent('28.0kpc');
+    expect(screen.getByTestId('visor-attitude-cue')).toHaveTextContent('N▲ 25°');
   });
 
   it('Step 1 (off-orientation): dispatches radial preset and strips az/el search params', () => {

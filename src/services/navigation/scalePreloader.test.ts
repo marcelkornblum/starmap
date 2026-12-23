@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as detailsRepository from '../../data/detailsRepository';
+import * as galaxyRepository from '../../data/galaxyRepository';
+import * as galaxyTileRepository from '../../data/galaxyTileRepository';
 import * as searchRepository from '../../data/searchRepository';
 import {
+  preloadGalaxyData,
   preloadSceneEntry,
   preloadSpatialView,
   preloadSystemData,
@@ -132,5 +135,46 @@ describe('scalePreloader', () => {
 
     await preloadTargetScaleEntry('system', 'sol', true);
     expect(fetchSolPrimarySpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips galaxy data fetches in test mode unless forceInTest is true', async () => {
+    const fetchMacroSpy = vi.spyOn(galaxyRepository, 'fetchMacroGalaxyField');
+    const fetchShardsSpy = vi.spyOn(galaxyTileRepository, 'fetchGalaxyShardsIndex');
+
+    await preloadGalaxyData();
+    await preloadTargetScaleEntry('galaxy');
+    expect(fetchMacroSpy).not.toHaveBeenCalled();
+    expect(fetchShardsSpy).not.toHaveBeenCalled();
+  });
+
+  it('preloads galaxy scene entry, view, macro field, and shards index when forceInTest is true and skips cached assets', async () => {
+    const scenePreloader = vi.fn().mockResolvedValue('galaxy-scene');
+    const viewPreloader = vi.fn().mockResolvedValue('galaxy-view');
+    registerSceneEntryPreloader(scenePreloader);
+    registerSpatialViewPreloader(viewPreloader);
+
+    vi.spyOn(galaxyRepository, 'getCachedMacroGalaxyField').mockReturnValue(undefined);
+    vi.spyOn(galaxyTileRepository, 'getCachedGalaxyShardsIndex').mockReturnValue(undefined);
+    const fetchMacroSpy = vi
+      .spyOn(galaxyRepository, 'fetchMacroGalaxyField')
+      .mockRejectedValue(new Error('macro fetch error'));
+    const fetchShardsSpy = vi
+      .spyOn(galaxyTileRepository, 'fetchGalaxyShardsIndex')
+      .mockResolvedValue({ v: 1, generatedAt: '', sourceDigestBitmask: 0, totalEntities: 0, totalMeshes: 0, totalEllipsoids: 0, tiles: [] });
+
+    await expect(preloadTargetScaleEntry('galaxy', undefined, true)).resolves.toBeDefined();
+    expect(scenePreloader).toHaveBeenCalledWith('galaxy');
+    expect(viewPreloader).toHaveBeenCalledWith('galaxy');
+    expect(fetchMacroSpy).toHaveBeenCalledTimes(1);
+    expect(fetchShardsSpy).toHaveBeenCalledTimes(1);
+
+    fetchMacroSpy.mockClear();
+    fetchShardsSpy.mockClear();
+    vi.spyOn(galaxyRepository, 'getCachedMacroGalaxyField').mockReturnValue({} as never);
+    vi.spyOn(galaxyTileRepository, 'getCachedGalaxyShardsIndex').mockReturnValue({} as never);
+
+    await preloadGalaxyData(true);
+    expect(fetchMacroSpy).not.toHaveBeenCalled();
+    expect(fetchShardsSpy).not.toHaveBeenCalled();
   });
 });

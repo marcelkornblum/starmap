@@ -28,6 +28,7 @@ function TargetProbe(props: {
   return createElement('div', {
     'data-testid': 'target-probe',
     'data-scope': result.requestedScope,
+    'data-pose-mode': result.requestedPoseMode ?? '',
     'data-target-id': result.requestedTargetId ?? '',
     'data-workspace': result.requestedWorkspace,
   });
@@ -175,6 +176,57 @@ describe('useCrossScaleReadySwap', () => {
     });
     expect(screen.getByTestId('target-probe')).toHaveAttribute('data-workspace', 'map');
     expect(screen.getByTestId('target-probe')).toHaveAttribute('data-scope', 'system');
+  });
+
+  it('resolves requestedPoseMode for /galaxy?pose=solar-quadrant from pending intent, pendingLocation, or current location', () => {
+    let currentPathname = '/neighbourhood';
+    let currentSearchStr = '';
+    let pendingLocation: unknown;
+    const historyListeners = new Set<() => void>();
+    const mockRouter: AppRouterAdapter = {
+      get state() {
+        return {
+          location: { pathname: currentPathname, searchStr: currentSearchStr },
+          ...(pendingLocation ? { pendingLocation } : {}),
+        } as AppRouterAdapter['state'];
+      },
+      history: {
+        subscribe: (cb) => {
+          historyListeners.add(cb);
+          return () => historyListeners.delete(cb);
+        },
+      },
+    };
+
+    render(
+      createElement(
+        CanvasRouterBridgeContext.Provider,
+        { value: mockRouter },
+        createElement(TargetProbe, {
+          fallbackScope: 'neighbourhood',
+          isSpatialSceneMounted: true,
+        }),
+      ),
+    );
+
+    act(() => {
+      setPendingSpatialNavigationHref('/galaxy?pose=solar-quadrant');
+    });
+    expect(screen.getByTestId('target-probe')).toHaveAttribute('data-scope', 'galaxy');
+    expect(screen.getByTestId('target-probe')).toHaveAttribute('data-pose-mode', 'solar-quadrant');
+
+    act(() => {
+      currentPathname = '/galaxy';
+      currentSearchStr = '?pose=solar-quadrant';
+      for (const listener of historyListeners) listener();
+    });
+    expect(screen.getByTestId('target-probe')).toHaveAttribute('data-pose-mode', 'solar-quadrant');
+
+    act(() => {
+      pendingLocation = { pathname: '/galaxy', searchStr: '?pose=landing' };
+      for (const listener of historyListeners) listener();
+    });
+    expect(screen.getByTestId('target-probe')).toHaveAttribute('data-pose-mode', 'landing');
   });
 
   it('commits immediately when ready, holds and flushes when waiting, and falls back after 800ms', () => {

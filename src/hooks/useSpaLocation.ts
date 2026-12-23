@@ -9,6 +9,7 @@ export interface StarmapSearchParams {
   layer?: string;
   route?: string;
   center?: string;
+  pose?: 'landing' | 'solar-quadrant';
 }
 
 export interface AppRouterState {

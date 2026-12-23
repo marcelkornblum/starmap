@@ -104,6 +104,8 @@ export function launchCrossScaleDeparture(params: LaunchCrossScaleDepartureParam
     requestedTargetId,
     committedCenterCoordinates,
     activeControls,
+    committedScope,
+    requestedScope,
   );
   const currentDist = Math.hypot(
     activeCamera.position.x - departureTarget[0],
