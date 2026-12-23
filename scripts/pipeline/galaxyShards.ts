@@ -1,25 +1,25 @@
+import {
+  DEG_TO_RAD,
+  GALAXY_CONFIDENCE_CANDIDATE,
+  GALAXY_CONFIDENCE_CONFIRMED,
+  PC_PER_KPC,
+} from '../../src/config/galacticConstants';
 import type { GalacticStructureRecord } from '../../src/types/astroStructures';
 import {
+  GALAXY_SHARDS_INDEX_VERSION,
+  MAX_RENDERABLE_ELLIPSOID_SEMI_AXIS_PC,
+  isStructureSymbolType,
   type GalaxyShardTileDescriptor,
   type GalaxyShardsIndexManifest,
-  type GalaxyTileAabbKpc,
-  isBulkGalacticStructureId,
+  type GalaxyTileAabb,
 } from '../../src/types/galaxyShards';
+import { isBulkGalacticStructureId } from './bulkIdPrefixes';
 import {
   resolveDefaultStructureDescription,
   resolveStructureReticleType,
 } from '../../src/utils/astroPrecalculation';
-import { COMPACT_SCHEMA_VERSION } from '../../src/utils/compactDataConstants';
 import {
-  GALAXY_CONFIDENCE_CANDIDATE,
-  GALAXY_CONFIDENCE_CONFIRMED,
-  GALAXY_FIELD_FLAG_EMPIRICAL_INNER,
-  GALAXY_FIELD_FLAG_SYMMETRIC_MIDPLANE,
-  GALAXY_SOURCE_BIT_ONEILL_LOCAL_BUBBLE,
-  encodeGalaxyField,
-} from '../../src/utils/galaxyFieldCodec';
-import {
-  GALAXY_TILE_MIN_SEMI_AXIS_KPC,
+  GALAXY_TILE_MIN_SEMI_AXIS_PC,
   GalaxyHullKindCode,
   type GalaxyTileEllipsoidRecord,
   type GalaxyTileLod,
@@ -31,40 +31,51 @@ import {
   loadAllGalacticStructures,
 } from './galacticStructures';
 import {
+  loadAnderson2014WiseHii,
   type AndersonHiiRecord,
+} from './surveys/anderson2014WiseHii';
+import {
+  buildCahlon3dCloudMeshes,
+  loadCahlon2023Clouds,
   type Cahlon2023Dataset,
+  type CahlonCloudSummary,
+} from './surveys/cahlon2023';
+import {
+  loadChen2020Clouds,
   type ChenCloudRecord,
+} from './surveys/chen2020Clouds';
+import {
+  buildRadcliffeWaveSpineMesh,
+  loadKonietzka2024RadcliffeWave,
+  type Konietzka2024Dataset,
+} from './surveys/konietzka2024';
+import {
+  loadMiville2017CoClouds,
+  type MivilleCoCloudRecord,
+} from './surveys/miville2017Co';
+import {
+  buildLocalBubbleMeshFromHealpixShell,
+  loadONeill2024LocalBubble,
+  type ONeillLocalBubbleShell,
+} from './surveys/oneill2024';
+import {
+  loadRedfield2008Clic,
+  type RedfieldClicCloud,
+} from './surveys/redfield2008';
+import {
+  loadReid2019Masers,
+  type ReidMaserRecord,
+} from './surveys/reid2019Masers';
+import {
   DEFAULT_EMPIRICAL_GALAXY_SOURCE_PATHS,
   type EmpiricalGalaxySourcePaths,
-  type Konietzka2024Dataset,
-  type MivilleCoCloudRecord,
-  type ONeillLocalBubbleShell,
-  type RedfieldClicCloud,
-  type ReidMaserRecord,
-  type Zucker2020Dataset,
-  loadAnderson2014WiseHii,
-  loadCahlon2023Clouds,
-  loadChen2020Clouds,
-  loadKonietzka2024RadcliffeWave,
-  loadMiville2017CoClouds,
-  loadONeill2024LocalBubble,
-  loadRedfield2008Clic,
-  loadReid2019Masers,
-  loadZucker2020Handbook,
-} from './galaxyEmpiricalLoaders';
-import { LOCAL_FIELD_BOUNDS_KPC, MACRO_FIELD_BOUNDS_KPC } from './galaxyField';
+} from './surveys/surveyPaths';
 import {
-  type CahlonCloudSummary,
-  buildCahlon3dCloudMeshes,
-  buildGalacticOrientedEllipsoid,
-  buildLocalBubbleMeshFromHealpixShell,
-  buildRadcliffeWaveSpineMesh,
-} from './galaxyMeshBuilder';
-import { nsideToNpix } from './healpix';
+  loadZucker2020Handbook,
+  type Zucker2020Dataset,
+} from './surveys/zucker2020';
+import { buildGalacticOrientedEllipsoid } from './geometry/primitives';
 
-const DEG_TO_RAD = Math.PI / 180;
-const PC_TO_KPC = 0.001;
-const KPC_TO_PC = 1000;
 const DEDUP_CELL_SIZE_PC = 100;
 const DEDUP_DISTANCE_FACTOR = 0.35;
 const MIN_DEDUP_RADIUS_PC = 5.0;
@@ -103,7 +114,7 @@ export interface EmpiricalStructureDatasets {
 export interface ConsolidatedGalacticHullEntry {
   readonly entityId: string;
   readonly characteristicRadiusPc: number;
-  readonly centerKpc: readonly [number, number, number];
+  readonly center: readonly [number, number, number];
   readonly isCanonicalSeed: boolean;
   readonly massSolar?: number;
   readonly memberCount?: number;
@@ -153,9 +164,9 @@ function ellipsoidToSemiAxesPc(
   ellipsoid: GalaxyTileEllipsoidRecord,
 ): [number, number, number] {
   return [
-    round2(ellipsoid.semiAxesKpc[0] * KPC_TO_PC),
-    round2(ellipsoid.semiAxesKpc[1] * KPC_TO_PC),
-    round2(ellipsoid.semiAxesKpc[2] * KPC_TO_PC),
+    round2(ellipsoid.semiAxes[0]),
+    round2(ellipsoid.semiAxes[1]),
+    round2(ellipsoid.semiAxes[2]),
   ];
 }
 
@@ -221,7 +232,7 @@ function mergeUniqueDesignations(
   return out;
 }
 
-function resolveStructureHullKindCode(type: GalacticStructureRecord['type']): GalaxyHullKindCode {
+export function resolveStructureHullKindCode(type: GalacticStructureRecord['type']): GalaxyHullKindCode {
   switch (type) {
     case 'OpenCluster':
     case 'GlobularCluster':
@@ -369,9 +380,9 @@ export function deduplicateGalacticAndIsmCatalog(
     targetTriangles: 2400,
   });
   const localBubbleTriangles = Math.floor(localBubbleMesh.indices.length / 3);
-  const lbX = round2(localBubbleMesh.centerKpc[0] * KPC_TO_PC);
-  const lbY = round2(localBubbleMesh.centerKpc[1] * KPC_TO_PC);
-  const lbZ = round2(localBubbleMesh.centerKpc[2] * KPC_TO_PC);
+  const lbX = round2(localBubbleMesh.center[0]);
+  const lbY = round2(localBubbleMesh.center[1]);
+  const lbZ = round2(localBubbleMesh.center[2]);
   const lbDist = round2(Math.hypot(lbX, lbY, lbZ));
   usedIds.add('local-bubble');
   candidates.push({
@@ -395,6 +406,7 @@ export function deduplicateGalacticAndIsmCatalog(
       sourceCitation: "O'Neill et al. (2024, ApJ)",
       confidence: 'confirmed',
       reticleType: resolveStructureReticleType('InterstellarMedium'),
+      isLandmark: true,
     },
     sourceSurvey: 'oneill',
     physicalClass: 'cavity-bubble',
@@ -422,13 +434,15 @@ export function deduplicateGalacticAndIsmCatalog(
       name: clic.name,
       kindCode: GalaxyHullKindCode.LocalIsmCloud,
       confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+      reticleType: resolveStructureReticleType('InterstellarMedium'),
+      isLandmark: false,
       characteristicRadiusPc: maxAxisPc,
       lDeg: clic.centerLDeg,
       bDeg: clic.centerBDeg,
-      distKpc: clic.distancePc * PC_TO_KPC,
-      radialSemiAxisKpc: clic.semiAxesPc[0] * PC_TO_KPC,
-      majorTransverseSemiAxisKpc: clic.semiAxesPc[1] * PC_TO_KPC,
-      minorTransverseSemiAxisKpc: clic.semiAxesPc[2] * PC_TO_KPC,
+      distPc: clic.distancePc,
+      radialSemiAxisPc: clic.semiAxesPc[0],
+      majorTransverseSemiAxisPc: clic.semiAxesPc[1],
+      minorTransverseSemiAxisPc: clic.semiAxesPc[2],
     });
 
     candidates.push({
@@ -456,6 +470,7 @@ export function deduplicateGalacticAndIsmCatalog(
         sourceCitation: 'Redfield & Linsky (2008, ApJ)',
         confidence: 'confirmed',
         reticleType: resolveStructureReticleType('InterstellarMedium'),
+        isLandmark: false,
       },
       sourceSurvey: 'redfield',
       physicalClass: 'local-ism-cloud',
@@ -479,20 +494,28 @@ export function deduplicateGalacticAndIsmCatalog(
       base.confidence === 'candidate'
         ? GALAXY_CONFIDENCE_CANDIDATE
         : GALAXY_CONFIDENCE_CONFIRMED;
+    const kindCode = resolveStructureHullKindCode(base.type);
+    const reticleType =
+      base.reticleType && isStructureSymbolType(base.reticleType)
+        ? base.reticleType
+        : resolveStructureReticleType(base.type);
+    const isLandmark = base.isLandmark ?? isSeed;
+    const clampedRadiusPc = Math.max(charRadiusPc, GALAXY_TILE_MIN_SEMI_AXIS_PC);
     const ellipsoid =
       charRadiusPc > 0
         ? {
             entityId: base.id,
             name: base.name,
-            kindCode: resolveStructureHullKindCode(base.type),
+            kindCode,
             confidenceCode,
+            reticleType,
+            isLandmark,
+            isRenderEligible:
+              kindCode !== GalaxyHullKindCode.StellarCluster &&
+              clampedRadiusPc <= MAX_RENDERABLE_ELLIPSOID_SEMI_AXIS_PC,
             characteristicRadiusPc: charRadiusPc,
-            centerKpc: [base.x * PC_TO_KPC, base.y * PC_TO_KPC, base.z * PC_TO_KPC] as const,
-            semiAxesKpc: [
-              Math.max(charRadiusPc * PC_TO_KPC, GALAXY_TILE_MIN_SEMI_AXIS_KPC),
-              Math.max(charRadiusPc * PC_TO_KPC, GALAXY_TILE_MIN_SEMI_AXIS_KPC),
-              Math.max(charRadiusPc * PC_TO_KPC, GALAXY_TILE_MIN_SEMI_AXIS_KPC),
-            ] as const,
+            center: [base.x, base.y, base.z] as const,
+            semiAxes: [clampedRadiusPc, clampedRadiusPc, clampedRadiusPc] as const,
             quaternion: [0, 0, 0, 1] as const,
           }
         : undefined;
@@ -504,7 +527,8 @@ export function deduplicateGalacticAndIsmCatalog(
         confidence: base.confidence ?? 'confirmed',
         description: base.description || resolveDefaultStructureDescription(base.type),
         sourceCitation: resolveBaseStructureCitation(base),
-        reticleType: base.reticleType ?? resolveStructureReticleType(base.type),
+        reticleType,
+        isLandmark,
       },
       sourceSurvey: isSeed ? 'seed' : 'layer3',
       physicalClass: resolvePhysicalClass(base),
@@ -549,9 +573,9 @@ export function deduplicateGalacticAndIsmCatalog(
   });
   for (const mesh of cahlonMeshes) {
     const meta = cahlonMetaById.get(mesh.entityId);
-    const xPc = round2(mesh.centerKpc[0] * KPC_TO_PC);
-    const yPc = round2(mesh.centerKpc[1] * KPC_TO_PC);
-    const zPc = round2(mesh.centerKpc[2] * KPC_TO_PC);
+    const xPc = round2(mesh.center[0]);
+    const yPc = round2(mesh.center[1]);
+    const zPc = round2(mesh.center[2]);
     const distPc = round2(Math.hypot(xPc, yPc, zPc));
     candidates.push({
       id: mesh.entityId,
@@ -576,6 +600,7 @@ export function deduplicateGalacticAndIsmCatalog(
         sourceCitation: 'Cahlon et al. (2023, ApJ)',
         confidence: 'confirmed',
         reticleType: resolveStructureReticleType('InterstellarMedium'),
+        isLandmark: false,
       },
       sourceSurvey: 'cahlon',
       physicalClass: 'molecular-cloud',
@@ -599,9 +624,9 @@ export function deduplicateGalacticAndIsmCatalog(
     confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
   });
   usedIds.add('radcliffe-wave');
-  const rwX = round2(radcliffeMesh.centerKpc[0] * KPC_TO_PC);
-  const rwY = round2(radcliffeMesh.centerKpc[1] * KPC_TO_PC);
-  const rwZ = round2(radcliffeMesh.centerKpc[2] * KPC_TO_PC);
+  const rwX = round2(radcliffeMesh.center[0]);
+  const rwY = round2(radcliffeMesh.center[1]);
+  const rwZ = round2(radcliffeMesh.center[2]);
   candidates.push({
     id: 'radcliffe-wave',
     record: {
@@ -619,6 +644,7 @@ export function deduplicateGalacticAndIsmCatalog(
       sourceCitation: 'Konietzka et al. (2024, Nature)',
       confidence: 'confirmed',
       reticleType: resolveStructureReticleType('InterstellarMedium'),
+      isLandmark: true,
     },
     sourceSurvey: 'konietzka-spine',
     physicalClass: 'radcliffe-spine',
@@ -631,26 +657,28 @@ export function deduplicateGalacticAndIsmCatalog(
 
   for (const co of datasets.konietzka.coClouds) {
     const entityId = allocateUniqueId(`radcliffe-${slugifyId(co.name)}`, usedIds);
-    const radialSemiKpc = Math.max(co.xSpreadPc, 5) * PC_TO_KPC;
-    const majorSemiKpc = Math.max(co.ySpreadPc, 5) * PC_TO_KPC;
-    const minorSemiKpc = Math.max(co.zSpreadPc, 5) * PC_TO_KPC;
+    const radialSemiPc = Math.max(co.xSpreadPc, 5);
+    const majorSemiPc = Math.max(co.ySpreadPc, 5);
+    const minorSemiPc = Math.max(co.zSpreadPc, 5);
     const charRadiusPc = round2(Math.max(co.xSpreadPc, co.ySpreadPc, co.zSpreadPc, 5));
     const oriented = buildGalacticOrientedEllipsoid({
       entityId,
       name: `${co.name} (Radcliffe Wave)`,
       kindCode: GalaxyHullKindCode.MolecularCloud,
       confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+      reticleType: resolveStructureReticleType('InterstellarMedium'),
+      isLandmark: false,
       characteristicRadiusPc: charRadiusPc,
       lDeg: co.lDeg,
       bDeg: co.bDeg,
-      distKpc: co.distancePc * PC_TO_KPC,
-      radialSemiAxisKpc: radialSemiKpc,
-      majorTransverseSemiAxisKpc: majorSemiKpc,
-      minorTransverseSemiAxisKpc: minorSemiKpc,
+      distPc: co.distancePc,
+      radialSemiAxisPc: radialSemiPc,
+      majorTransverseSemiAxisPc: majorSemiPc,
+      minorTransverseSemiAxisPc: minorSemiPc,
     });
     const ellipsoid: GalaxyTileEllipsoidRecord = {
       ...oriented,
-      centerKpc: [co.xPc * PC_TO_KPC, co.yPc * PC_TO_KPC, co.zPc * PC_TO_KPC],
+      center: [co.xPc, co.yPc, co.zPc],
     };
 
     candidates.push({
@@ -672,6 +700,7 @@ export function deduplicateGalacticAndIsmCatalog(
         sourceCitation: 'Konietzka et al. (2024, Nature)',
         confidence: 'confirmed',
         reticleType: resolveStructureReticleType('InterstellarMedium'),
+        isLandmark: false,
       },
       sourceSurvey: 'konietzka-co',
       physicalClass: 'molecular-cloud',
@@ -717,17 +746,19 @@ export function deduplicateGalacticAndIsmCatalog(
       name: `${displayName} Complex`,
       kindCode: GalaxyHullKindCode.MolecularCloud,
       confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+      reticleType: resolveStructureReticleType('InterstellarMedium'),
+      isLandmark: false,
       characteristicRadiusPc: charRadiusPc,
       lDeg: complex.lDeg,
       bDeg: complex.bDeg,
-      distKpc: complex.distancePc * PC_TO_KPC,
-      radialSemiAxisKpc: radialSpreadPc * PC_TO_KPC,
-      majorTransverseSemiAxisKpc: complex.radiusPc * PC_TO_KPC,
-      minorTransverseSemiAxisKpc: Math.max(5, complex.radiusPc * 0.75) * PC_TO_KPC,
+      distPc: complex.distancePc,
+      radialSemiAxisPc: radialSpreadPc,
+      majorTransverseSemiAxisPc: complex.radiusPc,
+      minorTransverseSemiAxisPc: Math.max(5, complex.radiusPc * 0.75),
     });
     const ellipsoid: GalaxyTileEllipsoidRecord = {
       ...oriented,
-      centerKpc: [complex.xPc * PC_TO_KPC, complex.yPc * PC_TO_KPC, complex.zPc * PC_TO_KPC],
+      center: [complex.xPc, complex.yPc, complex.zPc],
     };
 
     candidates.push({
@@ -751,6 +782,7 @@ export function deduplicateGalacticAndIsmCatalog(
         sourceCitation: 'Zucker et al. (2020, A&A)',
         confidence: 'confirmed',
         reticleType: resolveStructureReticleType('InterstellarMedium'),
+        isLandmark: false,
       },
       sourceSurvey: 'zucker',
       physicalClass: 'molecular-cloud',
@@ -773,13 +805,15 @@ export function deduplicateGalacticAndIsmCatalog(
       name: `Chen Cloud #${cloud.id}`,
       kindCode: GalaxyHullKindCode.MolecularCloud,
       confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+      reticleType: resolveStructureReticleType('InterstellarMedium'),
+      isLandmark: false,
       characteristicRadiusPc: charRadiusPc,
       lDeg: cloud.lDeg,
       bDeg: cloud.bDeg,
-      distKpc: cloud.distancePc * PC_TO_KPC,
-      radialSemiAxisKpc: radialSemiPc * PC_TO_KPC,
-      majorTransverseSemiAxisKpc: cloud.radiusPc * PC_TO_KPC,
-      minorTransverseSemiAxisKpc: cloud.radiusPc * PC_TO_KPC,
+      distPc: cloud.distancePc,
+      radialSemiAxisPc: radialSemiPc,
+      majorTransverseSemiAxisPc: cloud.radiusPc,
+      minorTransverseSemiAxisPc: cloud.radiusPc,
     });
 
     candidates.push({
@@ -788,9 +822,9 @@ export function deduplicateGalacticAndIsmCatalog(
         id: entityId,
         name: `Chen Cloud #${cloud.id}`,
         type: 'InterstellarMedium',
-        x: round2(cloud.xKpc * KPC_TO_PC),
-        y: round2(cloud.yKpc * KPC_TO_PC),
-        z: round2(cloud.zKpc * KPC_TO_PC),
+        x: round2(cloud.xKpc * PC_PER_KPC),
+        y: round2(cloud.yKpc * PC_PER_KPC),
+        z: round2(cloud.zKpc * PC_PER_KPC),
         dist: round2(cloud.distancePc),
         radiusPc: round2(cloud.radiusPc),
         semiAxesPc: ellipsoidToSemiAxesPc(ellipsoid),
@@ -808,6 +842,7 @@ export function deduplicateGalacticAndIsmCatalog(
         sourceCitation: 'Chen et al. (2020, MNRAS)',
         confidence: 'confirmed',
         reticleType: resolveStructureReticleType('InterstellarMedium'),
+        isLandmark: false,
       },
       sourceSurvey: 'chen',
       physicalClass: 'molecular-cloud',
@@ -836,10 +871,10 @@ export function deduplicateGalacticAndIsmCatalog(
         id: entityId,
         name: displayName,
         type: 'EmissionNebula',
-        x: round2(maser.xKpc * KPC_TO_PC),
-        y: round2(maser.yKpc * KPC_TO_PC),
-        z: round2(maser.zKpc * KPC_TO_PC),
-        dist: round2(maser.distanceKpc * KPC_TO_PC),
+        x: round2(maser.xKpc * PC_PER_KPC),
+        y: round2(maser.yKpc * PC_PER_KPC),
+        z: round2(maser.zKpc * PC_PER_KPC),
+        dist: round2(maser.distanceKpc * PC_PER_KPC),
         ...(maser.parallaxErrMas !== null &&
         Number.isFinite(maser.parallaxErrMas) &&
         maser.parallaxErrMas > 0 &&
@@ -847,7 +882,7 @@ export function deduplicateGalacticAndIsmCatalog(
         maser.parallaxMas > 0
           ? {
               distanceSigmaPc: round2(
-                maser.distanceKpc * KPC_TO_PC * (maser.parallaxErrMas / maser.parallaxMas),
+                maser.distanceKpc * PC_PER_KPC * (maser.parallaxErrMas / maser.parallaxMas),
               ),
             }
           : {}),
@@ -860,6 +895,7 @@ export function deduplicateGalacticAndIsmCatalog(
         sourceCitation: 'Reid et al. (2019, ApJ)',
         confidence: maser.confidence,
         reticleType: resolveStructureReticleType('EmissionNebula'),
+        isLandmark: false,
       },
       sourceSurvey: 'reid',
       physicalClass: 'reid-maser',
@@ -875,31 +911,31 @@ export function deduplicateGalacticAndIsmCatalog(
     const entityId = allocateUniqueId(`co-miville-${slugifyId(cloud.cloudId)}`, usedIds);
     const lTag = `G${cloud.lDeg.toFixed(1)}${cloud.bDeg >= 0 ? '+' : ''}${cloud.bDeg.toFixed(1)}`;
     const displayName = `Miville-Deschênes #${cloud.cloudId} (${lTag})`;
-    const rawMajorKpc =
-      cloud.distanceKpc * Math.tan(Math.min(45, Math.max(0, cloud.rMaxDeg)) * DEG_TO_RAD);
-    const rawMinorKpc =
-      cloud.distanceKpc * Math.tan(Math.min(45, Math.max(0, cloud.rMinDeg)) * DEG_TO_RAD);
-    const fallbackRadiusKpc = cloud.radiusPc * PC_TO_KPC;
-    const majorSemiKpc = rawMajorKpc > 0 ? rawMajorKpc : fallbackRadiusKpc;
-    const minorSemiKpc =
-      rawMinorKpc > 0
-        ? Math.min(rawMinorKpc, majorSemiKpc)
-        : Math.min(fallbackRadiusKpc, majorSemiKpc);
-    const radialSemiKpc = Math.max(fallbackRadiusKpc, Math.sqrt(majorSemiKpc * minorSemiKpc));
-    const charRadiusPc = round2(Math.max(cloud.radiusPc, majorSemiKpc * KPC_TO_PC));
+    const rawMajorPc =
+      cloud.distanceKpc * PC_PER_KPC * Math.tan(Math.min(45, Math.max(0, cloud.rMaxDeg)) * DEG_TO_RAD);
+    const rawMinorPc =
+      cloud.distanceKpc * PC_PER_KPC * Math.tan(Math.min(45, Math.max(0, cloud.rMinDeg)) * DEG_TO_RAD);
+    const fallbackRadiusPc = cloud.radiusPc;
+    const majorSemiPc = rawMajorPc > 0 ? rawMajorPc : fallbackRadiusPc;
+    const minorSemiPc =
+      rawMinorPc > 0 ? Math.min(rawMinorPc, majorSemiPc) : Math.min(fallbackRadiusPc, majorSemiPc);
+    const radialSemiPc = Math.max(fallbackRadiusPc, Math.sqrt(majorSemiPc * minorSemiPc));
+    const charRadiusPc = round2(Math.max(cloud.radiusPc, majorSemiPc));
 
     const ellipsoid = buildGalacticOrientedEllipsoid({
       entityId,
       name: displayName,
       kindCode: GalaxyHullKindCode.MolecularCloud,
       confidenceCode: GALAXY_CONFIDENCE_CANDIDATE,
+      reticleType: resolveStructureReticleType('InterstellarMedium'),
+      isLandmark: false,
       characteristicRadiusPc: charRadiusPc,
       lDeg: cloud.lDeg,
       bDeg: cloud.bDeg,
-      distKpc: cloud.distanceKpc,
-      radialSemiAxisKpc: radialSemiKpc,
-      majorTransverseSemiAxisKpc: majorSemiKpc,
-      minorTransverseSemiAxisKpc: minorSemiKpc,
+      distPc: cloud.distanceKpc * PC_PER_KPC,
+      radialSemiAxisPc: radialSemiPc,
+      majorTransverseSemiAxisPc: majorSemiPc,
+      minorTransverseSemiAxisPc: minorSemiPc,
       positionAngleDeg: cloud.thetaDeg,
     });
 
@@ -909,10 +945,10 @@ export function deduplicateGalacticAndIsmCatalog(
         id: entityId,
         name: displayName,
         type: 'InterstellarMedium',
-        x: round2(cloud.xKpc * KPC_TO_PC),
-        y: round2(cloud.yKpc * KPC_TO_PC),
-        z: round2(cloud.zKpc * KPC_TO_PC),
-        dist: round2(cloud.distanceKpc * KPC_TO_PC),
+        x: round2(cloud.xKpc * PC_PER_KPC),
+        y: round2(cloud.yKpc * PC_PER_KPC),
+        z: round2(cloud.zKpc * PC_PER_KPC),
+        dist: round2(cloud.distanceKpc * PC_PER_KPC),
         radiusPc: round2(cloud.radiusPc),
         semiAxesPc: ellipsoidToSemiAxesPc(ellipsoid),
         ...(cloud.vCentKms !== null && Number.isFinite(cloud.vCentKms)
@@ -931,6 +967,7 @@ export function deduplicateGalacticAndIsmCatalog(
         sourceCitation: 'Miville-Deschênes et al. (2017, ApJ)',
         confidence: 'candidate',
         reticleType: resolveStructureReticleType('InterstellarMedium'),
+        isLandmark: false,
       },
       sourceSurvey: 'miville',
       physicalClass: 'molecular-cloud',
@@ -959,19 +996,20 @@ export function deduplicateGalacticAndIsmCatalog(
     );
     const confidenceCode =
       hii.confidence === 'confirmed' ? GALAXY_CONFIDENCE_CONFIRMED : GALAXY_CONFIDENCE_CANDIDATE;
-    const radiusKpc = hii.radiusPc * PC_TO_KPC;
     const ellipsoid = buildGalacticOrientedEllipsoid({
       entityId,
       name: displayName,
       kindCode: GalaxyHullKindCode.HiiRegion,
       confidenceCode,
+      reticleType: resolveStructureReticleType('EmissionNebula'),
+      isLandmark: false,
       characteristicRadiusPc: hii.radiusPc,
       lDeg: hii.lDeg,
       bDeg: hii.bDeg,
-      distKpc: hii.distanceKpc,
-      radialSemiAxisKpc: radiusKpc,
-      majorTransverseSemiAxisKpc: radiusKpc,
-      minorTransverseSemiAxisKpc: radiusKpc,
+      distPc: hii.distanceKpc * PC_PER_KPC,
+      radialSemiAxisPc: hii.radiusPc,
+      majorTransverseSemiAxisPc: hii.radiusPc,
+      minorTransverseSemiAxisPc: hii.radiusPc,
     });
 
     candidates.push({
@@ -980,16 +1018,16 @@ export function deduplicateGalacticAndIsmCatalog(
         id: entityId,
         name: displayName,
         type: 'EmissionNebula',
-        x: round2(hii.xKpc * KPC_TO_PC),
-        y: round2(hii.yKpc * KPC_TO_PC),
-        z: round2(hii.zKpc * KPC_TO_PC),
-        dist: round2(hii.distanceKpc * KPC_TO_PC),
+        x: round2(hii.xKpc * PC_PER_KPC),
+        y: round2(hii.yKpc * PC_PER_KPC),
+        z: round2(hii.zKpc * PC_PER_KPC),
+        dist: round2(hii.distanceKpc * PC_PER_KPC),
         radiusPc: round2(hii.radiusPc),
         semiAxesPc: ellipsoidToSemiAxesPc(ellipsoid),
         ...(hii.distanceErrKpc !== null &&
         Number.isFinite(hii.distanceErrKpc) &&
         hii.distanceErrKpc > 0
-          ? { distanceSigmaPc: round2(hii.distanceErrKpc * KPC_TO_PC) }
+          ? { distanceSigmaPc: round2(hii.distanceErrKpc * PC_PER_KPC) }
           : {}),
         ...(hii.vlsrKms !== null && Number.isFinite(hii.vlsrKms)
           ? { vlsrKms: round2(hii.vlsrKms) }
@@ -1000,6 +1038,7 @@ export function deduplicateGalacticAndIsmCatalog(
         sourceCitation: 'Anderson et al. (2014, ApJS)',
         confidence: hii.confidence,
         reticleType: resolveStructureReticleType('EmissionNebula'),
+        isLandmark: false,
       },
       sourceSurvey: 'anderson',
       physicalClass: 'hii-region',
@@ -1083,6 +1122,8 @@ export function deduplicateGalacticAndIsmCatalog(
               id: candidate.id,
               name: candidate.record.name,
               description: candidate.record.description,
+              isLandmark: candidate.record.isLandmark,
+              ...(candidate.record.reticleType ? { reticleType: candidate.record.reticleType } : {}),
             }
           : {}),
       };
@@ -1090,11 +1131,16 @@ export function deduplicateGalacticAndIsmCatalog(
         mergedInto.id = candidate.id;
         mergedInto.isCanonicalSeed = candidate.isCanonicalSeed;
         mergedInto.isLayerReferenced = true;
+        const nextReticleType = isStructureSymbolType(candidate.record.reticleType)
+          ? candidate.record.reticleType
+          : undefined;
         if (mergedInto.mesh) {
           mergedInto.mesh = {
             ...mergedInto.mesh,
             entityId: candidate.id,
             name: candidate.record.name,
+            isLandmark: candidate.record.isLandmark ?? mergedInto.mesh.isLandmark,
+            reticleType: nextReticleType ?? mergedInto.mesh.reticleType,
           };
         }
         if (mergedInto.ellipsoid) {
@@ -1102,6 +1148,8 @@ export function deduplicateGalacticAndIsmCatalog(
             ...mergedInto.ellipsoid,
             entityId: candidate.id,
             name: candidate.record.name,
+            isLandmark: candidate.record.isLandmark ?? mergedInto.ellipsoid.isLandmark,
+            reticleType: nextReticleType ?? mergedInto.ellipsoid.reticleType,
           };
         }
       }
@@ -1125,15 +1173,15 @@ export function deduplicateGalacticAndIsmCatalog(
   for (const item of kept) {
     structures.push(item.record);
     if (item.mesh || item.ellipsoid) {
-      const centerKpc = item.mesh
-        ? item.mesh.centerKpc
+      const center = item.mesh
+        ? item.mesh.center
         : item.ellipsoid
-          ? item.ellipsoid.centerKpc
+          ? item.ellipsoid.center
           : ([0, 0, 0] as const);
       hulls.push({
         entityId: item.id,
         characteristicRadiusPc: item.characteristicRadiusPc,
-        centerKpc,
+        center,
         isCanonicalSeed: item.isCanonicalSeed,
         massSolar: item.massSolar,
         memberCount: item.memberCount,
@@ -1202,11 +1250,11 @@ function normalizeGridIndex(raw: number): number {
   return floored === 0 ? 0 : floored;
 }
 
-function computeMeshAabb(mesh: GalaxyTileMeshBlock): GalaxyTileAabbKpc {
-  const pos = mesh.positionsKpc;
+function computeMeshAabb(mesh: GalaxyTileMeshBlock): GalaxyTileAabb {
+  const pos = mesh.positions;
   if (pos.length < 3) {
-    const [cx, cy, cz] = mesh.centerKpc;
-    return [cx - 0.001, cy - 0.001, cz - 0.001, cx + 0.001, cy + 0.001, cz + 0.001];
+    const [cx, cy, cz] = mesh.center;
+    return [cx - 1, cy - 1, cz - 1, cx + 1, cy + 1, cz + 1];
   }
   let xMin = Infinity;
   let yMin = Infinity;
@@ -1228,9 +1276,9 @@ function computeMeshAabb(mesh: GalaxyTileMeshBlock): GalaxyTileAabbKpc {
   return [xMin, yMin, zMin, xMax, yMax, zMax];
 }
 
-function computeEllipsoidAabb(ell: GalaxyTileEllipsoidRecord): GalaxyTileAabbKpc {
-  const [cx, cy, cz] = ell.centerKpc;
-  const [sx, sy, sz] = ell.semiAxesKpc;
+function computeEllipsoidAabb(ell: GalaxyTileEllipsoidRecord): GalaxyTileAabb {
+  const [cx, cy, cz] = ell.center;
+  const [sx, sy, sz] = ell.semiAxes;
   const [qx, qy, qz, qw] = ell.quaternion;
 
   const r00 = 1 - 2 * (qy * qy + qz * qz);
@@ -1251,7 +1299,7 @@ function computeEllipsoidAabb(ell: GalaxyTileEllipsoidRecord): GalaxyTileAabbKpc
   return [cx - ex, cy - ey, cz - ez, cx + ex, cy + ey, cz + ez];
 }
 
-function expandAabb(current: GalaxyTileAabbKpc, addition: GalaxyTileAabbKpc): GalaxyTileAabbKpc {
+function expandAabb(current: GalaxyTileAabb, addition: GalaxyTileAabb): GalaxyTileAabb {
   return [
     Math.min(current[0], addition[0]),
     Math.min(current[1], addition[1]),
@@ -1262,39 +1310,18 @@ function expandAabb(current: GalaxyTileAabbKpc, addition: GalaxyTileAabbKpc): Ga
   ];
 }
 
-function isLocalNeighbourhoodIsmHull(hull: ConsolidatedGalacticHullEntry): boolean {
-  const distKpc = Math.hypot(hull.centerKpc[0], hull.centerKpc[1], hull.centerKpc[2]);
-  if (distKpc > 0.55) return false;
-  if (
-    hull.entityId === 'local-bubble' ||
-    hull.entityId === 'radcliffe-wave' ||
-    hull.entityId.startsWith('cloud-cahlon-') ||
-    hull.entityId.startsWith('clic-') ||
-    hull.entityId.startsWith('zucker-') ||
-    hull.entityId.startsWith('radcliffe-')
-  ) {
-    return true;
-  }
-  const kindCode = hull.mesh?.kindCode ?? hull.ellipsoid?.kindCode;
-  return (
-    kindCode === GalaxyHullKindCode.MolecularCloud ||
-    kindCode === GalaxyHullKindCode.CavityBubble ||
-    kindCode === GalaxyHullKindCode.LocalIsmCloud
-  );
-}
-
 interface TileBucketAccumulator {
   readonly tileId: string;
   readonly lod: GalaxyTileLod;
   readonly logicalPath: string;
-  boundsKpc: GalaxyTileAabbKpc;
+  bounds: GalaxyTileAabb;
   readonly meshes: GalaxyTileMeshBlock[];
   readonly ellipsoids: GalaxyTileEllipsoidRecord[];
 }
 
 /**
- * Partitions 3D hull meshes and analytical ellipsoids across LOD 0 (4 kpc XY),
- * LOD 1 (1 kpc XY), and LOD 2 (250 pc 3D + local <= 0.55 kpc ISM) GTIL binary tiles.
+ * Partitions 3D hull meshes and analytical ellipsoids purely by size/prominence across
+ * LOD 0 (4000 pc XY), LOD 1 (1000 pc XY), and LOD 2 (250 pc 3D) GTIL v2 binary tiles.
  */
 export function buildGalaxySpatialShards(input: {
   readonly hulls: readonly ConsolidatedGalacticHullEntry[];
@@ -1312,7 +1339,7 @@ export function buildGalaxySpatialShards(input: {
   const addHullToTile = (
     lod: GalaxyTileLod,
     tileId: string,
-    initialBoundsKpc: GalaxyTileAabbKpc,
+    initialBounds: GalaxyTileAabb,
     hull: ConsolidatedGalacticHullEntry,
   ): void => {
     const logicalPath = `galaxy/shards/${tileId}.bin`;
@@ -1320,7 +1347,7 @@ export function buildGalaxySpatialShards(input: {
       ? computeMeshAabb(hull.mesh)
       : hull.ellipsoid
         ? computeEllipsoidAabb(hull.ellipsoid)
-        : initialBoundsKpc;
+        : initialBounds;
 
     let bucket = tilesByKey.get(logicalPath);
     if (!bucket) {
@@ -1328,13 +1355,13 @@ export function buildGalaxySpatialShards(input: {
         tileId,
         lod,
         logicalPath,
-        boundsKpc: expandAabb(initialBoundsKpc, memberAabb),
+        bounds: expandAabb(initialBounds, memberAabb),
         meshes: [],
         ellipsoids: [],
       };
       tilesByKey.set(logicalPath, bucket);
     } else {
-      bucket.boundsKpc = expandAabb(bucket.boundsKpc, memberAabb);
+      bucket.bounds = expandAabb(bucket.bounds, memberAabb);
     }
 
     if (hull.mesh) {
@@ -1348,29 +1375,24 @@ export function buildGalaxySpatialShards(input: {
 
   for (const hull of input.hulls) {
     if (!hull.mesh && !hull.ellipsoid) continue;
-    const [cx, cy, cz] = hull.centerKpc;
+    const [cx, cy, cz] = hull.center;
     const isProminentLod0 =
       hull.characteristicRadiusPc >= 150 ||
-      hull.entityId === 'local-bubble' ||
-      hull.entityId === 'radcliffe-wave' ||
       (hull.massSolar !== undefined && hull.massSolar >= 5e5) ||
       (hull.memberCount !== undefined &&
         (hull.memberCount >= 10_000 ||
-          (hull.memberCount >= 400 && hull.characteristicRadiusPc >= 25))) ||
-      (hull.isCanonicalSeed && hull.characteristicRadiusPc > 0);
+          (hull.memberCount >= 400 && hull.characteristicRadiusPc >= 25)));
 
     const isLod1 =
       !isProminentLod0 &&
       hull.characteristicRadiusPc >= 25 &&
       hull.characteristicRadiusPc < 150;
 
-    const isLod2 =
-      (!isProminentLod0 && hull.characteristicRadiusPc < 25) ||
-      isLocalNeighbourhoodIsmHull(hull);
+    const isLod2 = !isProminentLod0 && hull.characteristicRadiusPc < 25;
 
     if (isProminentLod0) {
-      const ix = normalizeGridIndex(cx / 4.0);
-      const iy = normalizeGridIndex(cy / 4.0);
+      const ix = normalizeGridIndex(cx / 4_000);
+      const iy = normalizeGridIndex(cy / 4_000);
       const memberAabb = hull.mesh
         ? computeMeshAabb(hull.mesh)
         : hull.ellipsoid
@@ -1379,14 +1401,14 @@ export function buildGalaxySpatialShards(input: {
       addHullToTile(
         0,
         `tile_0_${ix}_${iy}`,
-        [ix * 4.0, iy * 4.0, memberAabb[2], (ix + 1) * 4.0, (iy + 1) * 4.0, memberAabb[5]],
+        [ix * 4_000, iy * 4_000, memberAabb[2], (ix + 1) * 4_000, (iy + 1) * 4_000, memberAabb[5]],
         hull,
       );
     }
 
     if (isLod1) {
-      const ix = normalizeGridIndex(cx / 1.0);
-      const iy = normalizeGridIndex(cy / 1.0);
+      const ix = normalizeGridIndex(cx / 1_000);
+      const iy = normalizeGridIndex(cy / 1_000);
       const memberAabb = hull.mesh
         ? computeMeshAabb(hull.mesh)
         : hull.ellipsoid
@@ -1395,19 +1417,19 @@ export function buildGalaxySpatialShards(input: {
       addHullToTile(
         1,
         `tile_1_${ix}_${iy}`,
-        [ix * 1.0, iy * 1.0, memberAabb[2], (ix + 1) * 1.0, (iy + 1) * 1.0, memberAabb[5]],
+        [ix * 1_000, iy * 1_000, memberAabb[2], (ix + 1) * 1_000, (iy + 1) * 1_000, memberAabb[5]],
         hull,
       );
     }
 
     if (isLod2) {
-      const ix = normalizeGridIndex(cx / 0.25);
-      const iy = normalizeGridIndex(cy / 0.25);
-      const iz = normalizeGridIndex(cz / 0.25);
+      const ix = normalizeGridIndex(cx / 250);
+      const iy = normalizeGridIndex(cy / 250);
+      const iz = normalizeGridIndex(cz / 250);
       addHullToTile(
         2,
         `tile_2_${ix}_${iy}_${iz}`,
-        [ix * 0.25, iy * 0.25, iz * 0.25, (ix + 1) * 0.25, (iy + 1) * 0.25, (iz + 1) * 0.25],
+        [ix * 250, iy * 250, iz * 250, (ix + 1) * 250, (iy + 1) * 250, (iz + 1) * 250],
         hull,
       );
     }
@@ -1434,16 +1456,16 @@ export function buildGalaxySpatialShards(input: {
       ellipsoids: bucket.ellipsoids,
     });
 
-    const [xMin, yMin, zMin, xMax, yMax, zMax] = bucket.boundsKpc;
-    const safeZMin = zMax > zMin ? zMin : zMin - GALAXY_TILE_MIN_SEMI_AXIS_KPC;
-    const safeZMax = zMax > zMin ? zMax : zMax + GALAXY_TILE_MIN_SEMI_AXIS_KPC;
+    const [xMin, yMin, zMin, xMax, yMax, zMax] = bucket.bounds;
+    const safeZMin = zMax > zMin ? zMin : zMin - GALAXY_TILE_MIN_SEMI_AXIS_PC;
+    const safeZMax = zMax > zMin ? zMax : zMax + GALAXY_TILE_MIN_SEMI_AXIS_PC;
 
     tileBuffers.set(bucket.logicalPath, encoded);
     descriptors.push({
       tileId: bucket.tileId,
       lod: bucket.lod,
       logicalPath: bucket.logicalPath,
-      boundsKpc: [xMin, yMin, safeZMin, xMax, yMax, safeZMax],
+      bounds: [xMin, yMin, safeZMin, xMax, yMax, safeZMax],
       meshCount: bucket.meshes.length,
       ellipsoidCount: bucket.ellipsoids.length,
       byteLength: encoded.byteLength,
@@ -1452,7 +1474,7 @@ export function buildGalaxySpatialShards(input: {
 
   return {
     manifest: {
-      v: COMPACT_SCHEMA_VERSION,
+      v: GALAXY_SHARDS_INDEX_VERSION,
       generatedAt: input.generatedAt,
       sourceDigestBitmask: input.sourceDigestBitmask,
       totalEntities: input.totalEntities,
@@ -1460,251 +1482,6 @@ export function buildGalaxySpatialShards(input: {
       totalEllipsoids: uniqueEllipsoidIds.size,
       tiles: descriptors,
     },
-    tileBuffers,
-  };
-}
-
-/**
- * Generates deterministic small synthetic GALX v2 fields and LOD 0/1/2 GTIL shards
- * strictly for isolated `fixtureMode: true` builds (`npm run data:fixture`) without reading `data/raw/`.
- */
-export function buildSyntheticFixtureGalaxyArtifacts(options: {
-  readonly structures: readonly GalacticStructureRecord[];
-  readonly generatedAt: string;
-}): {
-  readonly macroBuffer: Uint8Array;
-  readonly localBuffer: Uint8Array;
-  readonly manifest: GalaxyShardsIndexManifest;
-  readonly tileBuffers: Map<string, Uint8Array>;
-} {
-  const flags = GALAXY_FIELD_FLAG_SYMMETRIC_MIDPLANE | GALAXY_FIELD_FLAG_EMPIRICAL_INNER;
-  const sourceDigestBitmask = GALAXY_SOURCE_BIT_ONEILL_LOCAL_BUBBLE;
-
-  const macroDims = { nx: 32, ny: 32, nz: 8 };
-  const macroVoxels = new Uint8Array(macroDims.nx * macroDims.ny * macroDims.nz * 4);
-  for (let iz = 0; iz < macroDims.nz; iz++) {
-    const zKpc =
-      MACRO_FIELD_BOUNDS_KPC.zMin +
-      (iz / (macroDims.nz - 1)) * (MACRO_FIELD_BOUNDS_KPC.zMax - MACRO_FIELD_BOUNDS_KPC.zMin);
-    for (let iy = 0; iy < macroDims.ny; iy++) {
-      const yKpc =
-        MACRO_FIELD_BOUNDS_KPC.yMin +
-        (iy / (macroDims.ny - 1)) * (MACRO_FIELD_BOUNDS_KPC.yMax - MACRO_FIELD_BOUNDS_KPC.yMin);
-      for (let ix = 0; ix < macroDims.nx; ix++) {
-        const xKpc =
-          MACRO_FIELD_BOUNDS_KPC.xMin +
-          (ix / (macroDims.nx - 1)) * (MACRO_FIELD_BOUNDS_KPC.xMax - MACRO_FIELD_BOUNDS_KPC.xMin);
-        const rGal = Math.hypot(xKpc - 8.178, yKpc);
-        const rSol = Math.hypot(xKpc, yKpc, zKpc);
-        const disc = Math.exp(-rGal / 3.0) * Math.exp(-Math.abs(zKpc) / 0.35);
-        const starVal = Math.min(255, Math.round(disc * 220));
-        const gasVal = Math.min(255, Math.round(disc * 140));
-        const cavVal = rSol <= 0.2 ? 200 : 0;
-        const confVal = rSol <= 3.5 ? GALAXY_CONFIDENCE_CONFIRMED : 85;
-        const outIdx = (ix + macroDims.nx * (iy + macroDims.ny * iz)) * 4;
-        macroVoxels[outIdx] = starVal;
-        macroVoxels[outIdx + 1] = gasVal;
-        macroVoxels[outIdx + 2] = cavVal;
-        macroVoxels[outIdx + 3] = starVal > 2 || gasVal > 2 || cavVal > 0 ? confVal : 0;
-      }
-    }
-  }
-
-  const localDims = { nx: 16, ny: 16, nz: 8 };
-  const localVoxels = new Uint8Array(localDims.nx * localDims.ny * localDims.nz * 4);
-  for (let iz = 0; iz < localDims.nz; iz++) {
-    const zKpc =
-      LOCAL_FIELD_BOUNDS_KPC.zMin +
-      (iz / (localDims.nz - 1)) * (LOCAL_FIELD_BOUNDS_KPC.zMax - LOCAL_FIELD_BOUNDS_KPC.zMin);
-    for (let iy = 0; iy < localDims.ny; iy++) {
-      const yKpc =
-        LOCAL_FIELD_BOUNDS_KPC.yMin +
-        (iy / (localDims.ny - 1)) * (LOCAL_FIELD_BOUNDS_KPC.yMax - LOCAL_FIELD_BOUNDS_KPC.yMin);
-      for (let ix = 0; ix < localDims.nx; ix++) {
-        const xKpc =
-          LOCAL_FIELD_BOUNDS_KPC.xMin +
-          (ix / (localDims.nx - 1)) * (LOCAL_FIELD_BOUNDS_KPC.xMax - LOCAL_FIELD_BOUNDS_KPC.xMin);
-        const rSol = Math.hypot(xKpc, yKpc, zKpc);
-        const starVal = Math.min(255, Math.round(Math.exp(-rSol / 2.0) * 180));
-        const gasVal = Math.min(255, Math.round(Math.exp(-Math.abs(zKpc) / 0.25) * 110));
-        const cavVal = rSol <= 0.165 ? 210 : 0;
-        const outIdx = (ix + localDims.nx * (iy + localDims.ny * iz)) * 4;
-        localVoxels[outIdx] = starVal;
-        localVoxels[outIdx + 1] = gasVal;
-        localVoxels[outIdx + 2] = cavVal;
-        localVoxels[outIdx + 3] = GALAXY_CONFIDENCE_CONFIRMED;
-      }
-    }
-  }
-
-  const macroBuffer = encodeGalaxyField({
-    flags,
-    dims: macroDims,
-    boundsKpc: MACRO_FIELD_BOUNDS_KPC,
-    sourceDigestBitmask,
-    voxels: macroVoxels,
-  });
-  const localBuffer = encodeGalaxyField({
-    flags,
-    dims: localDims,
-    boundsKpc: LOCAL_FIELD_BOUNDS_KPC,
-    sourceDigestBitmask,
-    voxels: localVoxels,
-  });
-
-  // Synthetic Local Bubble mesh (320 triangles) for fast fixture generation
-  const fixtureNside = 16;
-  const shellDistancesPc = new Float32Array(nsideToNpix(fixtureNside)).fill(165);
-  const seedBubble = options.structures.find((s) => s.id === 'local-bubble');
-  const localBubbleMesh = buildLocalBubbleMeshFromHealpixShell({
-    shellDistancesPc,
-    nside: fixtureNside,
-    subdivisions: 2,
-    smoothingIterations: 3,
-    entityId: 'local-bubble',
-    name: seedBubble?.name ?? 'Local Bubble (Local Hot Bubble / LHB)',
-    confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
-  });
-
-  const bubbleOffsetX = (seedBubble?.x ?? 20) * PC_TO_KPC;
-  const bubbleOffsetY = (seedBubble?.y ?? 10) * PC_TO_KPC;
-  const bubbleOffsetZ = (seedBubble?.z ?? 20) * PC_TO_KPC;
-  for (let i = 0; i + 2 < localBubbleMesh.positionsKpc.length; i += 3) {
-    localBubbleMesh.positionsKpc[i] = (localBubbleMesh.positionsKpc[i] ?? 0) + bubbleOffsetX;
-    localBubbleMesh.positionsKpc[i + 1] = (localBubbleMesh.positionsKpc[i + 1] ?? 0) + bubbleOffsetY;
-    localBubbleMesh.positionsKpc[i + 2] = (localBubbleMesh.positionsKpc[i + 2] ?? 0) + bubbleOffsetZ;
-  }
-  const shiftedCenterKpc: readonly [number, number, number] = [
-    localBubbleMesh.centerKpc[0] + bubbleOffsetX,
-    localBubbleMesh.centerKpc[1] + bubbleOffsetY,
-    localBubbleMesh.centerKpc[2] + bubbleOffsetZ,
-  ];
-  const shiftedLocalBubbleMesh = {
-    ...localBubbleMesh,
-    centerKpc: shiftedCenterKpc,
-  };
-
-  const hulls: ConsolidatedGalacticHullEntry[] = [
-    {
-      entityId: 'local-bubble',
-      characteristicRadiusPc: shiftedLocalBubbleMesh.characteristicRadiusPc,
-      centerKpc: shiftedCenterKpc,
-      isCanonicalSeed: true,
-      mesh: shiftedLocalBubbleMesh,
-    },
-  ];
-
-  for (const struct of options.structures) {
-    if (struct.id === 'local-bubble') continue;
-    const radiusPc = struct.radiusPc ?? 0;
-    if (radiusPc <= 0) continue;
-    const radiusKpc = Math.max(radiusPc * PC_TO_KPC, GALAXY_TILE_MIN_SEMI_AXIS_KPC);
-    const centerKpc = [
-      struct.x * PC_TO_KPC,
-      struct.y * PC_TO_KPC,
-      struct.z * PC_TO_KPC,
-    ] as const;
-
-    const treatAsCanonicalLod0 =
-      radiusPc >= 150 ||
-      (struct.memberCount ?? 0) >= 10_000 ||
-      ((struct.memberCount ?? 0) >= 400 && radiusPc >= 25);
-
-    hulls.push({
-      entityId: struct.id,
-      characteristicRadiusPc: radiusPc,
-      centerKpc,
-      isCanonicalSeed: treatAsCanonicalLod0,
-      memberCount: struct.memberCount,
-      ellipsoid: {
-        entityId: struct.id,
-        name: struct.name,
-        kindCode: resolveStructureHullKindCode(struct.type),
-        confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
-        characteristicRadiusPc: radiusPc,
-        centerKpc,
-        semiAxesKpc: [radiusKpc, radiusKpc, radiusKpc],
-        quaternion: [0, 0, 0, 1],
-      },
-    });
-  }
-
-  const syntheticArmRegionCount = 96;
-  const syntheticArmRadiusPc = 100;
-  const syntheticArmRadiusKpc = syntheticArmRadiusPc * PC_TO_KPC;
-  const quadrantCenterX = 0.4;
-  const quadrantCenterY = 0.2;
-  for (let i = 0; i < syntheticArmRegionCount; i++) {
-    const seq = String(i + 1).padStart(3, '0');
-    const entityId = `fixture-arm-region-${seq}`;
-    const angle = (i / syntheticArmRegionCount) * Math.PI * 2;
-    const radialKpc = 1.25 + ((i % 16) / 15) * 1.5;
-    const zKpc = (((i % 7) - 3) / 3) * 0.08;
-    const centerKpc: readonly [number, number, number] = [
-      quadrantCenterX + radialKpc * Math.cos(angle),
-      quadrantCenterY + radialKpc * Math.sin(angle),
-      zKpc,
-    ];
-    hulls.push({
-      entityId,
-      characteristicRadiusPc: syntheticArmRadiusPc,
-      centerKpc,
-      isCanonicalSeed: true,
-      ellipsoid: {
-        entityId,
-        name: `Fixture Arm Region ${seq}`,
-        kindCode: i % 2 === 0 ? GalaxyHullKindCode.HiiRegion : GalaxyHullKindCode.MolecularCloud,
-        confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
-        characteristicRadiusPc: syntheticArmRadiusPc,
-        centerKpc,
-        semiAxesKpc: [syntheticArmRadiusKpc, syntheticArmRadiusKpc, syntheticArmRadiusKpc],
-        quaternion: [0, 0, 0, 1],
-      },
-    });
-  }
-
-  const lod1FixtureCount = 16;
-  const lod1FixtureRadiusPc = 30;
-  const lod1FixtureRadiusKpc = lod1FixtureRadiusPc * PC_TO_KPC;
-  for (let i = 0; i < lod1FixtureCount; i++) {
-    const seq = String(i + 1).padStart(3, '0');
-    const entityId = `fixture-lod1-region-${seq}`;
-    const angle = (i / lod1FixtureCount) * Math.PI * 2;
-    const radialKpc = i < 2 ? 0.2 + i * 0.1 : 0.48 + ((i - 2) / 13) * 0.1;
-    const centerKpc: readonly [number, number, number] = [
-      quadrantCenterX + radialKpc * Math.cos(angle),
-      quadrantCenterY + radialKpc * Math.sin(angle),
-      (((i % 5) - 2) / 2) * 0.04,
-    ];
-    hulls.push({
-      entityId,
-      characteristicRadiusPc: lod1FixtureRadiusPc,
-      centerKpc,
-      isCanonicalSeed: false,
-      ellipsoid: {
-        entityId,
-        name: `Fixture Quadrant Cloud ${seq}`,
-        kindCode: GalaxyHullKindCode.HiiRegion,
-        confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
-        characteristicRadiusPc: lod1FixtureRadiusPc,
-        centerKpc,
-        semiAxesKpc: [lod1FixtureRadiusKpc, lod1FixtureRadiusKpc, lod1FixtureRadiusKpc],
-        quaternion: [0, 0, 0, 1],
-      },
-    });
-  }
-
-  const { manifest, tileBuffers } = buildGalaxySpatialShards({
-    hulls,
-    totalEntities: options.structures.length + syntheticArmRegionCount + lod1FixtureCount,
-    sourceDigestBitmask,
-    generatedAt: options.generatedAt,
-  });
-
-  return {
-    macroBuffer,
-    localBuffer,
-    manifest,
     tileBuffers,
   };
 }

@@ -14,7 +14,7 @@ flowchart TD
     Layers["content/layers\n(LAYER_MANIFESTS)"]
     Build["scripts/build-data.ts\n→ pipeline/gaiaPipeline.ts"]
     Fixture["scripts/build-fixture-data.ts\n(fixtureMode: tests/fixtures/pipeline-raw/)"]
-    GalField["pipeline/galaxyEmpiricalLoaders.ts\n→ galaxyField.ts + galaxyMeshBuilder.ts + galaxyShards.ts"]
+    GalField["pipeline/surveys/* + geometry/*\n→ galaxyField.ts + galaxyShards.ts"]
     Writer["pipeline/gaiaArtifactWriter.ts\n(in-memory staging + dataManifestWriter.ts)"]
     Out["public/data/* + manifest.json"]
     Precompress["scripts/precompress-dist-data.ts\n(dist/data/*.br Brotli sidecars)"]
@@ -42,7 +42,7 @@ flowchart TD
 | :--- | :--- | :--- |
 | `scripts/fetch-sources.ts` | `npm run data:fetch` | Walks `DATA_SOURCES_REGISTRY` (`scripts/sources.config.ts`) for enabled sources. Streams downloads to `.part` temporary files with atomic rename, HTML/LFS/TAP error rejection, `minBytes` floors, MD5/SHA-256 checksum verification, `1,800,000 ms` (`30 min`) timeout for payloads $> 100\text{ MiB}$, and exponential backoff retries (`500 ms` base). Verifies `declarative-seed` sources against `data/seed/`. `--refresh-epoch` rewrites `data/seed/build-epoch.json`. |
 | `scripts/build-data.ts` | `npm run data:build` | Production CLI wrapper around `buildGaiaDataPipeline`. Requires all 13 empirical galaxy/ISM surveys (`ALL_EMPIRICAL_GALAXY_SOURCES_MASK = 0x1fff`) and emits `public/data/` + `manifest.json`. Output directories default to `public/data/{partitions,overlays,summaries,details,search}` and may be overridden via environment variables (`DATA_DIR`, `PARTITIONS_DIR`, `OVERLAYS_DIR`, `SUMMARIES_DIR`, `DETAILS_DIR`, `SEARCH_DIR`, `GCNS_GZ`, `OUTPUT_JSON`, `WRITE_STARS_JSON=1`). |
-| `scripts/build-fixture-data.ts` | `npm run data:fixture` | Isolated deterministic test-fixture builder (`fixtureMode: true`). Reads exclusively from committed `tests/fixtures/pipeline-raw/` slices and `data/seed/`, producing small synthetic `GALX` v2 and `GTIL` v1 galaxy shards without touching `data/raw/`. Supports `--if-missing` and `--data-dir`. |
+| `scripts/build-fixture-data.ts` | `npm run data:fixture` | Isolated deterministic test-fixture builder (`fixtureMode: true`). Reads exclusively from committed `tests/fixtures/pipeline-raw/` slices and `data/seed/`, producing small synthetic `GALX` v3 and `GTIL` v2 galaxy shards via `scripts/pipeline/fixtures/syntheticGalaxyFixtures.ts` without touching `data/raw/`. Supports `--if-missing` and `--data-dir`. |
 | `scripts/precompress-dist-data.ts` | `npm run data:precompress` | Recursively compresses all `.json` and `.bin` artefacts in `dist/data/` into `.br` Brotli sidecars (quality `6`) while retaining the original uncompressed files. |
 
 ---
@@ -63,10 +63,12 @@ flowchart TD
 | `exoplanets.ts`, `exoplanetCatalogParsers.ts`, `exoplanetHosts.ts`, `standaloneExoHostIngest.ts` | Merges OEC, NASA Exoplanet Archive, and Exoplanet.eu tables; matches planets to host stars; classifies planets and derives habitability and census fields. |
 | `solAndSummary.ts`, `gaiaSeedIngest.ts` | Builds the Sol manifest, ingests the RECONS 10 pc supplement, matches circumstellar discs, and derives summary nodes. |
 | `galacticStructures.ts` | Loads curated seed structures merged with Cantat-Gaudin, Harris, Green, ATNF, HASH/Strasbourg-ESO, and OpenNGC catalogues. |
-| `galaxyEmpiricalLoaders.ts` | Typed loaders and spatial samplers for all 13 empirical galaxy and ISM datasets (`DEFAULT_EMPIRICAL_GALAXY_SOURCE_PATHS`). |
-| `galaxyModels.ts`, `galaxyField.ts` | Two-regime volumetric synthesis (`<= 2 kpc`–`3.5 kpc` empirical ISM/Gaia tomography vs `<= 25 kpc` continuous Reid 2019 spiral-arm & Galactic Bar models) outputting `GALX` v2 `macro-disc-density` and `local-tomography-density`. |
-| `galaxyMeshBuilder.ts` | Generates Taubin-smoothed & decimated indexed triangle meshes (`O'Neill 2024`, `Cahlon 2023`, `Konietzka 2024`) and 3D-oriented analytical ellipsoids. |
-| `galaxyShards.ts` | Consolidates and deduplicates `15,000+` galactic/ISM entities, enforces empirical integrity gates, partitions hulls across `LOD 0/1/2` `GTIL` v1 tiles, and hosts `buildSyntheticFixtureGalaxyArtifacts` for isolated `fixtureMode`. |
+| `bulkIdPrefixes.ts` | Pipeline-only bulk ID prefix definitions (`BULK_GALACTIC_STRUCTURE_PREFIXES`, minor body prefixes) omitted from `details/routing.json`. |
+| `geometry/` | Generic mesh kernels: `meshTopology.ts`, `marchingCubes.ts`, `taubinSmoothing.ts`, `qemDecimation.ts`, and `primitives.ts`. |
+| `surveys/` | One typed adapter per empirical dataset (`anderson2014WiseHii`, `cahlon2023`, `chen2020Clouds`, `edenhofer2024`, `gaiaDr3StarGrid`, `konietzka2024`, `miville2017Co`, `oneill2024`, `redfield2008`, `reid2019Masers`, `vergelyLallement2022`, `zucker2020`) plus `surveyPaths.ts` and `surveyParserUtils.ts`. |
+| `fixtures/` | Isolated synthetic fixture generation (`syntheticGalaxyFixtures.ts`) for `fixtureMode: true` (`npm run data:fixture`). |
+| `galaxyModels.ts`, `galaxyField.ts` | Two-regime volumetric synthesis (`<= 2 kpc`–`3.5 kpc` empirical ISM/Gaia tomography vs `<= 25 kpc` continuous Reid 2019 spiral-arm & Galactic Bar models) outputting `GALX` v3 `macro-disc-density` and `local-tomography-density` in pc. |
+| `galaxyShards.ts` | Consolidates and deduplicates `15,000+` galactic/ISM entities, enforces empirical integrity gates, precalculates `reticleType` / `isLandmark` / render eligibility, and partitions hulls purely by size/prominence across `LOD 0/1/2` `GTIL` v2 tiles in pc. |
 | `solarBodies.ts` | Builds Solar System bodies from the seed plus MPC distant, PHA, and comet tables. |
 | `systemNomenclature.ts`, `multiStarConsolidation.ts` | Name-key helpers, alias merging, and consolidation of physical multiples into single system nodes. |
 | `compactDataEncoder.ts`, `compactEntityEncoder.ts` | Encodes compact summaries, hybrid `details/sectors/`, `details/sol-primary`, `details/sol-minor/`, `details/structures/`, and `details/routing.json`. |
@@ -76,7 +78,7 @@ flowchart TD
 | `dataManifestWriter.ts` | Cleans stale artefacts (`cleanStaleDataArtifacts`) and hashes active shards into `public/data/manifest.json` (`writeHashedDataManifest`). |
 | `gaiaPipeline.ts`, `gaiaArtifactWriter.ts` | Top-level orchestrator and atomic staging writer for every `public/data/` artefact. |
 
-Shared maths (coordinates, sector IDs, hazards, composition, habitability) lives in `src/utils/` and is imported by the pipeline so build-time and runtime agree: `astroCoordinates.ts`, `sectorMath.ts`, `astroHazards.ts`, `planetaryPhysics.ts`, `astroPrecalculation.ts`, `nomenclature.ts`, `starNaming.ts`.
+Shared constants and maths live in `src/config/galacticConstants.ts` (Rank 1: Galactic Centre distance `8178 pc`, disc radius and margins, `PC_PER_KPC`, `DEG_TO_RAD`, `GALACTIC_UP`, confidence codes) and `src/utils/` (`astroCoordinates.ts`, `sectorMath.ts`, `astroHazards.ts`, `planetaryPhysics.ts`, `astroPrecalculation.ts` incl. `resolveStructureReticleType`, `nomenclature.ts`, `starNaming.ts`), imported by the pipeline so build-time and runtime agree.
 
 ---
 
@@ -88,10 +90,10 @@ All exported star positions, 3D space velocity vectors (`vx`, `vy`, `vz`), and L
 | :--- | :--- |
 | `manifest.json` | Content-hashed logical-to-physical asset map (`DataManifestFile`). |
 | `partitions/sector_<x>_<y>_<z>.bin` | Binary `STAR` v1 star positions per `25 pc` sector (all stars $\le 100\text{ pc}$, including uncatalogued). |
-| `galaxy/macro-disc-density.bin` | `GALX` v2 macro Milky Way field (`256×256×24×4` `RGBA8`, `x: [-10, 26.5]`, `y: [-19, 19]`, `z: [-1.5, 1.5]` kpc). |
-| `galaxy/local-tomography-density.bin` | `GALX` v2 local ISM tomography field (`160×160×40×4` `RGBA8`, `±3 × ±3 × ±0.75` kpc). |
-| `galaxy/shards/index.json` | Manifest indexing all `LOD 0` (`4×4 kpc`), `LOD 1` (`1×1 kpc`), and `LOD 2` (`250×250×250 pc`) `GTIL` shards. |
-| `galaxy/shards/tile_<lod>_<ix>_<iy>[_<iz>].bin` | `GTIL` v1 volumetric hull meshes and analytical ellipsoids. |
+| `galaxy/macro-disc-density.bin` | `GALX` v3 macro Milky Way field (`256×256×24×4` `RGBA8`, `x: [-10000, 26500]`, `y: [-19000, 19000]`, `z: [-1500, 1500]` pc). |
+| `galaxy/local-tomography-density.bin` | `GALX` v3 local ISM tomography field (`160×160×40×4` `RGBA8`, `±3000 × ±3000 × ±750` pc). |
+| `galaxy/shards/index.json` | Manifest (`v: 2`) indexing all `LOD 0` (`4000×4000 pc`), `LOD 1` (`1000×1000 pc`), and `LOD 2` (`250×250×250 pc`) `GTIL` v2 shards in pc. |
+| `galaxy/shards/tile_<lod>_<ix>_<iy>[_<iz>].bin` | `GTIL` v2 volumetric hull meshes and analytical ellipsoids in pc with packed `reticleType`, `isLandmark`, and render-eligible flags. |
 | `summaries/sector_<x>_<y>_<z>.json` | Sector-grouped dictionary shards of `CompactSummaryNode` records (catalogued systems). |
 | `details/routing.json` | Compact `DetailsRoutingIndex` (`{ v, k, s, d }`) mapping entity IDs to sectors or sentinel shards. |
 | `details/sectors/sector_<x>_<y>_<z>.json` | Sector-co-located `CompactSystemManifest` records (`t: 'sys'`). |
@@ -108,7 +110,7 @@ All exported star positions, 3D space velocity vectors (`vx`, `vy`, `vz`), and L
 ## 5. Two-Regime Galaxy Synthesis, Staging & Hard-Fail Invariants
 
 ### 5.1 Two-Regime Volumetric Synthesis (`<= 2 kpc` Empirical vs `<= 25 kpc` Macro Disc)
-`scripts/pipeline/galaxyField.ts` synthesises both `GALX` v2 grids across two seamlessly blended regimes without inner suppression or synthetic procedural modulation:
+`scripts/pipeline/galaxyField.ts` synthesises both `GALX` v3 grids in pc across two seamlessly blended regimes without inner suppression or synthetic procedural modulation:
 - **Inner Empirical Regime ($\le 2\text{ kpc}$–$3.5\text{ kpc}$ ISM / $\le 5\text{ kpc}$ Gaia DR3):** Combines `Edenhofer 2024` (`1.25 kpc` and `2.0 kpc` HEALPix dust cubes), `Vergely 2022` (`lallement_hpx7.vot`), `O'Neill 2024` Local Bubble shell, inverted-extinction cavities, `Cahlon 2023`, `Konietzka 2024` Radcliffe Wave, `Zucker 2020`, `Redfield 2008` CLIC, and `Gaia DR3` 3D star-density bins, encoded with `confirmed` (`A = 255`) or `candidate` (`A = 170`) confidence.
 - **Outer & Continuous Milky Way Disc ($\le 25\text{ kpc}$):** Evaluates continuous `Reid 2019` Table 2 VLBI-maser-fitted spiral-arm ridges and the `27°` Galactic Bar (`galaxyModels.ts`) overlaid with `Reid 2019` masers, `Miville-Deschênes 2017` CO clouds, `Anderson 2014` WISE H II regions, and `Chen 2020` clouds, tagging far-side model extrapolations `projected` (`A = 85`).
 
@@ -131,6 +133,6 @@ All exported star positions, 3D space velocity vectors (`vx`, `vy`, `vz`), and L
 
 ## 6. Precalculated Attributes & Retired Artefacts
 
-Runtime UI and services read derived attributes directly from decoded data rather than computing them: planet composition counts, habitable-candidate flags, planet census and system tag bitmasks, hazard masks, classification and reticle types, `parentBodyId` hierarchy, and `DataConfidence` (`confirmed`, `candidate`, `projected`, `unverified`). Bit assignments live in [`src/utils/compactDataConstants.ts`](../../src/utils/compactDataConstants.ts).
+Runtime UI and services read derived attributes directly from decoded data rather than computing them: planet composition counts, habitable-candidate flags, planet census and system tag bitmasks, hazard masks, canonical `reticleType` (via `resolveStructureReticleType`), `isLandmark`, render-eligible flags, `parentBodyId` hierarchy, and `DataConfidence` (`confirmed`, `candidate`, `projected`, `unverified`). Bit assignments live in [`src/utils/compactDataConstants.ts`](../../src/utils/compactDataConstants.ts) and [`src/types/galaxyShards.ts`](../../src/types/galaxyShards.ts).
 
 The unsharded `public/data/stars.json` is retired from `public/data/`. `build-data.ts` emits the intermediate star list to `data/stars.json` only when `WRITE_STARS_JSON=1` is set; the browser never fetches it.

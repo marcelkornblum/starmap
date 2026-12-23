@@ -1,11 +1,12 @@
 import { describe, it, expect } from 'vitest';
+import { DEG_TO_RAD } from '../config/galacticConstants';
 import {
   GALACTIC_FRAME,
   MACRO_GALAXY_FRAME,
   PLANETARY_FRAME,
   SYSTEM_FRAME,
 } from '../config/referenceFrames';
-import { DEG_TO_RADIANS, EARTH_OBLIQUITY_DEG } from './astroCoordinates';
+import { EARTH_OBLIQUITY_DEG } from './astroCoordinates';
 import { easeOutCubic } from './cameraEasing';
 import {
   DEFAULT_CROSS_SCALE_CHOREOGRAPHY_CONFIG,
@@ -43,10 +44,10 @@ describe('referenceFrameOrientation', () => {
     expect(getCrossScaleTiltRad('galaxy', 'galaxy')).toBe(0);
     expect(getCrossScaleTiltRad('galaxy', 'neighbourhood')).toBe(0);
     expect(getCrossScaleTiltRad('neighbourhood', 'galaxy')).toBe(0);
-    expect(getCrossScaleTiltRad('galaxy', 'system')).toBeCloseTo(60.19 * DEG_TO_RADIANS, 8);
-    expect(getCrossScaleTiltRad('system', 'galaxy')).toBeCloseTo(-60.19 * DEG_TO_RADIANS, 8);
+    expect(getCrossScaleTiltRad('galaxy', 'system')).toBeCloseTo(60.19 * DEG_TO_RAD, 8);
+    expect(getCrossScaleTiltRad('system', 'galaxy')).toBeCloseTo(-60.19 * DEG_TO_RAD, 8);
     expect(getCrossScaleTiltRad('galaxy', 'planet')).toBeCloseTo(
-      (60.19 + EARTH_OBLIQUITY_DEG) * DEG_TO_RADIANS,
+      (60.19 + EARTH_OBLIQUITY_DEG) * DEG_TO_RAD,
       8,
     );
     expect(getCrossScaleTiltRad('neighbourhood', 'neighbourhood')).toBe(0);
@@ -54,24 +55,24 @@ describe('referenceFrameOrientation', () => {
     expect(getCrossScaleTiltRad('planet', 'planet')).toBe(0);
 
     expect(getCrossScaleTiltRad('neighbourhood', 'system')).toBeCloseTo(
-      60.19 * DEG_TO_RADIANS,
+      60.19 * DEG_TO_RAD,
       8,
     );
     expect(getCrossScaleTiltRad('system', 'neighbourhood')).toBeCloseTo(
-      -60.19 * DEG_TO_RADIANS,
+      -60.19 * DEG_TO_RAD,
       8,
     );
 
     expect(getCrossScaleTiltRad('system', 'planet')).toBeCloseTo(
-      23.4392911 * DEG_TO_RADIANS,
+      23.4392911 * DEG_TO_RAD,
       8,
     );
     expect(getCrossScaleTiltRad('planet', 'system')).toBeCloseTo(
-      -23.4392911 * DEG_TO_RADIANS,
+      -23.4392911 * DEG_TO_RAD,
       8,
     );
 
-    const combinedRad = (60.19 + 23.4392911) * DEG_TO_RADIANS;
+    const combinedRad = (60.19 + 23.4392911) * DEG_TO_RAD;
     expect(getCrossScaleTiltRad('neighbourhood', 'planet')).toBeCloseTo(combinedRad, 8);
     expect(getCrossScaleTiltRad('planet', 'neighbourhood')).toBeCloseTo(-combinedRad, 8);
   });
@@ -226,11 +227,11 @@ describe('referenceFrameOrientation', () => {
       tiltAxis: [1, 0, 0],
     });
     expect(resolveTargetReferencePlane('galaxy', 'system').inclinationRad).toBeCloseTo(
-      60.19 * DEG_TO_RADIANS,
+      60.19 * DEG_TO_RAD,
       8,
     );
     expect(resolveTargetReferencePlane('system', 'galaxy').inclinationRad).toBeCloseTo(
-      -60.19 * DEG_TO_RADIANS,
+      -60.19 * DEG_TO_RAD,
       8,
     );
     expect(resolveTargetReferencePlane('neighbourhood', 'neighbourhood')).toEqual({
@@ -240,19 +241,19 @@ describe('referenceFrameOrientation', () => {
     });
 
     const galToSys = resolveTargetReferencePlane('neighbourhood', 'system');
-    expect(galToSys.inclinationRad).toBeCloseTo(60.19 * DEG_TO_RADIANS, 8);
+    expect(galToSys.inclinationRad).toBeCloseTo(60.19 * DEG_TO_RAD, 8);
     expect(galToSys.ascendingNodeRad).toBe(0);
     expect(galToSys.tiltAxis).toEqual([1, 0, 0]);
 
     const sysToGal = resolveTargetReferencePlane('system', 'neighbourhood');
-    expect(sysToGal.inclinationRad).toBeCloseTo(-60.19 * DEG_TO_RADIANS, 8);
+    expect(sysToGal.inclinationRad).toBeCloseTo(-60.19 * DEG_TO_RAD, 8);
 
     const sysToPlanet = resolveTargetReferencePlane('system', 'planet');
-    expect(sysToPlanet.inclinationRad).toBeCloseTo(EARTH_OBLIQUITY_DEG * DEG_TO_RADIANS, 8);
+    expect(sysToPlanet.inclinationRad).toBeCloseTo(EARTH_OBLIQUITY_DEG * DEG_TO_RAD, 8);
 
     const galToPlanet = resolveTargetReferencePlane('neighbourhood', 'planet');
     expect(galToPlanet.inclinationRad).toBeCloseTo(
-      (60.19 + EARTH_OBLIQUITY_DEG) * DEG_TO_RADIANS,
+      (60.19 + EARTH_OBLIQUITY_DEG) * DEG_TO_RAD,
       8,
     );
 
@@ -260,8 +261,8 @@ describe('referenceFrameOrientation', () => {
       inclinationDeg: 38.5,
       ascendingNodeDeg: 45,
     });
-    expect(customSysIn.inclinationRad).toBeCloseTo(38.5 * DEG_TO_RADIANS, 8);
-    expect(customSysIn.ascendingNodeRad).toBeCloseTo(45 * DEG_TO_RADIANS, 8);
+    expect(customSysIn.inclinationRad).toBeCloseTo(38.5 * DEG_TO_RAD, 8);
+    expect(customSysIn.ascendingNodeRad).toBeCloseTo(45 * DEG_TO_RAD, 8);
     expect(customSysIn.tiltAxis[0]).toBeCloseTo(Math.SQRT1_2, 8);
     expect(customSysIn.tiltAxis[1]).toBeCloseTo(Math.SQRT1_2, 8);
     expect(customSysIn.tiltAxis[2]).toBe(0);
@@ -270,28 +271,28 @@ describe('referenceFrameOrientation', () => {
       inclinationDeg: 38.5,
       ascendingNodeDeg: 45,
     });
-    expect(customSysOut.inclinationRad).toBeCloseTo(-38.5 * DEG_TO_RADIANS, 8);
-    expect(customSysOut.ascendingNodeRad).toBeCloseTo(45 * DEG_TO_RADIANS, 8);
+    expect(customSysOut.inclinationRad).toBeCloseTo(-38.5 * DEG_TO_RAD, 8);
+    expect(customSysOut.ascendingNodeRad).toBeCloseTo(45 * DEG_TO_RAD, 8);
 
     const uranusLike = resolveTargetReferencePlane('system', 'planet', {
       axialTiltDeg: 97.77,
       ascendingNodeDeg: 120,
     });
-    expect(uranusLike.inclinationRad).toBeCloseTo(97.77 * DEG_TO_RADIANS, 8);
-    expect(uranusLike.ascendingNodeRad).toBeCloseTo(120 * DEG_TO_RADIANS, 8);
+    expect(uranusLike.inclinationRad).toBeCloseTo(97.77 * DEG_TO_RAD, 8);
+    expect(uranusLike.ascendingNodeRad).toBeCloseTo(120 * DEG_TO_RAD, 8);
     expect(Math.hypot(uranusLike.tiltAxis[0], uranusLike.tiltAxis[1], uranusLike.tiltAxis[2])).toBeCloseTo(1, 8);
 
     const obliquityOverride = resolveTargetReferencePlane('system', 'planet', {
       obliquityDeg: 25.19,
     });
-    expect(obliquityOverride.inclinationRad).toBeCloseTo(25.19 * DEG_TO_RADIANS, 8);
+    expect(obliquityOverride.inclinationRad).toBeCloseTo(25.19 * DEG_TO_RAD, 8);
 
     const zeroFallback = resolveTargetReferencePlane('system', 'planet', {
       axialTiltDeg: 0,
       obliquityDeg: 0,
       inclinationDeg: 0,
     });
-    expect(zeroFallback.inclinationRad).toBeCloseTo(EARTH_OBLIQUITY_DEG * DEG_TO_RADIANS, 8);
+    expect(zeroFallback.inclinationRad).toBeCloseTo(EARTH_OBLIQUITY_DEG * DEG_TO_RAD, 8);
   });
 
   it('computes cross-scale scene scale for expand-in and shrink-out transitions', () => {

@@ -3,6 +3,7 @@ import { render, screen, act } from '@testing-library/react';
 import { useCameraStore } from '../../../stores/useCameraStore';
 import type { MinimapOrientationSummary } from '../../../services/details/detailsNavigationTypes';
 import { Minimap } from './Minimap';
+import { computeZoomBarFillWidth } from './minimapHudHelpers';
 import styles from './Minimap.module.css';
 
 const mockGalaxyOrientation: MinimapOrientationSummary = {
@@ -11,7 +12,7 @@ const mockGalaxyOrientation: MinimapOrientationSummary = {
   anchorName: 'Milky Way',
   systemId: 'milky-way',
   systemName: 'Milky Way',
-  coordinatesPc: [4.2, 0, 0],
+  coordinatesPc: [4_200, 0, 0],
   cameraDistance: 28,
   focusedMarker: null,
   selectedMarkers: [],
@@ -233,6 +234,14 @@ describe('<Minimap />', () => {
     expect(screen.getByTestId('minimap-focal-distance').textContent).toBe('42.0pc');
   });
 
+  it('displays galaxy cameraDistance in kpc and computes matching zoom bar fill width when store is untouched', () => {
+    render(<Minimap orientation={mockGalaxyOrientation} />);
+    expect(screen.getByTestId('minimap-panel').getAttribute('data-scope')).toBe('galaxy');
+    expect(screen.getByTestId('minimap-focal-distance').textContent).toBe('28.0kpc');
+    const fillRect = screen.getByTestId('minimap-zoom-bar').querySelector(`.${styles.zoomFill}`);
+    expect(fillRect?.getAttribute('width')).toBe(String(computeZoomBarFillWidth('galaxy', 28)));
+  });
+
   it('renders system and planet scopes with cumulative Galactic Frame tilt and scope focal distance units', () => {
     useCameraStore.getState().setCameraPose({
       position: [-14, -22, 15],
@@ -260,7 +269,7 @@ describe('<Minimap />', () => {
     expect(screen.getByTestId('minimap-panel').getAttribute('data-scope')).toBe('galaxy');
     expect(screen.getByTestId('minimap-focal-distance').textContent).toContain('kpc');
 
-    rerender(<Minimap orientation={{ ...mockGalaxyOrientation, coordinatesPc: [0, 0, 0.3] }} />);
+    rerender(<Minimap orientation={{ ...mockGalaxyOrientation, coordinatesPc: [0, 0, 300] }} />);
     expect(slot.querySelector(`.${styles.zStalk}`)).not.toBeNull();
   });
 

@@ -1,18 +1,10 @@
 import { Fragment } from 'react';
-import {
-  NEIGHBOURHOOD_HORIZON_CEILING_PC,
-  PC_PER_KPC,
-} from '../../../config/galaxyPoseConstants';
+import { NEIGHBOURHOOD_HORIZON_CEILING_PC } from '../../../config/galaxyPoseConstants';
 import { buildMetricGuideHref } from '../../../content/guide';
 import type { FocusedEntityKind } from '../../../services/details/detailsEntityTypes';
 import { buildTagNeighbourhoodHref } from '../../../services/search/searchUrls';
+import { formatCoordinatesPc } from '../../../utils/unitsFormatter';
 import { Badge, Block, CollapsibleSection, Datum, Stack, Unit } from '../../interface';
-
-const ROUND_3_SCALE = 1000;
-
-function round3(value: number): number {
-  return Math.round(value * ROUND_3_SCALE) / ROUND_3_SCALE;
-}
 
 export interface DetailsAstrometrySectionProps {
   readonly entityId: string;
@@ -32,17 +24,13 @@ export const DetailsAstrometrySection = ({
   focusedKind,
 }: DetailsAstrometrySectionProps) => {
   const isStructure = focusedKind === 'structure';
-  const distancePc = Math.hypot(
-    coordinatesPc[0] ?? 0,
-    coordinatesPc[1] ?? 0,
-    coordinatesPc[2] ?? 0,
+  const { label: coordLabel, value: formattedCoords, unit: coordUnit } = formatCoordinatesPc(
+    coordinatesPc,
+    {
+      useKpcThresholdPc: NEIGHBOURHOOD_HORIZON_CEILING_PC,
+      forcePc: !isStructure,
+    },
   );
-  const useKpc = isStructure && distancePc >= NEIGHBOURHOOD_HORIZON_CEILING_PC;
-  const coordLabel = useKpc ? 'Coordinates (Galactic kpc)' : 'Coordinates (Galactic pc)';
-  const coordUnit = useKpc ? 'kpc' : 'pc';
-  const formattedCoords = useKpc
-    ? coordinatesPc.map((c) => round3(c / PC_PER_KPC)).join(', ')
-    : `${coordinatesPc[0]}, ${coordinatesPc[1]}, ${coordinatesPc[2]}`;
 
   return (
     <CollapsibleSection

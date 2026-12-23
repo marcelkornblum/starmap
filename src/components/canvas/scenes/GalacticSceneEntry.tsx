@@ -4,7 +4,7 @@ import { GALACTIC_FRAME } from '../../../config/referenceFrames';
 import { CONTROLS_DAMPING_FACTOR } from '../engineConfig';
 import { DEFAULT_GALACTIC_MIN_DISTANCE_PC } from '../instrument/instrumentDefaults';
 import { NeighbourhoodScene } from './NeighbourhoodScene';
-import { GalacticCameraController } from './GalacticCameraController';
+import { MapCameraController } from './MapCameraController';
 import { StandaloneSceneShell } from './StandaloneSceneShell';
 import { resolveCenterCoords } from './cameraControllerUtils';
 import { useNeighbourhoodViewCamera } from './useNeighbourhoodViewCamera';
@@ -19,6 +19,8 @@ export const GalacticSceneContent: React.FC<GalacticSceneContentProps> = React.m
   onInspectSystem,
   onSelectSystem,
   onFocusChange,
+  onPanCommit,
+  suppressCenterTransition,
   centerCoordinates,
   centerId,
   cameraDistance,
@@ -40,10 +42,13 @@ export const GalacticSceneContent: React.FC<GalacticSceneContentProps> = React.m
         maxDistance={maxSafeDistance}
       />
 
-      <GalacticCameraController
+      <MapCameraController
+        scale="neighbourhood"
         target={targetCoords}
         distance={cameraDistance}
         hasExplicitCenter={hasExplicitCenter}
+        suppressCenterTransition={suppressCenterTransition}
+        onPanCommit={onPanCommit}
       />
 
       <NeighbourhoodScene

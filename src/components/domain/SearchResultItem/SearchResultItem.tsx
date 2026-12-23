@@ -12,7 +12,6 @@ import {
 import { useSearchContext } from '../Search/SearchContext';
 import { useOptionalSpatialEntityStoreApi } from '../../canvas/entity/SpatialEntityContext';
 import { useCameraStore } from '../../../stores/useCameraStore';
-import { PC_PER_KPC } from '../../../config/galaxyPoseConstants';
 import type { SpatialEntityDefinition } from '../../../types/spatial';
 import { resolveAppHref } from '../../../utils/url';
 import { toUrlSlug } from '../../../utils/datasetLayerSlugs';
@@ -21,6 +20,7 @@ import { resolveSpaLocation, useOptionalRouter } from '../../../hooks/useSpaLoca
 import { parseSpatialRouteTarget } from '../../../utils/spatialRoute';
 import {
   cancelHoverPrefetch,
+  resolveSearchDetailKind,
   scheduleHoverPrefetch,
 } from '../../../services/details/prefetchEntitySelection';
 import styles from './SearchResultItem.module.css';
@@ -131,7 +131,6 @@ function dispatchFocusFromSearch(focusSlug: string, hasCenter: boolean): void {
 function registerInPlaceSearchTarget(
   spatialStore: ReturnType<typeof useOptionalSpatialEntityStoreApi>,
   result: SearchResultItemModel,
-  divisor: number,
 ): void {
   if (!spatialStore || !result.position) {
     return;
@@ -146,11 +145,7 @@ function registerInPlaceSearchTarget(
     state.registerEntity({
       id: result.id,
       name: result.name,
-      position: [
-        result.position[0] / divisor,
-        result.position[1] / divisor,
-        result.position[2] / divisor,
-      ],
+      position: [result.position[0], result.position[1], result.position[2]],
       classification: result.reticleType,
       ...(result.spectralType ? { spectralType: result.spectralType } : {}),
     });
@@ -210,11 +205,7 @@ export const SearchResultItem = ({ result, onSelect }: SearchResultItemProps) =>
       isIntraViewNeighbourhood || isIntraViewGalaxy;
 
     if (shouldRegisterAndFocusInPlace) {
-      registerInPlaceSearchTarget(
-        spatialStore,
-        result,
-        isIntraViewGalaxy ? PC_PER_KPC : 1,
-      );
+      registerInPlaceSearchTarget(spatialStore, result);
       dispatchFocusFromSearch(focusSlug, parsedHref.hasCenter);
     } else if (isIntraViewSystemOrPlanet) {
       if (focusSlug) {
@@ -265,8 +256,8 @@ export const SearchResultItem = ({ result, onSelect }: SearchResultItemProps) =>
         href={resolveAppHref(href)}
         className={styles.resultLink}
         onClick={handleClick}
-        onMouseEnter={() => scheduleHoverPrefetch(id, systemId)}
-        onFocus={() => scheduleHoverPrefetch(id, systemId)}
+        onMouseEnter={() => scheduleHoverPrefetch(id, systemId, undefined, undefined, resolveSearchDetailKind(entityKind, result.isSolarSystem))}
+        onFocus={() => scheduleHoverPrefetch(id, systemId, undefined, undefined, resolveSearchDetailKind(entityKind, result.isSolarSystem))}
         onMouseLeave={cancelHoverPrefetch}
         onBlur={cancelHoverPrefetch}
       >

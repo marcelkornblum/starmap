@@ -1,11 +1,11 @@
 import {
   GALAXY_SOLAR_QUADRANT_DISTANCE_KPC,
   GALAXY_SOLAR_QUADRANT_TARGET_KPC,
-  PC_PER_KPC,
 } from '../../config/galaxyPoseConstants';
 import { MACRO_GALAXY_FRAME } from '../../config/referenceFrames';
 import { SOL_REFERENCE_TARGET } from '../../config/referenceTargets';
 import { getCachedReferenceBaselines } from '../../data/referenceBaselinesRepository';
+import { scaleTupleWorldToData } from '../../utils/frameScale';
 import { formatSlugFallbackTitle } from '../../utils/starNaming';
 import type { GalaxyPoseMode } from '../../utils/spatialRoute';
 import type {
@@ -16,17 +16,17 @@ import type {
 export interface BuildGalaxyMinimapOrientationInput {
   readonly poseMode: GalaxyPoseMode;
   readonly effectiveCenterId?: string;
-  readonly resolvedCenterCoordinates?: readonly [number, number, number];
+  readonly resolvedCenterCoordinatesPc?: readonly [number, number, number];
   readonly cameraState?: SceneCameraUrlState;
 }
 
 /**
- * Builds the `MinimapOrientationSummary` for `/galaxy` (`MACRO_GALAXY_FRAME`, `'kpc'` units).
+ * Builds the `MinimapOrientationSummary` for `/galaxy` with parsec coordinates (`coordinatesPc`, `distanceFromOriginPc`).
  */
 export const buildGalaxyMinimapOrientation = ({
   poseMode,
   effectiveCenterId,
-  resolvedCenterCoordinates,
+  resolvedCenterCoordinatesPc,
   cameraState,
 }: BuildGalaxyMinimapOrientationInput): MinimapOrientationSummary => {
   const originName =
@@ -38,22 +38,18 @@ export const buildGalaxyMinimapOrientation = ({
         ? originName
         : formatSlugFallbackTitle(effectiveCenterId))
     : MACRO_GALAXY_FRAME.name;
-  const defaultTarget =
+  const defaultTargetWorld =
     poseMode === 'solar-quadrant'
       ? GALAXY_SOLAR_QUADRANT_TARGET_KPC
       : MACRO_GALAXY_FRAME.camera.defaultTarget;
-  const coordinatesPc = resolvedCenterCoordinates ?? defaultTarget;
+  const coordinatesPc =
+    resolvedCenterCoordinatesPc ?? scaleTupleWorldToData(defaultTargetWorld, MACRO_GALAXY_FRAME);
   const resolvedDist =
     cameraState?.dist !== undefined
       ? cameraState.dist
       : poseMode === 'solar-quadrant'
         ? GALAXY_SOLAR_QUADRANT_DISTANCE_KPC
         : undefined;
-  const solKpcCoordinates: readonly [number, number, number] = [
-    SOL_REFERENCE_TARGET.coordinatesPc[0] / PC_PER_KPC,
-    SOL_REFERENCE_TARGET.coordinatesPc[1] / PC_PER_KPC,
-    SOL_REFERENCE_TARGET.coordinatesPc[2] / PC_PER_KPC,
-  ];
 
   return {
     scope: 'galaxy',
@@ -77,7 +73,7 @@ export const buildGalaxyMinimapOrientation = ({
         kind: 'star',
         role: 'origin',
         href: `/neighbourhood?center=${SOL_REFERENCE_TARGET.id}`,
-        coordinatesPc: solKpcCoordinates,
+        coordinatesPc: SOL_REFERENCE_TARGET.coordinatesPc,
         distanceFromOriginPc: 0,
       },
     ],

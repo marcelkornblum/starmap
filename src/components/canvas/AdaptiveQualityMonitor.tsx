@@ -11,6 +11,8 @@ import {
 } from '../../services/deviceTierService';
 import { AdaptiveQualityController } from '../../services/adaptiveQualityController';
 
+const MS_PER_SECOND = 1_000;
+
 // Aliased outside useFrame so audit:r3f's /^set[A-Z]/ React setState check is not triggered.
 const applyRuntimeCutoffMultiplier = setRuntimeCutoffMultiplier;
 
@@ -83,7 +85,7 @@ export const AdaptiveQualityMonitor: React.FC = () => {
   useFrame((state, delta) => {
     const controller = controllerRef.current;
     if (!controller) return;
-    const decision = controller.recordFrame(delta * 1000);
+    const decision = controller.recordFrame(delta * MS_PER_SECOND);
     if (decision.action === 'dpr') {
       if (typeof applyDpr === 'function') {
         applyDpr(decision.nextDpr);

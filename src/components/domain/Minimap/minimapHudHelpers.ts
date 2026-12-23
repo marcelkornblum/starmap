@@ -1,6 +1,6 @@
+import { DEG_TO_RAD } from '../../../config/galacticConstants';
 import { SYSTEM_FRAME } from '../../../config/referenceFrames';
 import type { MinimapOrientationSummary, MinimapScope } from '../../../services/details/detailsNavigationTypes';
-import { DEG_TO_RADIANS } from '../../../utils/astroCoordinates';
 import {
   FRAME_BY_SCOPE,
   formatDistanceValue,
@@ -31,7 +31,7 @@ const INNER_ARC_RADIUS = 2.82;
 const OUTER_ARC_RADIUS = 4.78;
 const SECTOR_HALF_SPAN_DEG = 16.5;
 const GALACTIC_DISC_HALF_HEIGHT_PC = 250;
-const GALAXY_DISC_HALF_HEIGHT_KPC = 1.5;
+const GALAXY_DISC_HALF_HEIGHT_PC = 1_500;
 
 function getCumulativeScopeTiltDeg(orientation: MinimapOrientationSummary): number {
   if (orientation.scope === 'galaxy' || orientation.scope === 'neighbourhood') return 0;
@@ -61,8 +61,8 @@ export function rotateAroundAxes(
   ascendingNodeDeg: number,
 ): Vec3Tuple {
   if (Math.abs(inclinationDeg) < 1e-5) return [x, y, z];
-  const inc = inclinationDeg * DEG_TO_RADIANS;
-  const node = ascendingNodeDeg * DEG_TO_RADIANS;
+  const inc = inclinationDeg * DEG_TO_RAD;
+  const node = ascendingNodeDeg * DEG_TO_RAD;
   const cosI = Math.cos(inc);
   const sinI = Math.sin(inc);
   const cosN = Math.cos(node);
@@ -111,14 +111,14 @@ export function buildMinimapProjection(
   const coordsPc = orientation.coordinatesPc ?? [0, 0, 0];
   const zCoord = Number.isFinite(coordsPc[2]) ? coordsPc[2] : 0;
   const discZScale =
-    orientation.scope === 'galaxy' ? GALAXY_DISC_HALF_HEIGHT_KPC : GALACTIC_DISC_HALF_HEIGHT_PC;
+    orientation.scope === 'galaxy' ? GALAXY_DISC_HALF_HEIGHT_PC : GALACTIC_DISC_HALF_HEIGHT_PC;
   const planeZ = Math.max(-0.4, Math.min(0.4, -zCoord / discZScale));
 
   const projectPolarFromCore = (r: number, thetaRad: number, z = planeZ) =>
     projectLocalGalactic(CORE_ARC_RADIUS + r * Math.cos(thetaRad), r * Math.sin(thetaRad), z);
 
-  const thetaMin = (180 - SECTOR_HALF_SPAN_DEG) * DEG_TO_RADIANS;
-  const thetaMax = (180 + SECTOR_HALF_SPAN_DEG) * DEG_TO_RADIANS;
+  const thetaMin = (180 - SECTOR_HALF_SPAN_DEG) * DEG_TO_RAD;
+  const thetaMax = (180 + SECTOR_HALF_SPAN_DEG) * DEG_TO_RAD;
   const arcSteps = 20;
 
   const sampleArc = (r: number) => {
@@ -140,9 +140,9 @@ export function buildMinimapProjection(
     .join(' ');
 
   const radialAngles = [
-    (180 - SECTOR_HALF_SPAN_DEG * 0.55) * DEG_TO_RADIANS,
+    (180 - SECTOR_HALF_SPAN_DEG * 0.55) * DEG_TO_RAD,
     Math.PI,
-    (180 + SECTOR_HALF_SPAN_DEG * 0.55) * DEG_TO_RADIANS,
+    (180 + SECTOR_HALF_SPAN_DEG * 0.55) * DEG_TO_RAD,
   ];
   const sparseRadials = radialAngles.map((theta) => ({
     outPt: projectPolarFromCore(OUTER_ARC_RADIUS, theta),
@@ -156,14 +156,14 @@ export function buildMinimapProjection(
 
   // ORB curved rotation vector along Solar Circle arc (+Y)
   const orbPts: ProjectedPoint[] = [];
-  const orbStart = 177.5 * DEG_TO_RADIANS;
-  const orbEnd = 165 * DEG_TO_RADIANS;
+  const orbStart = 177.5 * DEG_TO_RAD;
+  const orbEnd = 165 * DEG_TO_RAD;
   for (let i = 0; i <= 8; i++) {
     orbPts.push(projectPolarFromCore(CORE_ARC_RADIUS, orbStart + ((orbEnd - orbStart) * i) / 8));
   }
   const orbTip = orbPts[orbPts.length - 1] ?? coreVecStart;
   const orbPrev = orbPts[orbPts.length - 2] ?? coreVecStart;
-  const orbLabelPos = projectPolarFromCore(CORE_ARC_RADIUS, 161.5 * DEG_TO_RADIANS);
+  const orbLabelPos = projectPolarFromCore(CORE_ARC_RADIUS, 161.5 * DEG_TO_RAD);
 
   // Framed current position + perpendicular North (+Z) stalk normal to the Galactic Plane
   const observerPos = projectLocalGalactic(0, 0, 0);

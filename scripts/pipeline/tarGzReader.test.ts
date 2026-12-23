@@ -229,4 +229,52 @@ LIC & \\phn$23.84 \\pm 0.90$ & $187.0$ & $-12.0$ & 79 \\\\
     expect(entries[0]!.size).toBe(5);
     expect(entries[0]!.data.toString('utf8')).toBe('hello');
   });
+
+  it('expands \\multicolumn headers in Redfield tab:sumprop so real sky centres, distances, and surface areas are parsed', () => {
+    const sumpropTex = `
+\\begin{deluxetable}{lcccccccccccccc}
+\\tablecaption{Summary of Cloud Properties\\label{tab:sumprop}}
+\\tablehead{Cloud & \\# of & \\multicolumn{2}{c}{Central Coord.} &
+Closest & Surface Area & $\\langle T \\rangle$ & \\# of & $\\langle \\xi \\rangle$ & \\# of & $\\langle D({\\rm Fe}) \\rangle$ & \\# of & $\\langle D({\\rm Mg}) \\rangle$ & \\# of & Morphology \\\\
+Name & Sight Lines & $l(^{\\circ})$ & $b(^{\\circ})$ &
+Star (pc) & (sq. deg) & (K) & Stars & (km s$^{-1}$) & Sight Lines & & Sight Lines & & Sight Lines & \\\\}
+\\startdata
+LIC & 79 & 170 & $-10$ & ~2.6 & 18270 & ~7500 $\\pm$ 1300 & 19 & 1.62 $\\pm$ 0.75 & 19 & --1.12 $\\pm$ 0.10 & 12 & --0.97 $\\pm$ 0.23 & 21 & compact \\\\
+G   & 21 & 315 & $+00$ & ~1.3 & 8230  & ~5500 $\\pm$ 400  & ~5 & 2.2 $\\pm$ 1.1  & ~5 & --0.54 $\\pm$ 0.11 & 4  & --0.36 $\\pm$ 0.35 & ~5 & compact \\\\
+NGP & 15 & ~~5 & $+75$ & ~8.5 & 4020  & ~8000 $\\pm$ 600  & ~4 & 1.23 $\\pm$ 0.43 & ~4 & --1.04 $\\pm$ 0.23 & 4  & --0.89 $\\pm$ 0.15 & ~3 & compact \\\\
+Aur & ~9 & 210 & $+10$ & ~3.5 & 1640  & ~(6710)\\tablenotemark{a} & ~1 & (1.2)\\tablenotemark{a} & ~1 & (--1.13)\\tablenotemark{a} & 1 & (--0.79)\\tablenotemark{a} & ~1 & filamentary \\\\
+\\enddata
+\\end{deluxetable}`;
+
+    const clouds = parseRedfieldLinsky2008Latex(sumpropTex);
+    expect(clouds).toHaveLength(4);
+
+    const lic = clouds.find((c) => c.code === 'LIC')!;
+    expect(lic.centerLDeg).toBeCloseTo(170, 2);
+    expect(lic.centerBDeg).toBeCloseTo(-10, 2);
+    expect(lic.distanceUpperLimitPc).toBeCloseTo(2.6, 2);
+    expect(lic.projectedAreaDeg2).toBeCloseTo(18270, 1);
+    expect(lic.temperatureK).toBeCloseTo(7500, 1);
+    expect(lic.semiAxesPc[0]).toBeGreaterThan(0.8);
+    expect(lic.semiAxesPc[1]).toBeGreaterThan(1.0);
+
+    const g = clouds.find((c) => c.code === 'G')!;
+    expect(g.centerLDeg).toBeCloseTo(315, 2);
+    expect(g.centerBDeg).toBeCloseTo(0, 2);
+    expect(g.distanceUpperLimitPc).toBeCloseTo(1.3, 2);
+    expect(g.projectedAreaDeg2).toBeCloseTo(8230, 1);
+    expect(g.positionGalacticPc[0]).toBeGreaterThan(0);
+    expect(g.positionGalacticPc[1]).toBeLessThan(0);
+
+    const ngp = clouds.find((c) => c.code === 'NGP')!;
+    expect(ngp.centerLDeg).toBeCloseTo(5, 2);
+    expect(ngp.centerBDeg).toBeCloseTo(75, 2);
+    expect(ngp.distanceUpperLimitPc).toBeCloseTo(8.5, 2);
+    expect(ngp.projectedAreaDeg2).toBeCloseTo(4020, 1);
+    expect(ngp.positionGalacticPc[2]).toBeGreaterThan(3);
+
+    const aur = clouds.find((c) => c.code === 'Aur')!;
+    expect(aur.temperatureK).toBeCloseTo(6710, 1);
+    expect(aur.turbulentVelocityKms).toBeCloseTo(1.2, 2);
+  });
 });

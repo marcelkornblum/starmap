@@ -17,6 +17,7 @@ import {
   SHARED_HITAREA_GEOMETRY,
   SHARED_HITAREA_INVISIBLE_MATERIAL,
   computeMarkerDotWorldScale,
+  invalidateBillboardSyncState,
   syncBodyMarkerHitareaTransform,
   type BillboardSyncState,
 } from './bodyMarkerHelpers';
@@ -86,15 +87,31 @@ export const BodyMarker: React.FC<BodyMarkerProps> = React.memo(({
   const isBatched = batchRegistry !== null;
   const frameCtx = useSpatialFrameSafe();
 
-  const setMarkerRef = useCallback((node: THREE.Mesh | null) => { if (node === null || 'isMesh' in node) markerRef.current = node; }, []);
-  const setHitareaRef = useCallback((node: THREE.Mesh | null) => { if (node === null || 'isMesh' in node) hitareaRef.current = node; }, []);
-  const setBillboardRef = useCallback((node: THREE.Group | null) => { if (node === null || 'isGroup' in node) billboardRef.current = node; }, []);
-  const setGroupRef = useCallback((node: THREE.Group | null) => { if (node === null || 'isGroup' in node) groupRef.current = node; }, [groupRef]);
-
   const isCoarseOrTouchRef = useLazyRef(() => getCoarsePointerSnapshot());
   const hasSyncedFrameRef = useRef(false);
   const lastAlphaRef = useRef(Number.NaN);
   const lastBillboardSyncRef = useRef<BillboardSyncState>({ qx: Number.NaN, qy: Number.NaN, qz: Number.NaN, qw: Number.NaN, scale: Number.NaN, hx: Number.NaN, hy: Number.NaN });
+
+  const setMarkerRef = useCallback((node: THREE.Mesh | null) => { if (node === null || 'isMesh' in node) markerRef.current = node; }, []);
+  const setHitareaRef = useCallback((node: THREE.Mesh | null) => {
+    if (node === null || 'isMesh' in node) {
+      if (node !== null && node !== hitareaRef.current) {
+        invalidateBillboardSyncState(lastBillboardSyncRef.current);
+        hasSyncedFrameRef.current = false;
+      }
+      hitareaRef.current = node;
+    }
+  }, []);
+  const setBillboardRef = useCallback((node: THREE.Group | null) => {
+    if (node === null || 'isGroup' in node) {
+      if (node !== null && node !== billboardRef.current) {
+        invalidateBillboardSyncState(lastBillboardSyncRef.current);
+        hasSyncedFrameRef.current = false;
+      }
+      billboardRef.current = node;
+    }
+  }, []);
+  const setGroupRef = useCallback((node: THREE.Group | null) => { if (node === null || 'isGroup' in node) groupRef.current = node; }, [groupRef]);
 
   useEffect(() => {
     const syncCoarse = () => {
@@ -119,7 +136,7 @@ export const BodyMarker: React.FC<BodyMarkerProps> = React.memo(({
   }, [batchRegistry, id, posX, posY, posZ, worldPosition, pixelSize, color, nodeAlphaRef, groupRef]);
 
   useEffect(() => {
-    lastBillboardSyncRef.current.qx = Number.NaN;
+    invalidateBillboardSyncState(lastBillboardSyncRef.current);
     hasSyncedFrameRef.current = false;
     invalidate();
   }, [id, posX, posY, posZ, worldPosition, pixelSize, hitRadius, reticleSize, minWorldHitRadius, interactive, debugHitarea, invalidate]);

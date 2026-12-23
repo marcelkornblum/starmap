@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, act, fireEvent, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
+import { useRouter } from '@tanstack/react-router';
 import { NeighbourhoodView } from './NeighbourhoodView';
 
 vi.mock('@tanstack/react-router', () => ({
@@ -10,13 +11,14 @@ vi.mock('@tanstack/react-router', () => ({
 }));
 import { SpatialEntityProvider } from '../components/canvas/entity/SpatialEntityProvider';
 import { createSpatialEntityStore } from '../components/canvas/entity/SpatialEntityStore';
+import { useApertureStore } from '../stores/useApertureStore';
+import { getStageCallbacks } from '../stores/canvasStageCallbacks';
 import { useCanvasStageStore } from '../stores/useCanvasStageStore';
-import { useNeighbourhoodIsmStore } from '../stores/useNeighbourhoodIsmStore';
 import { GalaxyHullKindCode } from '../utils/galaxyTileCodec';
 import {
   GALAXY_CONFIDENCE_CANDIDATE,
   GALAXY_CONFIDENCE_CONFIRMED,
-} from '../utils/galaxyFieldCodec';
+} from '../config/galacticConstants';
 import {
   clearDetailsRepositoryCache,
   seedDetailRecord,
@@ -100,11 +102,11 @@ const corpus: CompactSearchEntry[] = [
 describe('<NeighbourhoodView />', () => {
   beforeEach(() => {
     clearDetailsRepositoryCache();
-    useNeighbourhoodIsmStore.getState().resetNeighbourhoodIsmStore();
+    useApertureStore.getState().resetApertureStore();
   });
 
   afterEach(() => {
-    useNeighbourhoodIsmStore.getState().resetNeighbourhoodIsmStore();
+    useApertureStore.getState().resetApertureStore();
   });
 
   it('renders spatial shell, console dock, breadcrumbs, visor scale pill, search, and canvas layer without control bar', async () => {
@@ -169,7 +171,32 @@ describe('<NeighbourhoodView />', () => {
   });
 
   it('enables Objects in View toggle when systems are in view and disables it when none are active', async () => {
-    const { rerender } = await act(async () =>
+    await act(async () => {
+      useApertureStore.getState().commitApertureSnapshot({
+        scope: 'galactic',
+        rankedItems: [
+          {
+            item: {
+              id: 'sol', name: 'Sol', sourceKind: 'star', position: [0, 0, 0],
+              characteristicRadius: 0, aabb: [0, 0, 0, 0, 0, 0], geometry: { kind: 'point' },
+              isLandmark: false, confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+            },
+            distanceSq: 0, centerDistanceSq: 0, distanceToFocus: 0,
+            anchorPosition: [0, 0, 0], isAnchorClamped: false, score: 1,
+          },
+        ],
+        activeOrderedIds: ['sol'],
+        activeSpatialEntities: [{ id: 'sol', name: 'Sol', position: [0, 0, 0], classification: 'star' }],
+        pinnedSpatialEntities: [],
+        labelAnchorsById: {},
+        totalInApertureCount: 1,
+        effectiveCutoff: 96,
+        viewportWidthPx: 1440,
+        focusPoint: [0, 0, 0],
+        apertureRadius: 10,
+        revision: 1,
+        isHydrated: true,
+      });
       render(
         <SpatialEntityProvider>
           <NeighbourhoodView
@@ -178,21 +205,13 @@ describe('<NeighbourhoodView />', () => {
             locationSearch=""
           />
         </SpatialEntityProvider>,
-      ),
-    );
+      );
+    });
 
     expect(screen.getByTestId('spatial-shell-bodies-toggle')).toBeEnabled();
 
     await act(async () => {
-      rerender(
-        <SpatialEntityProvider>
-          <NeighbourhoodView
-            initialCorpus={[]}
-            locationPathname="/neighbourhood"
-            locationSearch=""
-          />
-        </SpatialEntityProvider>,
-      );
+      useApertureStore.getState().resetApertureStore('galactic');
     });
 
     expect(screen.getByTestId('spatial-shell-bodies-toggle')).toBeDisabled();
@@ -280,29 +299,44 @@ describe('<NeighbourhoodView />', () => {
     });
 
     await act(async () => {
-      useNeighbourhoodIsmStore.getState().commitIsmSnapshot({
-        rankedIsmCandidates: [
+      useApertureStore.getState().commitApertureSnapshot({
+        scope: 'galactic',
+        rankedItems: [
           {
-            id: 'local-bubble',
-            name: 'Local Bubble',
-            positionPc: [12, -5, 4],
-            characteristicRadiusPc: 150,
-            kindCode: GalaxyHullKindCode.CavityBubble,
-            confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
-            isLandmark: true,
+            item: {
+              id: 'local-bubble',
+              name: 'Local Bubble',
+              sourceKind: 'ism',
+              position: [12, -5, 4],
+              characteristicRadius: 150,
+              aabb: [-138, -155, -146, 162, 145, 154],
+              geometry: { kind: 'sphere', radius: 150 },
+              kindCode: GalaxyHullKindCode.CavityBubble,
+              confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+              isLandmark: true,
+            },
+            distanceSq: 0, centerDistanceSq: 0, distanceToFocus: 0,
+            anchorPosition: [12, -5, 4], isAnchorClamped: false, score: 2,
           },
           {
-            id: 'coalsack-nebula',
-            name: 'Coalsack Nebula',
-            positionPc: [145, -100, -2],
-            characteristicRadiusPc: 18,
-            kindCode: GalaxyHullKindCode.MolecularCloud,
-            confidenceCode: GALAXY_CONFIDENCE_CANDIDATE,
-            isLandmark: false,
+            item: {
+              id: 'coalsack-nebula',
+              name: 'Coalsack Nebula',
+              sourceKind: 'ism',
+              position: [145, -100, -2],
+              characteristicRadius: 18,
+              aabb: [127, -118, -20, 163, -82, 16],
+              geometry: { kind: 'sphere', radius: 18 },
+              kindCode: GalaxyHullKindCode.MolecularCloud,
+              confidenceCode: GALAXY_CONFIDENCE_CANDIDATE,
+              isLandmark: false,
+            },
+            distanceSq: 10, centerDistanceSq: 10, distanceToFocus: 3,
+            anchorPosition: [145, -100, -2], isAnchorClamped: false, score: 1,
           },
         ],
-        activeOrderedIsmIds: ['local-bubble', 'coalsack-nebula'],
-        activeIsmSpatialEntities: [
+        activeOrderedIds: ['local-bubble', 'coalsack-nebula'],
+        activeSpatialEntities: [
           {
             id: 'local-bubble',
             name: 'Local Bubble',
@@ -318,11 +352,15 @@ describe('<NeighbourhoodView />', () => {
             data: { isIsmStructure: true, reticleType: 'nebula', radiusPc: 18 },
           },
         ],
-        pinnedIsmSpatialEntities: [],
-        totalInApertureIsmCount: 2,
-        focusPointPc: [0, 0, 0],
-        apertureRadiusPc: 200,
+        pinnedSpatialEntities: [],
+        labelAnchorsById: {},
+        totalInApertureCount: 2,
+        effectiveCutoff: 96,
+        viewportWidthPx: 1440,
+        focusPoint: [0, 0, 0],
+        apertureRadius: 200,
         revision: 1,
+        isHydrated: true,
       });
     });
 
@@ -380,20 +418,28 @@ describe('<NeighbourhoodView />', () => {
       },
     });
 
-    useNeighbourhoodIsmStore.getState().commitIsmSnapshot({
-      rankedIsmCandidates: [
+    useApertureStore.getState().commitApertureSnapshot({
+      scope: 'galactic',
+      rankedItems: [
         {
-          id: 'local-bubble',
-          name: 'Local Bubble',
-          positionPc: [12, -5, 4],
-          characteristicRadiusPc: 150,
-          kindCode: GalaxyHullKindCode.CavityBubble,
-          confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
-          isLandmark: true,
+          item: {
+            id: 'local-bubble',
+            name: 'Local Bubble',
+            sourceKind: 'ism',
+            position: [12, -5, 4],
+            characteristicRadius: 150,
+            aabb: [-138, -155, -146, 162, 145, 154],
+            geometry: { kind: 'sphere', radius: 150 },
+            kindCode: GalaxyHullKindCode.CavityBubble,
+            confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+            isLandmark: true,
+          },
+          distanceSq: 0, centerDistanceSq: 0, distanceToFocus: 0,
+          anchorPosition: [12, -5, 4], isAnchorClamped: false, score: 2,
         },
       ],
-      activeOrderedIsmIds: ['local-bubble'],
-      activeIsmSpatialEntities: [
+      activeOrderedIds: ['local-bubble'],
+      activeSpatialEntities: [
         {
           id: 'local-bubble',
           name: 'Local Bubble',
@@ -402,11 +448,15 @@ describe('<NeighbourhoodView />', () => {
           data: { isIsmStructure: true, reticleType: 'ism', radiusPc: 150 },
         },
       ],
-      pinnedIsmSpatialEntities: [],
-      totalInApertureIsmCount: 1,
-      focusPointPc: [0, 0, 0],
-      apertureRadiusPc: 200,
+      pinnedSpatialEntities: [],
+      labelAnchorsById: {},
+      totalInApertureCount: 1,
+      effectiveCutoff: 96,
+      viewportWidthPx: 1440,
+      focusPoint: [0, 0, 0],
+      apertureRadius: 200,
       revision: 1,
+      isHydrated: true,
     });
 
     const entityStore = createSpatialEntityStore();
@@ -478,11 +528,12 @@ describe('<NeighbourhoodView />', () => {
     expect(entityStore.getState().entities['local-bubble']?.data?.isPlaceholder).toBe(true);
 
     await act(async () => {
-      useNeighbourhoodIsmStore.getState().commitIsmSnapshot({
-        rankedIsmCandidates: [],
-        activeOrderedIsmIds: [],
-        activeIsmSpatialEntities: [],
-        pinnedIsmSpatialEntities: [
+      useApertureStore.getState().commitApertureSnapshot({
+        scope: 'galactic',
+        rankedItems: [],
+        activeOrderedIds: [],
+        activeSpatialEntities: [],
+        pinnedSpatialEntities: [
           {
             id: 'local-bubble',
             name: 'Local Bubble',
@@ -491,10 +542,14 @@ describe('<NeighbourhoodView />', () => {
             data: { isIsmStructure: true, reticleType: 'ism', radiusPc: 150 },
           },
         ],
-        totalInApertureIsmCount: 150,
-        focusPointPc: [0, 0, 0],
-        apertureRadiusPc: 200,
+        labelAnchorsById: {},
+        totalInApertureCount: 150,
+        effectiveCutoff: 96,
+        viewportWidthPx: 1440,
+        focusPoint: [0, 0, 0],
+        apertureRadius: 200,
         revision: 1,
+        isHydrated: true,
       });
     });
 
@@ -504,5 +559,56 @@ describe('<NeighbourhoodView />', () => {
         (e) => e.id === 'local-bubble',
       )?.position,
     ).toEqual([12, -5, 4]);
+  });
+
+  it('forwards onPanCommit to stageProps which replaces ?center in the URL and toggles suppressCenterTransition on matching echo', async () => {
+    const navigateSpy = vi.fn().mockResolvedValue(undefined);
+    vi.mocked(useRouter).mockReturnValue({ navigate: navigateSpy } as never);
+
+    let rerenderFn!: (ui: React.ReactElement) => void;
+    await act(async () => {
+      const rendered = render(
+        <SpatialEntityProvider>
+          <NeighbourhoodView
+            initialCorpus={corpus}
+            locationPathname="/neighbourhood"
+            locationSearch="?focus=tau-ceti"
+          />
+        </SpatialEntityProvider>,
+      );
+      rerenderFn = rendered.rerender;
+    });
+
+    const onPanCommit = getStageCallbacks().onPanCommit;
+    expect(onPanCommit).toBeTypeOf('function');
+
+    await act(async () => {
+      onPanCommit?.([5.24, 1.51, -1.03]);
+    });
+    expect(navigateSpy).toHaveBeenCalledWith({
+      to: '.',
+      replace: true,
+      search: expect.any(Function),
+    });
+    const searchUpdater = navigateSpy.mock.calls[0]?.[0]?.search as (
+      prev: Record<string, unknown>,
+    ) => Record<string, unknown>;
+    expect(searchUpdater({ focus: 'tau-ceti' })).toEqual({
+      focus: 'tau-ceti',
+      center: '5.2,1.5,-1.0',
+    });
+
+    await act(async () => {
+      rerenderFn(
+        <SpatialEntityProvider>
+          <NeighbourhoodView
+            initialCorpus={corpus}
+            locationPathname="/neighbourhood"
+            locationSearch="?focus=tau-ceti&center=5.2,1.5,-1.0"
+          />
+        </SpatialEntityProvider>,
+      );
+    });
+    expect(useCanvasStageStore.getState().stageProps?.suppressCenterTransition).toBe(true);
   });
 });

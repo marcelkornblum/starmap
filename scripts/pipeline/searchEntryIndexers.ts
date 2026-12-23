@@ -3,9 +3,10 @@ import type {
   SystemSummaryNode,
 } from '../../src/types/astro';
 import type { GalacticStructureRecord } from '../../src/types/astroStructures';
+import { isStructureSymbolType } from '../../src/types/galaxyShards';
 import type { CelestialClassification } from '../../src/types/spatial';
 import { NEIGHBOURHOOD_HORIZON_CEILING_PC } from '../../src/config/galaxyPoseConstants';
-import { isBulkGalacticStructureId } from '../../src/types/galaxyShards';
+import { isBulkGalacticStructureId } from './bulkIdPrefixes';
 import type {
   CompactSearchEntry,
   SearchSummaryTuple,
@@ -208,32 +209,7 @@ function resolveStructureSearchClassification(
   struct: GalacticStructureRecord,
 ): CelestialClassification {
   const symbolType = struct.reticleType ?? resolveStructureReticleType(struct.type);
-  switch (symbolType) {
-    case 'black-hole':
-      return 'black-hole';
-    case 'pulsar':
-    case 'supernova-remnant':
-    case 'hazard':
-      return 'hazard';
-    case 'neutron-star':
-      return 'neutron-star';
-    case 'white-dwarf':
-      return 'white-dwarf';
-    case 'brown-dwarf':
-      return 'brown-dwarf';
-    case 'barycentre':
-      return 'barycentre';
-    case 'construct':
-      return 'construct';
-    case 'stellar-system':
-      return 'stellar-system';
-    case 'star':
-      return 'star';
-    case 'nebula':
-    case 'stellar-cluster':
-    default:
-      return 'stellar-cluster';
-  }
+  return isStructureSymbolType(symbolType) ? symbolType : 'stellar-cluster';
 }
 
 export function indexStructures(

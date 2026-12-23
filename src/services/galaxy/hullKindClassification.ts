@@ -1,53 +1,59 @@
-import type { CelestialClassification } from '../../types/spatial';
+import type { CelestialSymbolType } from '../../types/astro';
+import { CELESTIAL_CLASSIFICATIONS, type CelestialClassification } from '../../types/spatial';
 import { GalaxyHullKindCode } from '../../utils/galaxyTileCodec';
 
-/** Canonical 3D/2D reticle classification and human-readable category label for a GTIL `kindCode`. */
-export interface HullKindClassificationResolution {
-  readonly reticleType: CelestialClassification;
-  readonly categoryLabel: string;
+const ISM_HULL_SUBLABELS: ReadonlyMap<number, string> = new Map([
+  [GalaxyHullKindCode.MolecularCloud, 'Molecular Cloud'],
+  [GalaxyHullKindCode.HiiRegion, 'H II Region'],
+  [GalaxyHullKindCode.CavityBubble, 'Superbubble Cavity'],
+  [GalaxyHullKindCode.SupernovaRemnant, 'Supernova Remnant'],
+  [GalaxyHullKindCode.StellarCluster, 'Stellar Cluster'],
+  [GalaxyHullKindCode.RadcliffeSpine, 'Radcliffe Wave'],
+  [GalaxyHullKindCode.LocalIsmCloud, 'Local ISM Cloud'],
+]);
+
+const CLASSIFICATION_CATEGORY_LABELS: ReadonlyMap<CelestialSymbolType, string> = new Map([
+  ['star', 'Star System'],
+  ['stellar-system', 'Star System'],
+  ['multiple-system', 'Star System'],
+  ['brown-dwarf', 'Star System'],
+  ['white-dwarf', 'Star System'],
+  ['stellar-cluster', 'Stellar Cluster'],
+  ['supernova-remnant', 'Supernova Remnant'],
+  ['nebula', 'Nebula'],
+  ['ism', 'Interstellar Medium'],
+  ['pulsar', 'Pulsar'],
+  ['neutron-star', 'Neutron Star'],
+  ['black-hole', 'Black Hole'],
+  ['hazard', 'Relativistic Hazard'],
+  ['barycentre', 'Spiral Arm / Landmark'],
+]);
+
+/** Default sublabel when an `'ism'` entity carries no recognised GTIL `kindCode`. */
+export const DEFAULT_ISM_HULL_SUBLABEL = 'Interstellar Medium';
+
+const VALID_CELESTIAL_CLASSIFICATIONS: ReadonlySet<string> = new Set<string>(
+  CELESTIAL_CLASSIFICATIONS,
+);
+
+/** Resolves a human-readable sublabel for a GTIL `GalaxyHullKindCode` (consult only when `reticleType === 'ism'`). */
+export function resolveIsmHullSublabel(kindCode: number | undefined): string | undefined {
+  return kindCode !== undefined ? ISM_HULL_SUBLABELS.get(kindCode) : undefined;
 }
 
-const HULL_KIND_CLASSIFICATION_MAP: ReadonlyMap<number, HullKindClassificationResolution> = new Map([
-  [GalaxyHullKindCode.MolecularCloud, { reticleType: 'nebula', categoryLabel: 'Molecular Cloud' }],
-  [GalaxyHullKindCode.HiiRegion, { reticleType: 'nebula', categoryLabel: 'H II Region' }],
-  [GalaxyHullKindCode.CavityBubble, { reticleType: 'ism', categoryLabel: 'Superbubble Cavity' }],
-  [GalaxyHullKindCode.SupernovaRemnant, { reticleType: 'supernova-remnant', categoryLabel: 'Supernova Remnant' }],
-  [GalaxyHullKindCode.StellarCluster, { reticleType: 'stellar-cluster', categoryLabel: 'Stellar Cluster' }],
-  [GalaxyHullKindCode.RadcliffeSpine, { reticleType: 'ism', categoryLabel: 'Radcliffe Wave' }],
-  [GalaxyHullKindCode.LocalIsmCloud, { reticleType: 'ism', categoryLabel: 'Local ISM Cloud' }],
-]);
-
-/** Default ISM classification fallback when a volumetric hull carries an unrecognised `kindCode`. */
-export const DEFAULT_ISM_HULL_CLASSIFICATION: HullKindClassificationResolution = {
-  reticleType: 'ism',
-  categoryLabel: 'Interstellar Medium',
-};
-
-const VALID_CELESTIAL_CLASSIFICATIONS: ReadonlySet<string> = new Set<CelestialClassification>([
-  'star',
-  'white-dwarf',
-  'brown-dwarf',
-  'neutron-star',
-  'black-hole',
-  'stellar-system',
-  'hazard',
-  'barycentre',
-  'stellar-cluster',
-  'construct',
-  'ism',
-  'nebula',
-  'supernova-remnant',
-  'terrestrial',
-  'super-earth',
-  'ice-giant',
-  'gas-giant',
-]);
-
-/** Resolves a GTIL `GalaxyHullKindCode` to its canonical reticle classification and category label, if mapped. */
-export function resolveHullKindClassification(
-  kindCode: number | undefined,
-): HullKindClassificationResolution | undefined {
-  return kindCode !== undefined ? HULL_KIND_CLASSIFICATION_MAP.get(kindCode) : undefined;
+/** Resolves the display category label from a stored `reticleType`, using `kindCode` strictly for `'ism'`. */
+export function resolveClassificationCategoryLabel(
+  reticleType: CelestialSymbolType,
+  kindCode?: number,
+  isLandmark?: boolean,
+): string {
+  if (isLandmark && reticleType === 'barycentre') {
+    return 'Galactic Landmark';
+  }
+  if (reticleType === 'ism') {
+    return resolveIsmHullSublabel(kindCode) ?? DEFAULT_ISM_HULL_SUBLABEL;
+  }
+  return CLASSIFICATION_CATEGORY_LABELS.get(reticleType) ?? 'Spiral Arm / Landmark';
 }
 
 /** Type guard verifying whether `value` is a valid `CelestialClassification`. */

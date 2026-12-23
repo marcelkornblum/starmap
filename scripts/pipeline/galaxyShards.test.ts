@@ -1,37 +1,33 @@
+import {
+  DEG_TO_RAD,
+  GALAXY_CONFIDENCE_CONFIRMED,
+} from '../../src/config/galacticConstants';
 import { describe, expect, it } from 'vitest';
 import type { GalacticStructureRecord } from '../../src/types/astroStructures';
-import { isBulkGalacticStructureId } from '../../src/types/galaxyShards';
+import { isBulkGalacticStructureId } from './bulkIdPrefixes';
 import {
   ALL_EMPIRICAL_GALAXY_SOURCES_MASK,
-  GALAXY_CONFIDENCE_CONFIRMED,
-  decodeGalaxyField,
-  extractMidplaneSlice,
 } from '../../src/utils/galaxyFieldCodec';
 import {
   GalaxyHullKindCode,
   decodeGalaxyTile,
 } from '../../src/utils/galaxyTileCodec';
-import type {
-  AndersonHiiRecord,
-  Cahlon2023Dataset,
-  ChenCloudRecord,
-  Konietzka2024Dataset,
-  MivilleCoCloudRecord,
-  ONeillLocalBubbleShell,
-  RedfieldClicCloud,
-  ReidMaserRecord,
-  Zucker2020Dataset,
-} from './galaxyEmpiricalLoaders';
+import type { AndersonHiiRecord } from './surveys/anderson2014WiseHii';
+import type { Cahlon2023Dataset } from './surveys/cahlon2023';
+import type { ChenCloudRecord } from './surveys/chen2020Clouds';
+import type { Konietzka2024Dataset } from './surveys/konietzka2024';
+import type { MivilleCoCloudRecord } from './surveys/miville2017Co';
+import type { ONeillLocalBubbleShell } from './surveys/oneill2024';
+import type { RedfieldClicCloud } from './surveys/redfield2008';
+import type { ReidMaserRecord } from './surveys/reid2019Masers';
+import type { Zucker2020Dataset } from './surveys/zucker2020';
 import {
   buildGalaxySpatialShards,
-  buildSyntheticFixtureGalaxyArtifacts,
   consolidateGalacticAndIsmCatalog,
   deduplicateGalacticAndIsmCatalog,
   type EmpiricalStructureDatasets,
 } from './galaxyShards';
 import { healpixNestToGalacticLb, nsideToNpix } from './healpix';
-
-const DEG_TO_RAD = Math.PI / 180;
 
 function makeSyntheticONeillShell(nside = 32): ONeillLocalBubbleShell {
   const npix = nsideToNpix(nside);
@@ -696,7 +692,7 @@ describe('galaxyShards', () => {
     }
   }, 20_000);
 
-  it('partitions hulls across LOD 0 (4 kpc), LOD 1 (1 kpc), and LOD 2 (250 pc + local <= 0.55 kpc) with GTIL round-trip and enclosing AABBs', () => {
+  it('partitions hulls purely by size/prominence across LOD 0 (4000 pc), LOD 1 (1000 pc), and LOD 2 (250 pc) with GTIL v2 round-trip and enclosing AABBs', () => {
     const datasets = makeSyntheticBaseDatasets();
     const consolidated = deduplicateGalacticAndIsmCatalog(datasets);
 
@@ -707,7 +703,7 @@ describe('galaxyShards', () => {
       generatedAt: '2026-01-01T00:00:00.000Z',
     });
 
-    expect(manifest.v).toBe(1);
+    expect(manifest.v).toBe(2);
     expect(manifest.generatedAt).toBe('2026-01-01T00:00:00.000Z');
     expect(manifest.sourceDigestBitmask).toBe(ALL_EMPIRICAL_GALAXY_SOURCES_MASK);
     expect(manifest.totalEntities).toBe(consolidated.structures.length);
@@ -723,25 +719,26 @@ describe('galaxyShards', () => {
       expect(bytes!.byteLength).toBe(descriptor.byteLength);
 
       const decoded = decodeGalaxyTile(bytes!);
+      expect(decoded.version).toBe(3);
       expect(decoded.lod).toBe(descriptor.lod);
       expect(decoded.sourceDigestBitmask).toBe(ALL_EMPIRICAL_GALAXY_SOURCES_MASK);
       expect(decoded.meshes.length).toBe(descriptor.meshCount);
       expect(decoded.ellipsoids.length).toBe(descriptor.ellipsoidCount);
 
-      const [xMin, yMin, zMin, xMax, yMax, zMax] = descriptor.boundsKpc;
+      const [xMin, yMin, zMin, xMax, yMax, zMax] = descriptor.bounds;
       expect(xMin).toBeLessThan(xMax);
       expect(yMin).toBeLessThan(yMax);
       expect(zMin).toBeLessThan(zMax);
 
-      // Every mesh vertex and ellipsoid centre must lie inside tile boundsKpc
+      // Every mesh vertex must lie inside tile bounds (pc)
       for (const mesh of decoded.meshes) {
-        for (let i = 0; i < mesh.positionsKpc.length; i += 3) {
-          expect(mesh.positionsKpc[i]!).toBeGreaterThanOrEqual(xMin - 1e-4);
-          expect(mesh.positionsKpc[i]!).toBeLessThanOrEqual(xMax + 1e-4);
-          expect(mesh.positionsKpc[i + 1]!).toBeGreaterThanOrEqual(yMin - 1e-4);
-          expect(mesh.positionsKpc[i + 1]!).toBeLessThanOrEqual(yMax + 1e-4);
-          expect(mesh.positionsKpc[i + 2]!).toBeGreaterThanOrEqual(zMin - 1e-4);
-          expect(mesh.positionsKpc[i + 2]!).toBeLessThanOrEqual(zMax + 1e-4);
+        for (let i = 0; i < mesh.positions.length; i += 3) {
+          expect(mesh.positions[i]!).toBeGreaterThanOrEqual(xMin - 0.1);
+          expect(mesh.positions[i]!).toBeLessThanOrEqual(xMax + 0.1);
+          expect(mesh.positions[i + 1]!).toBeGreaterThanOrEqual(yMin - 0.1);
+          expect(mesh.positions[i + 1]!).toBeLessThanOrEqual(yMax + 0.1);
+          expect(mesh.positions[i + 2]!).toBeGreaterThanOrEqual(zMin - 0.1);
+          expect(mesh.positions[i + 2]!).toBeLessThanOrEqual(zMax + 0.1);
         }
       }
 
@@ -754,7 +751,7 @@ describe('galaxyShards', () => {
     const lod1Ids = new Set(lod1Payloads.flatMap((p) => [...p.meshes, ...p.ellipsoids].map((e) => e.entityId)));
     const lod2Ids = new Set(lod2Payloads.flatMap((p) => [...p.meshes, ...p.ellipsoids].map((e) => e.entityId)));
 
-    // LOD 0: >= 150 pc, local-bubble, radcliffe-wave, massSolar >= 5e5, seed landmarks
+    // LOD 0: >= 150 pc, massSolar >= 5e5, or memberCount >= 10k / (>= 400 and >= 25 pc)
     expect(lod0Ids.has('local-bubble')).toBe(true);
     expect(lod0Ids.has('radcliffe-wave')).toBe(true);
     expect(lod0Ids.has('co-miville-202')).toBe(true);
@@ -766,8 +763,8 @@ describe('galaxyShards', () => {
     expect(lod1Ids.has('zucker-perseus')).toBe(true);
     expect(lod1Ids.has('radcliffe-cepheus-far')).toBe(true);
 
-    // LOD 2: r < 25 pc AND local <= 0.55 kpc ISM meshes/clouds (for /neighbourhood Track 05)
-    expect(lod2Ids.has('local-bubble')).toBe(true);
+    // LOD 2: strictly r < 25 pc (and not LOD 0); local-bubble stays in LOD 0 only
+    expect(lod2Ids.has('local-bubble')).toBe(false);
     expect(lod2Ids.has('clic-lic')).toBe(true);
     expect(lod2Ids.has('cloud-cahlon-taurus-1')).toBe(true);
     expect(lod2Ids.has('radcliffe-orion-a')).toBe(true);
@@ -778,7 +775,7 @@ describe('galaxyShards', () => {
     const makeHull = (entityId: string, radiusPc: number, memberCount: number) => ({
       entityId,
       characteristicRadiusPc: radiusPc,
-      centerKpc: [2.5, 0, 0] as const,
+      center: [2500, 0, 0] as const,
       isCanonicalSeed: false,
       memberCount,
       ellipsoid: {
@@ -786,9 +783,12 @@ describe('galaxyShards', () => {
         name: entityId,
         kindCode: GalaxyHullKindCode.StellarCluster,
         confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+        reticleType: 'stellar-cluster' as const,
+        isLandmark: false,
+        isRenderEligible: false,
         characteristicRadiusPc: radiusPc,
-        centerKpc: [2.5, 0, 0] as const,
-        semiAxesKpc: [radiusPc / 1000, radiusPc / 1000, radiusPc / 1000] as const,
+        center: [2500, 0, 0] as const,
+        semiAxes: [radiusPc, radiusPc, radiusPc] as const,
         quaternion: [0, 0, 0, 1] as const,
       },
     });
@@ -815,85 +815,144 @@ describe('galaxyShards', () => {
     expect(clusterIdsByLod.get(2)?.has('cluster-small-rich')).toBe(true);
     expect(clusterIdsByLod.get(0)?.has('cluster-mid-rich')).toBe(true);
     expect(clusterIdsByLod.get(0)?.has('globular-massive-compact')).toBe(true);
-  }, 20_000);
 
-  it('builds synthetic fixture GALX v2 fields and LOD 0/1/2 GTIL tiles cleanly without data/raw', () => {
-    const datasets = makeSyntheticBaseDatasets();
-    const fixture = buildSyntheticFixtureGalaxyArtifacts({
-      structures: datasets.baseStructures,
+    // Small canonical seeds (< 150 pc) route strictly by size (no LOD 0 override)
+    const makeSeedHull = (entityId: string, radiusPc: number) => ({
+      entityId,
+      characteristicRadiusPc: radiusPc,
+      center: [100, -100, 10] as const,
+      isCanonicalSeed: true,
+      ellipsoid: {
+        entityId,
+        name: entityId,
+        kindCode: GalaxyHullKindCode.MolecularCloud,
+        confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+        reticleType: 'ism' as const,
+        isLandmark: true,
+        isRenderEligible: true,
+        characteristicRadiusPc: radiusPc,
+        center: [100, -100, 10] as const,
+        semiAxes: [radiusPc, radiusPc, radiusPc] as const,
+        quaternion: [0, 0, 0, 1] as const,
+      },
+    });
+    const seedShards = buildGalaxySpatialShards({
+      hulls: [
+        makeSeedHull('taurus-molecular-cloud', 16),
+        makeSeedHull('coalsack-nebula', 15),
+        makeSeedHull('orion-nebula', 3.7),
+        makeSeedHull('carina-nebula', 45),
+      ],
+      totalEntities: 4,
+      sourceDigestBitmask: ALL_EMPIRICAL_GALAXY_SOURCES_MASK,
       generatedAt: '2026-01-01T00:00:00.000Z',
     });
-
-    const macro = decodeGalaxyField(fixture.macroBuffer);
-    const local = decodeGalaxyField(fixture.localBuffer);
-    expect(macro.dims).toEqual({ nx: 32, ny: 32, nz: 8 });
-    expect(local.dims).toEqual({ nx: 16, ny: 16, nz: 8 });
-    expect(extractMidplaneSlice(macro).rgba.byteLength).toBe(32 * 32 * 4);
-    expect(fixture.manifest.tiles.some((t) => t.lod === 0)).toBe(true);
-    expect(fixture.manifest.tiles.some((t) => t.lod === 1)).toBe(true);
-    expect(fixture.manifest.tiles.some((t) => t.lod === 2)).toBe(true);
-
-    const lod0FixtureIds = new Set<string>();
-    const nonLod0FixtureIds = new Set<string>();
-    for (const tile of fixture.manifest.tiles) {
-      const buf = fixture.tileBuffers.get(tile.logicalPath);
-      expect(buf).toBeDefined();
-      const decoded = decodeGalaxyTile(buf!);
-      expect(decoded.lod).toBe(tile.lod);
-      const localBubbleMesh = decoded.meshes.find((m) => m.entityId === 'local-bubble');
-      if (localBubbleMesh) {
-        expect(localBubbleMesh.centerKpc[0]).toBeCloseTo(0.02, 3);
-        expect(localBubbleMesh.centerKpc[1]).toBeCloseTo(0.01, 3);
-        expect(localBubbleMesh.centerKpc[2]).toBeCloseTo(0.02, 3);
-      }
-      for (const ell of decoded.ellipsoids) {
-        if (!ell.entityId.startsWith('fixture-arm-region-')) continue;
-        if (tile.lod === 0) {
-          lod0FixtureIds.add(ell.entityId);
-          expect(ell.characteristicRadiusPc).toBe(100);
-          expect(ell.semiAxesKpc).toEqual([Math.fround(0.1), Math.fround(0.1), Math.fround(0.1)]);
-          const distQuadrant = Math.hypot(
-            ell.centerKpc[0] - 0.4,
-            ell.centerKpc[1] - 0.2,
-            ell.centerKpc[2],
-          );
-          const distLanding = Math.hypot(
-            ell.centerKpc[0] - 4.2,
-            ell.centerKpc[1],
-            ell.centerKpc[2],
-          );
-          const distSol = Math.hypot(ell.centerKpc[0], ell.centerKpc[1], ell.centerKpc[2]);
-          expect(distQuadrant).toBeGreaterThan(0.86);
-          expect(distQuadrant).toBeLessThanOrEqual(3.009);
-          expect(distLanding).toBeLessThanOrEqual(8.023);
-          expect(distSol).toBeGreaterThan(0.55);
-        } else {
-          nonLod0FixtureIds.add(ell.entityId);
-        }
-      }
+    const seedIdsByLod = new Map<number, Set<string>>([
+      [0, new Set()],
+      [1, new Set()],
+      [2, new Set()],
+    ]);
+    for (const tile of seedShards.manifest.tiles) {
+      const dec = decodeGalaxyTile(seedShards.tileBuffers.get(tile.logicalPath)!);
+      for (const ell of dec.ellipsoids) seedIdsByLod.get(tile.lod)?.add(ell.entityId);
     }
-    expect(lod0FixtureIds.size).toBe(96);
-    expect(nonLod0FixtureIds.size).toBe(0);
+    expect(seedIdsByLod.get(0)?.size).toBe(0);
+    expect(seedIdsByLod.get(1)?.has('carina-nebula')).toBe(true);
+    expect(seedIdsByLod.get(2)?.has('taurus-molecular-cloud')).toBe(true);
+    expect(seedIdsByLod.get(2)?.has('coalsack-nebula')).toBe(true);
+    expect(seedIdsByLod.get(2)?.has('orion-nebula')).toBe(true);
 
-    const lod1QuadrantRegions: Array<{ id: string; distQuadrant: number }> = [];
-    for (const tile of fixture.manifest.tiles) {
-      if (tile.lod !== 1) continue;
-      const decoded = decodeGalaxyTile(fixture.tileBuffers.get(tile.logicalPath)!);
-      for (const ell of decoded.ellipsoids) {
-        if (!ell.entityId.startsWith('fixture-lod1-region-')) continue;
-        const distQuadrant = Math.hypot(
-          ell.centerKpc[0] - 0.4,
-          ell.centerKpc[1] - 0.2,
-          ell.centerKpc[2],
-        );
-        lod1QuadrantRegions.push({ id: ell.entityId, distQuadrant });
-      }
+    // Local ISM clouds (clic-lic, clic-g) and Rho Ophiuchi (merged into zucker-ophiuchus-l1688) land in LOD 2
+    const localIsmDatasets = makeSyntheticBaseDatasets();
+    const localConsolidated = deduplicateGalacticAndIsmCatalog({
+      ...localIsmDatasets,
+      baseStructures: [
+        ...localIsmDatasets.baseStructures,
+        {
+          id: 'g-cloud',
+          name: 'G-Cloud (Galactic Center Cloud)',
+          type: 'InterstellarMedium',
+          x: 1.3,
+          y: -1.2,
+          z: 0,
+          dist: 1.8,
+          radiusPc: 3.5,
+          designations: ['G-Cloud', 'CLIC G-Cloud'],
+          description: 'Seed G-Cloud.',
+          confidence: 'confirmed',
+        },
+        {
+          id: 'rho-ophiuchi-cloud',
+          name: 'Rho Ophiuchi Cloud Complex',
+          type: 'InterstellarMedium',
+          x: 131.3,
+          y: -15.3,
+          z: 38.9,
+          dist: 138,
+          radiusPc: 14,
+          designations: ['Rho Ophiuchi', 'Lynds 1688'],
+          description: 'Seed Rho Ophiuchi.',
+          confidence: 'confirmed',
+        },
+      ],
+      redfield: [
+        ...localIsmDatasets.redfield,
+        {
+          code: 'G',
+          name: 'G Cloud',
+          v0Kms: 29.6,
+          v0ErrKms: 1.1,
+          l0Deg: 184.5,
+          b0Deg: -20.6,
+          centerLDeg: 315,
+          centerBDeg: 0,
+          distancePc: 0.72,
+          distanceUpperLimitPc: 1.3,
+          projectedAreaDeg2: 8230,
+          solidAngleSr: 2.5,
+          temperatureK: 5500,
+          turbulentVelocityKms: 2.2,
+          nSightlines: 21,
+          chiSq: 1.3,
+          positionGalacticPc: [0.51, -0.51, 0],
+          semiAxesPc: [0.6, 0.75, 0.75],
+        },
+      ],
+      zucker: {
+        ...localIsmDatasets.zucker,
+        complexes: [
+          ...localIsmDatasets.zucker.complexes,
+          {
+            name: 'Ophiuchus_L1688',
+            lDeg: 353,
+            bDeg: 16.5,
+            distancePc: 138,
+            radiusPc: 12,
+            xPc: 132,
+            yPc: -15,
+            zPc: 39,
+            sightlineCount: 6,
+          },
+        ],
+      },
+    });
+    const localShards = buildGalaxySpatialShards({
+      hulls: localConsolidated.hulls,
+      totalEntities: localConsolidated.structures.length,
+      sourceDigestBitmask: ALL_EMPIRICAL_GALAXY_SOURCES_MASK,
+      generatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    const localLod2Ids = new Set<string>();
+    for (const tile of localShards.manifest.tiles) {
+      if (tile.lod !== 2) continue;
+      const dec = decodeGalaxyTile(localShards.tileBuffers.get(tile.logicalPath)!);
+      for (const ell of dec.ellipsoids) localLod2Ids.add(ell.entityId);
     }
-    expect(lod1QuadrantRegions.length).toBeGreaterThanOrEqual(14);
-    const inTier1 = lod1QuadrantRegions.filter((r) => r.distQuadrant <= 0.6304 + 0.03);
-    const inTier2 = lod1QuadrantRegions.filter((r) => r.distQuadrant <= 0.4011 + 0.03);
-    expect(inTier1.length).toBeGreaterThanOrEqual(14);
-    expect(inTier2.length).toBeLessThanOrEqual(6);
+    expect(localLod2Ids.has('clic-lic')).toBe(true);
+    expect(localLod2Ids.has('clic-g')).toBe(true);
+    expect(localLod2Ids.has('zucker-ophiuchus-l1688')).toBe(true);
+    const ophRecord = localConsolidated.structures.find((s) => s.id === 'zucker-ophiuchus-l1688');
+    expect(ophRecord?.designations).toContain('Rho Ophiuchi');
   }, 20_000);
 
   it('hard-fails empirical assertions if missing raw files or counts fall below anti-fabrication thresholds', () => {
@@ -1027,4 +1086,39 @@ describe('galaxyShards', () => {
     expect(byId.get('hii-wise-g030-500-00-100')?.distanceSigmaPc).toBe(300);
     expect(byId.get('hii-wise-g030-500-00-100')?.vlsrKms).toBe(45);
   }, 20_000);
+
+  it('propagates isLandmark and reticleType when a layer-referenced seed merges into a higher-precedence survey hull', () => {
+    const datasets = makeSyntheticBaseDatasets();
+    const firstCloud = datasets.cahlon.clouds[0]!;
+    const merged = deduplicateGalacticAndIsmCatalog({
+      ...datasets,
+      baseStructures: [
+        ...datasets.baseStructures,
+        {
+          id: 'curated-cloud-landmark',
+          name: 'Curated Cloud Landmark',
+          type: 'InterstellarMedium',
+          x: firstCloud.xPc,
+          y: firstCloud.yPc,
+          z: firstCloud.zPc,
+          dist: Math.hypot(firstCloud.xPc, firstCloud.yPc, firstCloud.zPc),
+          radiusPc: firstCloud.radiusPc,
+          designations: ['CCL'],
+          description: 'Curated landmark coincident with a Cahlon cloud mesh.',
+          confidence: 'confirmed',
+          isLandmark: true,
+          reticleType: 'barycentre',
+        },
+      ],
+      layerReferencedIds: new Set(['curated-cloud-landmark']),
+    });
+
+    const record = merged.structures.find((s) => s.id === 'curated-cloud-landmark');
+    const hull = merged.hulls.find((h) => h.entityId === 'curated-cloud-landmark');
+    expect(merged.structures.some((s) => s.id === 'cloud-cahlon-taurus-1')).toBe(false);
+    expect(record?.isLandmark).toBe(true);
+    expect(record?.reticleType).toBe('barycentre');
+    expect(hull?.mesh?.isLandmark).toBe(true);
+    expect(hull?.mesh?.reticleType).toBe('barycentre');
+  });
 });

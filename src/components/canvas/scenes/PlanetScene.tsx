@@ -1,6 +1,7 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { SpatialViewport } from '../viewport/SpatialViewport';
 import { PLANETARY_FRAME } from '../../../config/referenceFrames';
+import { useApertureStore } from '../../../stores/useApertureStore';
 import { STANDARD_CAMERA_DISTANCES } from '../cartography/cartographyCamera';
 import { PlanetBody } from '../entity/PlanetBody';
 import type { SpatialEntityDefinition } from '../entity';
@@ -172,6 +173,10 @@ const PlanetSceneWithEntities: React.FC<
  * Seamlessly cross-fades the 3D globe into an invariant cartographic node with reticle when zooming out.
  */
 export const PlanetScene: React.FC<PlanetSceneProps> = React.memo((props) => {
+  useEffect(() => () => {
+    useApertureStore.getState().resetApertureStore(PLANETARY_FRAME.id);
+  }, []);
+
   if (props.resolvedEntities) {
     return <PlanetSceneWithEntities {...props} resolvedEntities={props.resolvedEntities} />;
   }

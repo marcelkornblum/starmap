@@ -3,9 +3,7 @@ import type { SpatialEntityStore } from '../components/canvas/entity/SpatialEnti
 import { SOL_REFERENCE_TARGET } from '../config/referenceTargets';
 import type { SpatialEntityDefinition } from '../types/spatial';
 import { useCameraStore } from '../stores/useCameraStore';
-import { useNeighbourhoodIsmStore } from '../stores/useNeighbourhoodIsmStore';
 import { useUIStore } from '../stores/useUIStore';
-import { getApertureActiveCutoff } from '../services/deviceTierService';
 
 function isZeroPosition(pos: SpatialEntityDefinition['position']): boolean {
   return Array.isArray(pos)
@@ -21,10 +19,6 @@ export interface UseNeighbourhoodStoreSyncParams {
   readonly focusedEntity: SpatialEntityDefinition | null;
   readonly urlSelectedEntities: readonly SpatialEntityDefinition[];
   readonly hasExplicitSelection: boolean;
-  readonly apertureIds: Set<string>;
-  readonly inApertureStarCount?: number;
-  readonly isHydrated?: boolean;
-  readonly liveApertureRadius: number | null;
   readonly pathname: string;
   readonly search: string;
   readonly isExplicitLocation: boolean;
@@ -38,16 +32,10 @@ export function useNeighbourhoodStoreSync({
   focusedEntity,
   urlSelectedEntities,
   hasExplicitSelection,
-  apertureIds,
-  inApertureStarCount,
-  isHydrated = true,
-  liveApertureRadius,
   pathname,
   search,
   isExplicitLocation,
 }: UseNeighbourhoodStoreSyncParams): void {
-  const activeOrderedIsmIds = useNeighbourhoodIsmStore((s) => s.activeOrderedIsmIds);
-  const totalInApertureIsmCount = useNeighbourhoodIsmStore((s) => s.totalInApertureIsmCount);
   const prevUrlFocusSlugRef = useRef<string | null>(urlFocusSlug);
   const prevActualUrlFocusSlugRef = useRef<string | null | undefined>(actualUrlFocusSlug);
 
@@ -127,31 +115,4 @@ export function useNeighbourhoodStoreSync({
       }
     }
   }, [urlSelectedEntities, hasExplicitSelection, storeApi, search]);
-
-  useEffect(() => {
-    if (liveApertureRadius === null) {
-      const activeCutoff = getApertureActiveCutoff();
-      const combinedCount = (inApertureStarCount ?? apertureIds.size) + totalInApertureIsmCount;
-      if (!isHydrated || combinedCount > activeCutoff) {
-        storeApi.getState().setApertureIds(new Set());
-      } else if (activeOrderedIsmIds.length > 0) {
-        const combined = new Set(apertureIds);
-        for (let i = 0; i < activeOrderedIsmIds.length; i++) {
-          const ismId = activeOrderedIsmIds[i];
-          if (ismId) combined.add(ismId);
-        }
-        storeApi.getState().setApertureIds(combined);
-      } else {
-        storeApi.getState().setApertureIds(apertureIds);
-      }
-    }
-  }, [
-    storeApi,
-    apertureIds,
-    inApertureStarCount,
-    isHydrated,
-    activeOrderedIsmIds,
-    totalInApertureIsmCount,
-    liveApertureRadius,
-  ]);
 }

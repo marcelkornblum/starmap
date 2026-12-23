@@ -35,67 +35,97 @@ describe('searchRepository (AUD-090 & DEC-R043)', () => {
   });
 
   describe('AbortSignal forwarding and cancellation', () => {
-    it('forwards AbortSignal to fetcher in fetchSearchShard and cancels properly', async () => {
+    it('rejects immediately on pre-aborted signal in fetchSearchShard without calling fetcher', async () => {
       const controller = new AbortController();
       controller.abort();
 
-      const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
-        if (init?.signal?.aborted) {
-          throw new DOMException('The user aborted a request.', 'AbortError');
-        }
-        return makeShardResponse('stars') as unknown as Response;
-      });
+      const fetchMock = vi.fn();
 
       await expect(
         fetchSearchShard('stars', fetchMock as unknown as typeof fetch, controller.signal),
-      ).rejects.toThrow(/aborted/);
+      ).rejects.toMatchObject({ name: 'AbortError' });
 
-      expect(fetchMock).toHaveBeenCalledWith(
-        expect.stringContaining('/data/search/stars.json'),
-        { signal: controller.signal },
-      );
+      expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it('forwards AbortSignal to fetcher in loadSearchCorpusForFilter for specific filter', async () => {
+    it('rejects immediately on pre-aborted signal in loadSearchCorpusForFilter for specific filter', async () => {
       const controller = new AbortController();
       controller.abort();
 
-      const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
-        if (init?.signal?.aborted) {
-          throw new DOMException('The user aborted a request.', 'AbortError');
-        }
-        return makeShardResponse('planets') as unknown as Response;
-      });
+      const fetchMock = vi.fn();
 
       await expect(
         loadSearchCorpusForFilter('planets', fetchMock as unknown as typeof fetch, controller.signal),
-      ).rejects.toThrow(/aborted/);
+      ).rejects.toMatchObject({ name: 'AbortError' });
 
-      expect(fetchMock).toHaveBeenCalledWith(
-        expect.stringContaining('/data/search/planets.json'),
-        { signal: controller.signal },
-      );
+      expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it('forwards AbortSignal to fetcher in loadSearchCorpusForFilter for "all" filter', async () => {
+    it('rejects immediately on pre-aborted signal in loadSearchCorpusForFilter for "all" filter', async () => {
       const controller = new AbortController();
       controller.abort();
 
-      const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
-        if (init?.signal?.aborted) {
-          throw new DOMException('The user aborted a request.', 'AbortError');
-        }
-        return makeShardResponse('core') as unknown as Response;
-      });
+      const fetchMock = vi.fn();
 
       await expect(
         loadSearchCorpusForFilter('all', fetchMock as unknown as typeof fetch, controller.signal),
-      ).rejects.toThrow(/aborted/);
+      ).rejects.toMatchObject({ name: 'AbortError' });
 
-      expect(fetchMock).toHaveBeenCalledWith(
-        expect.stringContaining('/data/search/'),
-        { signal: controller.signal },
-      );
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('keeps shared shard fetch alive on partial abort and aborts only when all subscribers abort', async () => {
+      let resolveFirst: ((value: Response) => void) | undefined;
+      let sharedSignal: AbortSignal | undefined;
+      const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
+        sharedSignal = init?.signal ?? undefined;
+        return new Promise<Response>((resolve, reject) => {
+          resolveFirst = resolve;
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('The operation was aborted.', 'AbortError'));
+          });
+        });
+      });
+
+      const c1 = new AbortController();
+      const c2 = new AbortController();
+      const p1 = fetchSearchShard('stars', fetchMock as unknown as typeof fetch, c1.signal);
+      const p2 = fetchSearchShard('stars', fetchMock as unknown as typeof fetch, c2.signal);
+      await vi.waitFor(() => {
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+      });
+
+      c1.abort();
+      await expect(p1).rejects.toMatchObject({ name: 'AbortError' });
+      expect(sharedSignal?.aborted).toBe(false);
+
+      resolveFirst?.(makeShardResponse('stars') as unknown as Response);
+      await expect(p2).resolves.toHaveLength(1);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      clearSearchRepositoryCache();
+      let secondSignal: AbortSignal | undefined;
+      const abortMock = vi.fn((_url: string, init?: RequestInit) => {
+        secondSignal = init?.signal ?? undefined;
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('The operation was aborted.', 'AbortError'));
+          });
+        });
+      });
+      const c3 = new AbortController();
+      const c4 = new AbortController();
+      const p3 = fetchSearchShard('planets', abortMock as unknown as typeof fetch, c3.signal);
+      const p4 = fetchSearchShard('planets', abortMock as unknown as typeof fetch, c4.signal);
+      await vi.waitFor(() => {
+        expect(abortMock).toHaveBeenCalledTimes(1);
+      });
+      c3.abort();
+      expect(secondSignal?.aborted).toBe(false);
+      c4.abort();
+      await expect(p3).rejects.toMatchObject({ name: 'AbortError' });
+      await expect(p4).rejects.toMatchObject({ name: 'AbortError' });
+      expect(secondSignal?.aborted).toBe(true);
     });
 
     it('removes abort event listener in finally() once fetchSearchShard settles without aborting', async () => {
@@ -283,7 +313,10 @@ describe('searchRepository (AUD-090 & DEC-R043)', () => {
         mockFetch as unknown as typeof fetch,
       );
       expect(mockFetch).toHaveBeenCalledTimes(1);
-      expect(mockFetch).toHaveBeenCalledWith(expect.stringContaining('/data/search/startup.json'));
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining('/data/search/startup.json'),
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      );
       expect(startupEntries.map((e) => e.i)).toEqual(['sol']);
 
       await fetchSearchShard('stars', mockFetch as unknown as typeof fetch);
@@ -386,6 +419,7 @@ describe('searchRepository (AUD-090 & DEC-R043)', () => {
       expect(mockFetch).toHaveBeenCalledTimes(1);
       expect(mockFetch).toHaveBeenCalledWith(
         expect.stringContaining('/data/search/galactic-catalog.s.json'),
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
       );
       expect(entries.map((e) => e.i)).toEqual(['sagittarius-a-star']);
       expect(getCachedGalacticCatalogPrefixShard('s')).toEqual(entries);
@@ -471,7 +505,7 @@ describe('searchRepository (AUD-090 & DEC-R043)', () => {
           { status: 200 },
         ),
       );
-      await pending;
+      await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
 
       expect(getCachedGalacticCatalogPrefixShard('p')).toBeUndefined();
       expect(listener).not.toHaveBeenCalled();
@@ -519,11 +553,65 @@ describe('searchRepository (AUD-090 & DEC-R043)', () => {
           { status: 200 },
         ),
       );
-      await pending;
+      await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
 
       expect(getCachedGalacticCatalogPrefixShard('q')).toBeUndefined();
       expect(listener).not.toHaveBeenCalled();
       unsubscribe();
+    });
+
+    it('keeps shared prefix shard fetch alive on partial abort and aborts only when all subscribers abort', async () => {
+      let resolveFirst: ((value: Response) => void) | undefined;
+      let sharedSignal: AbortSignal | undefined;
+      const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
+        sharedSignal = init?.signal ?? undefined;
+        return new Promise<Response>((resolve, reject) => {
+          resolveFirst = resolve;
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('The operation was aborted.', 'AbortError'));
+          });
+        });
+      });
+
+      const c1 = new AbortController();
+      const c2 = new AbortController();
+      const p1 = fetchGalacticCatalogPrefixShard('a', fetchMock as unknown as typeof fetch, c1.signal);
+      const p2 = fetchGalacticCatalogPrefixShard('a', fetchMock as unknown as typeof fetch, c2.signal);
+      await vi.waitFor(() => {
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+      });
+
+      c1.abort();
+      await expect(p1).rejects.toMatchObject({ name: 'AbortError' });
+      expect(sharedSignal?.aborted).toBe(false);
+
+      resolveFirst?.(makeShardResponse('galactic-catalog.a') as unknown as Response);
+      await expect(p2).resolves.toHaveLength(1);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      clearSearchRepositoryCache();
+      let secondSignal: AbortSignal | undefined;
+      const abortMock = vi.fn((_url: string, init?: RequestInit) => {
+        secondSignal = init?.signal ?? undefined;
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('The operation was aborted.', 'AbortError'));
+          });
+        });
+      });
+      const c3 = new AbortController();
+      const c4 = new AbortController();
+      const p3 = fetchGalacticCatalogPrefixShard('b', abortMock as unknown as typeof fetch, c3.signal);
+      const p4 = fetchGalacticCatalogPrefixShard('b', abortMock as unknown as typeof fetch, c4.signal);
+      await vi.waitFor(() => {
+        expect(abortMock).toHaveBeenCalledTimes(1);
+      });
+      c3.abort();
+      expect(secondSignal?.aborted).toBe(false);
+      c4.abort();
+      await expect(p3).rejects.toMatchObject({ name: 'AbortError' });
+      await expect(p4).rejects.toMatchObject({ name: 'AbortError' });
+      expect(secondSignal?.aborted).toBe(true);
     });
   });
 });

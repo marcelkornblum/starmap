@@ -157,6 +157,9 @@ export function decodeGalacticStructure(
   if (compact.f && compact.f > 0) {
     result.projectedFlags = compact.f;
   }
+  if (compact.l === 1) {
+    result.isLandmark = true;
+  }
   return result;
 }
 
@@ -225,5 +228,6 @@ export function decodeCompactSearchEntry(entry: CompactSearchEntry): DecodedSear
     reticleType: entry.u,
     semiMajorAxisAu: entry.A,
     targetView: entry.V === 'g' ? 'galaxy' : entry.k === 5 ? 'neighbourhood' : undefined,
+    ...(entry.B === 1 ? { isBulkMinorBody: true } : {}),
   };
 }

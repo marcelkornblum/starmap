@@ -83,7 +83,7 @@ export const RootCanvasHost: React.FC = () => {
       }
     };
   }, [hasActivatedSpatialCanvas]);
-  const { onInspect, onSelect, onFocusChange } = useSyncExternalStore(
+  const { onInspect, onSelect, onFocusChange, onPanCommit } = useSyncExternalStore(
     subscribeStageCallbacks,
     getStageCallbacks,
     getStageCallbacks,
@@ -194,6 +194,7 @@ export const RootCanvasHost: React.FC = () => {
         targetId={resolvedInitialTargetId}
         centerId={stageProps?.centerId}
         centerCoordinates={stageProps?.centerCoordinates}
+        suppressCenterTransition={stageProps?.suppressCenterTransition}
         selectedEntities={stageProps?.selectedEntities}
         cameraAzimuthDeg={stageProps?.cameraAzimuthDeg}
         cameraElevationDeg={stageProps?.cameraElevationDeg}
@@ -203,9 +204,11 @@ export const RootCanvasHost: React.FC = () => {
         activeSystemName={stageProps?.activeSystemName}
         focusedTargetName={stageProps?.focusedTargetName}
         routeWaypoints={stageProps?.routeWaypoints}
+        galaxySceneData={stageProps?.galaxySceneData}
         onInspect={onInspect}
         onSelect={onSelect}
         onFocusChange={onFocusChange}
+        onPanCommit={onPanCommit}
       />
     ),
     [
@@ -214,6 +217,7 @@ export const RootCanvasHost: React.FC = () => {
       resolvedInitialTargetId,
       stageProps?.centerId,
       stageProps?.centerCoordinates,
+      stageProps?.suppressCenterTransition,
       stageProps?.selectedEntities,
       stageProps?.cameraAzimuthDeg,
       stageProps?.cameraElevationDeg,
@@ -223,9 +227,11 @@ export const RootCanvasHost: React.FC = () => {
       stageProps?.activeSystemName,
       stageProps?.focusedTargetName,
       stageProps?.routeWaypoints,
+      stageProps?.galaxySceneData,
       onInspect,
       onSelect,
       onFocusChange,
+      onPanCommit,
     ],
   );
 

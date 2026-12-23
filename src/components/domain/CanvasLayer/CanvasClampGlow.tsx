@@ -20,6 +20,7 @@ const RELEASE_RATE_PER_SEC = 14;
 const IDLE_EPSILON = 0.008;
 const MIN_RUBBER_BAND_SCALE = 0.28;
 const MAX_FRAME_DT_SEC = 0.05;
+const MS_PER_SECOND = 1_000;
 
 /**
  * Maps accumulated overscroll pressure into an iOS-style asymptotic rubber-band
@@ -80,7 +81,7 @@ export const CanvasClampGlow: React.FC = React.memo(() => {
 
     const tick = (now: number) => {
       const dt = lastFrameAt > 0
-        ? Math.min(MAX_FRAME_DT_SEC, Math.max(0.001, (now - lastFrameAt) / 1000))
+        ? Math.min(MAX_FRAME_DT_SEC, Math.max(0.001, (now - lastFrameAt) / MS_PER_SECOND))
         : 1 / 60;
       lastFrameAt = now;
 

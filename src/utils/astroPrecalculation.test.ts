@@ -99,7 +99,10 @@ describe('astroPrecalculation', () => {
   describe('resolveStructureReticleType', () => {
     it('maps structure types to appropriate reticles', () => {
       expect(resolveStructureReticleType('Pulsar')).toBe('pulsar');
+      expect(resolveStructureReticleType('BlackHole')).toBe('black-hole');
       expect(resolveStructureReticleType('SupernovaRemnant')).toBe('supernova-remnant');
+      expect(resolveStructureReticleType('InterstellarMedium')).toBe('ism');
+      expect(resolveStructureReticleType('DeepSkyLandmark')).toBe('barycentre');
       expect(resolveStructureReticleType('PlanetaryNebula')).toBe('nebula');
       expect(resolveStructureReticleType('EmissionNebula')).toBe('nebula');
       expect(resolveStructureReticleType('DarkNebula')).toBe('nebula');
@@ -211,16 +214,19 @@ describe('astroPrecalculation', () => {
       expect(enriched.reticleType).toBe('star');
     });
 
-    it('identifies non-core search catalog bodies', () => {
+    it('defaults isCoreSearch to true unless pipeline marks a body non-core', () => {
       const pha: SolarSystemBodyRecord = {
         id: 'pha-99942',
         name: 'Apophis',
         classification: 'AsteroidNEO',
         meanRadiusKm: 0.17,
+        isCoreSearch: false,
       };
 
-      const enriched = precalculateSolarSystemBodyFlags(pha);
-      expect(enriched.isCoreSearch).toBe(false);
+      expect(precalculateSolarSystemBodyFlags(pha).isCoreSearch).toBe(false);
+      expect(
+        precalculateSolarSystemBodyFlags({ ...pha, isCoreSearch: undefined }).isCoreSearch,
+      ).toBe(true);
     });
   });
 });

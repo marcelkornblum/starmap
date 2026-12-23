@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import type { ThreeEvent } from '@react-three/fiber';
+import { useLazyRef } from '../../../hooks/useLazyRef';
 import {
   POINTER_TAP_SLOP_MOUSE_PX,
   POINTER_TAP_SLOP_TOUCH_PX,
@@ -12,7 +13,9 @@ import {
   getThreePointerId,
   isRapidMarkerDoubleClick,
   markEntityPointerActive,
+  markMarkerHovered,
   releaseThreePointer,
+  unmarkMarkerHovered,
   type LastMarkerClickState,
 } from './bodyMarkerHelpers';
 
@@ -64,7 +67,7 @@ export function useBodyMarkerPointerHandlers({
 }: UseBodyMarkerPointerHandlersOptions): BodyMarkerPointerHandlers {
   const pointerDownRef = useRef<{ x: number; y: number; isTouch: boolean } | null>(null);
   const lastClickRef = useRef<LastMarkerClickState | null>(null);
-  const isLocalHoveredRef = useRef(false);
+  const hoverTokenRef = useLazyRef(() => Symbol(id));
 
   const handlePointerDown = useCallback(
     (e: ThreeEvent<PointerEvent>) => {
@@ -127,41 +130,34 @@ export function useBodyMarkerPointerHandlers({
     (e: ThreeEvent<PointerEvent>) => {
       e.stopPropagation();
       if (e.pointerType === 'touch' || e.buttons > 0) return;
-      isLocalHoveredRef.current = true;
-      if (document.body.style.cursor !== 'pointer') document.body.style.cursor = 'pointer';
+      markMarkerHovered(hoverTokenRef.current);
       onPointerOver?.(id, e);
     },
-    [id, onPointerOver],
+    [id, hoverTokenRef, onPointerOver],
   );
 
   const handlePointerOut = useCallback(
     (e: ThreeEvent<PointerEvent>) => {
       e.stopPropagation();
       if (e.pointerType === 'touch' || e.buttons > 0) return;
-      isLocalHoveredRef.current = false;
-      if (document.body.style.cursor !== 'auto') document.body.style.cursor = 'auto';
+      unmarkMarkerHovered(hoverTokenRef.current);
       onPointerOut?.(id, e);
     },
-    [id, onPointerOut],
+    [id, hoverTokenRef, onPointerOut],
   );
 
   useEffect(() => {
-    if (!interactive && isLocalHoveredRef.current) {
-      isLocalHoveredRef.current = false;
-      if (typeof document !== 'undefined' && document.body.style.cursor !== 'auto') {
-        document.body.style.cursor = 'auto';
-      }
+    if (!interactive) {
+      unmarkMarkerHovered(hoverTokenRef.current);
     }
-  }, [interactive]);
+  }, [interactive, hoverTokenRef]);
 
   useEffect(() => {
+    const hoverToken = hoverTokenRef.current;
     return () => {
-      if (isLocalHoveredRef.current) {
-        isLocalHoveredRef.current = false;
-        if (typeof document !== 'undefined') document.body.style.cursor = 'auto';
-      }
+      unmarkMarkerHovered(hoverToken);
     };
-  }, []);
+  }, [hoverTokenRef]);
 
   return {
     handlePointerDown,

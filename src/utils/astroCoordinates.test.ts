@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { DEG_TO_RAD, RAD_TO_DEG } from '../config/galacticConstants';
 import {
   equatorialToCartesian,
   equatorialCartesianToGalactic,
@@ -8,8 +9,6 @@ import {
   rotateToOrbitalPlane,
   parseKinematicVector,
   PARSECS_PER_YEAR_TO_KMS,
-  DEG_TO_RADIANS,
-  RADIANS_TO_DEG,
   EARTH_OBLIQUITY_DEG,
   EARTH_OBLIQUITY_RAD,
 } from './astroCoordinates';
@@ -103,7 +102,7 @@ describe('equatorialToCartesian', () => {
 
   it('exports accurate astronomical constants including Earth obliquity', () => {
     expect(EARTH_OBLIQUITY_DEG).toBeCloseTo(23.4393, 3);
-    expect(EARTH_OBLIQUITY_RAD).toBeCloseTo(23.4393 * DEG_TO_RADIANS, 5);
+    expect(EARTH_OBLIQUITY_RAD).toBeCloseTo(23.4393 * DEG_TO_RAD, 5);
   });
 });
 
@@ -123,7 +122,7 @@ describe('rotateToOrbitalPlane', () => {
 
   it("tilts coordinates by 23.5 degrees (Earth's ecliptic test)", () => {
     const tiltDeg = 23.5;
-    const tiltRad = tiltDeg * DEG_TO_RADIANS;
+    const tiltRad = tiltDeg * DEG_TO_RAD;
     const buffer = new Float32Array([0, 0, 100]);
 
     rotateToOrbitalPlane(buffer, tiltRad, 0);
@@ -141,7 +140,7 @@ describe('rotateToOrbitalPlane', () => {
     const buffer = new Float32Array([0, 0, 100]);
     rotateToOrbitalPlane(buffer, 23.5, 0, { degrees: true });
 
-    const expectedRad = 23.5 * DEG_TO_RADIANS;
+    const expectedRad = 23.5 * DEG_TO_RAD;
     expect(buffer[0]).toBeCloseTo(0, 4);
     expect(buffer[1]).toBeCloseTo(100 * Math.sin(expectedRad), 4);
     expect(buffer[2]).toBeCloseTo(100 * Math.cos(expectedRad), 4);
@@ -418,8 +417,8 @@ describe('equatorialToGalacticCartesian', () => {
     expect(gy).toBeLessThan(0);
     expect(gz).toBeLessThan(0);
 
-    const lDeg = ((Math.atan2(gy, gx) * RADIANS_TO_DEG) + 360) % 360;
-    const bDeg = Math.asin(gz / Math.hypot(gx, gy, gz)) * RADIANS_TO_DEG;
+    const lDeg = ((Math.atan2(gy, gx) * RAD_TO_DEG) + 360) % 360;
+    const bDeg = Math.asin(gz / Math.hypot(gx, gy, gz)) * RAD_TO_DEG;
     expect(lDeg).toBeCloseTo(199.8, 0);
     expect(bDeg).toBeCloseTo(-9.0, 0);
   });

@@ -1,6 +1,7 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { SpatialViewport } from '../viewport/SpatialViewport';
 import { SYSTEM_FRAME } from '../../../config/referenceFrames';
+import { useApertureStore } from '../../../stores/useApertureStore';
 import {
   getStandardInitialCamera,
   STANDARD_CAMERA_DISTANCES,
@@ -165,6 +166,10 @@ const SystemSceneWithEntities: React.FC<
  * Renders the central star(s) and Keplerian orbiting planetary bodies mapped into SYSTEM_FRAME.
  */
 export const SystemScene: React.FC<SystemSceneProps> = React.memo((props) => {
+  useEffect(() => () => {
+    useApertureStore.getState().resetApertureStore(SYSTEM_FRAME.id);
+  }, []);
+
   if (props.resolvedEntities) {
     return <SystemSceneWithEntities {...props} resolvedEntities={props.resolvedEntities} />;
   }

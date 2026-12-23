@@ -64,9 +64,10 @@ export function useSystemViewModel(props: UseResolvedSystemDetailsProps) {
     systemDetail,
     detailsVersion,
     isFocusInThisSystem,
+    isFocusLookupPending,
     targetSystemId,
     isStartupLoading,
-  } = useResolvedSystemDetails(props, true);
+  } = useResolvedSystemDetails(props);
 
   const { pathname, search } = useSpaLocation(
     locationPathname,
@@ -204,6 +205,7 @@ export function useSystemViewModel(props: UseResolvedSystemDetailsProps) {
     activeCorpus,
     urlFocusSlug,
     isFocusInThisSystem,
+    isFocusLookupPending,
     center,
     targetSystemId,
     systemDetail,

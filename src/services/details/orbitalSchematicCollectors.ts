@@ -1,4 +1,3 @@
-import { isBulkMinorBodyId } from '../../data/detailsRepository';
 import type { CelestialSymbolType } from '../../types/astro';
 import type { CompactSearchEntry } from '../../utils/compactDataTypes';
 import { toUrlSlug } from '../../utils/datasetLayerSlugs';
@@ -112,13 +111,9 @@ export const collectSystemOrbitalEntries = (
   for (const entry of candidateEntries) {
     if (entry.k !== 4 && entry.k !== 6) continue;
     if (entry.o && toUrlSlug(entry.o) !== sysSlug) continue;
-    if (isBulkMinorBodyId(entry.i)) continue;
+    if (entry.B === 1) continue;
     const name = resolveResultDisplayTitle(entry);
-    if (
-      seenPlanetIds.has(entry.i) ||
-      seenPlanetSlugs.has(toUrlSlug(entry.i)) ||
-      seenPlanetSlugs.has(toUrlSlug(name))
-    ) {
+    if (seenPlanetIds.has(entry.i) || seenPlanetSlugs.has(toUrlSlug(entry.i)) || seenPlanetSlugs.has(toUrlSlug(name))) {
       continue;
     }
 
@@ -252,13 +247,9 @@ export const collectPlanetaryOrbitalEntries = (
   }
 
   for (const entry of parentCandidates) {
-    if (isBulkMinorBodyId(entry.i)) continue;
+    if (entry.B === 1) continue;
     const name = resolveResultDisplayTitle(entry);
-    if (
-      seenSatIds.has(entry.i) ||
-      seenSatSlugs.has(toUrlSlug(entry.i)) ||
-      seenSatSlugs.has(toUrlSlug(name))
-    ) {
+    if (seenSatIds.has(entry.i) || seenSatSlugs.has(toUrlSlug(entry.i)) || seenSatSlugs.has(toUrlSlug(name))) {
       continue;
     }
 

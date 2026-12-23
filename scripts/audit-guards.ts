@@ -940,6 +940,613 @@ export function auditVitestEnvironmentPragmaContent(filePath: string, content: s
 }
 
 /**
+ * no-fetch-in-canvas: Forbids importing `fetch*` symbols from `src/data/**` inside production `src/components/canvas/**`.
+ * Note: import-based only; indirect fetches triggered through services (e.g. tile streamers) are out of reach.
+ */
+export function auditNoFetchInCanvasContent(filePath: string, content: string): GuardViolation[] {
+  const normalizedPath = filePath.replace(/\\/g, '/');
+  if (
+    !/(?:^|\/)src\/components\/canvas\//.test(normalizedPath) ||
+    normalizedPath.includes('.test.') ||
+    normalizedPath.includes('.stories.')
+  ) {
+    return [];
+  }
+
+  const violations: GuardViolation[] = [];
+  let ast: ReturnType<typeof parse>;
+  try {
+    ast = parseSourceAst(filePath, content);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    const loc =
+      err && typeof err === 'object' && 'loc' in err
+        ? (err as { loc?: { line?: number; column?: number } }).loc
+        : undefined;
+    violations.push({
+      filePath,
+      line: loc?.line ?? 1,
+      column: (loc?.column ?? 0) + 1,
+      ruleId: 'parse-error',
+      message: `Failed to parse file for no-fetch-in-canvas check: ${message}`,
+    });
+    return violations;
+  }
+
+  const lines = content.split('\n');
+  const fileDir = path.posix.dirname(normalizedPath);
+  const dataNamespaces = new Set<string>();
+  const fetchSymbolPattern = /^(?:fetch|load|preload)(?:$|[A-Z_])/;
+
+  traverseAst(ast, (node: ASTNode) => {
+    if (node.type === 'ImportExpression') {
+      const sourceNode = node.source as ASTNode | undefined;
+      const sourceVal = sourceNode?.type === 'StringLiteral' ? sourceNode.value : undefined;
+      if (typeof sourceVal === 'string' && sourceVal.startsWith('.')) {
+        const resolvedImport = path.posix.normalize(path.posix.join(fileDir, sourceVal));
+        if (/(?:^|\/)src\/data(?:\/|$)/.test(resolvedImport)) {
+          pushGuardedViolation(
+            violations,
+            filePath,
+            lines,
+            node.loc?.start,
+            `Canvas code must not dynamically import \`${sourceVal}\` from \`src/data/**\`. Fetch data in view-model hooks and pass it down as props.`,
+            'no-fetch-in-canvas',
+          );
+        }
+      }
+      return;
+    }
+    if (node.type === 'ExportAllDeclaration') {
+      if (node.exportKind === 'type') return;
+      const sourceVal = node.source?.value;
+      if (typeof sourceVal !== 'string' || !sourceVal.startsWith('.')) return;
+      const resolvedImport = path.posix.normalize(path.posix.join(fileDir, sourceVal));
+      if (/(?:^|\/)src\/data(?:\/|$)/.test(resolvedImport)) {
+        pushGuardedViolation(
+          violations,
+          filePath,
+          lines,
+          node.loc?.start,
+          `Canvas code must not re-export \`*\` from \`${sourceVal}\` (\`src/data/**\`). Fetch data in view-model hooks and pass it down as props.`,
+          'no-fetch-in-canvas',
+        );
+      }
+      return;
+    }
+    if (node.type === 'ExportNamedDeclaration') {
+      if (node.exportKind === 'type') return;
+      const sourceVal = node.source?.value;
+      if (typeof sourceVal !== 'string' || !sourceVal.startsWith('.')) return;
+      const resolvedImport = path.posix.normalize(path.posix.join(fileDir, sourceVal));
+      if (!/(?:^|\/)src\/data(?:\/|$)/.test(resolvedImport)) return;
+      const specifiers = Array.isArray(node.specifiers) ? (node.specifiers as ASTNode[]) : [];
+      for (const spec of specifiers) {
+        if (spec.type !== 'ExportSpecifier' || spec.exportKind === 'type') continue;
+        const local = spec.local as ASTNode | undefined;
+        const localName =
+          local?.type === 'Identifier' && typeof local.name === 'string'
+            ? local.name
+            : local?.type === 'StringLiteral' && typeof local.value === 'string'
+              ? local.value
+              : '';
+        if (fetchSymbolPattern.test(localName)) {
+          pushGuardedViolation(
+            violations,
+            filePath,
+            lines,
+            spec.loc?.start ?? node.loc?.start,
+            `Canvas code must not re-export \`${localName}\` from \`src/data/**\`. Fetch data in view-model hooks and pass it down as props.`,
+            'no-fetch-in-canvas',
+          );
+        }
+      }
+      return;
+    }
+    if (node.type !== 'ImportDeclaration' || node.importKind === 'type') return;
+    const sourceVal = node.source?.value;
+    if (typeof sourceVal !== 'string' || !sourceVal.startsWith('.')) return;
+    const resolvedImport = path.posix.normalize(path.posix.join(fileDir, sourceVal));
+    if (!/(?:^|\/)src\/data(?:\/|$)/.test(resolvedImport)) return;
+
+    const specifiers = Array.isArray(node.specifiers) ? (node.specifiers as ASTNode[]) : [];
+    for (const spec of specifiers) {
+      if (spec.type === 'ImportNamespaceSpecifier') {
+        const local = spec.local as ASTNode | undefined;
+        if (local?.type === 'Identifier' && typeof local.name === 'string') {
+          dataNamespaces.add(local.name);
+        }
+        continue;
+      }
+      if (spec.type !== 'ImportSpecifier' || spec.importKind === 'type') continue;
+      const imported = spec.imported as ASTNode | undefined;
+      const importedName =
+        imported?.type === 'Identifier' && typeof imported.name === 'string'
+          ? imported.name
+          : imported?.type === 'StringLiteral' && typeof imported.value === 'string'
+            ? imported.value
+            : '';
+      if (fetchSymbolPattern.test(importedName)) {
+        pushGuardedViolation(
+          violations,
+          filePath,
+          lines,
+          spec.loc?.start ?? node.loc?.start,
+          `Canvas code must not import \`${importedName}\` from \`src/data/**\`. Fetch data in view-model hooks and pass it down as props.`,
+          'no-fetch-in-canvas',
+        );
+      }
+    }
+  });
+
+  if (dataNamespaces.size > 0) {
+    traverseAst(ast, (node: ASTNode) => {
+      if (node.type !== 'MemberExpression' && node.type !== 'OptionalMemberExpression') {
+        return;
+      }
+      const obj = unwrapTsExpression(node.object as ASTNode | undefined);
+      const propName = extractStaticMemberName(node);
+      if (
+        obj?.type === 'Identifier' &&
+        typeof obj.name === 'string' &&
+        dataNamespaces.has(obj.name) &&
+        propName &&
+        fetchSymbolPattern.test(propName)
+      ) {
+        pushGuardedViolation(
+          violations,
+          filePath,
+          lines,
+          node.loc?.start,
+          `Canvas code must not access \`${obj.name}.${propName}\` from \`src/data/**\`. Fetch data in view-model hooks and pass it down as props.`,
+          'no-fetch-in-canvas',
+        );
+      }
+    });
+  }
+
+  return violations;
+}
+
+const SINGLE_APERTURE_WRITER_ALLOWLIST = [
+  /(?:^|\/)src\/components\/canvas\/aperture\/ApertureEngineController\.ts$/,
+  /(?:^|\/)src\/components\/canvas\/entity\/SpatialEntityStore\.ts$/,
+];
+
+const APERTURE_MUTATOR_NAMES = new Set(['setApertureIds', 'setEntityInAperture']);
+const APERTURE_SET_MUTATION_METHODS = new Set(['add', 'delete', 'clear']);
+const APERTURE_STORE_WRITE_CALLEES = new Set(['createSpatialEntityStore', 'createStore', 'set', 'setState']);
+
+function extractStaticStringLiteral(node: ASTNode | undefined): string | null {
+  if (!node) return null;
+  if (node.type === 'StringLiteral' && typeof node.value === 'string') return node.value;
+  if (node.type === 'TemplateLiteral') {
+    const exprs = Array.isArray(node.expressions) ? node.expressions : [];
+    const quasis = Array.isArray(node.quasis) ? (node.quasis as ASTNode[]) : [];
+    if (exprs.length === 0 && quasis.length === 1) {
+      const value = quasis[0]?.value as { cooked?: unknown } | undefined;
+      return typeof value?.cooked === 'string' ? value.cooked : null;
+    }
+  }
+  return null;
+}
+
+function extractStaticMemberName(node: ASTNode): string | null {
+  const prop = node.property as ASTNode | undefined;
+  if (!prop) return null;
+  if (!node.computed) {
+    return prop.type === 'Identifier' && typeof prop.name === 'string' ? prop.name : null;
+  }
+  return extractStaticStringLiteral(prop);
+}
+
+function extractCalleeName(callee: ASTNode | undefined): string | null {
+  const unwrapped = unwrapTsExpression(callee);
+  if (!unwrapped) return null;
+  if (unwrapped.type === 'Identifier' && typeof unwrapped.name === 'string') {
+    return unwrapped.name;
+  }
+  if (unwrapped.type === 'MemberExpression' || unwrapped.type === 'OptionalMemberExpression') {
+    return extractStaticMemberName(unwrapped);
+  }
+  return null;
+}
+
+function getObjectPropertyKeyName(node: ASTNode): string | null {
+  const key = node.key as ASTNode | undefined;
+  if (!node.computed) {
+    if (key?.type === 'Identifier' && typeof key.name === 'string') return key.name;
+    if (key?.type === 'StringLiteral' && typeof key.value === 'string') return key.value;
+    return null;
+  }
+  return extractStaticStringLiteral(key);
+}
+
+/**
+ * single-aperture-writer: Ensures only `ApertureEngineController` (and `SpatialEntityStore` itself)
+ * mutates `apertureIds` or initialises `apertureIds:` in store creators/setters.
+ */
+export function auditSingleApertureWriterContent(filePath: string, content: string): GuardViolation[] {
+  const normalizedPath = filePath.replace(/\\/g, '/');
+  if (
+    !/(?:^|\/)src\//.test(normalizedPath) ||
+    normalizedPath.includes('.test.') ||
+    normalizedPath.includes('.stories.') ||
+    SINGLE_APERTURE_WRITER_ALLOWLIST.some((re) => re.test(normalizedPath))
+  ) {
+    return [];
+  }
+
+  const violations: GuardViolation[] = [];
+  let ast: ReturnType<typeof parse>;
+  try {
+    ast = parseSourceAst(filePath, content);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    const loc =
+      err && typeof err === 'object' && 'loc' in err
+        ? (err as { loc?: { line?: number; column?: number } }).loc
+        : undefined;
+    violations.push({
+      filePath,
+      line: loc?.line ?? 1,
+      column: (loc?.column ?? 0) + 1,
+      ruleId: 'parse-error',
+      message: `Failed to parse file for single-aperture-writer check: ${message}`,
+    });
+    return violations;
+  }
+
+  const lines = content.split('\n');
+  const ancestors: ASTNode[] = [];
+  const walk = (node: unknown): void => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      for (const item of node) walk(item);
+      return;
+    }
+    const astNode = node as ASTNode;
+    if (typeof astNode.type === 'string') {
+      if (astNode.type === 'CallExpression' || astNode.type === 'OptionalCallExpression') {
+        const callee = unwrapTsExpression(astNode.callee as ASTNode | undefined);
+        const calleeName = extractCalleeName(callee);
+        if (calleeName && APERTURE_MUTATOR_NAMES.has(calleeName)) {
+          pushGuardedViolation(
+            violations,
+            filePath,
+            lines,
+            astNode.loc?.start,
+            `Only \`ApertureEngineController\` may call \`${calleeName}(...)\`. Route aperture evaluation through the unified aperture engine.`,
+            'single-aperture-writer',
+          );
+        } else if (
+          callee &&
+          (callee.type === 'MemberExpression' || callee.type === 'OptionalMemberExpression') &&
+          calleeName &&
+          APERTURE_SET_MUTATION_METHODS.has(calleeName)
+        ) {
+          const targetObj = unwrapTsExpression(callee.object as ASTNode | undefined);
+          if (
+            targetObj &&
+            (targetObj.type === 'MemberExpression' || targetObj.type === 'OptionalMemberExpression') &&
+            extractStaticMemberName(targetObj) === 'apertureIds'
+          ) {
+            pushGuardedViolation(
+              violations,
+              filePath,
+              lines,
+              astNode.loc?.start,
+              `Only \`ApertureEngineController\` may mutate \`apertureIds.${calleeName}(...)\`.`,
+              'single-aperture-writer',
+            );
+          }
+        }
+      } else if (astNode.type === 'AssignmentExpression') {
+        const left = unwrapTsExpression(astNode.left as ASTNode | undefined);
+        if (
+          left &&
+          (left.type === 'MemberExpression' || left.type === 'OptionalMemberExpression') &&
+          extractStaticMemberName(left) === 'apertureIds'
+        ) {
+          pushGuardedViolation(
+            violations,
+            filePath,
+            lines,
+            astNode.loc?.start,
+            'Only `ApertureEngineController` may assign `apertureIds`.',
+            'single-aperture-writer',
+          );
+        }
+      } else if (
+        (astNode.type === 'MemberExpression' || astNode.type === 'OptionalMemberExpression') &&
+        extractStaticMemberName(astNode) === 'setApertureIds'
+      ) {
+        const parent = ancestors[ancestors.length - 1];
+        const isDirectCallTarget =
+          (parent?.type === 'CallExpression' || parent?.type === 'OptionalCallExpression') &&
+          unwrapTsExpression(parent.callee as ASTNode | undefined) === astNode;
+        if (!isDirectCallTarget) {
+          pushGuardedViolation(
+            violations,
+            filePath,
+            lines,
+            astNode.loc?.start,
+            'Only `ApertureEngineController` may read or alias `setApertureIds`.',
+            'single-aperture-writer',
+          );
+        }
+      } else if (astNode.type === 'ObjectProperty') {
+        const keyName = getObjectPropertyKeyName(astNode);
+        const parentObj = ancestors[ancestors.length - 1];
+        if (keyName === 'setApertureIds' && parentObj?.type === 'ObjectPattern') {
+          pushGuardedViolation(
+            violations,
+            filePath,
+            lines,
+            astNode.loc?.start,
+            'Only `ApertureEngineController` may destructure `setApertureIds`.',
+            'single-aperture-writer',
+          );
+        } else if (keyName === 'apertureIds' && parentObj?.type === 'ObjectExpression') {
+          let childNode: ASTNode = parentObj;
+          let idx = ancestors.length - 2;
+          while (idx >= 0) {
+            const ancestor = ancestors[idx];
+            if (!ancestor) break;
+            if (
+              ancestor.type === 'ParenthesizedExpression' ||
+              ancestor.type === 'TSAsExpression' ||
+              ancestor.type === 'TSTypeAssertion' ||
+              ancestor.type === 'ReturnStatement' ||
+              ancestor.type === 'BlockStatement' ||
+              ancestor.type === 'ArrowFunctionExpression' ||
+              ancestor.type === 'FunctionExpression'
+            ) {
+              childNode = ancestor;
+              idx -= 1;
+              continue;
+            }
+            if (ancestor.type === 'CallExpression' || ancestor.type === 'OptionalCallExpression') {
+              const grandArgs = Array.isArray(ancestor.arguments) ? (ancestor.arguments as unknown[]) : [];
+              const calleeName = extractCalleeName(ancestor.callee as ASTNode | undefined);
+              if (calleeName && APERTURE_STORE_WRITE_CALLEES.has(calleeName) && grandArgs.includes(childNode)) {
+                pushGuardedViolation(
+                  violations,
+                  filePath,
+                  lines,
+                  astNode.loc?.start,
+                  `Only \`ApertureEngineController\` may initialise or write \`apertureIds\` via \`${calleeName}(...)\`.`,
+                  'single-aperture-writer',
+                );
+              }
+            }
+            break;
+          }
+        }
+      }
+      ancestors.push(astNode);
+      for (const key of Object.keys(astNode)) {
+        if (key === 'loc' || key === 'start' || key === 'end' || key === 'leadingComments' || key === 'trailingComments') continue;
+        walk((astNode as Record<string, unknown>)[key]);
+      }
+      ancestors.pop();
+    }
+  };
+  walk(ast);
+
+  return violations;
+}
+
+const FORBIDDEN_ROUTER_SYMBOLS = new Set([
+  'useOptionalRouter',
+  'useRouter',
+  'useNavigate',
+  'useSpaLocation',
+  'CanvasRouterBridgeContext',
+  'AppRouterAdapter',
+  'navigateSpa',
+  'replaceSpaHistoryUrl',
+]);
+
+function isForbiddenRouterSource(normalizedFileDir: string, sourceVal: string): boolean {
+  if (/^@tanstack\/.*router/i.test(sourceVal)) return true;
+  if (sourceVal.startsWith('.')) {
+    const resolved = path.posix.normalize(path.posix.join(normalizedFileDir, sourceVal));
+    return (
+      /(?:^|\/)src\/hooks\/(?:useSpaLocation|spaNavigation)(?:\.[jt]sx?)?$/.test(resolved) ||
+      /(?:^|\/)src\/router(?:\/|$)/.test(resolved)
+    );
+  }
+  return /(?:^|\/)(?:hooks\/(?:useSpaLocation|spaNavigation)(?:\.[jt]sx?)?|router(?:\/|$))/.test(sourceVal);
+}
+
+/**
+ * no-router-in-canvas: Forbids router packages, router/location hook modules, and router
+ * symbols (value or type imports, static or dynamic) inside production `src/components/canvas/**`.
+ */
+export function auditNoRouterInCanvasContent(filePath: string, content: string): GuardViolation[] {
+  const normalizedPath = filePath.replace(/\\/g, '/');
+  if (
+    !/(?:^|\/)src\/components\/canvas\//.test(normalizedPath) ||
+    normalizedPath.includes('.test.') ||
+    normalizedPath.includes('.stories.')
+  ) {
+    return [];
+  }
+
+  const violations: GuardViolation[] = [];
+  let ast: ReturnType<typeof parse>;
+  try {
+    ast = parseSourceAst(filePath, content);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    const loc =
+      err && typeof err === 'object' && 'loc' in err
+        ? (err as { loc?: { line?: number; column?: number } }).loc
+        : undefined;
+    violations.push({
+      filePath,
+      line: loc?.line ?? 1,
+      column: (loc?.column ?? 0) + 1,
+      ruleId: 'parse-error',
+      message: `Failed to parse file for no-router-in-canvas check: ${message}`,
+    });
+    return violations;
+  }
+
+  const lines = content.split('\n');
+  const fileDir = path.posix.dirname(normalizedPath);
+  const importedObjects = new Set<string>();
+
+  traverseAst(ast, (node: ASTNode) => {
+    if (node.type === 'ImportDeclaration') {
+      const sourceVal = node.source?.value;
+      if (typeof sourceVal !== 'string') return;
+      if (isForbiddenRouterSource(fileDir, sourceVal)) {
+        pushGuardedViolation(
+          violations,
+          filePath,
+          lines,
+          node.loc?.start,
+          `Canvas code must not import router module \`${sourceVal}\`. Emit callbacks (e.g. \`onPanCommit\`) and own routing in views.`,
+          'no-router-in-canvas',
+        );
+        return;
+      }
+      const specifiers = Array.isArray(node.specifiers) ? (node.specifiers as ASTNode[]) : [];
+      for (const spec of specifiers) {
+        if (
+          spec.type === 'ImportNamespaceSpecifier' ||
+          spec.type === 'ImportDefaultSpecifier'
+        ) {
+          const local = spec.local as ASTNode | undefined;
+          if (local?.type === 'Identifier' && typeof local.name === 'string') {
+            importedObjects.add(local.name);
+          }
+          continue;
+        }
+        if (spec.type !== 'ImportSpecifier') continue;
+        const imported = spec.imported as ASTNode | undefined;
+        const importedName =
+          imported?.type === 'Identifier' && typeof imported.name === 'string'
+            ? imported.name
+            : imported?.type === 'StringLiteral' && typeof imported.value === 'string'
+              ? imported.value
+              : '';
+        if (FORBIDDEN_ROUTER_SYMBOLS.has(importedName)) {
+          pushGuardedViolation(
+            violations,
+            filePath,
+            lines,
+            spec.loc?.start ?? node.loc?.start,
+            `Canvas code must not import router symbol \`${importedName}\`. Emit callbacks and own routing in views.`,
+            'no-router-in-canvas',
+          );
+        }
+      }
+      return;
+    }
+
+    if (node.type === 'ExportAllDeclaration') {
+      const sourceVal = node.source?.value;
+      if (typeof sourceVal === 'string' && isForbiddenRouterSource(fileDir, sourceVal)) {
+        pushGuardedViolation(
+          violations,
+          filePath,
+          lines,
+          node.loc?.start,
+          `Canvas code must not re-export router module \`${sourceVal}\`. Emit callbacks and own routing in views.`,
+          'no-router-in-canvas',
+        );
+      }
+      return;
+    }
+
+    if (node.type === 'ExportNamedDeclaration') {
+      const sourceVal = node.source?.value;
+      if (typeof sourceVal === 'string' && isForbiddenRouterSource(fileDir, sourceVal)) {
+        pushGuardedViolation(
+          violations,
+          filePath,
+          lines,
+          node.loc?.start,
+          `Canvas code must not re-export router module \`${sourceVal}\`. Emit callbacks and own routing in views.`,
+          'no-router-in-canvas',
+        );
+        return;
+      }
+      if (typeof sourceVal !== 'string') return;
+      const specifiers = Array.isArray(node.specifiers) ? (node.specifiers as ASTNode[]) : [];
+      for (const spec of specifiers) {
+        if (spec.type !== 'ExportSpecifier') continue;
+        const local = spec.local as ASTNode | undefined;
+        const localName =
+          local?.type === 'Identifier' && typeof local.name === 'string'
+            ? local.name
+            : local?.type === 'StringLiteral' && typeof local.value === 'string'
+              ? local.value
+              : '';
+        if (FORBIDDEN_ROUTER_SYMBOLS.has(localName)) {
+          pushGuardedViolation(
+            violations,
+            filePath,
+            lines,
+            spec.loc?.start ?? node.loc?.start,
+            `Canvas code must not re-export router symbol \`${localName}\`. Emit callbacks and own routing in views.`,
+            'no-router-in-canvas',
+          );
+        }
+      }
+      return;
+    }
+
+    if (node.type === 'ImportExpression') {
+      const sourceNode = node.source as ASTNode | undefined;
+      if (sourceNode?.type === 'StringLiteral' && typeof sourceNode.value === 'string') {
+        if (isForbiddenRouterSource(fileDir, sourceNode.value)) {
+          pushGuardedViolation(
+            violations,
+            filePath,
+            lines,
+            node.loc?.start,
+            `Canvas code must not dynamically import router module \`${sourceNode.value}\`. Emit callbacks and own routing in views.`,
+            'no-router-in-canvas',
+          );
+        }
+      }
+    }
+  });
+
+  if (importedObjects.size > 0) {
+    traverseAst(ast, (node: ASTNode) => {
+      if (node.type !== 'MemberExpression' && node.type !== 'OptionalMemberExpression') {
+        return;
+      }
+      const obj = unwrapTsExpression(node.object as ASTNode | undefined);
+      const propName = extractStaticMemberName(node);
+      if (
+        obj?.type === 'Identifier' &&
+        typeof obj.name === 'string' &&
+        importedObjects.has(obj.name) &&
+        propName &&
+        FORBIDDEN_ROUTER_SYMBOLS.has(propName)
+      ) {
+        pushGuardedViolation(
+          violations,
+          filePath,
+          lines,
+          node.loc?.start,
+          `Canvas code must not access router symbol \`${obj.name}.${propName}\`. Emit callbacks and own routing in views.`,
+          'no-router-in-canvas',
+        );
+      }
+    });
+  }
+
+  return violations;
+}
+
+/**
  * Collects all source files in directory matching extensions.
  */
 function collectAllSourceFiles(dir: string, exts: string[]): string[] {
@@ -979,6 +1586,9 @@ export function runAllGuards(projectRoot = process.cwd()): GuardViolation[] {
     allViolations.push(...auditGlobalThisMutationContent(file, content));
     allViolations.push(...auditDirectHistoryMutationContent(file, content));
     allViolations.push(...auditDeprecatedShimsContent(file, content));
+    allViolations.push(...auditNoFetchInCanvasContent(file, content));
+    allViolations.push(...auditNoRouterInCanvasContent(file, content));
+    allViolations.push(...auditSingleApertureWriterContent(file, content));
   }
 
   const pipelineDir = path.join(projectRoot, 'scripts', 'pipeline');

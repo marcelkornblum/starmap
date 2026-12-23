@@ -1,5 +1,4 @@
 import { createStore } from 'zustand/vanilla';
-import type * as THREE from 'three';
 import type {
   SpatialEntityDefinition,
   CelestialInteractionState,
@@ -10,7 +9,6 @@ import {
   mergeRegisteredEntity,
   isEntityUpdateUnchanged,
   areSetsEqual,
-  findEntitiesInAperture,
   findEntitiesByState,
   resolveInitialEntitySelection,
   indexEntitySlugs,
@@ -27,8 +25,7 @@ export interface SpatialEntityState {
   focusedId: string | null;
   focusedIds: Set<string>;
   apertureIds: Set<string>;
-  apertureRadius: number | null;
-  apertureCenter: readonly [number, number, number] | null;
+  activeLabelIds: Set<string>;
 
   registerEntity: (entity: SpatialEntityDefinition) => void;
   registerEntities: (entities: readonly SpatialEntityDefinition[]) => void;
@@ -42,11 +39,8 @@ export interface SpatialEntityState {
   setSelectedIds: (ids: Iterable<string>) => void;
   setFocused: (id: string | null) => void;
   setFocusedIds: (ids: Iterable<string>) => void;
-  setEntityInAperture: (id: string, inAperture: boolean) => void;
-  setApertureIds: (ids: Set<string>) => void;
-  setApertureFrame: (center: readonly [number, number, number] | null, radius: number | null) => void;
+  setApertureIds: (ids: Set<string>, activeLabelIds?: Set<string>) => void;
   getEntityState: (id: string) => CelestialInteractionState;
-  getEntitiesInAperture: (center: THREE.Vector3, radius: number) => SpatialEntityDefinition[];
   getEntitiesByState: (state: CelestialInteractionState) => SpatialEntityDefinition[];
 }
 
@@ -57,8 +51,7 @@ export interface SpatialEntityStoreInitial {
   focusedIds?: Iterable<string>;
   hoveredId?: string | null;
   apertureIds?: Set<string>;
-  apertureRadius?: number | null;
-  apertureCenter?: readonly [number, number, number] | null;
+  activeLabelIds?: Set<string>;
 }
 
 export const createSpatialEntityStore = (initial?: SpatialEntityStoreInitial) => {
@@ -74,8 +67,7 @@ export const createSpatialEntityStore = (initial?: SpatialEntityStoreInitial) =>
     focusedId: initialFocusedId,
     focusedIds: initialFocusedSet,
     apertureIds: initial?.apertureIds ?? new Set<string>(),
-    apertureRadius: initial?.apertureRadius ?? null,
-    apertureCenter: initial?.apertureCenter ?? null,
+    activeLabelIds: initial?.activeLabelIds ?? new Set<string>(),
 
     registerEntity: (entity) => {
       set((state) => {
@@ -128,28 +120,21 @@ export const createSpatialEntityStore = (initial?: SpatialEntityStoreInitial) =>
       set((state) => {
         let changed = false;
         let nextEntities = state.entities;
-        let nextAperture = state.apertureIds;
         let nextSlugIndex = state.entityIdBySlug;
         for (const id of ids) {
           const existing = nextEntities[id];
-          const inAperture = nextAperture.has(id);
-          if (!existing && !inAperture) continue;
+          if (!existing) continue;
           if (!changed) {
             nextEntities = { ...state.entities };
-            nextAperture = new Set(state.apertureIds);
             changed = true;
           }
-          if (existing) {
-            delete nextEntities[id];
-            nextSlugIndex = removeEntityFromSlugIndex(nextSlugIndex, id, existing);
-          }
-          if (inAperture) nextAperture.delete(id);
+          delete nextEntities[id];
+          nextSlugIndex = removeEntityFromSlugIndex(nextSlugIndex, id, existing);
         }
         if (!changed) return state;
         return {
           entities: nextEntities,
           entityIdBySlug: nextSlugIndex,
-          apertureIds: nextAperture,
         };
       });
     },
@@ -159,7 +144,8 @@ export const createSpatialEntityStore = (initial?: SpatialEntityStoreInitial) =>
         if (
           Object.keys(state.entities).length === 0 &&
           Object.keys(state.entityIdBySlug).length === 0 &&
-          state.apertureIds.size === 0
+          state.apertureIds.size === 0 &&
+          state.activeLabelIds.size === 0
         ) {
           return state;
         }
@@ -167,6 +153,7 @@ export const createSpatialEntityStore = (initial?: SpatialEntityStoreInitial) =>
           entities: {},
           entityIdBySlug: {},
           apertureIds: new Set<string>(),
+          activeLabelIds: new Set<string>(),
         };
       });
     },
@@ -234,44 +221,18 @@ export const createSpatialEntityStore = (initial?: SpatialEntityStoreInitial) =>
         return { focusedId: nextFocusedId, focusedIds: nextFocusedIds };
       }),
 
-    setEntityInAperture: (id, inAperture) => {
+    setApertureIds: (apertureIds, activeLabelIds = new Set<string>()) =>
       set((state) => {
-        const has = state.apertureIds.has(id);
-        if (has === inAperture) return state;
-        const next = new Set(state.apertureIds);
-        if (inAperture) next.add(id);
-        else next.delete(id);
-        return { apertureIds: next };
-      });
-    },
-
-    setApertureIds: (apertureIds) =>
-      set((state) => {
-        if (areSetsEqual(state.apertureIds, apertureIds)) {
+        if (
+          areSetsEqual(state.apertureIds, apertureIds) &&
+          areSetsEqual(state.activeLabelIds, activeLabelIds)
+        ) {
           return state;
         }
-        return { apertureIds };
-      }),
-
-    setApertureFrame: (center, radius) =>
-      set((state) => {
-        const centerMatch =
-          (!state.apertureCenter && !center) ||
-          (state.apertureCenter !== null &&
-            center !== null &&
-            state.apertureCenter[0] === center[0] &&
-            state.apertureCenter[1] === center[1] &&
-            state.apertureCenter[2] === center[2]);
-        if (state.apertureRadius === radius && centerMatch) {
-          return state;
-        }
-        return { apertureCenter: center, apertureRadius: radius };
+        return { apertureIds, activeLabelIds };
       }),
 
     getEntityState: (id) => deriveEntityTier(id, get()),
-
-    getEntitiesInAperture: (center, radius) =>
-      findEntitiesInAperture(get().entities, center, radius),
 
     getEntitiesByState: (targetState) =>
       findEntitiesByState(

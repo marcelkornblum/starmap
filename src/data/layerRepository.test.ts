@@ -141,82 +141,97 @@ describe('layerRepository', () => {
   });
 
   describe('AbortSignal forwarding and cancellation (AUD-090 & DEC-R043)', () => {
-    it('forwards AbortSignal to fetchImpl in fetchLayerIndex and cancels properly', async () => {
+    it('rejects immediately on pre-aborted signals without calling fetchImpl', async () => {
       const controller = new AbortController();
       controller.abort();
-
-      const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
-        if (init?.signal?.aborted) {
-          throw new DOMException('The user aborted a request.', 'AbortError');
-        }
-        return {
-          ok: true,
-          status: 200,
-          statusText: 'OK',
-          json: async () => ({ v: 1, d: [] }),
-        } as unknown as Response;
-      });
+      const fetchMock = vi.fn();
 
       await expect(
         fetchLayerIndex(fetchMock as unknown as typeof fetch, controller.signal),
-      ).rejects.toThrow(/aborted/);
-
-      expect(fetchMock).toHaveBeenCalledWith(
-        expect.stringContaining('/data/overlays/layers/index.json'),
-        { signal: controller.signal },
-      );
-    });
-
-    it('forwards AbortSignal to fetchImpl in fetchLayerManifest and cancels properly', async () => {
-      const controller = new AbortController();
-      controller.abort();
-
-      const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
-        if (init?.signal?.aborted) {
-          throw new DOMException('The user aborted a request.', 'AbortError');
-        }
-        return {
-          ok: true,
-          status: 200,
-          statusText: 'OK',
-          json: async () => makeManifestPayload('canon-1'),
-        } as unknown as Response;
-      });
-
+      ).rejects.toMatchObject({ name: 'AbortError' });
       await expect(
         fetchLayerManifest('canon-1', fetchMock as unknown as typeof fetch, controller.signal),
-      ).rejects.toThrow(/aborted/);
-
-      expect(fetchMock).toHaveBeenCalledWith(
-        expect.stringContaining('/data/overlays/layers/canon-1.json'),
-        { signal: controller.signal },
-      );
-    });
-
-    it('forwards AbortSignal to fetchImpl in fetchEntityAnnotations and cancels properly', async () => {
-      const controller = new AbortController();
-      controller.abort();
-
-      const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
-        if (init?.signal?.aborted) {
-          throw new DOMException('The user aborted a request.', 'AbortError');
-        }
-        return {
-          ok: true,
-          status: 200,
-          statusText: 'OK',
-          json: async () => ({ v: 1, d: {} }),
-        } as unknown as Response;
-      });
-
+      ).rejects.toMatchObject({ name: 'AbortError' });
       await expect(
         fetchEntityAnnotations(['sol'], fetchMock as unknown as typeof fetch, controller.signal),
-      ).rejects.toThrow(/aborted/);
+      ).rejects.toMatchObject({ name: 'AbortError' });
 
-      expect(fetchMock).toHaveBeenCalledWith(
-        expect.stringContaining('/data/overlays/layers/by-entity/'),
-        { signal: controller.signal },
-      );
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('keeps shared layer index, manifest, and entity bucket fetches alive on partial abort and aborts on full abort', async () => {
+      const cases = [
+        {
+          name: 'index',
+          payload: { v: 1, d: [] },
+          run: (f: typeof fetch, s: AbortSignal) => fetchLayerIndex(f, s),
+        },
+        {
+          name: 'manifest',
+          payload: makeManifestPayload('canon-1'),
+          run: (f: typeof fetch, s: AbortSignal) => fetchLayerManifest('canon-1', f, s),
+        },
+        {
+          name: 'entity-bucket',
+          payload: { v: 1, d: {} },
+          run: (f: typeof fetch, s: AbortSignal) => fetchEntityAnnotations(['sol'], f, s),
+        },
+      ];
+
+      for (const testCase of cases) {
+        clearLayerRepositoryCache();
+        let resolveFirst: ((value: Response) => void) | undefined;
+        let firstSignal: AbortSignal | undefined;
+        const partialMock = vi.fn((_url: string, init?: RequestInit) => {
+          firstSignal = init?.signal ?? undefined;
+          return new Promise<Response>((resolve, reject) => {
+            resolveFirst = resolve;
+            init?.signal?.addEventListener('abort', () => {
+              reject(new DOMException('The operation was aborted.', 'AbortError'));
+            });
+          });
+        });
+
+        const c1 = new AbortController();
+        const c2 = new AbortController();
+        const p1 = testCase.run(partialMock as unknown as typeof fetch, c1.signal);
+        const p2 = testCase.run(partialMock as unknown as typeof fetch, c2.signal);
+        await vi.waitFor(() => {
+          expect(partialMock).toHaveBeenCalledTimes(1);
+        });
+
+        c1.abort();
+        await expect(p1).rejects.toMatchObject({ name: 'AbortError' });
+        expect(firstSignal?.aborted).toBe(false);
+
+        resolveFirst?.(jsonResponse(testCase.payload));
+        await expect(p2).resolves.toBeDefined();
+        expect(partialMock).toHaveBeenCalledTimes(1);
+
+        clearLayerRepositoryCache();
+        let secondSignal: AbortSignal | undefined;
+        const fullMock = vi.fn((_url: string, init?: RequestInit) => {
+          secondSignal = init?.signal ?? undefined;
+          return new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => {
+              reject(new DOMException('The operation was aborted.', 'AbortError'));
+            });
+          });
+        });
+        const c3 = new AbortController();
+        const c4 = new AbortController();
+        const p3 = testCase.run(fullMock as unknown as typeof fetch, c3.signal);
+        const p4 = testCase.run(fullMock as unknown as typeof fetch, c4.signal);
+        await vi.waitFor(() => {
+          expect(fullMock).toHaveBeenCalledTimes(1);
+        });
+        c3.abort();
+        expect(secondSignal?.aborted).toBe(false);
+        c4.abort();
+        await expect(p3).rejects.toMatchObject({ name: 'AbortError' });
+        await expect(p4).rejects.toMatchObject({ name: 'AbortError' });
+        expect(secondSignal?.aborted).toBe(true);
+      }
     });
   });
 

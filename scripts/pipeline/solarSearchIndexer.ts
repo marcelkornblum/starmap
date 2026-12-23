@@ -5,9 +5,9 @@ import {
   pruneDerivableAliases,
 } from '../../src/utils/nomenclature';
 import {
-  isCoreSearchMinorBody,
   precalculateSolarSystemBodyFlags,
 } from '../../src/utils/astroPrecalculation';
+import { isCoreSearchMinorBody } from './bulkIdPrefixes';
 import { comparePlanetsByOrbit } from './searchEntryIndexers';
 
 export function indexSolarBodies(
@@ -110,9 +110,11 @@ export function indexSolarBodies(
       if (body.isHabitableCandidate) entry.z = 1;
       if (body.beltZone) entry.e = body.beltZone;
       entry.u = body.tags?.includes('Spacecraft') ? 'construct' : 'terrestrial';
+      const isCore = rawBody.isCoreSearch ?? isCoreSearchMinorBody(rawBody);
+      if (!isCore) entry.B = 1;
 
       minorBodiesEntries.push(entry);
-      if (body.isCoreSearch ?? isCoreSearchMinorBody(body)) coreEntries.push(entry);
+      if (isCore) coreEntries.push(entry);
     }
   }
 }

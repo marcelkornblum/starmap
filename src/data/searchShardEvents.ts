@@ -1,7 +1,6 @@
 import { assertSchemaVersion } from '../utils/compactDataCodec';
 import { COMPACT_SCHEMA_VERSION } from '../utils/compactDataConstants';
 import type { SearchIndexEnvelope } from '../utils/compactDataTypes';
-import { resolveManifestDataUrl } from './dataManifestRepository';
 import { fetchAndParseJson, JsonHttpError } from './workerJsonParser';
 
 const searchListeners = new Set<() => void>();
@@ -67,15 +66,14 @@ export const isSearchIndexEnvelope = (value: unknown): value is SearchIndexEnvel
 };
 
 /**
- * Resolves a search shard's manifest URL, parses its JSON payload, and validates schema version.
+ * Fetches and parses a search shard JSON payload from a resolved URL and validates schema version.
  */
-export const fetchValidatedSearchEnvelope = async (
-  logicalPath: string,
+export const parseValidatedSearchEnvelope = async (
+  url: string,
   errorLabel: string,
   fetcher: typeof fetch = fetch,
   signal?: AbortSignal,
 ): Promise<SearchIndexEnvelope> => {
-  const url = await resolveManifestDataUrl(logicalPath, fetcher, signal);
   let payload: unknown;
   try {
     payload = await fetchAndParseJson(url, fetcher, signal);

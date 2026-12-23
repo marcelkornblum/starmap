@@ -79,6 +79,7 @@ export const buildSystemBodiesSummary = (
           href,
           categoryKey: entry.k === 3 ? 'moon' : 'dwarf-planet',
           categoryLabel: entry.k === 3 ? 'Moon' : 'Dwarf Planet',
+          ...(entry.B === 1 ? { isBulkMinorBody: true } : {}),
         });
       } else if (entry.k === 6) {
         const isSpacecraft = isArtificialSpacecraftEntry(entry);
@@ -88,6 +89,7 @@ export const buildSystemBodiesSummary = (
           href,
           categoryKey: isSpacecraft ? 'spacecraft' : 'asteroid',
           categoryLabel: isSpacecraft ? 'Spacecraft' : 'Minor Body',
+          ...(entry.B === 1 ? { isBulkMinorBody: true } : {}),
         });
       }
     }

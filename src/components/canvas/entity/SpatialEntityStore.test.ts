@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import * as THREE from 'three';
 import { createSpatialEntityStore } from './SpatialEntityStore';
 import type { SpatialEntityDefinition } from '../../../types/spatial';
 
@@ -55,8 +54,8 @@ describe('SpatialEntityStore (FSM & Registry)', () => {
     expect(store.getState().resolveEntityId('beta')).toBeNull();
     expect(store.getState().resolveEntityId('gamma')).toBe('star-3');
 
-    expect(store.getState().apertureIds.has('star-1')).toBe(false);
-    expect(store.getState().apertureIds.has('star-2')).toBe(false);
+    expect(store.getState().apertureIds.has('star-1')).toBe(true);
+    expect(store.getState().apertureIds.has('star-2')).toBe(true);
     expect(store.getState().apertureIds.has('star-3')).toBe(true);
 
     unsub();
@@ -116,7 +115,7 @@ describe('SpatialEntityStore (FSM & Registry)', () => {
     store.getState().registerEntity(entity);
     expect(store.getState().getEntityState('vega')).toBe('passive');
 
-    store.getState().setEntityInAperture('vega', true);
+    store.getState().setApertureIds(new Set(['vega']));
     expect(store.getState().getEntityState('vega')).toBe('active');
 
     store.getState().setSelected('vega');
@@ -124,16 +123,6 @@ describe('SpatialEntityStore (FSM & Registry)', () => {
 
     store.getState().setFocused('vega');
     expect(store.getState().getEntityState('vega')).toBe('focused');
-  });
-
-  it('queries entities within a spatial aperture radius', () => {
-    store.getState().registerEntity({ id: 'a', name: 'A', position: [0, 0, 0] });
-    store.getState().registerEntity({ id: 'b', name: 'B', position: [5, 0, 0] });
-    store.getState().registerEntity({ id: 'c', name: 'C', position: [20, 0, 0] });
-
-    const center = new THREE.Vector3(0, 0, 0);
-    const inAperture = store.getState().getEntitiesInAperture(center, 10);
-    expect(inAperture.map((e) => e.id)).toEqual(['a', 'b']);
   });
 
   it('supports multi-entity selection via setSelectedIds and queries entities by state', () => {
@@ -209,6 +198,37 @@ describe('SpatialEntityStore (FSM & Registry)', () => {
       expect(store.getState().resolveEntityId('star-alpha')).toBeNull();
       expect(store.getState().resolveEntityId('star-beta')).toBeNull();
       expect(Object.keys(store.getState().entities)).toHaveLength(0);
+    });
+  });
+
+  describe('activeLabelIds atomic updates', () => {
+    it('stores activeLabelIds atomically with setApertureIds, deduplicates identical pairs, updates on label changes, and clears in clearEntities', () => {
+      let notifications = 0;
+      const unsub = store.subscribe(() => {
+        notifications += 1;
+      });
+
+      store.getState().setApertureIds(new Set(['sol', 'ism-0']), new Set(['sol']));
+      expect(notifications).toBe(1);
+      expect(Array.from(store.getState().apertureIds)).toEqual(['sol', 'ism-0']);
+      expect(Array.from(store.getState().activeLabelIds)).toEqual(['sol']);
+
+      store.getState().setApertureIds(new Set(['sol', 'ism-0']), new Set(['sol']));
+      expect(notifications).toBe(1);
+
+      store.getState().setApertureIds(new Set(['sol', 'ism-0']), new Set(['sol', 'ism-0']));
+      expect(notifications).toBe(2);
+      expect(Array.from(store.getState().activeLabelIds)).toEqual(['sol', 'ism-0']);
+
+      store.getState().clearEntities();
+      expect(notifications).toBe(3);
+      expect(store.getState().apertureIds.size).toBe(0);
+      expect(store.getState().activeLabelIds.size).toBe(0);
+
+      // Second clear is a no-op
+      store.getState().clearEntities();
+      expect(notifications).toBe(3);
+      unsub();
     });
   });
 });

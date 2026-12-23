@@ -9,13 +9,11 @@ import { consumePendingCrossScaleArrival } from '../instrument/crossScaleArrival
 import { useCameraTransition } from '../instrument/useCameraTransition';
 import {
   type OrbitControlsLike,
+  applyImmediateCameraPose,
+  computeCameraPoseSnapshot,
   isOrbitControlsLike,
   getCameraZoom,
 } from './cameraControllerUtils';
-import {
-  applyImmediateCameraPose,
-  computeCameraPoseSnapshot,
-} from './galacticCameraHelpers';
 import { startCrossScaleArrivalGlide } from './crossScaleArrivalHelpers';
 
 export interface SystemCameraControllerProps {

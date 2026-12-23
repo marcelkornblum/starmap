@@ -1,48 +1,33 @@
-import { PC_PER_KPC } from '../../config/galaxyPoseConstants';
-import type { CelestialSymbolType, DataConfidence } from '../../types/astro';
-import { isBulkGalacticStructureId } from '../../types/galaxyShards';
-import type { InteractionTier } from '../../types/spatial';
-import { toUrlSlug } from '../../utils/datasetLayerSlugs';
 import {
   GALAXY_CONFIDENCE_CANDIDATE,
   GALAXY_CONFIDENCE_CONFIRMED,
   GALAXY_CONFIDENCE_PROJECTED,
-} from '../../utils/galaxyFieldCodec';
-import { GalaxyHullKindCode } from '../../utils/galaxyTileCodec';
+} from '../../config/galacticConstants';
+import type { CelestialSymbolType, DataConfidence } from '../../types/astro';
+import type { InteractionTier } from '../../types/spatial';
+import { toUrlSlug } from '../../utils/datasetLayerSlugs';
 import { computeEuclideanDistance3D } from '../../utils/transitDynamics';
-import { resolveHullKindClassification } from '../galaxy/hullKindClassification';
+import {
+  DISTANCE_KPC_DISPLAY_THRESHOLD_PC,
+  RADIUS_KPC_DISPLAY_THRESHOLD_PC,
+  formatDistancePc,
+} from '../../utils/unitsFormatter';
+import type { ApertureCandidate, RankedApertureItem } from '../aperture/apertureTypes';
+import { resolveClassificationCategoryLabel } from '../galaxy/hullKindClassification';
 import type {
   GalaxyBodiesSummary,
   GalaxyBodyRegionItem,
   StructuredMetricQuantity,
 } from './detailsHierarchyTypes';
 
-const DISTANCE_KPC_THRESHOLD = 0.5;
-const RADIUS_KPC_THRESHOLD = 1.0;
-const TWO_DECIMAL_SCALE = 100;
-const ZERO_DISTANCE_EPSILON_KPC = 1e-6;
-
-/** Ranked galactic aperture candidate supplied to `extractGalaxyBodies`. */
-export interface GalaxyApertureBodyCandidate {
-  readonly id: string;
-  readonly name: string;
-  readonly positionKpc: readonly [number, number, number];
-  readonly characteristicRadiusKpc?: number;
-  readonly kindCode?: number;
-  readonly classification?: CelestialSymbolType;
-  readonly confidence?: DataConfidence;
-  readonly confidenceCode?: number;
-  readonly isLandmark?: boolean;
-}
-
-/** Input parameters for building a `/galaxy` `GalaxyBodiesSummary`. */
+/** Input parameters for building a `/galaxy` `GalaxyBodiesSummary` from `useApertureStore` (pc). */
 export interface ExtractGalaxyBodiesInput {
-  readonly candidates: readonly GalaxyApertureBodyCandidate[];
-  readonly focusPointKpc: readonly [number, number, number];
-  readonly apertureRadiusKpc: number;
+  readonly rankedItems: readonly RankedApertureItem[];
+  readonly focusPointPc: readonly [number, number, number];
+  readonly apertureRadiusPc: number;
   readonly centerId: string;
   readonly centerName: string;
-  readonly centerCoordinatesKpc?: readonly [number, number, number];
+  readonly centerCoordinatesPc?: readonly [number, number, number];
   readonly focusedEntityId?: string | null;
   readonly focusedEntityName?: string;
   readonly selectedEntityIds?: readonly string[];
@@ -54,99 +39,33 @@ interface ClassificationResolution {
   readonly categoryLabel: string;
 }
 
-const CLASSIFICATION_LABELS: ReadonlyMap<CelestialSymbolType, string> = new Map([
-  ['star', 'Star System'],
-  ['stellar-system', 'Star System'],
-  ['multiple-system', 'Star System'],
-  ['brown-dwarf', 'Star System'],
-  ['white-dwarf', 'Star System'],
-  ['stellar-cluster', 'Stellar Cluster'],
-  ['supernova-remnant', 'Supernova Remnant'],
-  ['nebula', 'Nebula'],
-  ['ism', 'Interstellar Medium'],
-  ['pulsar', 'Pulsar'],
-  ['neutron-star', 'Neutron Star'],
-  ['black-hole', 'Black Hole'],
-  ['hazard', 'Relativistic Hazard'],
-  ['barycentre', 'Spiral Arm / Landmark'],
-]);
-
-function roundTwoDecimals(value: number): number {
-  return Math.round(value * TWO_DECIMAL_SCALE) / TWO_DECIMAL_SCALE;
-}
-
-function formatDistanceFromFocus(distKpc: number): StructuredMetricQuantity {
-  if (!Number.isFinite(distKpc) || distKpc <= ZERO_DISTANCE_EPSILON_KPC) {
-    return { value: 0, unit: 'kpc' };
-  }
-  if (distKpc >= DISTANCE_KPC_THRESHOLD) {
-    return { value: roundTwoDecimals(distKpc), unit: 'kpc' };
-  }
-  return { value: Math.round(distKpc * PC_PER_KPC), unit: 'pc' };
-}
-
 function formatCharacteristicRadius(
-  radiusKpc: number | undefined,
+  radiusPc: number | undefined,
 ): StructuredMetricQuantity | undefined {
-  if (radiusKpc === undefined || !Number.isFinite(radiusKpc) || radiusKpc <= 0) {
+  if (radiusPc === undefined || !Number.isFinite(radiusPc) || radiusPc <= 0) {
     return undefined;
   }
-  if (radiusKpc >= RADIUS_KPC_THRESHOLD) {
-    return { value: roundTwoDecimals(radiusKpc), unit: 'kpc' };
-  }
-  return { value: Math.round(radiusKpc * PC_PER_KPC), unit: 'pc' };
+  return formatDistancePc(radiusPc, {
+    thresholdPc: RADIUS_KPC_DISPLAY_THRESHOLD_PC,
+    decimals: radiusPc >= RADIUS_KPC_DISPLAY_THRESHOLD_PC ? 2 : 0,
+  });
 }
 
-function resolveRegionClassification(
-  candidate: GalaxyApertureBodyCandidate,
-): ClassificationResolution {
-  const isCanonicalLandmark =
-    Boolean(candidate.isLandmark) && !isBulkGalacticStructureId(candidate.id);
-  if (
-    isCanonicalLandmark &&
-    candidate.classification !== 'stellar-cluster' &&
-    (candidate.classification === 'barycentre' ||
-      candidate.kindCode === GalaxyHullKindCode.StellarCluster)
-  ) {
-    return {
-      reticleType: candidate.classification ?? 'barycentre',
-      categoryLabel: 'Galactic Landmark',
-    };
-  }
-
-  const fromKind = resolveHullKindClassification(candidate.kindCode);
-
-  if (fromKind) {
-    return {
-      reticleType: candidate.classification ?? fromKind.reticleType,
-      categoryLabel: fromKind.categoryLabel,
-    };
-  }
-
+function resolveRegionClassification(candidate: ApertureCandidate): ClassificationResolution {
   const reticleType: CelestialSymbolType = candidate.classification ?? 'barycentre';
-  const categoryLabel =
-    (candidate.isLandmark && !candidate.classification
-      ? 'Spiral Arm / Landmark'
-      : CLASSIFICATION_LABELS.get(reticleType)) ?? 'Spiral Arm / Landmark';
-
+  const categoryLabel = resolveClassificationCategoryLabel(
+    reticleType,
+    candidate.kindCode,
+    candidate.isLandmark,
+  );
   return { reticleType, categoryLabel };
 }
 
-function resolveRegionConfidence(
-  candidate: GalaxyApertureBodyCandidate,
-): DataConfidence {
-  if (candidate.confidence) {
-    return candidate.confidence;
-  }
-  if (candidate.confidenceCode === GALAXY_CONFIDENCE_CONFIRMED) {
-    return 'confirmed';
-  }
-  if (candidate.confidenceCode === GALAXY_CONFIDENCE_CANDIDATE) {
-    return 'candidate';
-  }
-  if (candidate.confidenceCode === GALAXY_CONFIDENCE_PROJECTED) {
-    return 'projected';
-  }
+function resolveRegionConfidence(candidate: ApertureCandidate): DataConfidence {
+  if (candidate.confidence) return candidate.confidence;
+  if (candidate.confidenceCode === GALAXY_CONFIDENCE_CONFIRMED) return 'confirmed';
+  if (candidate.confidenceCode === GALAXY_CONFIDENCE_CANDIDATE) return 'candidate';
+  if (candidate.confidenceCode === GALAXY_CONFIDENCE_PROJECTED) return 'projected';
   return 'unverified';
 }
 
@@ -160,27 +79,21 @@ function matchesEntityId(
   targetId: string | null | undefined,
   targetSlug: string,
 ): boolean {
-  if (!targetId) {
-    return false;
-  }
-  if (candidateId === targetId) {
-    return true;
-  }
+  if (!targetId) return false;
+  if (candidateId === targetId) return true;
   const candidateSlug = toUrlSlug(candidateId);
   return targetSlug.length > 0 && candidateSlug === targetSlug;
 }
 
-/** Extracts a `GalaxyBodiesSummary` from ranked `/galaxy` aperture candidates while preserving prominence order. */
-export function extractGalaxyBodies(
-  input: ExtractGalaxyBodiesInput,
-): GalaxyBodiesSummary {
+/** Extracts a `GalaxyBodiesSummary` (pc) from unified `RankedApertureItem` snapshot items. */
+export function extractGalaxyBodies(input: ExtractGalaxyBodiesInput): GalaxyBodiesSummary {
   const {
-    candidates,
-    focusPointKpc,
-    apertureRadiusKpc,
+    rankedItems,
+    focusPointPc,
+    apertureRadiusPc,
     centerId,
     centerName,
-    centerCoordinatesKpc = focusPointKpc,
+    centerCoordinatesPc = focusPointPc,
     focusedEntityId,
     focusedEntityName,
     selectedEntityIds,
@@ -193,19 +106,22 @@ export function extractGalaxyBodies(
     for (const id of selectedEntityIds) {
       selectedSet.add(id);
       const slug = toUrlSlug(id);
-      if (slug) {
-        selectedSet.add(slug);
-      }
+      if (slug) selectedSet.add(slug);
     }
   }
 
   let focusedOriginItem: GalaxyBodyRegionItem | null = null;
   const remainingItems: GalaxyBodyRegionItem[] = [];
 
-  for (const candidate of candidates) {
-    const rawDistKpc = computeEuclideanDistance3D(focusPointKpc, candidate.positionKpc).distance;
-    const distanceFromFocus = formatDistanceFromFocus(rawDistKpc);
-    const characteristicRadius = formatCharacteristicRadius(candidate.characteristicRadiusKpc);
+  for (const ranked of rankedItems) {
+    const candidate = ranked.item;
+    const rawDistPc = computeEuclideanDistance3D(focusPointPc, candidate.position).distance;
+    const distanceFromFocus = formatDistancePc(rawDistPc, {
+      thresholdPc: DISTANCE_KPC_DISPLAY_THRESHOLD_PC,
+      decimals: rawDistPc >= DISTANCE_KPC_DISPLAY_THRESHOLD_PC ? 2 : 0,
+      zeroUnit: 'kpc',
+    });
+    const characteristicRadius = formatCharacteristicRadius(candidate.characteristicRadius);
     const { reticleType, categoryLabel } = resolveRegionClassification(candidate);
     const confidence = resolveRegionConfidence(candidate);
 
@@ -229,11 +145,8 @@ export function extractGalaxyBodies(
       ...(isFocusedOrigin ? { isFocusedOrigin } : {}),
     };
 
-    if (isFocusedOrigin && focusedOriginItem === null) {
-      focusedOriginItem = item;
-    } else {
-      remainingItems.push(item);
-    }
+    if (isFocusedOrigin && focusedOriginItem === null) focusedOriginItem = item;
+    else remainingItems.push(item);
   }
 
   const regions: readonly GalaxyBodyRegionItem[] = focusedOriginItem
@@ -244,13 +157,11 @@ export function extractGalaxyBodies(
     scope: 'galaxy',
     centerId,
     centerName,
-    centerCoordinatesKpc,
-    apertureRadiusKpc,
+    centerCoordinatesPc,
+    apertureRadiusPc,
     ...(focusedEntityId ? { focusedEntityId } : {}),
     ...(focusedEntityName ? { focusedEntityName } : {}),
-    ...(selectedEntityIds && selectedEntityIds.length > 0
-      ? { selectedEntityIds }
-      : {}),
+    ...(selectedEntityIds && selectedEntityIds.length > 0 ? { selectedEntityIds } : {}),
     hoveredEntityId,
     regions,
   };

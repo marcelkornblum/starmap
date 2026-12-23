@@ -45,6 +45,7 @@ describe('sceneTargetHelpers', () => {
       systemDetail: undefined,
       focusedDetail: undefined,
       isLoading: false,
+      isFocusedLoading: false,
     });
 
     const outerStore = createSpatialEntityStore();
@@ -125,6 +126,7 @@ describe('sceneTargetHelpers', () => {
       },
       focusedDetail: undefined,
       isLoading: false,
+      isFocusedLoading: false,
     });
 
     const { result } = renderHook(() =>
@@ -158,6 +160,7 @@ describe('sceneTargetHelpers', () => {
       systemDetail: undefined,
       focusedDetail: undefined,
       isLoading: true,
+      isFocusedLoading: false,
     });
 
     const { result } = renderHook(() =>

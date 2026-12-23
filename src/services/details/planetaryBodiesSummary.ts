@@ -170,6 +170,7 @@ export const buildPlanetaryBodiesSummary = (
         href,
         categoryKey: entry.k === 3 ? 'moon' : 'dwarf-planet',
         categoryLabel: entry.k === 3 ? 'Moon' : 'Dwarf Planet',
+        ...(entry.B === 1 ? { isBulkMinorBody: true } : {}),
       });
     } else {
       const isSpacecraft = isArtificialSpacecraftEntry(entry);
@@ -179,6 +180,7 @@ export const buildPlanetaryBodiesSummary = (
         href,
         categoryKey: isSpacecraft ? 'spacecraft' : 'asteroid',
         categoryLabel: resolveMinorBodyCategoryLabel(entry),
+        ...(entry.B === 1 ? { isBulkMinorBody: true } : {}),
       });
     }
   }

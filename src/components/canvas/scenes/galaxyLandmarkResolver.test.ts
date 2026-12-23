@@ -8,7 +8,7 @@ import {
 import { clearDetailsRepositoryCache, seedDetailRecord } from '../../../data/detailsRepository';
 import type { SpatialEntityDefinition } from '../entity';
 import {
-  SUB_KPC_ORIGIN_OVERLAP_RADIUS_KPC,
+  SUB_KPC_ORIGIN_OVERLAP_RADIUS_PC,
   mergeGalaxyLandmarkEntities,
   resolveGalacticCentreLandmarkEntity,
   resolveSolLandmarkEntity,
@@ -57,7 +57,7 @@ describe('galaxyLandmarkResolver', () => {
     expect(hydrated.multiplicity).toBe(1);
   });
 
-  it('resolves Galactic Centre coordinates in kiloparsecs when cached', () => {
+  it('resolves Galactic Centre coordinates in parsecs when cached', () => {
     expect(resolveGalacticCentreLandmarkEntity()).toBeNull();
 
     seedDetailRecord(GALACTIC_CENTRE_TARGET_ID, {
@@ -80,13 +80,13 @@ describe('galaxyLandmarkResolver', () => {
     expect(resolved).toMatchObject({
       id: GALACTIC_CENTRE_TARGET_ID,
       name: 'Galactic Core',
-      position: [8.178, 0, 0],
+      position: [8178, 0, 0],
       classification: 'stellar-cluster',
     });
   });
 
-  it('detects sub-kiloparsec Sol overlap for nearby non-Sol focused overrides only', () => {
-    expect(SUB_KPC_ORIGIN_OVERLAP_RADIUS_KPC).toBe(0.25);
+  it('detects sub-250 pc Sol overlap for nearby non-Sol focused overrides only', () => {
+    expect(SUB_KPC_ORIGIN_OVERLAP_RADIUS_PC).toBe(250);
     expect(shouldSuppressSolOriginLandmark(null)).toBe(false);
 
     expect(
@@ -102,7 +102,7 @@ describe('galaxyLandmarkResolver', () => {
       shouldSuppressSolOriginLandmark({
         id: DEFAULT_GUIDE_BENCHMARKS.stellarBenchmarkId,
         name: 'Benchmark Star',
-        position: [0.0031, 0.0015, -0.001],
+        position: [3.1, 1.5, -1],
         classification: 'stellar-system',
       }),
     ).toBe(true);
@@ -111,7 +111,7 @@ describe('galaxyLandmarkResolver', () => {
       shouldSuppressSolOriginLandmark({
         id: DEFAULT_GUIDE_BENCHMARKS.stellarBenchmarkId,
         name: 'Benchmark Star',
-        position: new THREE.Vector3(0.0031, 0.0015, -0.001),
+        position: new THREE.Vector3(3.1, 1.5, -1),
         classification: 'stellar-system',
       }),
     ).toBe(true);
@@ -120,13 +120,13 @@ describe('galaxyLandmarkResolver', () => {
       shouldSuppressSolOriginLandmark({
         id: 'outer-cloud',
         name: 'Outer Cloud',
-        position: [0.3, 0, 0],
+        position: [300, 0, 0],
         classification: 'stellar-cluster',
       }),
     ).toBe(false);
   });
 
-  it('omits Sol landmark and mounts focusedOverrideEntity when within sub-kpc overlap radius', () => {
+  it('omits Sol landmark and mounts focusedOverrideEntity when within sub-250 pc overlap radius', () => {
     const sol: SpatialEntityDefinition = {
       id: SOL_REFERENCE_TARGET.id,
       name: 'Origin',
@@ -136,19 +136,19 @@ describe('galaxyLandmarkResolver', () => {
     const sgrA: SpatialEntityDefinition = {
       id: GALACTIC_CENTRE_TARGET_ID,
       name: 'Core',
-      position: [8.178, 0, 0],
+      position: [8178, 0, 0],
       classification: 'stellar-cluster',
     };
     const nearbyOverride: SpatialEntityDefinition = {
       id: DEFAULT_GUIDE_BENCHMARKS.stellarBenchmarkId,
       name: 'Nearby Star',
-      position: [0.003, 0.001, -0.003],
+      position: [3, 1, -3],
       classification: 'stellar-system',
     };
     const distantOverride: SpatialEntityDefinition = {
       id: 'distant-wave',
       name: 'Distant Wave',
-      position: [0.5, -0.4, 0.02],
+      position: [500, -400, 20],
       classification: 'barycentre',
     };
 

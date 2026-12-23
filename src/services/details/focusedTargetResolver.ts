@@ -1,5 +1,4 @@
 import type { CelestialClassification } from '../../types/spatial';
-import { isBulkGalacticStructureId } from '../../types/galaxyShards';
 import {
   findFocusedEntryInCorpus,
   resolveEntryCategory,
@@ -160,18 +159,21 @@ export function resolveFocusedTarget(
     ? 'belt'
     : structureRecord ||
         matchedCorpusEntry?.k === 5 ||
-        (focusedEntity ? isBulkGalacticStructureId(focusedEntity.id) : false) ||
         focusedEntity?.classification === 'stellar-cluster' ||
         focusedEntity?.data?.isIsmStructure === true ||
         focusedEntity?.classification === 'ism' ||
         focusedEntity?.classification === 'nebula' ||
-        focusedEntity?.classification === 'supernova-remnant'
+        focusedEntity?.classification === 'supernova-remnant' ||
+        focusedEntity?.classification === 'pulsar' ||
+        focusedEntity?.classification === 'black-hole' ||
+        (focusedEntity?.classification === 'barycentre' && inputViewScope === 'galaxy')
       ? 'structure'
       : !focusedEntity
         ? 'system'
         : matchedPlanetDetail || matchedCorpusEntry?.k === 2 || solarBodyRecord?.classification === 'Planet'
           ? 'planet'
-          : matchedCorpusEntry && (matchedCorpusEntry.k === 3 || matchedCorpusEntry.k === 4 || matchedCorpusEntry.k === 6)
+          : (matchedCorpusEntry && (matchedCorpusEntry.k === 3 || matchedCorpusEntry.k === 4 || matchedCorpusEntry.k === 6)) ||
+              (solarBodyRecord !== undefined && solarBodyRecord.classification !== 'Star')
             ? 'minor-body'
             : (matchedStarDetail || solarBodyRecord?.classification === 'Star') &&
                 ((hasExplicitFocus && Boolean(urlSystemSlug) && inputViewScope !== 'neighbourhood') || (focusedEntity.id !== systemId && toUrlSlug(focusedEntity.id) !== toUrlSlug(systemName) && toUrlSlug(focusedEntity.name) !== toUrlSlug(systemName)))
@@ -208,18 +210,23 @@ export function resolveFocusedTarget(
   const dataReticleType = isCelestialClassification(focusedEntity?.data?.reticleType)
     ? focusedEntity.data.reticleType
     : undefined;
+  const structureReticleType = isCelestialClassification(structureRecord?.reticleType)
+    ? structureRecord.reticleType
+    : undefined;
   const reticleType: CelestialClassification =
     focusedKind === 'belt'
       ? 'terrestrial'
       : focusedKind === 'planet'
         ? planetComposition
-        : (focusedEntity?.classification ??
-          dataReticleType ??
-          (matchedCorpusEntry
-            ? resolveReticleType(matchedCorpusEntry)
-            : focusedKind === 'structure'
-              ? (focusedEntity?.data?.isIsmStructure === true ? 'ism' : 'stellar-cluster')
-              : 'stellar-system'));
+        : focusedKind === 'structure'
+          ? (structureReticleType ??
+            dataReticleType ??
+            (matchedCorpusEntry ? resolveReticleType(matchedCorpusEntry) : undefined) ??
+            focusedEntity?.classification ??
+            (focusedEntity?.data?.isIsmStructure === true ? 'ism' : 'stellar-cluster'))
+          : (focusedEntity?.classification ??
+            dataReticleType ??
+            (matchedCorpusEntry ? resolveReticleType(matchedCorpusEntry) : 'stellar-system'));
 
   return {
     matchedCorpusEntry,

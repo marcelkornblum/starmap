@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
-  GALACTIC_R0_KPC,
   GALACTIC_THETA0_KMS,
   reid2019RotationCurveKms,
   solveKinematicDistanceFromVlsr,
 } from './galacticKinematics';
 
+const REID_R0_KPC = 8.15;
+
 describe('galacticKinematics', () => {
   it('evaluates Reid et al. (2019) rotation curve passing exactly through Theta0 at R0', () => {
-    expect(GALACTIC_R0_KPC).toBe(8.15);
     expect(GALACTIC_THETA0_KMS).toBe(236.0);
-    expect(reid2019RotationCurveKms(GALACTIC_R0_KPC)).toBeCloseTo(GALACTIC_THETA0_KMS, 6);
+    expect(reid2019RotationCurveKms(REID_R0_KPC)).toBeCloseTo(GALACTIC_THETA0_KMS, 6);
     expect(reid2019RotationCurveKms(2.0)).toBeGreaterThan(150);
     expect(reid2019RotationCurveKms(15.0)).toBeGreaterThan(200);
     expect(reid2019RotationCurveKms(15.0)).toBeLessThan(260);
@@ -33,11 +33,11 @@ describe('galacticKinematics', () => {
     const bDeg = 0;
     const lRad = (lDeg * Math.PI) / 180;
     const rGal = Math.sqrt(
-      GALACTIC_R0_KPC * GALACTIC_R0_KPC + dTrue * dTrue - 2 * GALACTIC_R0_KPC * dTrue * Math.cos(lRad),
+      REID_R0_KPC * REID_R0_KPC + dTrue * dTrue - 2 * REID_R0_KPC * dTrue * Math.cos(lRad),
     );
     const omega = reid2019RotationCurveKms(rGal) / rGal;
-    const omega0 = GALACTIC_THETA0_KMS / GALACTIC_R0_KPC;
-    const vlsrKms = (omega - omega0) * GALACTIC_R0_KPC * Math.sin(lRad);
+    const omega0 = GALACTIC_THETA0_KMS / REID_R0_KPC;
+    const vlsrKms = (omega - omega0) * REID_R0_KPC * Math.sin(lRad);
 
     const sol = solveKinematicDistanceFromVlsr({ lDeg, bDeg, vlsrKms });
     expect(sol).not.toBeNull();
@@ -57,8 +57,8 @@ describe('galacticKinematics', () => {
     const bRad = (bDeg * Math.PI) / 180;
     const rTarget = 5.5;
     const omega = reid2019RotationCurveKms(rTarget) / rTarget;
-    const omega0 = GALACTIC_THETA0_KMS / GALACTIC_R0_KPC;
-    const vlsrKms = (omega - omega0) * GALACTIC_R0_KPC * Math.sin(lRad) * Math.cos(bRad);
+    const omega0 = GALACTIC_THETA0_KMS / REID_R0_KPC;
+    const vlsrKms = (omega - omega0) * REID_R0_KPC * Math.sin(lRad) * Math.cos(bRad);
 
     const sol = solveKinematicDistanceFromVlsr({ lDeg, bDeg, vlsrKms });
     expect(sol).not.toBeNull();
@@ -75,7 +75,7 @@ describe('galacticKinematics', () => {
     expect(sol).not.toBeNull();
     expect(sol!.isTangentClamped).toBe(true);
     expect(sol!.selectedBranch).toBe('tangent');
-    expect(sol!.distanceKpc).toBeCloseTo(GALACTIC_R0_KPC * Math.cos(Math.PI / 6), 3);
+    expect(sol!.distanceKpc).toBeCloseTo(REID_R0_KPC * Math.cos(Math.PI / 6), 3);
     expect(sol!.nearKpc).toBeCloseTo(sol!.distanceKpc, 6);
     expect(sol!.farKpc).toBeCloseTo(sol!.distanceKpc, 6);
   });
@@ -97,7 +97,7 @@ describe('galacticKinematics', () => {
     const q4Tangent = solveKinematicDistanceFromVlsr({ lDeg: 330, bDeg: 0, vlsrKms: -165 });
     expect(q4Tangent).not.toBeNull();
     expect(q4Tangent!.isTangentClamped).toBe(true);
-    expect(q4Tangent!.distanceKpc).toBeCloseTo(GALACTIC_R0_KPC * Math.cos(Math.PI / 6), 3);
+    expect(q4Tangent!.distanceKpc).toBeCloseTo(REID_R0_KPC * Math.cos(Math.PI / 6), 3);
 
     const lDeg = 325;
     const bDeg = -2.5;
@@ -105,8 +105,8 @@ describe('galacticKinematics', () => {
     const bRad = (bDeg * Math.PI) / 180;
     const rTarget = 5.5;
     const omega = reid2019RotationCurveKms(rTarget) / rTarget;
-    const omega0 = GALACTIC_THETA0_KMS / GALACTIC_R0_KPC;
-    const vlsrKms = (omega - omega0) * GALACTIC_R0_KPC * Math.sin(lRad) * Math.cos(bRad);
+    const omega0 = GALACTIC_THETA0_KMS / REID_R0_KPC;
+    const vlsrKms = (omega - omega0) * REID_R0_KPC * Math.sin(lRad) * Math.cos(bRad);
 
     const q4Inner = solveKinematicDistanceFromVlsr({ lDeg, bDeg, vlsrKms });
     expect(q4Inner).not.toBeNull();

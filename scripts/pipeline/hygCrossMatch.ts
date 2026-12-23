@@ -1,3 +1,4 @@
+import { DEG_TO_RAD } from '../../src/config/galacticConstants';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { KinematicVector, StarmapNode } from '../../src/types/astro';
@@ -10,7 +11,6 @@ import { parseCsvRowsSync } from './csvParser';
 import { OFFICIAL_IAU_STAR_NAMES } from './seedCatalogs';
 import type { HygCrossMatch } from './types';
 
-const DEG2RAD = Math.PI / 180;
 const K_CONSTANT = 4.74047; // km/s per (AU * mas/yr)
 
 export function parseHygRow(row: Record<string, string>): StarmapNode | null {
@@ -75,7 +75,7 @@ export function computeGaiaKinematics(
   pmdec: number,
   rv?: number | null,
 ): KinematicVector {
-  const [ra, dec] = [raDeg * DEG2RAD, decDeg * DEG2RAD];
+  const [ra, dec] = [raDeg * DEG_TO_RAD, decDeg * DEG_TO_RAD];
   const radialVel = rv !== null && rv !== undefined && !isNaN(rv) ? rv : 0;
   const [vAlpha, vDelta] = [K_CONSTANT * (pmra / 1000) * distPc, K_CONSTANT * (pmdec / 1000) * distPc];
   const [cosRa, sinRa, cosDec, sinDec] = [Math.cos(ra), Math.sin(ra), Math.cos(dec), Math.sin(dec)];

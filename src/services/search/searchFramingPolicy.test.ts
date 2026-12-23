@@ -144,6 +144,7 @@ describe('searchFramingPolicy', () => {
           category: 'planets',
           entityKind: 'planet',
           href: '/system/star-c?focus=planet-c1',
+          systemId: 'star-c',
           position: [5 + 5e-5, 5, 5],
         },
       ];
@@ -207,15 +208,40 @@ describe('searchFramingPolicy', () => {
         },
       ];
 
-      expect(resolveSearchFramingAction(galileanMatches, { currentScope: 'neighbourhood' })).toEqual({
-        kind: 'enter-scale',
-        targetScope: 'planet',
-        targetId: 'jupiter',
-        href: '/planet/jupiter',
-      });
+      for (const scope of ['planet', 'system', 'neighbourhood', 'galaxy'] as const) {
+        expect(resolveSearchFramingAction(galileanMatches, { currentScope: scope })).toEqual({
+          kind: 'enter-scale',
+          targetScope: 'planet',
+          targetId: 'jupiter',
+          href: '/planet/jupiter',
+        });
+      }
     });
 
-    it('enters shared exoplanet or system based on currentScope for non-Solar-System matches', () => {
+    it('resolves outermost natural scale consistently across all 4 starting scopes (planet < system < neighbourhood < galaxy)', () => {
+      const scopes = ['planet', 'system', 'neighbourhood', 'galaxy'] as const;
+
+      const singlePlanet: readonly SearchFramingItem[] = [
+        {
+          id: 'mars',
+          category: 'planets',
+          entityKind: 'planet',
+          href: '/system/sol?focus=mars',
+          isSolarSystem: true,
+          systemId: 'sol',
+        },
+      ];
+      const singleMoon: readonly SearchFramingItem[] = [
+        {
+          id: 'europa',
+          category: 'planets',
+          entityKind: 'moon',
+          href: '/planet/jupiter?focus=europa',
+          isSolarSystem: true,
+          systemId: 'sol',
+          parentBodyId: 'jupiter',
+        },
+      ];
       const exoMoons: readonly SearchFramingItem[] = [
         {
           id: 'exo-moon-1',
@@ -236,44 +262,152 @@ describe('searchFramingPolicy', () => {
           position: [15, 0, 0],
         },
       ];
-
-      expect(resolveSearchFramingAction(exoMoons, { currentScope: 'neighbourhood' })).toEqual({
-        kind: 'frame-neighbourhood',
-        target: [15, 0, 0],
-        distance: DEFAULT_SINGLE_RESULT_DISTANCE_PC,
-        matchCount: 1,
-      });
-
-      expect(resolveSearchFramingAction(exoMoons, { currentScope: 'system' })).toEqual({
-        kind: 'enter-scale',
-        targetScope: 'planet',
-        targetId: 'exo-planet-a',
-        href: '/planet/exo-planet-a',
-      });
-
-      const exoPlanets: readonly SearchFramingItem[] = [
+      const marsPlusSirius: readonly SearchFramingItem[] = [
+        singlePlanet[0]!,
         {
-          id: 'exo-planet-a',
-          category: 'planets',
-          entityKind: 'planet',
-          href: '/system/exo-sys-1?focus=exo-planet-a',
-          systemId: 'exo-sys-1',
-          position: [15, 0, 0],
-        },
-        {
-          id: 'exo-planet-b',
-          category: 'planets',
-          entityKind: 'planet',
-          href: '/system/exo-sys-1?focus=exo-planet-b',
-          systemId: 'exo-sys-1',
-          position: [15, 0, 0],
+          id: 'sirius',
+          category: 'stars',
+          entityKind: 'star-system',
+          href: '/neighbourhood?focus=sirius',
+          position: [2.6, 0, 0],
         },
       ];
-      expect(resolveSearchFramingAction(exoPlanets, { currentScope: 'planet' })).toEqual({
-        kind: 'enter-scale',
-        targetScope: 'system',
-        targetId: 'exo-sys-1',
-        href: '/system/exo-sys-1',
+      const twoSystemsPlanets: readonly SearchFramingItem[] = [
+        singlePlanet[0]!,
+        {
+          id: 'kepler-22-b',
+          category: 'planets',
+          entityKind: 'planet',
+          href: '/system/kepler-22?focus=kepler-22-b',
+          systemId: 'kepler-22',
+          position: [190, 0, 0],
+        },
+      ];
+      const farStructurePlusStar: readonly SearchFramingItem[] = [
+        {
+          id: 'sagittarius-a-star',
+          category: 'structures',
+          entityKind: 'galactic-structure',
+          href: '/galaxy?focus=sagittarius-a-star',
+          position: [8178, 0, 0],
+        },
+        {
+          id: 'sirius',
+          category: 'stars',
+          entityKind: 'star-system',
+          href: '/neighbourhood?focus=sirius',
+          position: [2.6, 0, 0],
+        },
+      ];
+      const nearStructurePlusStar: readonly SearchFramingItem[] = [
+        {
+          id: 'orion-nebula',
+          category: 'structures',
+          entityKind: 'galactic-structure',
+          href: '/neighbourhood?focus=orion-nebula',
+          position: [400, 0, 0],
+        },
+        {
+          id: 'sirius',
+          category: 'stars',
+          entityKind: 'star-system',
+          href: '/neighbourhood?focus=sirius',
+          position: [2.6, 0, 0],
+        },
+      ];
+
+      for (const scope of scopes) {
+        expect(resolveSearchFramingAction(singlePlanet, { currentScope: scope })).toEqual({
+          kind: 'enter-scale',
+          targetScope: 'system',
+          targetId: 'mars',
+          href: '/system/sol?focus=mars',
+        });
+        expect(resolveSearchFramingAction(singleMoon, { currentScope: scope })).toEqual({
+          kind: 'enter-scale',
+          targetScope: 'planet',
+          targetId: 'europa',
+          href: '/planet/jupiter?focus=europa',
+        });
+        expect(resolveSearchFramingAction(exoMoons, { currentScope: scope })).toEqual({
+          kind: 'enter-scale',
+          targetScope: 'planet',
+          targetId: 'exo-planet-a',
+          href: '/planet/exo-planet-a',
+        });
+        expect(resolveSearchFramingAction(marsPlusSirius, { currentScope: scope }).kind).toBe(
+          'frame-neighbourhood',
+        );
+        expect(resolveSearchFramingAction(twoSystemsPlanets, { currentScope: scope }).kind).toBe(
+          'frame-neighbourhood',
+        );
+        const gal = resolveSearchFramingAction(farStructurePlusStar, {
+          currentScope: scope,
+          maxDistance: 250,
+        });
+        expect(gal.kind).toBe('frame-galaxy');
+        if (gal.kind === 'frame-galaxy') {
+          expect(gal.distance).toBeLessThanOrEqual(95);
+          expect(gal.distance).toBeGreaterThan(4);
+        }
+        expect(resolveSearchFramingAction(nearStructurePlusStar, { currentScope: scope }).kind).toBe(
+          'frame-neighbourhood',
+        );
+      }
+    });
+
+    it('stays at currentScope without navigating when any result is unresolved synchronously', () => {
+      const mixedWithUnresolved: readonly SearchFramingItem[] = [
+        {
+          id: 'sirius',
+          category: 'stars',
+          entityKind: 'star-system',
+          href: '/neighbourhood?focus=sirius',
+          position: [2.6, 0, 0],
+        },
+        {
+          id: 'unknown-cloud',
+          category: 'structures',
+          entityKind: 'galactic-structure',
+          href: '/galaxy?focus=unknown-cloud',
+        },
+      ];
+      expect(resolveSearchFramingAction(mixedWithUnresolved, { currentScope: 'galaxy' }).kind).toBe('frame-galaxy');
+      expect(resolveSearchFramingAction(mixedWithUnresolved, { currentScope: 'neighbourhood' }).kind).toBe('frame-neighbourhood');
+      expect(resolveSearchFramingAction(mixedWithUnresolved, { currentScope: 'system' })).toEqual({ kind: 'none' });
+      expect(resolveSearchFramingAction(mixedWithUnresolved, { currentScope: 'planet' })).toEqual({ kind: 'none' });
+    });
+
+    it('resolves known-kind stars to neighbourhood without position while returning none if no resolvable positions exist', () => {
+      const partialStars: readonly SearchFramingItem[] = [
+        {
+          id: 'tau-ceti',
+          category: 'stars',
+          entityKind: 'star-system',
+          href: '/neighbourhood?focus=tau-ceti',
+          position: [3.65, -0.5, 0.2],
+        },
+        {
+          id: 'epsilon-eridani',
+          category: 'stars',
+          entityKind: 'star-system',
+          href: '/neighbourhood?focus=epsilon-eridani',
+        },
+      ];
+      expect(resolveSearchFramingAction(partialStars, { currentScope: 'system' }).kind).toBe(
+        'frame-neighbourhood',
+      );
+
+      const loneStarNoPos: readonly SearchFramingItem[] = [
+        {
+          id: 'epsilon-eridani',
+          category: 'stars',
+          entityKind: 'star-system',
+          href: '/neighbourhood?focus=epsilon-eridani',
+        },
+      ];
+      expect(resolveSearchFramingAction(loneStarNoPos, { currentScope: 'system' })).toEqual({
+        kind: 'none',
       });
     });
 
@@ -307,6 +441,66 @@ describe('searchFramingPolicy', () => {
         target: [0, 0, 0],
         distance: DEFAULT_SINGLE_RESULT_DISTANCE_PC,
         matchCount: 2,
+      });
+    });
+
+    it('frames far galactic structures (>500 pc) in kpc without navigating from /galaxy', () => {
+      const structure: SearchFramingItem = {
+        id: 'sagittarius-a-star',
+        category: 'structures',
+        entityKind: 'galactic-structure',
+        href: '/galaxy?focus=sagittarius-a-star',
+        position: [8178, 0, 0],
+      };
+      expect(resolveSearchFramingAction([structure], { currentScope: 'galaxy' })).toEqual({
+        kind: 'frame-galaxy',
+        target: [8.178, 0, 0],
+        distance: 4,
+        matchCount: 1,
+      });
+    });
+
+    it('frames multi-match kpc galactic structures when at least one lies beyond 500 pc', () => {
+      const structures: readonly SearchFramingItem[] = [
+        {
+          id: 'local-bubble',
+          category: 'structures',
+          entityKind: 'galactic-structure',
+          href: '/galaxy?focus=local-bubble',
+          position: [0, 0, 0],
+        },
+        {
+          id: 'sagittarius-a-star',
+          category: 'structures',
+          entityKind: 'galactic-structure',
+          href: '/galaxy?focus=sagittarius-a-star',
+          position: [8178, 0, 0],
+        },
+      ];
+      const action = resolveSearchFramingAction(structures, { currentScope: 'galaxy' });
+      expect(action.kind).toBe('frame-galaxy');
+      if (action.kind === 'frame-galaxy') {
+        expect(action.target[0]).toBeCloseTo(4.089, 5);
+        expect(action.target[1]).toBe(0);
+        expect(action.target[2]).toBe(0);
+        expect(action.distance).toBeGreaterThan(4);
+        expect(action.distance).toBeLessThanOrEqual(95);
+        expect(action.matchCount).toBe(2);
+      }
+    });
+
+    it('returns none on galaxy scope for empty or non-spatial matches', () => {
+      expect(resolveSearchFramingAction([], { currentScope: 'galaxy' })).toEqual({ kind: 'none' });
+      const nonSpatial: readonly SearchFramingItem[] = [
+        {
+          id: 'layer:test',
+          category: 'layers',
+          entityKind: 'layer',
+          href: '/neighbourhood?layer=test',
+        },
+      ];
+      expect(resolveSearchFramingAction(nonSpatial, { currentScope: 'galaxy' })).toEqual({
+        kind: 'none',
       });
     });
   });

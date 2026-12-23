@@ -4,7 +4,7 @@ import { findFocusedEntryInCorpus } from '../services/search/searchCorpusHelpers
 import { resolveFocusedEntityFromCorpus } from '../services/search/searchSelection';
 import { resolveSelectedSystemsFromUrlSelect } from '../services/search/searchUrlSelectionResolvers';
 import { SOL_REFERENCE_TARGET } from '../config/referenceTargets';
-import { useNeighbourhoodIsmStore } from '../stores/useNeighbourhoodIsmStore';
+import { useApertureStore } from '../stores/useApertureStore';
 import { toUrlSlug } from '../utils/datasetLayerSlugs';
 import type { DatasetLayerIndexEntry, DatasetLayerManifest } from '../types/datasetLayers';
 import type { CompactSearchEntry } from '../utils/compactDataTypes';
@@ -27,20 +27,6 @@ function isZeroPosition(pos: SpatialEntityDefinition['position']): boolean {
     : pos.x === 0 && pos.y === 0 && pos.z === 0;
 }
 
-function unwrapTruePosition(entity: SpatialEntityDefinition): SpatialEntityDefinition {
-  const tp = entity.data?.truePosition;
-  if (
-    Array.isArray(tp) &&
-    tp.length >= 3 &&
-    typeof tp[0] === 'number' &&
-    typeof tp[1] === 'number' &&
-    typeof tp[2] === 'number'
-  ) {
-    return { ...entity, position: [tp[0], tp[1], tp[2]] };
-  }
-  return entity;
-}
-
 export function useNeighbourhoodFocusAndSelection({
   urlFocusSlug,
   storeFocusedEntity,
@@ -50,8 +36,12 @@ export function useNeighbourhoodFocusAndSelection({
   loadedLayers,
   selectQuery,
 }: UseNeighbourhoodFocusAndSelectionParams) {
-  const activeIsmEntities = useNeighbourhoodIsmStore((s) => s.activeIsmSpatialEntities);
-  const pinnedIsmEntities = useNeighbourhoodIsmStore((s) => s.pinnedIsmSpatialEntities);
+  const activeEntities = useApertureStore((s) =>
+    s.scope === 'galactic' ? s.activeSpatialEntities : EMPTY_ENTITIES,
+  );
+  const pinnedEntities = useApertureStore((s) =>
+    s.scope === 'galactic' ? s.pinnedSpatialEntities : EMPTY_ENTITIES,
+  );
 
   const urlFocusEntity = useMemo(() => {
     if (!urlFocusSlug) return null;
@@ -61,16 +51,16 @@ export function useNeighbourhoodFocusAndSelection({
         e.id === urlFocusSlug ||
         toUrlSlug(e.id) === urlFocusSlug ||
         toUrlSlug(e.name) === urlFocusSlug;
-      const ismMatch = activeIsmEntities.find(matchFn) ?? pinnedIsmEntities.find(matchFn);
-      if (ismMatch) {
-        return unwrapTruePosition(ismMatch);
+      const snapshotMatch = activeEntities.find(matchFn) ?? pinnedEntities.find(matchFn);
+      if (snapshotMatch) {
+        return snapshotMatch;
       }
     }
     return corpusEntity;
-  }, [urlFocusSlug, apertureCorpus, activeIsmEntities, pinnedIsmEntities]);
+  }, [urlFocusSlug, apertureCorpus, activeEntities, pinnedEntities]);
 
   const focusedEntity = useMemo(() => {
-    if (!urlFocusSlug) return storeFocusedEntity ? unwrapTruePosition(storeFocusedEntity) : null;
+    if (!urlFocusSlug) return storeFocusedEntity;
     if (
       storeFocusedEntity &&
       (storeFocusedEntity.id === urlFocusSlug ||
@@ -111,10 +101,10 @@ export function useNeighbourhoodFocusAndSelection({
         ) {
           return urlFocusEntity;
         }
-        return unwrapTruePosition(storeFocusedEntity);
+        return storeFocusedEntity;
       }
     }
-    return urlFocusEntity ?? (storeFocusedEntity ? unwrapTruePosition(storeFocusedEntity) : null);
+    return urlFocusEntity ?? storeFocusedEntity;
   }, [urlFocusSlug, storeFocusedEntity, apertureCorpus, urlFocusEntity]);
 
   const urlSelectedEntities = useMemo(

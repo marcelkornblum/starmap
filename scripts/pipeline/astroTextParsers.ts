@@ -1,4 +1,4 @@
-const DEG_TO_RAD = Math.PI / 180;
+import { DEG_TO_RAD } from '../../src/config/galacticConstants';
 
 /**
  * Parses a VizieR ASU-TSV text payload into row dictionaries keyed by trimmed column headers,

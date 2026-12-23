@@ -1,20 +1,15 @@
+import { DEG_TO_RAD } from '../config/galacticConstants';
 import type { KinematicVector } from '../types/astro';
 import type { CartesianTuple } from '../types/astroCoordinates';
 
 /** Multiplier to convert Right Ascension decimal hours [0, 24) to radians: (2 * PI) / 24 */
 export const HOURS_TO_RADIANS = Math.PI / 12;
 
-/** Multiplier to convert degrees to radians: PI / 180 */
-export const DEG_TO_RADIANS = Math.PI / 180;
-
-/** Multiplier to convert radians to degrees: 180 / PI */
-export const RADIANS_TO_DEG = 180 / Math.PI;
-
 /** Obliquity of the Earth's ecliptic plane in degrees (epoch J2000) */
 export const EARTH_OBLIQUITY_DEG = 23.4392911;
 
 /** Obliquity of the Earth's ecliptic plane in radians (epoch J2000) */
-export const EARTH_OBLIQUITY_RAD = EARTH_OBLIQUITY_DEG * DEG_TO_RADIANS;
+export const EARTH_OBLIQUITY_RAD = EARTH_OBLIQUITY_DEG * DEG_TO_RAD;
 
 /**
  * Orthogonal rotation matrix from Equatorial J2000 Cartesian to Heliocentric Galactic J2000
@@ -94,7 +89,7 @@ function projectEquatorialSpherical(
   }
 
   const raRad = ra * HOURS_TO_RADIANS;
-  const decRad = dec * DEG_TO_RADIANS;
+  const decRad = dec * DEG_TO_RAD;
 
   const cosDec = Math.cos(decRad);
   const sinDec = Math.sin(decRad);
@@ -231,8 +226,8 @@ export function rotateToOrbitalPlane(
 
   const safeAscendingNode = Number.isFinite(ascendingNode) ? ascendingNode : 0;
   const isDegrees = options?.degrees === true;
-  const incRad = isDegrees ? inclination * DEG_TO_RADIANS : inclination;
-  const nodeRad = isDegrees ? safeAscendingNode * DEG_TO_RADIANS : safeAscendingNode;
+  const incRad = isDegrees ? inclination * DEG_TO_RAD : inclination;
+  const nodeRad = isDegrees ? safeAscendingNode * DEG_TO_RAD : safeAscendingNode;
 
   const cosInc = Math.cos(incRad);
   const sinInc = Math.sin(incRad);

@@ -6,9 +6,9 @@ import {
   fetchSummaryNode,
   getCachedDetailRecord,
   getCachedSummaryNode,
-  isBulkGalacticStructureId,
 } from '../data/detailsRepository';
 import { appendExtraEntriesToCorpus } from '../services/details/activeStarsCorpus';
+import { isCelestialClassification } from '../services/galaxy/hullKindClassification';
 import { findFocusedEntryInCorpus } from '../services/search/searchCorpusHelpers';
 import { extractUrlSelectSlugs } from '../services/search/searchUrlSelection';
 import type { SystemSummaryNode } from '../types/astro';
@@ -142,6 +142,9 @@ export function structureRecordToCompactSearchEntry(
     ...(rec.radiusPc !== undefined && rec.radiusPc > 0
       ? { r: rec.radiusPc }
       : {}),
+    ...(isCelestialClassification(rec.reticleType)
+      ? { u: rec.reticleType }
+      : {}),
   };
 }
 
@@ -149,10 +152,6 @@ function resolveCachedSlugEntry(slug: string): CompactSearchEntry | undefined {
   if (CANONICAL_ID_PREFIX_RE.test(slug)) {
     const cached = getCachedSummaryNode(slug);
     return cached ? summaryNodeToCompactSearchEntry(cached) : undefined;
-  }
-  if (isBulkGalacticStructureId(slug)) {
-    const cached = getCachedDetailRecord(slug);
-    return cached?.kind === 'structure' ? structureRecordToCompactSearchEntry(cached.record) : undefined;
   }
   const cachedDetail = getCachedDetailRecord(slug);
   if (cachedDetail?.kind === 'structure') {
@@ -215,8 +214,6 @@ export function useRoutingSummaryFallback(
         for (const slug of normalizedSlugs) {
           if (CANONICAL_ID_PREFIX_RE.test(slug)) {
             if (!getCachedSummaryNode(slug)) candidateSlugs.push(slug);
-          } else if (isBulkGalacticStructureId(slug)) {
-            if (!getCachedDetailRecord(slug)) structureSlugs.push(slug);
           } else if (!getCachedSummaryNode(slug) && getCachedDetailRecord(slug)?.kind !== 'structure') {
             unprefixedSlugs.push(slug);
           }
@@ -225,13 +222,13 @@ export function useRoutingSummaryFallback(
         if (unprefixedSlugs.length > 0) {
           const routing = await fetchDetailsRoutingTable(fetchImpl, controller.signal).catch(() => null);
           if (controller.signal.aborted) return;
-          if (routing) {
-            for (const slug of unprefixedSlugs) {
-              if (routing.s && Object.prototype.hasOwnProperty.call(routing.s, slug)) {
-                candidateSlugs.push(slug);
-              } else if (routing.d && Object.prototype.hasOwnProperty.call(routing.d, slug) && routing.d[slug] === -2) {
-                structureSlugs.push(slug);
-              }
+          for (const slug of unprefixedSlugs) {
+            if (routing?.s && Object.prototype.hasOwnProperty.call(routing.s, slug)) {
+              candidateSlugs.push(slug);
+            } else if (routing?.d && Object.prototype.hasOwnProperty.call(routing.d, slug) && routing.d[slug] === -2) {
+              structureSlugs.push(slug);
+            } else if (!routing?.d || !Object.prototype.hasOwnProperty.call(routing.d, slug)) {
+              structureSlugs.push(slug);
             }
           }
         }
@@ -246,7 +243,7 @@ export function useRoutingSummaryFallback(
             return node ? [slug, summaryNodeToCompactSearchEntry(node)] : undefined;
           }),
           ...structureSlugs.map(async (slug): Promise<readonly [string, CompactSearchEntry] | undefined> => {
-            const detail = await fetchDetailRecord(slug, fetchImpl, controller.signal);
+            const detail = await fetchDetailRecord({ id: slug }, fetchImpl, controller.signal);
             return detail?.kind === 'structure'
               ? [slug, structureRecordToCompactSearchEntry(detail.record)]
               : undefined;

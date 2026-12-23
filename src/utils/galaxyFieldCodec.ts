@@ -1,12 +1,7 @@
 export const GALAXY_FIELD_MAGIC = 'GALX';
-export const GALAXY_FIELD_VERSION = 2;
+export const GALAXY_FIELD_VERSION = 3;
 export const GALAXY_FIELD_CHANNELS = 4;
 export const GALAXY_FIELD_HEADER_BYTES = 48;
-
-export const GALAXY_CONFIDENCE_EMPTY = 0;
-export const GALAXY_CONFIDENCE_PROJECTED = 85;
-export const GALAXY_CONFIDENCE_CANDIDATE = 170;
-export const GALAXY_CONFIDENCE_CONFIRMED = 255;
 
 export const GALAXY_FIELD_FLAG_SYMMETRIC_MIDPLANE = 1 << 0;
 export const GALAXY_FIELD_FLAG_EMPIRICAL_INNER = 1 << 1;
@@ -26,8 +21,8 @@ export const GALAXY_SOURCE_BIT_ANDERSON_2014_HII = 1 << 11;
 export const GALAXY_SOURCE_BIT_CHEN_2020_CLOUDS = 1 << 12;
 export const ALL_EMPIRICAL_GALAXY_SOURCES_MASK = (1 << 13) - 1;
 
-/** Axis-aligned 3D spatial bounds in kiloparsecs (Heliocentric Galactic J2000). */
-export interface GalaxyFieldBoundsKpc {
+/** Axis-aligned 3D spatial bounds in parsecs (Heliocentric Galactic J2000). */
+export interface GalaxyFieldBounds {
   readonly xMin: number;
   readonly xMax: number;
   readonly yMin: number;
@@ -43,27 +38,33 @@ export interface GalaxyFieldDims {
   readonly nz: number;
 }
 
-/** Input payload for encoding a GALX v2 3D volumetric field binary. */
+/** Input payload for encoding a GALX v3 3D volumetric field binary (pc). */
 export interface GalaxyFieldEncodeInput {
   readonly flags: number;
   readonly dims: GalaxyFieldDims;
-  readonly boundsKpc: GalaxyFieldBoundsKpc;
+  readonly bounds: GalaxyFieldBounds;
   readonly sourceDigestBitmask: number;
   readonly voxels: Uint8Array;
 }
 
-/** Decoded GALX v2 3D volumetric field payload with verified header metadata. */
+/** Decoded GALX v3 3D volumetric field payload with verified header metadata (pc). */
 export interface GalaxyFieldPayload extends GalaxyFieldEncodeInput {
   readonly version: number;
   readonly channels: number;
   readonly payloadCrc32: number;
 }
 
-/** Extracted Z=0 midplane RGBA8 image slice for outer contour rendering. */
+/** Extracted Z=0 midplane RGBA8 image slice and XY bounds (pc) for outer contour rendering. */
 export interface GalaxyMidplaneSlice {
   readonly width: number;
   readonly height: number;
   readonly rgba: Uint8Array;
+  readonly bounds: {
+    readonly xMin: number;
+    readonly xMax: number;
+    readonly yMin: number;
+    readonly yMax: number;
+  };
 }
 
 const CRC32_TABLE = buildCrc32Table();
@@ -92,7 +93,7 @@ function assertPositiveUint16(value: number, label: string): void {
   }
 }
 
-function assertBounds(bounds: GalaxyFieldBoundsKpc, checkFloat32Collapse: boolean): void {
+function assertBounds(bounds: GalaxyFieldBounds, checkFloat32Collapse: boolean): void {
   const axes: readonly (readonly [string, number, number])[] = [
     ['x', bounds.xMin, bounds.xMax],
     ['y', bounds.yMin, bounds.yMax],
@@ -111,22 +112,20 @@ function assertBounds(bounds: GalaxyFieldBoundsKpc, checkFloat32Collapse: boolea
 /** Computes an unsigned IEEE 802.3 CRC32 checksum (polynomial 0xEDB88320) over bytes. */
 export function computeCrc32(bytes: Uint8Array): number {
   let crc = 0xffffffff;
-  for (const byte of bytes) {
-    crc = (CRC32_TABLE[(crc ^ byte) & 0xff] ?? 0) ^ (crc >>> 8);
-  }
+  for (const byte of bytes) crc = (CRC32_TABLE[(crc ^ byte) & 0xff] ?? 0) ^ (crc >>> 8);
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-/** Encodes RGBA8 voxel data and metadata into the 48-byte little-endian GALX v2 binary format. */
+/** Encodes RGBA8 voxel data and metadata into the 48-byte little-endian GALX v3 binary format (pc). */
 export function encodeGalaxyField(input: GalaxyFieldEncodeInput): Uint8Array {
-  const { flags, dims, boundsKpc, sourceDigestBitmask, voxels } = input;
+  const { flags, dims, bounds, sourceDigestBitmask, voxels } = input;
   if (!Number.isInteger(flags) || flags < 0 || flags > 0xff) {
     throw new Error(`Invalid GALX flags: expected integer in 0..255, got ${flags}`);
   }
   assertPositiveUint16(dims.nx, 'dims.nx');
   assertPositiveUint16(dims.ny, 'dims.ny');
   assertPositiveUint16(dims.nz, 'dims.nz');
-  assertBounds(boundsKpc, true);
+  assertBounds(bounds, true);
 
   const expectedVoxelBytes = dims.nx * dims.ny * dims.nz * GALAXY_FIELD_CHANNELS;
   if (voxels.byteLength !== expectedVoxelBytes) {
@@ -143,22 +142,16 @@ export function encodeGalaxyField(input: GalaxyFieldEncodeInput): Uint8Array {
   view.setUint16(10, dims.ny, true);
   view.setUint16(12, dims.nz, true);
   view.setUint16(14, 0, true);
-  const boundsList = [
-    boundsKpc.xMin,
-    boundsKpc.xMax,
-    boundsKpc.yMin,
-    boundsKpc.yMax,
-    boundsKpc.zMin,
-    boundsKpc.zMax,
-  ];
-  boundsList.forEach((val, idx) => view.setFloat32(16 + idx * 4, val, true));
+  [bounds.xMin, bounds.xMax, bounds.yMin, bounds.yMax, bounds.zMin, bounds.zMax].forEach(
+    (val, idx) => view.setFloat32(16 + idx * 4, val, true),
+  );
   view.setUint32(40, computeCrc32(voxels), true);
   view.setUint32(44, sourceDigestBitmask >>> 0, true);
   out.set(voxels, GALAXY_FIELD_HEADER_BYTES);
   return out;
 }
 
-/** Decodes and integrity-checks a GALX v2 binary buffer (magic, version, bounds, length, CRC32). */
+/** Decodes and integrity-checks a GALX v3 binary buffer (magic, version, bounds, length, CRC32). */
 export function decodeGalaxyField(buffer: ArrayBufferLike | Uint8Array): GalaxyFieldPayload {
   const bytes = toByteView(buffer);
   if (bytes.byteLength < GALAXY_FIELD_HEADER_BYTES) {
@@ -187,7 +180,7 @@ export function decodeGalaxyField(buffer: ArrayBufferLike | Uint8Array): GalaxyF
   assertPositiveUint16(ny, 'dims.ny');
   assertPositiveUint16(nz, 'dims.nz');
 
-  const boundsKpc: GalaxyFieldBoundsKpc = {
+  const bounds: GalaxyFieldBounds = {
     xMin: view.getFloat32(16, true),
     xMax: view.getFloat32(20, true),
     yMin: view.getFloat32(24, true),
@@ -195,7 +188,7 @@ export function decodeGalaxyField(buffer: ArrayBufferLike | Uint8Array): GalaxyF
     zMin: view.getFloat32(32, true),
     zMax: view.getFloat32(36, true),
   };
-  assertBounds(boundsKpc, false);
+  assertBounds(bounds, false);
 
   const expectedByteLength = GALAXY_FIELD_HEADER_BYTES + nx * ny * nz * channels;
   if (bytes.byteLength !== expectedByteLength) {
@@ -210,16 +203,12 @@ export function decodeGalaxyField(buffer: ArrayBufferLike | Uint8Array): GalaxyF
     throw new Error(`GALX payload CRC32 mismatch: expected 0x${payloadCrc32.toString(16)}, got 0x${actualCrc32.toString(16)}`);
   }
 
-  return { version, channels, flags, dims: { nx, ny, nz }, boundsKpc, sourceDigestBitmask, payloadCrc32, voxels };
+  return { version, channels, flags, dims: { nx, ny, nz }, bounds, sourceDigestBitmask, payloadCrc32, voxels };
 }
 
-function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
-}
-
-function toGridCoord(unitCoord: number, dim: number): number {
-  return dim > 1 ? Math.min(Math.max(unitCoord * (dim - 1), 0), dim - 1) : 0;
-}
+const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+const toGridCoord = (unitCoord: number, dim: number): number =>
+  dim > 1 ? Math.min(Math.max(unitCoord * (dim - 1), 0), dim - 1) : 0;
 
 function sampleTrilinearChannel255(
   field: GalaxyFieldPayload,
@@ -238,7 +227,6 @@ function sampleTrilinearChannel255(
   const z0 = Math.floor(fz);
   const z1 = Math.min(z0 + 1, dims.nz - 1);
   const tz = fz - z0;
-
   const at = (ix: number, iy: number, iz: number): number =>
     voxels[(ix + dims.nx * (iy + dims.ny * iz)) * 4 + channel] ?? 0;
 
@@ -250,45 +238,41 @@ function sampleTrilinearChannel255(
 }
 
 /**
- * Samples normalised [0..1] RGBA values trilinearly at Galactic (xKpc, yKpc, zKpc).
+ * Samples normalised [0..1] RGBA values trilinearly at Galactic (xPc, yPc, zPc).
  * Returns [0, 0, 0, 0] outside bounds and performs zero heap allocations when outRgba is provided.
  */
 export function sampleGalaxyFieldTrilinear(
   field: GalaxyFieldPayload,
-  xKpc: number,
-  yKpc: number,
-  zKpc: number,
+  xPc: number,
+  yPc: number,
+  zPc: number,
   outRgba?: Float32Array,
 ): Float32Array {
   if (outRgba !== undefined && outRgba.length < 4) {
     throw new RangeError(`outRgba must have length >= 4, got ${outRgba.length}`);
   }
   const target = outRgba ?? new Float32Array(4);
-  const { boundsKpc, dims } = field;
-
+  const { bounds, dims } = field;
   if (
-    !Number.isFinite(xKpc) || !Number.isFinite(yKpc) || !Number.isFinite(zKpc) ||
-    xKpc < boundsKpc.xMin || xKpc > boundsKpc.xMax ||
-    yKpc < boundsKpc.yMin || yKpc > boundsKpc.yMax ||
-    zKpc < boundsKpc.zMin || zKpc > boundsKpc.zMax
+    !Number.isFinite(xPc) || !Number.isFinite(yPc) || !Number.isFinite(zPc) ||
+    xPc < bounds.xMin || xPc > bounds.xMax ||
+    yPc < bounds.yMin || yPc > bounds.yMax ||
+    zPc < bounds.zMin || zPc > bounds.zMax
   ) {
     target.fill(0, 0, 4);
     return target;
   }
 
-  const fx = toGridCoord((xKpc - boundsKpc.xMin) / (boundsKpc.xMax - boundsKpc.xMin), dims.nx);
-  const fy = toGridCoord((yKpc - boundsKpc.yMin) / (boundsKpc.yMax - boundsKpc.yMin), dims.ny);
-  const fz = toGridCoord((zKpc - boundsKpc.zMin) / (boundsKpc.zMax - boundsKpc.zMin), dims.nz);
-
-  for (let c = 0; c < 4; c++) {
-    target[c] = sampleTrilinearChannel255(field, fx, fy, fz, c) / 255;
-  }
+  const fx = toGridCoord((xPc - bounds.xMin) / (bounds.xMax - bounds.xMin), dims.nx);
+  const fy = toGridCoord((yPc - bounds.yMin) / (bounds.yMax - bounds.yMin), dims.ny);
+  const fz = toGridCoord((zPc - bounds.zMin) / (bounds.zMax - bounds.zMin), dims.nz);
+  for (let c = 0; c < 4; c++) target[c] = sampleTrilinearChannel255(field, fx, fy, fz, c) / 255;
   return target;
 }
 
 /**
- * Extracts a 2D RGBA8 midplane slice at Z = 0 kpc (clamped to [zMin, zMax]) via bilinear X/Y
- * resampling and linear interpolation across adjacent Z planes.
+ * Extracts a 2D RGBA8 midplane slice at Z = 0 pc (clamped to [zMin, zMax]) via bilinear X/Y
+ * resampling and linear interpolation across adjacent Z planes, carrying XY bounds in pc.
  */
 export function extractMidplaneSlice(
   field: GalaxyFieldPayload,
@@ -298,22 +282,24 @@ export function extractMidplaneSlice(
   if (!Number.isInteger(width) || width < 1 || !Number.isInteger(height) || height < 1) {
     throw new Error(`Invalid midplane slice dimensions: ${width}x${height}`);
   }
-
-  const { boundsKpc, dims } = field;
-  const zClamped = Math.min(Math.max(0, boundsKpc.zMin), boundsKpc.zMax);
-  const fz = toGridCoord((zClamped - boundsKpc.zMin) / (boundsKpc.zMax - boundsKpc.zMin), dims.nz);
+  const { bounds, dims } = field;
+  const zClamped = Math.min(Math.max(0, bounds.zMin), bounds.zMax);
+  const fz = toGridCoord((zClamped - bounds.zMin) / (bounds.zMax - bounds.zMin), dims.nz);
   const rgba = new Uint8Array(width * height * 4);
-
   for (let py = 0; py < height; py++) {
     const fy = toGridCoord(height > 1 ? py / (height - 1) : 0.5, dims.ny);
     for (let px = 0; px < width; px++) {
       const fx = toGridCoord(width > 1 ? px / (width - 1) : 0.5, dims.nx);
       const outOffset = (px + width * py) * 4;
       for (let c = 0; c < 4; c++) {
-        const value = sampleTrilinearChannel255(field, fx, fy, fz, c);
-        rgba[outOffset + c] = Math.min(255, Math.max(0, Math.round(value)));
+        rgba[outOffset + c] = Math.min(255, Math.max(0, Math.round(sampleTrilinearChannel255(field, fx, fy, fz, c))));
       }
     }
   }
-  return { width, height, rgba };
+  return {
+    width,
+    height,
+    rgba,
+    bounds: { xMin: bounds.xMin, xMax: bounds.xMax, yMin: bounds.yMin, yMax: bounds.yMax },
+  };
 }

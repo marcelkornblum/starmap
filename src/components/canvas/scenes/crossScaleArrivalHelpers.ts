@@ -28,8 +28,7 @@ import {
   updateCrossScalePlanePreviewProgress,
 } from '../instrument/crossScaleVisualState';
 import type { CameraTransitionApi } from '../instrument/useCameraTransition';
-import type { OrbitControlsLike } from './cameraControllerUtils';
-import { applyImmediateCameraPose } from './galacticCameraHelpers';
+import { type OrbitControlsLike, applyImmediateCameraPose } from './cameraControllerUtils';
 
 export interface CrossScaleArrivalGlideParams {
   readonly camera: THREE.Camera;

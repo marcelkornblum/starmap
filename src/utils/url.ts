@@ -140,6 +140,13 @@ export function parseLayerQueryParam(
 }
 
 /**
+ * Formats a 3D coordinate tuple as a `"x,y,z"` URL `?center=` string rounded to one decimal place.
+ */
+export function formatCenterCoordString(x: number, y: number, z: number): string {
+  return `${x.toFixed(1)},${y.toFixed(1)},${z.toFixed(1)}`;
+}
+
+/**
  * Parses a `"x,y,z"` coordinate string (per DEC-R014a) into a 3D tuple.
  * Returns `undefined` for entity slugs or malformed strings.
  */

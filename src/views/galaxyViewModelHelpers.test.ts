@@ -13,7 +13,6 @@ import {
   readRouterSearchStringParam,
   resolveGalaxyFocusedEntity,
   resolveGalaxyPoseMode,
-  scalePcToKpc,
   syncSpatialStoreFocus,
   syncSpatialStoreHover,
 } from './galaxyViewModelHelpers';
@@ -32,7 +31,7 @@ describe('galaxyViewModelHelpers', () => {
     vi.restoreAllMocks();
   });
 
-  it('interns coordinate tuples, reads search string params, scales pc to kpc, and resolves pose mode', () => {
+  it('interns coordinate tuples, reads search string params, and resolves pose mode', () => {
     const a: readonly [number, number, number] = [1.5, -2.5, 0.25];
     const b: readonly [number, number, number] = [1.5, -2.5, 0.25];
     expect(internGalaxyCoords(undefined)).toBeUndefined();
@@ -42,8 +41,6 @@ describe('galaxyViewModelHelpers', () => {
     expect(readRouterSearchStringParam(null, 'pose')).toBeUndefined();
     expect(readRouterSearchStringParam({ pose: '' }, 'pose')).toBeUndefined();
     expect(readRouterSearchStringParam({ pose: 'solar-quadrant' }, 'pose')).toBe('solar-quadrant');
-
-    expect(scalePcToKpc([1000, -500, 250])).toEqual([1, -0.5, 0.25]);
 
     expect(resolveGalaxyPoseMode(true, '?pose=solar-quadrant', {})).toBe('solar-quadrant');
     expect(resolveGalaxyPoseMode(true, '', {})).toBe('landing');
@@ -70,17 +67,13 @@ describe('galaxyViewModelHelpers', () => {
     expect(getPendingSpatialNavigationTarget()).toBeNull();
   });
 
-  it('preserves clamped anchor position, truePosition, and isAnchorClamped across classification hydration in syncSpatialStoreFocus', () => {
+  it('updates classification and position cleanly in syncSpatialStoreFocus', () => {
     const outerStore = createSpatialEntityStore();
     outerStore.getState().registerEntity({
       id: 'cloud-clamped',
       name: 'Cloud Clamped',
       classification: 'nebula',
       position: [0.68, 0, 0],
-      data: {
-        isAnchorClamped: true,
-        truePosition: [1.4, 0, 0],
-      },
     });
 
     syncSpatialStoreFocus(
@@ -97,9 +90,7 @@ describe('galaxyViewModelHelpers', () => {
 
     const updated = outerStore.getState().entities['cloud-clamped'];
     expect(updated?.classification).toBe('ism');
-    expect(updated?.position).toEqual([0.68, 0, 0]);
-    expect(updated?.data?.truePosition).toEqual([1.4, 0, 0]);
-    expect(updated?.data?.isAnchorClamped).toBe(true);
+    expect(updated?.position).toEqual([1.4, 0, 0]);
     expect(updated?.data?.radiusPc).toBe(800);
     expect(outerStore.getState().focusedId).toBe('cloud-clamped');
 
@@ -182,23 +173,36 @@ describe('galaxyViewModelHelpers', () => {
         lookupSlug: 'struct-alpha',
         activeSceneStore: sceneStore,
         outerStore,
-        rankedCandidates: [],
+        rankedItems: [],
         activeCorpus: corpus,
       })?.position,
-    ).toEqual([2, -1, 0.5]);
+    ).toEqual([2000, -1000, 500]);
 
     expect(
       resolveGalaxyFocusedEntity({
         lookupSlug: 'cand-eps',
         activeSceneStore: sceneStore,
         outerStore,
-        rankedCandidates: [
+        rankedItems: [
           {
-            id: 'cand-eps',
-            name: 'Candidate Epsilon',
-            positionKpc: [3, 4, 0],
-            classification: 'ism',
-            isLandmark: true,
+            item: {
+              id: 'cand-eps',
+              name: 'Candidate Epsilon',
+              sourceKind: 'structure',
+              position: [3, 4, 0],
+              characteristicRadius: 0,
+              aabb: [3, 4, 0, 3, 4, 0],
+              geometry: { kind: 'point' },
+              classification: 'ism',
+              isLandmark: true,
+              confidenceCode: 255,
+            },
+            distanceSq: 25,
+            centerDistanceSq: 25,
+            distanceToFocus: 5,
+            anchorPosition: [3, 4, 0],
+            isAnchorClamped: false,
+            score: 1,
           },
         ],
         activeCorpus: corpus,
@@ -210,7 +214,7 @@ describe('galaxyViewModelHelpers', () => {
         lookupSlug: 'sys-beta',
         activeSceneStore: sceneStore,
         outerStore,
-        rankedCandidates: [],
+        rankedItems: [],
         activeCorpus: corpus,
       })?.spectralType,
     ).toBe('K2V');
@@ -220,7 +224,7 @@ describe('galaxyViewModelHelpers', () => {
         lookupSlug: 'sum-gamma',
         activeSceneStore: sceneStore,
         outerStore,
-        rankedCandidates: [],
+        rankedItems: [],
         activeCorpus: corpus,
       })?.multiplicity,
     ).toBe(2);
@@ -230,17 +234,17 @@ describe('galaxyViewModelHelpers', () => {
         lookupSlug: 'corpus-delta',
         activeSceneStore: sceneStore,
         outerStore,
-        rankedCandidates: [],
+        rankedItems: [],
         activeCorpus: corpus,
       })?.position,
-    ).toEqual([0.4, 0.2, -0.1]);
+    ).toEqual([400, 200, -100]);
 
     expect(
       resolveGalaxyFocusedEntity({
         lookupSlug: 'scene-only',
         activeSceneStore: sceneStore,
         outerStore,
-        rankedCandidates: [],
+        rankedItems: [],
         activeCorpus: corpus,
       })?.id,
     ).toBe('scene-only');

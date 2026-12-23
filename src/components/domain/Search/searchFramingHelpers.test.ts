@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { executeCatalogSearch } from '../../../services/search/searchExecution';
 import type { CompactSearchEntry } from '../../../utils/compactDataTypes';
 import {
+  GALAXY_DISTANCE_MATCH_TOLERANCE_KPC,
+  GALAXY_TARGET_MATCH_TOLERANCE_KPC,
   appendSearchParamsToHref,
   collectSpatialItems,
   isAlreadyAtTarget,
@@ -99,5 +101,38 @@ describe('searchFramingHelpers', () => {
     expect(isWithinFramedBounds(prev, [10.1, -5, 2], 30.4)).toBe(true);
     expect(isWithinFramedBounds(prev, [11, -5, 2], 30)).toBe(false);
     expect(isWithinFramedBounds(prev, [10, -5, 2], 31)).toBe(false);
+  });
+
+  it('isWithinFramedBounds honours custom galaxy kpc tolerances', () => {
+    expect(GALAXY_TARGET_MATCH_TOLERANCE_KPC).toBe(0.02);
+    expect(GALAXY_DISTANCE_MATCH_TOLERANCE_KPC).toBe(0.05);
+    const prev = { target: [8.178, 0, 0] as [number, number, number], distance: 4 };
+    expect(
+      isWithinFramedBounds(
+        prev,
+        [8.19, 0, 0],
+        4.04,
+        GALAXY_TARGET_MATCH_TOLERANCE_KPC,
+        GALAXY_DISTANCE_MATCH_TOLERANCE_KPC,
+      ),
+    ).toBe(true);
+    expect(
+      isWithinFramedBounds(
+        prev,
+        [8.278, 0, 0],
+        4,
+        GALAXY_TARGET_MATCH_TOLERANCE_KPC,
+        GALAXY_DISTANCE_MATCH_TOLERANCE_KPC,
+      ),
+    ).toBe(false);
+    expect(
+      isWithinFramedBounds(
+        prev,
+        [8.178, 0, 0],
+        4.1,
+        GALAXY_TARGET_MATCH_TOLERANCE_KPC,
+        GALAXY_DISTANCE_MATCH_TOLERANCE_KPC,
+      ),
+    ).toBe(false);
   });
 });

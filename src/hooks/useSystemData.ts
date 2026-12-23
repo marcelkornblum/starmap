@@ -6,6 +6,7 @@ import {
   isSolPrimaryShardCached,
   subscribeDetailsRepository,
   type DecodedDetailRecord,
+  type DetailRecordKind,
 } from '../data/detailsRepository';
 import type { SystemSummaryNode } from '../types/astro';
 import { useEntityDetails } from './useEntityDetails';
@@ -15,27 +16,29 @@ export interface UseSystemDataResult {
   readonly systemDetail: DecodedDetailRecord | undefined;
   readonly focusedDetail: DecodedDetailRecord | undefined;
   readonly isLoading: boolean;
+  readonly isFocusedLoading: boolean;
   readonly detailsVersion?: number;
 }
 
 export function useSystemData(
   systemId: string | null | undefined,
   focusedEntityId?: string | null,
+  focusedKind?: DetailRecordKind,
 ): UseSystemDataResult {
-  const {
-    detail: systemDetail,
-    summary: systemSummary,
-    isLoading: isSystemLoading,
-  } = useEntityDetails(systemId);
-
   const needsDistinctFocused = Boolean(
     focusedEntityId && focusedEntityId !== systemId,
   );
 
   const {
+    detail: systemDetail,
+    summary: systemSummary,
+    isLoading: isSystemLoading,
+  } = useEntityDetails(systemId, needsDistinctFocused ? undefined : focusedKind);
+
+  const {
     detail: distinctFocusedDetail,
     isLoading: isFocusedLoading,
-  } = useEntityDetails(needsDistinctFocused ? focusedEntityId : null);
+  } = useEntityDetails(needsDistinctFocused ? focusedEntityId : null, focusedKind);
 
   const detailsVersion = useSyncExternalStore(
     subscribeDetailsRepository,
@@ -55,13 +58,15 @@ export function useSystemData(
   }, [systemId, detailsVersion]);
 
   const focusedDetail = needsDistinctFocused ? distinctFocusedDetail : systemDetail;
-  const isLoading = isSystemLoading || (needsDistinctFocused && isFocusedLoading);
+  const distinctFocusedPending = needsDistinctFocused && isFocusedLoading;
+  const isLoading = isSystemLoading || distinctFocusedPending;
 
   return {
     systemSummary,
     systemDetail,
     focusedDetail,
     isLoading,
+    isFocusedLoading: distinctFocusedPending,
     detailsVersion,
   };
 }

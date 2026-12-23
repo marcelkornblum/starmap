@@ -1,9 +1,9 @@
+import { DEG_TO_RAD, RAD_TO_DEG } from '../../src/config/galacticConstants';
+
 export const HEALPIX_MAX_NSIDE = 8192;
 
 const TWO_PI = 2 * Math.PI;
 const HALF_PI = Math.PI / 2;
-const DEG_TO_RAD = Math.PI / 180;
-const RAD_TO_DEG = 180 / Math.PI;
 
 // Base-pixel ring and longitude anchors for faces 0..11
 const JRLL: readonly number[] = [2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4];

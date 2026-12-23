@@ -14,18 +14,17 @@ import { buildOrbitalSchematic } from '../services/details/orbitalSchematicBuild
 import { extractNeighbourhoodBodies } from '../services/details/neighbourhoodBodiesExtractor';
 import { findFocusedEntryInCorpus } from '../services/search/searchCorpusHelpers';
 import { appendExtraEntriesToCorpus } from '../services/details/activeStarsCorpus';
-import type {
-  GalacticInstrumentApertureResult,
-  SceneCameraUrlState,
-} from '../services/details/detailsNavigationTypes';
+import type { RankedApertureItem } from '../services/aperture/apertureTypes';
+import type { SceneCameraUrlState } from '../services/details/detailsNavigationTypes';
 import type { DatasetLayerManifest } from '../types/datasetLayers';
 import type { CompactSearchEntry } from '../utils/compactDataTypes';
 import { toAnnotationLookupKey } from '../utils/datasetLayerSlugs';
 import { isDiscoverPathname } from '../utils/spatialRoute';
 import { getCachedDetailRecord } from '../data/detailsRepository';
 import { useEntityAnnotations } from '../hooks/useLayerData';
-import { useActiveStarsStore } from '../stores/useActiveStarsStore';
-import { useNeighbourhoodIsmStore } from '../stores/useNeighbourhoodIsmStore';
+import { useApertureStore } from '../stores/useApertureStore';
+
+const EMPTY_RANKED_ITEMS: readonly RankedApertureItem[] = [];
 
 export interface UseNeighbourhoodPanelsParams {
   readonly focusedEntity: SpatialEntityDefinition | null;
@@ -41,7 +40,6 @@ export interface UseNeighbourhoodPanelsParams {
   readonly cameraState: SceneCameraUrlState;
   readonly centerEntity: SpatialEntityDefinition | null;
   readonly selectedEntities: readonly SpatialEntityDefinition[];
-  readonly instrumentAperture: GalacticInstrumentApertureResult;
   readonly route?: string;
 }
 
@@ -76,7 +74,6 @@ export function useNeighbourhoodPanels({
   cameraState,
   centerEntity,
   selectedEntities,
-  instrumentAperture,
   route,
 }: UseNeighbourhoodPanelsParams) {
   const canonLookupIds = useMemo(
@@ -178,13 +175,22 @@ export function useNeighbourhoodPanels({
   );
 
   const nonFocusSearch = useMemo(() => stripFocusFromSearch(search), [search]);
-  const rankedIsmCandidates = useNeighbourhoodIsmStore((s) => s.rankedIsmCandidates);
-  const totalInApertureIsmCount = useNeighbourhoodIsmStore((s) => s.totalInApertureIsmCount);
-  const isStarsHydrated = useActiveStarsStore((s) => s.isHydrated);
+  const rankedItems = useApertureStore((s) =>
+    s.scope === 'galactic' ? s.rankedItems : EMPTY_RANKED_ITEMS,
+  );
+  const apertureFocusPointPc = useApertureStore((s) =>
+    s.scope === 'galactic' && s.apertureRadius > 0 ? s.focusPoint : undefined,
+  );
+  const apertureRadiusPc = useApertureStore((s) =>
+    s.scope === 'galactic' && s.apertureRadius > 0 ? s.apertureRadius : undefined,
+  );
 
   const neighbourhoodBodies = useMemo(
     () =>
       extractNeighbourhoodBodies({
+        rankedItems,
+        focusPointPc: apertureFocusPointPc,
+        apertureRadiusPc,
         corpus: apertureCorpus,
         focusedEntity,
         selectedEntities,
@@ -193,12 +199,11 @@ export function useNeighbourhoodPanels({
         urlSystemSlug: urlFocusSlug,
         hasExplicitFocus,
         currentSearch: nonFocusSearch,
-        aperture: instrumentAperture,
-        ismCandidates: rankedIsmCandidates,
-        totalInApertureIsmCount,
-        isHydrated: isStarsHydrated,
       }),
     [
+      rankedItems,
+      apertureFocusPointPc,
+      apertureRadiusPc,
       apertureCorpus,
       focusedEntity,
       selectedEntities,
@@ -207,10 +212,6 @@ export function useNeighbourhoodPanels({
       urlFocusSlug,
       hasExplicitFocus,
       nonFocusSearch,
-      instrumentAperture,
-      rankedIsmCandidates,
-      totalInApertureIsmCount,
-      isStarsHydrated,
     ],
   );
 

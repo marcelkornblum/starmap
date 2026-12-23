@@ -1,4 +1,4 @@
-import { DEG_TO_RADIANS } from './astroCoordinates';
+import { DEG_TO_RAD } from '../config/galacticConstants';
 
 export const J2000_UNIX_MS = Date.UTC(2000, 0, 1, 12, 0, 0);
 
@@ -76,7 +76,7 @@ export function computeHyperbolicRadiusAu(
     typeof orbit.meanAnomaly === 'number' && Number.isFinite(orbit.meanAnomaly)
       ? orbit.meanAnomaly
       : 0;
-  const M = baseMeanAnomaly * DEG_TO_RADIANS + nRadPerDay * deltaDays;
+  const M = baseMeanAnomaly * DEG_TO_RAD + nRadPerDay * deltaDays;
   const H = solveHyperbolicAnomaly(e, M);
   return absA * (e * Math.cosh(H) - 1);
 }

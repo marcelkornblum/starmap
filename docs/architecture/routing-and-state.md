@@ -37,8 +37,7 @@ flowchart TD
         UIStore["useUIStore\nDetent states, drawer toggles, workspace memory"]
         CamStore["useCameraStore\nCamera mode, real-time focal pos, recentering triggers"]
         StageStore["useCanvasStageStore\nPersistent Canvas stage slots & callbacks"]
-        GalaxyApertureStore["useGalaxyApertureStore\n/galaxy aperture snapshot & focus override"]
-        IsmStore["useNeighbourhoodIsmStore\n/neighbourhood LOD 2 ISM snapshot"]
+        ApertureStore["useApertureStore\nUnified cross-scale aperture snapshot & focus override"]
         SettingsStore["useSettingsStore\nLocal preferences, units"]
         SpatialStore["SpatialEntityStore\nRaycast hit areas, hover tracking"]
     end
@@ -46,8 +45,8 @@ flowchart TD
     subgraph DataRepositories["Reactive Repositories & Caches (Bounded LRU)"]
         DetailsRepo["detailsRepository\n(DETAIL_RECORD_CACHE_LIMIT = 500)"]
         SummaryCache["detailsSummaryCache\n(SUMMARY_NODE_CACHE_LIMIT = 2000)"]
-        GalaxyRepo["galaxyRepository\n(GALX v2 fields & Z=0 slice cache)"]
-        GalaxyTileRepo["galaxyTileRepository\n(DEFAULT_GALAXY_TILE_CACHE_LIMIT = 64)"]
+        GalaxyRepo["galaxyRepository\n(GALX v3 fields & Z=0 slice cache, pc)"]
+        GalaxyTileRepo["galaxyTileRepository\n(GTIL v3 & shards index v2, LRU 64)"]
         LayerRepo["layerRepository\n(LAYER_MANIFEST_CACHE_LIMIT = 200)"]
         SearchRepo["searchRepository\n(SEARCH_SHARD_CACHE_LIMIT = 50)"]
     end
@@ -140,17 +139,17 @@ Ephemeral stores hold high-frequency, transient, or hardware-specific state that
    - Drawer open/closed state (`activeDrawer`), active camera-flight status (`isCameraTransitioning`), and measured viewport safe rectangle (`viewportSafeRect`).
    - Workspace return memory (`lastMapHref` and `lastDiscoverHref`), sanitised on workspace switches so Map search parameters (`?q=`, `?searchCategory=`, `select=search`) and Discover layer parameters (`?layer=`, `select=layer:*`) stay separated.
 3. **`useCanvasStageStore` (`src/stores/useCanvasStageStore.ts`):**
-   - Active stage slot count and stage properties.
-   - Imperative stage event callbacks (`onInspect`, `onSelect`, `onFocusChange`).
+   - Active stage slot count and stage properties (including `suppressCenterTransition` for pan echo suppression).
+   - Imperative stage event callbacks (`onInspect`, `onSelect`, `onFocusChange`, `onPanCommit`). Map views (`GalaxyView`, `NeighbourhoodView`) handle `onPanCommit` via `useMapPanUrlSync` (`src/views/useMapPanUrlSync.ts`) so URL writes and echo suppression remain view-owned.
 4. **`useSettingsStore` (`src/stores/useSettingsStore.ts`):**
    - Client-side preferences persisted to `localStorage` (preferred units, reduced motion overrides, debug overlays).
 5. **`SpatialEntityStore` (`src/components/canvas/entity/SpatialEntityStore.ts`):**
    - Scoped per viewport instance via `SpatialEntityProvider` (`src/components/canvas/entity/SpatialEntityProvider.tsx`).
    - Dynamic 3D raycast hitarea bounding boxes, screen coordinates, and hover tracking.
-6. **`useGalaxyApertureStore` (`src/stores/useGalaxyApertureStore.ts`):**
-   - Bridges `/galaxy` 3D surface/volume (`dNearSq <= R_a^2`) spatial-hash aperture commits (`GalaxyApertureSync` / `GalaxyScene`, with `MACRO_GALAXY_FRAME` `minDistance = 0.08 kpc` and `LOD 1` / `LOD 2` tile thresholds at `3.2 kpc` / `0.85 kpc`) with HUD panels (`useGalaxyViewModel` $\rightarrow$ `<BodiesPanel scope="galaxy" />`) and URL-hydrated focus overrides (`focusedOverrideEntity`) under the unified all-or-nothing `activeCutoff` (`40 / 60 / 96`). Overlapping structures with centroids beyond `0.68 R_a` receive $C^0$ continuous in-aperture reticle anchors (`0.68 R_a` / `0.88 R_a`) while preserving `data.truePosition` and `rankedCandidates[].positionKpc` for focus glides and dossiers.
-7. **`useNeighbourhoodIsmStore` (`src/stores/useNeighbourhoodIsmStore.ts`):**
-   - Bridges `/neighbourhood` `LOD 2` ISM 3D surface/volume (`dNearSq <= R_a^2`) evaluation (`rankedIsmCandidates`, `activeOrderedIsmIds`, `activeIsmSpatialEntities`, `pinnedIsmSpatialEntities`, `totalInApertureIsmCount`, `focusPointPc`, `apertureRadiusPc`, `revision`) with HUD panels and scene overlays under the unified combined `stars + ISM <= activeCutoff` rule (with 0D point stars remaining centroid-gated), clamping overlapping ISM anchors $C^0$-continuously (`0.68 R_a` / `0.88 R_a`) while preserving `truePosition` across focus hydration.
+6. **`useApertureStore` (`src/stores/useApertureStore.ts`):**
+   - Single cross-scale aperture snapshot store populated exclusively by `ApertureEngineController` (`src/components/canvas/aperture/ApertureEngineController.ts`, hosted by `ApertureEvaluator`) across `/galaxy`, `/neighbourhood`, `/system`, and `/planet`.
+   - Holds `scope`, `rankedItems`, `activeOrderedIds`, `activeSpatialEntities`, `pinnedSpatialEntities`, `labelAnchorsById`, `totalInApertureCount`, `effectiveCutoff`, `viewportWidthPx`, `focusPoint`, `apertureRadius`, `revision`, `isHydrated`, and `focusedOverrideEntity`.
+   - Both `extractGalaxyBodies` and `extractNeighbourhoodBodies` read the engine's committed snapshot directly without recomputing aperture membership or `activeCutoff` (`40 / 60 / 96`). Overlapping 3D structures and ISM volumes use closest-point-in-sphere containment (`dNearSq <= R_a^2`, reducing to centre-in-sphere for 0D point entities) with $C^0$-continuous in-aperture anchor clamping (`0.68 R_a` / `0.88 R_a`) stored strictly in `labelAnchorsById` (never overwriting `entity.position`, preserving true physical coordinates for focus glides, cross-scale navigation, URL targets, and dossiers).
 
 ---
 
@@ -164,7 +163,8 @@ Views and domain panels consume data via dedicated hooks:
 - **`useSystemData(systemId)`:** Fetches multi-body system manifests, Keplerian orbital parameters, and planetary hierarchies, backed by `detailsRepository` and `detailsSummaryCache`.
 - **`useLoadedLayerManifests(search)` / `useLayerData`:** Retrieves analytical dataset layers, fictional canon records, and scientific overlays via `layerRepository` (`src/data/layerRepository.ts`).
 - **`useSearchCorpus(category)`:** Loads compact search shards and performs client-side indexing via `searchRepository` (`src/data/searchRepository.ts`) and lazy galactic-catalog prefix shards via `galacticCatalogSearchRepository` (`src/data/galacticCatalogSearchRepository.ts`).
-- **Galaxy Volumetric & Tile Repositories:** [`galaxyRepository`](../../src/data/galaxyRepository.ts) fetches, CRC32-verifies, and caches `GALX` v2 volumetric fields (`fetchMacroGalaxyField`, `fetchLocalGalaxyField`) and `Z=0` midplane contour slices (`getMacroGalaxyMidplaneSlice`, bounded by `MIDPLANE_SLICE_CACHE_LIMIT = 8` inside `galaxyRepository.ts`); [`galaxyTileRepository`](../../src/data/galaxyTileRepository.ts) fetches, verifies, and LRU-caches `galaxy/shards/index.json` (`fetchGalaxyShardsIndex`) and `GTIL` v1 multi-LOD spatial hull tiles (`fetchGalaxyTile`, `prefetchGalaxyTiles`). All logical paths resolve to content-hashed filenames via [`dataManifestRepository`](../../src/data/dataManifestRepository.ts) and [`detailsRouting`](../../src/data/detailsRouting.ts).
+- **Galaxy Volumetric & Tile Repositories:** [`galaxyRepository`](../../src/data/galaxyRepository.ts) fetches, CRC32-verifies, and caches `GALX` v3 volumetric fields (`fetchMacroGalaxyField`, `fetchLocalGalaxyField`) and `Z=0` midplane contour slices (`getMacroGalaxyMidplaneSlice`, bounded by `MIDPLANE_SLICE_CACHE_LIMIT = 8` inside `galaxyRepository.ts`); [`galaxyTileRepository`](../../src/data/galaxyTileRepository.ts) fetches, verifies, and LRU-caches `galaxy/shards/index.json` (`v: 2`, `fetchGalaxyShardsIndex`) and `GTIL` v3 multi-LOD spatial hull tiles (`fetchGalaxyTile`, `prefetchGalaxyTiles`). View-model hooks (`useGalaxyFieldData`, `useGalaxyLandmarkDetails`) fetch fields, slices, and landmark dossiers for canvas layers. All logical paths resolve to content-hashed filenames via [`dataManifestRepository`](../../src/data/dataManifestRepository.ts) and [`detailsRouting`](../../src/data/detailsRouting.ts).
+- **Explicit `{ id, kind }` Dossier Dispatch:** `detailsRepository` resolves dossiers directly when given `{ id, kind }`. Unknown slug-only cold deep links resolve their shard lazily via [`detailsShardResolver.ts`](../../src/data/detailsShardResolver.ts) (`details/routing.json` → `search/galactic-catalog.<bucket>.json` for structures → `search/minor-bodies.json` for minor bodies).
 
 ### 5.2 Bounded LRU Caches & Eviction Limits
 To prevent unbounded memory growth during prolonged exploration across the galactic and local volumes, all repositories enforce strict Least-Recently-Used (LRU) cache boundaries defined in [`src/config/cacheConfig.ts`](../../src/config/cacheConfig.ts) (`AUD-090` & `DEC-R043`), [`src/data/galaxyTileRepository.ts`](../../src/data/galaxyTileRepository.ts), and [`src/data/galaxyRepository.ts`](../../src/data/galaxyRepository.ts):
@@ -184,8 +184,8 @@ export const MIDPLANE_SLICE_CACHE_LIMIT = 8;
 
 When cache sizes exceed these limits, oldest unreferenced entries are automatically purged.
 
-### 5.3 Request Deduplication & `AbortSignal` Cancellation
-Repositories deduplicate in-flight fetch requests for the same shard or entity. If a user quickly navigates between entities (e.g. dragging across the starfield), obsolete requests are aborted cleanly via standard browser `AbortSignal` controllers, preventing race conditions and stale state overwrites.
+### 5.3 Request Deduplication & Reference-Counted `AbortSignal` Cancellation
+[`deduplicatedFetchCore.ts`](../../src/data/deduplicatedFetchCore.ts) (manifest-free) and [`sharedFetchCore.ts`](../../src/data/sharedFetchCore.ts) (`fetchDeduplicatedResource`) unify request deduplication, cache-clear abort handling (`abortAndClearPendingStore`), manifest resolution, and reference-counted `AbortSignal` cancellation across `dataManifestRepository`, `detailsRouting`, `searchRepository`, `galacticCatalogSearchRepository`, `layerRepository`, `galaxyRepository`, `galaxyTileRepository`, and JSON `shardFetchHelper`. An underlying network request aborts only when every subscribed consumer has aborted (or when its cache is explicitly cleared/re-seeded).
 
 ---
 
@@ -204,3 +204,11 @@ Entering a layer overview (`activeLayerCard.mode === 'overview'`) automatically 
 1. **Framing Resolution ([`src/services/layerOverviewFraming.ts`](../../src/services/layerOverviewFraming.ts)):** `resolveLayerOverviewFramingAction` converts ordered layer entries into `SearchFramingItem` descriptors via `buildLayerOverviewFramingItems` and delegates to [`resolveSearchFramingAction`](../../src/services/search/searchFramingPolicy.ts) using the current `viewportSafeRect`, viewport dimensions, device-tier `maxDistance`, and `currentScope`.
 2. **Neighbourhood Framing & Transition Deferral ([`src/views/useLayerOverviewFraming.ts`](../../src/views/useLayerOverviewFraming.ts)):** When `resolveSearchFramingAction` returns `frame-neighbourhood`, `useLayerOverviewFraming` calls `useCameraStore.getState().requestSearchFrame(target, distance)` with `viewportSafeRect` compensation (and navigates to `/discover?select=layer:<slug>&layer=<slug>` if not already in neighbourhood scope). If `currentScope === 'neighbourhood'` and `useUIStore.getState().isCameraTransitioning` is `true`, framing subscribes to `useUIStore` and defers until the active camera transition finishes, then recomputes against the settled `viewportSafeRect`.
 3. **Discover Scale Hand-Off:** When `resolveSearchFramingAction` returns `enter-scale`, `toDiscoverOverviewScaleHref` maps the target `/system/$id` or `/planet/$id` path onto `/discover/system/$id` or `/discover/planet/$id` (preserving only `?select=layer:<slug>&layer=<slug>`) and calls `useCameraStore.getState().markSearchFocusForViewTransition()` before navigating when the pathname changes.
+
+### 6.3 Unified 4-Scale Search Framing Policy (`searchFramingPolicy.ts`)
+Settled search typing across spatial routes resolves through one outermost-natural-scale policy (`planet < system < neighbourhood < galaxy`) using strictly synchronous fields already in hand:
+- **Moons/rings sharing one `parentBodyId`:** target `/planet/<parent>`.
+- **Bodies of one host system:** target `/system/<host>`.
+- **Stars, multi-system bodies, and structures within `NEIGHBOURHOOD_HORIZON_CEILING_PC` (`500 pc`):** target `/neighbourhood`.
+- **Anything beyond `500 pc`:** target `/galaxy` (`maxDistance` derived from `MACRO_GALAXY_FRAME`).
+- **Unresolved results (missing kind or position requiring a fetch):** stay at `currentScope` and frame resolvable matches in place without navigating.

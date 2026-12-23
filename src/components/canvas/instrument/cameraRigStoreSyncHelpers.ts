@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GALACTIC_UP } from '../../../config/galacticConstants';
 import { MACRO_GALAXY_FRAME } from '../../../config/referenceFrames';
 import { useCameraStore } from '../../../stores/useCameraStore';
 import { useSettingsStore } from '../../../stores/useSettingsStore';
@@ -54,7 +55,7 @@ export function computeFrameCanonicalCamera(
           target[2] + dz * scale,
         ],
         target: [target[0], target[1], target[2]],
-        up: [0, 0, 1],
+        up: [GALACTIC_UP[0], GALACTIC_UP[1], GALACTIC_UP[2]],
         fov,
       };
     }

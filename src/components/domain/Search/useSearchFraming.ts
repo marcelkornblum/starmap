@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
+import { MACRO_GALAXY_FRAME } from '../../../config/referenceFrames';
 import {
   getCachedCorpusForFilter,
   mergeSearchShards,
@@ -25,6 +26,8 @@ import {
 import { resolveAppHref } from '../../../utils/url';
 import type { SearchExecutionStatus } from './SearchContext';
 import {
+  GALAXY_DISTANCE_MATCH_TOLERANCE_KPC,
+  GALAXY_TARGET_MATCH_TOLERANCE_KPC,
   appendSearchParamsToHref,
   buildPreSearchReturnHref,
   collectSpatialItems,
@@ -172,7 +175,6 @@ export const useSearchFraming = ({
       }
 
       const safeRect = useUIStore.getState().viewportSafeRect;
-      const maxDistance = computeCeilingMaxCameraDistancePc(getDeviceTierBudget());
       const viewportWidth =
         typeof window !== 'undefined' ? window.innerWidth : FALLBACK_VIEWPORT_WIDTH;
       const viewportHeight =
@@ -184,6 +186,7 @@ export const useSearchFraming = ({
         router: currentRouter,
       } = locationRef.current;
       const currentScope = parseSpatialRouteTarget(currentPathname)?.scope;
+      const maxDistance = computeCeilingMaxCameraDistancePc(getDeviceTierBudget());
 
       const action = resolveSearchFramingAction(framedItems, {
         viewportWidth,
@@ -196,11 +199,15 @@ export const useSearchFraming = ({
       const snapshotPreSearchPose = (): void => {
         const cam = useCameraStore.getState();
         if (cam.preSearchOrigin === null) {
+          const minPreSearchDistance =
+            currentScope === 'galaxy'
+              ? MACRO_GALAXY_FRAME.camera.minDistance
+              : MIN_SEARCH_FRAMING_DISTANCE_PC;
           cam.setPreSearchOrigin({
             pathname: currentPathname,
             search: currentSearch,
             target: [cam.target[0], cam.target[1], cam.target[2]],
-            distance: Math.max(cam.focalDistance, MIN_SEARCH_FRAMING_DISTANCE_PC),
+            distance: Math.max(cam.focalDistance, minPreSearchDistance),
             up: [cam.up[0], cam.up[1], cam.up[2]],
           });
         }
@@ -223,11 +230,19 @@ export const useSearchFraming = ({
         return;
       }
 
-      if (action.kind === 'frame-neighbourhood') {
+      if (action.kind === 'frame-neighbourhood' || action.kind === 'frame-galaxy') {
         snapshotPreSearchPose();
+        const isGalaxyFrame = action.kind === 'frame-galaxy';
+        const targetScope = isGalaxyFrame ? 'galaxy' : 'neighbourhood';
         const shouldFrame =
-          currentScope !== 'neighbourhood' ||
-          !isWithinFramedBounds(lastFramedBoundsRef.current, action.target, action.distance);
+          currentScope !== targetScope ||
+          !isWithinFramedBounds(
+            lastFramedBoundsRef.current,
+            action.target,
+            action.distance,
+            isGalaxyFrame ? GALAXY_TARGET_MATCH_TOLERANCE_KPC : undefined,
+            isGalaxyFrame ? GALAXY_DISTANCE_MATCH_TOLERANCE_KPC : undefined,
+          );
 
         if (shouldFrame) {
           lastFramedBoundsRef.current = {
@@ -237,11 +252,11 @@ export const useSearchFraming = ({
           useCameraStore.getState().requestSearchFrame(action.target, action.distance);
         }
 
-        if (currentScope !== 'neighbourhood') {
-          const rawNeighbourhoodHref = appendSearchParamsToHref('/neighbourhood', query, filter);
-          const resolvedNeighbourhoodHref = resolveAppHref(rawNeighbourhoodHref) ?? rawNeighbourhoodHref;
+        if (currentScope !== targetScope) {
+          const rawTargetHref = appendSearchParamsToHref(`/${targetScope}`, query, filter);
+          const resolvedTargetHref = resolveAppHref(rawTargetHref) ?? rawTargetHref;
           useCameraStore.getState().markSearchFocusForViewTransition();
-          navigateWithPendingClear(currentRouter, resolvedNeighbourhoodHref);
+          navigateWithPendingClear(currentRouter, resolvedTargetHref);
         }
       }
     }, SEARCH_FRAMING_SETTLE_MS);

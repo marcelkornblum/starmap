@@ -356,4 +356,122 @@ test.describe('Galaxy View E2E Contracts (Track 06)', () => {
     await expect(page.getByTestId('discover-panel')).toBeVisible({ timeout: 15_000 });
     await expect(page.locator('a[href*="/discover/galaxy"]')).toHaveCount(0);
   });
+
+  test('8. stays on /galaxy and frames settled search results in-place without unmounting GalaxyView', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/galaxy', { waitUntil: 'networkidle' });
+    await waitForGalaxyCanvasReady(page);
+
+    const rootHost = page.getByTestId('root-canvas-host');
+    await expect
+      .poll(async () => {
+        const rawDist = await rootHost.getAttribute('data-camera-dist');
+        return rawDist ? Number.parseFloat(rawDist) : Number.NaN;
+      }, { timeout: 10_000 })
+      .toBeCloseTo(28.0, 1);
+
+    await page.evaluate(() => {
+      const galaxyRoot = document.querySelector('[data-testid="galaxy-view-root"]');
+      (window as unknown as { __galaxyRootDisconnected?: boolean }).__galaxyRootDisconnected = false;
+      const observer = new MutationObserver(() => {
+        if (!galaxyRoot || !galaxyRoot.isConnected) {
+          (window as unknown as { __galaxyRootDisconnected?: boolean }).__galaxyRootDisconnected = true;
+        }
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+      (window as unknown as { __galaxyRootObserver?: MutationObserver }).__galaxyRootObserver = observer;
+    });
+
+    const searchInput = page.locator('#starmap-search-input');
+    await expect(searchInput).toBeVisible();
+    await searchInput.click();
+    await page.keyboard.type('perseus');
+
+    const resultsPanel = page.getByTestId('search-results-panel');
+    await expect(resultsPanel).toBeVisible({ timeout: 15_000 });
+    await expect(rootHost).not.toHaveAttribute('data-camera-target', '4.20,0.00,0.00', {
+      timeout: 10_000,
+    });
+    let previousPose = '';
+    await expect
+      .poll(
+        async () => {
+          const target = await rootHost.getAttribute('data-camera-target');
+          const dist = await rootHost.getAttribute('data-camera-dist');
+          const pose = `${target}|${dist}`;
+          const stable = pose === previousPose && target !== '4.20,0.00,0.00';
+          previousPose = pose;
+          return stable;
+        },
+        { timeout: 10_000, intervals: [250, 250, 300] },
+      )
+      .toBe(true);
+
+    const disconnected = await page.evaluate(() => {
+      const w = window as unknown as {
+        __galaxyRootObserver?: MutationObserver;
+        __galaxyRootDisconnected?: boolean;
+      };
+      w.__galaxyRootObserver?.disconnect();
+      return w.__galaxyRootDisconnected === true;
+    });
+
+    const settledUrl = new URL(page.url());
+    expect(settledUrl.pathname).toBe('/galaxy');
+    expect(settledUrl.searchParams.get('q')).toBe('perseus');
+    expect(disconnected).toBe(false);
+    await expect(page.getByTestId('galaxy-view-root')).toBeVisible();
+    await expect(resultsPanel).toBeVisible();
+
+    const settledDist = Number.parseFloat((await rootHost.getAttribute('data-camera-dist')) ?? 'NaN');
+    expect(Number.isFinite(settledDist)).toBe(true);
+    expect(settledDist).toBeGreaterThanOrEqual(0.55);
+    expect(settledDist).toBeLessThanOrEqual(95);
+
+    const clearBtn = page.getByTestId('search-clear-button');
+    if (await clearBtn.isVisible()) {
+      await clearBtn.click();
+    } else {
+      await searchInput.fill('');
+    }
+
+    await expect(rootHost).toHaveAttribute('data-camera-target', '4.20,0.00,0.00', {
+      timeout: 10_000,
+    });
+    await expect
+      .poll(async () => {
+        const rawDist = await rootHost.getAttribute('data-camera-dist');
+        return rawDist ? Number.parseFloat(rawDist) : Number.NaN;
+      }, { timeout: 10_000 })
+      .toBeCloseTo(28.0, 1);
+    expect(new URL(page.url()).pathname).toBe('/galaxy');
+  });
+
+  test('9. auto-navigates settled /galaxy search for a local star to /neighbourhood and returns to /galaxy on clear', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/galaxy', { waitUntil: 'networkidle' });
+    await waitForGalaxyCanvasReady(page);
+
+    const searchInput = page.locator('#starmap-search-input');
+    await expect(searchInput).toBeVisible();
+    await searchInput.click();
+    await page.keyboard.type('tau ceti');
+
+    await expect(page).toHaveURL(/\/neighbourhood\?.*q=tau/i, { timeout: 15_000 });
+    await expect(page.getByTestId('neighbourhood-view-root')).toBeVisible({ timeout: 15_000 });
+
+    const clearBtn = page.getByTestId('search-clear-button');
+    if (await clearBtn.isVisible()) {
+      await clearBtn.click();
+    } else {
+      await searchInput.fill('');
+    }
+
+    await expect(page).toHaveURL(/\/galaxy(\?|$)/, { timeout: 15_000 });
+    await expect(page.getByTestId('galaxy-view-root')).toBeVisible({ timeout: 15_000 });
+  });
 });

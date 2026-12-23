@@ -5,10 +5,8 @@ import {
   releaseOrthographicLock,
   syncControlsDistance,
   syncOrthographicCameraFar,
-  syncOrthographicCameraNear,
   syncOrthographicControlsZoom,
   syncPerspectiveCameraFar,
-  syncPerspectiveCameraNear,
   resetPerspectiveCamera,
   orientRadialPerspectiveCamera,
   type OrbitControlsLike,
@@ -233,24 +231,6 @@ describe('cameraRigZoomAndPan', () => {
       syncOrthographicCameraFar(null, 5000);
       expect(orthoCam.far).toBe(2_500);
       expect(updateSpy).not.toHaveBeenCalled();
-    });
-
-    it('syncs PerspectiveCamera.near and OrthographicCamera.near bidirectionally', () => {
-      const updatePersp = vi.spyOn(camera, 'updateProjectionMatrix');
-      syncPerspectiveCameraNear(camera, 0.01);
-      expect(camera.near).toBe(0.01);
-      expect(updatePersp).toHaveBeenCalledTimes(1);
-      syncPerspectiveCameraNear(camera, 0.01);
-      expect(updatePersp).toHaveBeenCalledTimes(1);
-
-      const orthoCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 1000);
-      const updateOrtho = vi.spyOn(orthoCam, 'updateProjectionMatrix');
-      syncOrthographicCameraNear(orthoCam, 0.01);
-      expect(orthoCam.near).toBe(0.01);
-      expect(updateOrtho).toHaveBeenCalledTimes(1);
-      syncOrthographicCameraNear(orthoCam, 0.1);
-      expect(orthoCam.near).toBe(0.1);
-      expect(updateOrtho).toHaveBeenCalledTimes(2);
     });
   });
 

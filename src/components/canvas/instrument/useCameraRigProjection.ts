@@ -13,10 +13,8 @@ import {
   releaseOrthographicLock,
   syncControlsDistance,
   syncOrthographicCameraFar,
-  syncOrthographicCameraNear,
   syncOrthographicControlsZoom,
   syncPerspectiveCameraFar,
-  syncPerspectiveCameraNear,
   type OrbitControlsLike,
 } from './cameraRigZoomAndPan';
 import { useCameraTransition } from './useCameraTransition';
@@ -74,16 +72,13 @@ export function useCameraRigProjection(options: UseCameraRigProjectionOptions) {
     if (camera instanceof THREE.PerspectiveCamera) perspCamRef.current = camera;
   }, [camera]);
   const orthoCamRef = useLazyRef(
-    () => new THREE.OrthographicCamera(-1, 1, 1, -1, frame.camera.near ?? DEFAULT_CAMERA_NEAR, frame.camera.far ?? DEFAULT_CAMERA_FAR),
+    () => new THREE.OrthographicCamera(-1, 1, 1, -1, DEFAULT_CAMERA_NEAR, frame.camera.far ?? DEFAULT_CAMERA_FAR),
   );
 
   useIsomorphicLayoutEffect(() => {
-    const targetNear = frame.camera.near ?? DEFAULT_CAMERA_NEAR;
-    syncPerspectiveCameraNear(camera, targetNear);
     syncPerspectiveCameraFar(camera, frame.camera.far);
-    syncOrthographicCameraNear(orthoCamRef.current, targetNear);
     syncOrthographicCameraFar(orthoCamRef.current, frame.camera.far);
-  }, [camera, frame.camera.near, frame.camera.far, orthoCamRef]);
+  }, [camera, frame.camera.far, orthoCamRef]);
 
   const resolvedMinDistance = frame.camera.minDistance;
   const resolvedMaxDistance = frame.camera.maxDistance;

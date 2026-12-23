@@ -7,22 +7,24 @@ import {
   equatorialToGalacticCartesian,
 } from '../../src/utils/astroCoordinates';
 import {
-  ALL_EMPIRICAL_GALAXY_SOURCES_MASK,
   GALAXY_CONFIDENCE_CANDIDATE,
   GALAXY_CONFIDENCE_CONFIRMED,
   GALAXY_CONFIDENCE_EMPTY,
   GALAXY_CONFIDENCE_PROJECTED,
+} from '../../src/config/galacticConstants';
+import {
+  ALL_EMPIRICAL_GALAXY_SOURCES_MASK,
   GALAXY_FIELD_FLAG_EMPIRICAL_INNER,
   GALAXY_FIELD_FLAG_SYMMETRIC_MIDPLANE,
   decodeGalaxyField,
   extractMidplaneSlice,
   sampleGalaxyFieldTrilinear,
 } from '../../src/utils/galaxyFieldCodec';
-import type { EmpiricalGalaxySourcePaths } from './galaxyEmpiricalLoaders';
+import type { EmpiricalGalaxySourcePaths } from './surveys/surveyPaths';
 import {
-  LOCAL_FIELD_BOUNDS_KPC,
+  LOCAL_FIELD_BOUNDS_PC,
   LOCAL_FIELD_DIMS,
-  MACRO_FIELD_BOUNDS_KPC,
+  MACRO_FIELD_BOUNDS_PC,
   MACRO_FIELD_DIMS,
   buildEmpiricalGalaxyFields,
   type EmpiricalGalaxyFieldsResult,
@@ -398,7 +400,7 @@ function createSyntheticEmpiricalFixtures(dir: string): EmpiricalGalaxySourcePat
   };
 }
 
-describe('galaxyField (two-regime GALX v2 dual-LOD synthesis)', () => {
+describe('galaxyField (two-regime GALX v3 dual-LOD synthesis)', () => {
   const tempDirs: string[] = [];
   let sharedDir = '';
   let sharedResult: EmpiricalGalaxyFieldsResult | null = null;
@@ -437,7 +439,7 @@ describe('galaxyField (two-regime GALX v2 dual-LOD synthesis)', () => {
     expect(() => buildEmpiricalGalaxyFields(paths)).toThrow();
   });
 
-  it('builds CRC32-verified dual-LOD GALX v2 binaries covering all 13 empirical sources', () => {
+  it('builds CRC32-verified dual-LOD GALX v3 binaries covering all 13 empirical sources', () => {
     const result = sharedResult!;
 
     expect(result.sourceDigestBitmask).toBe(ALL_EMPIRICAL_GALAXY_SOURCES_MASK);
@@ -447,14 +449,14 @@ describe('galaxyField (two-regime GALX v2 dual-LOD synthesis)', () => {
     const decodedLocal = decodeGalaxyField(result.localBuffer);
 
     expect(decodedMacro.dims).toEqual(MACRO_FIELD_DIMS);
-    expect(decodedMacro.boundsKpc).toEqual(MACRO_FIELD_BOUNDS_KPC);
+    expect(decodedMacro.bounds).toEqual(MACRO_FIELD_BOUNDS_PC);
     expect(decodedMacro.sourceDigestBitmask).toBe(ALL_EMPIRICAL_GALAXY_SOURCES_MASK);
     expect(decodedMacro.flags).toBe(
       GALAXY_FIELD_FLAG_SYMMETRIC_MIDPLANE | GALAXY_FIELD_FLAG_EMPIRICAL_INNER,
     );
 
     expect(decodedLocal.dims).toEqual(LOCAL_FIELD_DIMS);
-    expect(decodedLocal.boundsKpc).toEqual(LOCAL_FIELD_BOUNDS_KPC);
+    expect(decodedLocal.bounds).toEqual(LOCAL_FIELD_BOUNDS_PC);
     expect(decodedLocal.sourceDigestBitmask).toBe(ALL_EMPIRICAL_GALAXY_SOURCES_MASK);
 
     // Every voxel alpha byte is strictly one of 0, 85, 170, 255 and zero iff RGB === 0
@@ -497,30 +499,30 @@ describe('galaxyField (two-regime GALX v2 dual-LOD synthesis)', () => {
     expect(solRgba[2]!).toBeGreaterThan(0.7);
     expect(solRgba[3]!).toBeCloseTo(1.0, 2);
 
-    // Deep dust-free Lallement sightline toward l=135, b=0 at r=2.3 kpc ([-1.626, 1.626, 0]) -> empirical cavity
-    const deepCavityRgba = sampleGalaxyFieldTrilinear(localField, -1.626, 1.626, 0);
+    // Deep dust-free Lallement sightline toward l=135, b=0 at r=2.3 kpc ([-1626, 1626, 0] pc) -> empirical cavity
+    const deepCavityRgba = sampleGalaxyFieldTrilinear(localField, -1626, 1626, 0);
     expect(deepCavityRgba[2]!).toBeGreaterThan(0.15);
 
-    // Inverted Edenhofer extinction cavity toward l=67.5, b=0 at r=0.5 kpc -> B > 0.3, A = 255
+    // Inverted Edenhofer extinction cavity toward l=67.5, b=0 at r=500 pc -> B > 0.3, A = 255
     const edenCavityRgba = sampleGalaxyFieldTrilinear(
       localField,
-      0.5 * Math.cos(67.5 * (Math.PI / 180)),
-      0.5 * Math.sin(67.5 * (Math.PI / 180)),
+      500 * Math.cos(67.5 * (Math.PI / 180)),
+      500 * Math.sin(67.5 * (Math.PI / 180)),
       0,
     );
     expect(edenCavityRgba[2]!).toBeGreaterThan(0.3);
     expect(edenCavityRgba[3]!).toBeCloseTo(1.0, 2);
 
-    // Strictly zero cavities beyond rSol > 3.5 kpc in macroField
-    const { dims, boundsKpc, voxels } = macroField;
+    // Strictly zero cavities beyond rSol > 3500 pc in macroField
+    const { dims, bounds, voxels } = macroField;
     let outerCavityVoxels = 0;
     for (let iz = 0; iz < dims.nz; iz++) {
-      const zKpc = boundsKpc.zMin + (iz / (dims.nz - 1)) * (boundsKpc.zMax - boundsKpc.zMin);
+      const zPc = bounds.zMin + (iz / (dims.nz - 1)) * (bounds.zMax - bounds.zMin);
       for (let iy = 0; iy < dims.ny; iy++) {
-        const yKpc = boundsKpc.yMin + (iy / (dims.ny - 1)) * (boundsKpc.yMax - boundsKpc.yMin);
+        const yPc = bounds.yMin + (iy / (dims.ny - 1)) * (bounds.yMax - bounds.yMin);
         for (let ix = 0; ix < dims.nx; ix++) {
-          const xKpc = boundsKpc.xMin + (ix / (dims.nx - 1)) * (boundsKpc.xMax - boundsKpc.xMin);
-          if (Math.hypot(xKpc, yKpc, zKpc) > 3.5 && voxels[(ix + dims.nx * (iy + dims.ny * iz)) * 4 + 2]! !== 0) {
+          const xPc = bounds.xMin + (ix / (dims.nx - 1)) * (bounds.xMax - bounds.xMin);
+          if (Math.hypot(xPc, yPc, zPc) > 3500 && voxels[(ix + dims.nx * (iy + dims.ny * iz)) * 4 + 2]! !== 0) {
             outerCavityVoxels++;
           }
         }
@@ -532,28 +534,28 @@ describe('galaxyField (two-regime GALX v2 dual-LOD synthesis)', () => {
   it('preserves full-disc empirical cloud splats inside 5 kpc (zero inner suppression) and tags un-splatted far disc as A = 85 projected', () => {
     const { localField, macroField } = sharedResult!;
 
-    // Miville CO cloud placed at (1.0, 1.0, 0) kpc (rSol = 1.414 kpc) -> must appear strongly in G in BOTH grids
-    const mivilleLocal = sampleGalaxyFieldTrilinear(localField, 1.0, 1.0, 0);
-    const mivilleMacro = sampleGalaxyFieldTrilinear(macroField, 1.0, 1.0, 0);
+    // Miville CO cloud placed at (1000, 1000, 0) pc -> must appear strongly in G in BOTH grids
+    const mivilleLocal = sampleGalaxyFieldTrilinear(localField, 1000, 1000, 0);
+    const mivilleMacro = sampleGalaxyFieldTrilinear(macroField, 1000, 1000, 0);
     expect(mivilleLocal[1]!).toBeGreaterThan(0.35);
     expect(mivilleMacro[1]!).toBeGreaterThan(0.25);
 
-    // Anderson H II placed at (0.99, -0.99, 0) kpc (rSol = 1.40 kpc) -> must appear in G with confirmed A = 255
-    const andersonLocal = sampleGalaxyFieldTrilinear(localField, 0.99, -0.99, 0);
+    // Anderson H II placed at (990, -990, 0) pc -> must appear in G with confirmed A = 255
+    const andersonLocal = sampleGalaxyFieldTrilinear(localField, 990, -990, 0);
     expect(andersonLocal[1]!).toBeGreaterThan(0.3);
 
-    // Sgr A* at [8.178, 0, 0] has no empirical splat in synthetic fixtures -> peak R stars, A = 85 (projected)
-    const { dims, boundsKpc, voxels } = macroField;
-    const ixSgr = Math.round(((8.178 - boundsKpc.xMin) / (boundsKpc.xMax - boundsKpc.xMin)) * (dims.nx - 1));
-    const iySgr = Math.round(((0 - boundsKpc.yMin) / (boundsKpc.yMax - boundsKpc.yMin)) * (dims.ny - 1));
+    // Sgr A* at [8178, 0, 0] pc has no empirical splat in synthetic fixtures -> peak R stars, A = 85 (projected)
+    const { dims, bounds, voxels } = macroField;
+    const ixSgr = Math.round(((8178 - bounds.xMin) / (bounds.xMax - bounds.xMin)) * (dims.nx - 1));
+    const iySgr = Math.round(((0 - bounds.yMin) / (bounds.yMax - bounds.yMin)) * (dims.ny - 1));
     const izMid = Math.floor(dims.nz / 2);
     const sgrOffset = (ixSgr + dims.nx * (iySgr + dims.ny * izMid)) * 4;
     expect(voxels[sgrOffset]!).toBeGreaterThan(180);
     expect(voxels[sgrOffset + 3]!).toBe(GALAXY_CONFIDENCE_PROJECTED);
 
     // Confirmed Reid 2019 maser W49N in far disc upgrades A to 255 (confirmed)
-    const w49x = 11.111 * Math.cos(43.16 * (Math.PI / 180));
-    const w49y = 11.111 * Math.sin(43.16 * (Math.PI / 180));
+    const w49x = 11_111 * Math.cos(43.16 * (Math.PI / 180));
+    const w49y = 11_111 * Math.sin(43.16 * (Math.PI / 180));
     const w49Rgba = sampleGalaxyFieldTrilinear(macroField, w49x, w49y, 0);
     expect(w49Rgba[0]!).toBeGreaterThan(0.15);
     expect(w49Rgba[1]!).toBeGreaterThan(0.2);
@@ -584,33 +586,33 @@ describe('galaxyField (two-regime GALX v2 dual-LOD synthesis)', () => {
     const { lDeg: lCenter, bDeg: bCenter } = healpixNestToGalacticLb(32, galHpx);
     const lRad = (lCenter * Math.PI) / 180;
     const bRad = (bCenter * Math.PI) / 180;
-    const targetR = 1.55;
+    const targetR = 1550;
     const tx = targetR * Math.cos(bRad) * Math.cos(lRad);
     const ty = targetR * Math.cos(bRad) * Math.sin(lRad);
     const tz = targetR * Math.sin(bRad);
     const fastLocalDims = { nx: 41, ny: 41, nz: 17 } as const;
     const ix = Math.round(
-      ((tx - LOCAL_FIELD_BOUNDS_KPC.xMin) / (LOCAL_FIELD_BOUNDS_KPC.xMax - LOCAL_FIELD_BOUNDS_KPC.xMin)) *
+      ((tx - LOCAL_FIELD_BOUNDS_PC.xMin) / (LOCAL_FIELD_BOUNDS_PC.xMax - LOCAL_FIELD_BOUNDS_PC.xMin)) *
         (fastLocalDims.nx - 1),
     );
     const iy = Math.round(
-      ((ty - LOCAL_FIELD_BOUNDS_KPC.yMin) / (LOCAL_FIELD_BOUNDS_KPC.yMax - LOCAL_FIELD_BOUNDS_KPC.yMin)) *
+      ((ty - LOCAL_FIELD_BOUNDS_PC.yMin) / (LOCAL_FIELD_BOUNDS_PC.yMax - LOCAL_FIELD_BOUNDS_PC.yMin)) *
         (fastLocalDims.ny - 1),
     );
     const iz = Math.round(
-      ((tz - LOCAL_FIELD_BOUNDS_KPC.zMin) / (LOCAL_FIELD_BOUNDS_KPC.zMax - LOCAL_FIELD_BOUNDS_KPC.zMin)) *
+      ((tz - LOCAL_FIELD_BOUNDS_PC.zMin) / (LOCAL_FIELD_BOUNDS_PC.zMax - LOCAL_FIELD_BOUNDS_PC.zMin)) *
         (fastLocalDims.nz - 1),
     );
     const vx =
-      LOCAL_FIELD_BOUNDS_KPC.xMin +
-      (ix / (fastLocalDims.nx - 1)) * (LOCAL_FIELD_BOUNDS_KPC.xMax - LOCAL_FIELD_BOUNDS_KPC.xMin);
+      LOCAL_FIELD_BOUNDS_PC.xMin +
+      (ix / (fastLocalDims.nx - 1)) * (LOCAL_FIELD_BOUNDS_PC.xMax - LOCAL_FIELD_BOUNDS_PC.xMin);
     const vy =
-      LOCAL_FIELD_BOUNDS_KPC.yMin +
-      (iy / (fastLocalDims.ny - 1)) * (LOCAL_FIELD_BOUNDS_KPC.yMax - LOCAL_FIELD_BOUNDS_KPC.yMin);
+      LOCAL_FIELD_BOUNDS_PC.yMin +
+      (iy / (fastLocalDims.ny - 1)) * (LOCAL_FIELD_BOUNDS_PC.yMax - LOCAL_FIELD_BOUNDS_PC.yMin);
     const vz =
-      LOCAL_FIELD_BOUNDS_KPC.zMin +
-      (iz / (fastLocalDims.nz - 1)) * (LOCAL_FIELD_BOUNDS_KPC.zMax - LOCAL_FIELD_BOUNDS_KPC.zMin);
-    const rTest = Math.hypot(vx, vy, vz);
+      LOCAL_FIELD_BOUNDS_PC.zMin +
+      (iz / (fastLocalDims.nz - 1)) * (LOCAL_FIELD_BOUNDS_PC.zMax - LOCAL_FIELD_BOUNDS_PC.zMin);
+    const rTest = Math.hypot(vx, vy, vz) / 1000;
     const distBinTest = Math.floor(rTest * 10);
     const dv3 = Math.pow(0.4, 3) - Math.pow(0.3, 3);
     const dvTest = Math.pow((distBinTest + 1) * 0.1, 3) - Math.pow(distBinTest * 0.1, 3);
@@ -659,18 +661,18 @@ describe('galaxyField (two-regime GALX v2 dual-LOD synthesis)', () => {
     const { macroField } = result;
 
     const sol = sampleGalaxyFieldTrilinear(macroField, 0, 0, 0);
-    const sgrA = sampleGalaxyFieldTrilinear(macroField, 8.178, 0, 0);
-    const barMajor = sampleGalaxyFieldTrilinear(macroField, 6.84, 0.68, 0);
-    const barMinor = sampleGalaxyFieldTrilinear(macroField, 7.5, -1.34, 0);
+    const sgrA = sampleGalaxyFieldTrilinear(macroField, 8178, 0, 0);
+    const barMajor = sampleGalaxyFieldTrilinear(macroField, 6840, 680, 0);
+    const barMinor = sampleGalaxyFieldTrilinear(macroField, 7500, -1340, 0);
     expect(sgrA[0]!).toBeGreaterThanOrEqual(0.9);
     expect(barMajor[0]! - barMinor[0]!).toBeGreaterThanOrEqual(0.5);
 
-    const solarPerseus = sampleGalaxyFieldTrilinear(macroField, -1.5, 1.4, 0);
-    const solarLocal = sampleGalaxyFieldTrilinear(macroField, 0.019, 1.292, 0);
-    const solarSagCrest = sampleGalaxyFieldTrilinear(macroField, 1.0, -1.8, 0);
-    const solarSagLandmark = sampleGalaxyFieldTrilinear(macroField, 1.4, -1.8, 0);
-    const solarTroughInner = sampleGalaxyFieldTrilinear(macroField, 0.85, 1.15, 0);
-    const solarTroughOuter = sampleGalaxyFieldTrilinear(macroField, -3.2, -0.5, 0);
+    const solarPerseus = sampleGalaxyFieldTrilinear(macroField, -1500, 1400, 0);
+    const solarLocal = sampleGalaxyFieldTrilinear(macroField, 19, 1292, 0);
+    const solarSagCrest = sampleGalaxyFieldTrilinear(macroField, 1000, -1800, 0);
+    const solarSagLandmark = sampleGalaxyFieldTrilinear(macroField, 1400, -1800, 0);
+    const solarTroughInner = sampleGalaxyFieldTrilinear(macroField, 850, 1150, 0);
+    const solarTroughOuter = sampleGalaxyFieldTrilinear(macroField, -3200, -500, 0);
 
     for (const crest of [solarPerseus, solarLocal, solarSagCrest, solarSagLandmark]) {
       expect(crest[0]!).toBeGreaterThanOrEqual(0.46);
@@ -688,8 +690,8 @@ describe('galaxyField (two-regime GALX v2 dual-LOD synthesis)', () => {
     expect(solarSagLandmark[0]! - solarTroughOuter[0]!).toBeGreaterThanOrEqual(0.28);
     expect(solarLocal[0]! - sol[0]!).toBeGreaterThanOrEqual(0.35);
 
-    const midScutum = sampleGalaxyFieldTrilinear(macroField, 3.658, 1.918, 0);
-    const midNorma = sampleGalaxyFieldTrilinear(macroField, 3.936, 1.378, 0);
+    const midScutum = sampleGalaxyFieldTrilinear(macroField, 3658, 1918, 0);
+    const midNorma = sampleGalaxyFieldTrilinear(macroField, 3936, 1378, 0);
     expect(midScutum[0]!).toBeGreaterThanOrEqual(0.46);
     expect(midScutum[0]!).toBeLessThanOrEqual(0.84);
     expect(midNorma[0]!).toBeGreaterThanOrEqual(0.46);
@@ -697,11 +699,11 @@ describe('galaxyField (two-regime GALX v2 dual-LOD synthesis)', () => {
     expect(midScutum[3]!).toBeCloseTo(GALAXY_CONFIDENCE_CANDIDATE / 255, 2);
     expect(midNorma[3]!).toBeCloseTo(GALAXY_CONFIDENCE_CANDIDATE / 255, 2);
 
-    const farPerseus = sampleGalaxyFieldTrilinear(macroField, 2.09, -10.55, 0);
-    const farScutum = sampleGalaxyFieldTrilinear(macroField, 12.77, -7.96, 0);
-    const farScutumLine = sampleGalaxyFieldTrilinear(macroField, 20.16, 0, 0);
-    const farTroughSouth = sampleGalaxyFieldTrilinear(macroField, 13.73, -9.61, 0);
-    const farTroughNorth = sampleGalaxyFieldTrilinear(macroField, 12.28, 7.1, 0);
+    const farPerseus = sampleGalaxyFieldTrilinear(macroField, 2090, -10_550, 0);
+    const farScutum = sampleGalaxyFieldTrilinear(macroField, 12_770, -7960, 0);
+    const farScutumLine = sampleGalaxyFieldTrilinear(macroField, 20_160, 0, 0);
+    const farTroughSouth = sampleGalaxyFieldTrilinear(macroField, 13_730, -9610, 0);
+    const farTroughNorth = sampleGalaxyFieldTrilinear(macroField, 12_280, 7100, 0);
 
     for (const farCrest of [farPerseus, farScutum, farScutumLine]) {
       expect(farCrest[0]!).toBeGreaterThanOrEqual(0.46);

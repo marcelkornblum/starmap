@@ -1,12 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { DEG_TO_RAD } from '../../src/config/galacticConstants';
 import type { GalacticStructureRecord } from '../../src/types/astroStructures';
 import { equatorialToGalacticCartesian } from '../../src/utils/astroCoordinates';
 import {
   resolveDefaultStructureDescription,
   resolveStructureReticleType,
 } from '../../src/utils/astroPrecalculation';
+import { isBulkGalacticStructureId } from './bulkIdPrefixes';
 import {
   parseSexagesimalDeg,
   parseSexagesimalHours,
@@ -14,8 +16,6 @@ import {
 } from './astroTextParsers';
 import { parseCsvRowsSync } from './csvParser';
 import { FULL_GALACTIC_STRUCTURES } from './seedCatalogs';
-
-const DEG_TO_RAD = Math.PI / 180;
 
 export interface GalacticStructureSourcePaths {
   cantatGaudinPath?: string;
@@ -85,6 +85,7 @@ export function loadAllGalacticStructures(paths?: GalacticStructureSourcePaths):
       confidence: 'confirmed',
       description: seed.description || resolveDefaultStructureDescription(seed.type),
       reticleType: resolveStructureReticleType(seed.type),
+      isLandmark: !isBulkGalacticStructureId(seed.id),
     }),
   );
 
@@ -141,6 +142,7 @@ export function loadAllGalacticStructures(paths?: GalacticStructureSourcePaths):
       description: resolveDefaultStructureDescription('OpenCluster'),
       confidence: 'confirmed',
       reticleType: resolveStructureReticleType('OpenCluster'),
+      isLandmark: false,
     });
   };
 
@@ -176,6 +178,7 @@ export function loadAllGalacticStructures(paths?: GalacticStructureSourcePaths):
       description: resolveDefaultStructureDescription('GlobularCluster'),
       confidence: 'confirmed',
       reticleType: resolveStructureReticleType('GlobularCluster'),
+      isLandmark: false,
     });
   };
 
@@ -204,6 +207,7 @@ export function loadAllGalacticStructures(paths?: GalacticStructureSourcePaths):
       description: resolveDefaultStructureDescription('Pulsar'),
       confidence: 'confirmed',
       reticleType: resolveStructureReticleType('Pulsar'),
+      isLandmark: false,
     });
   };
 
@@ -413,6 +417,7 @@ export function loadAllGalacticStructures(paths?: GalacticStructureSourcePaths):
         description: resolveDefaultStructureDescription(structType),
         confidence: 'confirmed',
         reticleType: resolveStructureReticleType(structType),
+        isLandmark: false,
       });
     }
   }

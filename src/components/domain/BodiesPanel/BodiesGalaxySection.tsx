@@ -33,7 +33,7 @@ export const BodiesGalaxySection = React.memo(function BodiesGalaxySection({
 
   const selectedEntityIds = elements.selectedEntityIds;
   const selectedSet = useMemo(() => new Set(selectedEntityIds ?? []), [selectedEntityIds]);
-  const { centerId, apertureRadiusKpc, focusedEntityId, focusedEntityName, regions } = elements;
+  const { centerId, apertureRadiusPc, focusedEntityId, focusedEntityName, regions } = elements;
 
   return (
     <section
@@ -41,7 +41,7 @@ export const BodiesGalaxySection = React.memo(function BodiesGalaxySection({
       data-testid="bodies-panel"
       data-scope="galaxy"
       data-center-id={centerId}
-      data-aperture-radius-kpc={apertureRadiusKpc}
+      data-aperture-radius-pc={apertureRadiusPc}
       className={styles.root}
     >
       <Heading as="h2" id="bodies-panel-heading" visuallyHidden>

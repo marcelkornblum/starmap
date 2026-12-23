@@ -5,9 +5,10 @@ import { SystemScene, type StarDossierData } from './SystemScene';
 import { resolveSystemPlanetEntity, resolveCorpusPlanetEntity } from './systemPlanetResolver';
 import { resolveTargetCoordsFromEntities } from './planetaryEntityResolver';
 import { SYSTEM_FRAME } from '../../../config/referenceFrames';
+import { useApertureStore } from '../../../stores/useApertureStore';
 import * as useSearchCorpusHook from '../../../hooks/useSearchCorpus';
 import * as useSystemDataHook from '../../../hooks/useSystemData';
-import * as galacticCameraHelpers from './galacticCameraHelpers';
+import * as cameraControllerUtils from './cameraControllerUtils';
 import { useCameraStore } from '../../../stores/useCameraStore';
 import type { ExoplanetRecord } from '../../../types/astro';
 import type { CompactSearchEntry } from '../../../utils/compactDataTypes';
@@ -119,7 +120,7 @@ describe('SystemScene Component Rendering', () => {
   });
 
   it('passes SYSTEM_FRAME.camera.baseFov (35) to SystemCameraController so perspective camera fov aligns on mount', async () => {
-    const applyPoseSpy = vi.spyOn(galacticCameraHelpers, 'applyImmediateCameraPose');
+    const applyPoseSpy = vi.spyOn(cameraControllerUtils, 'applyImmediateCameraPose');
     const renderer = await ReactThreeTest.create(<SystemScene systemId="sol" system={mockSolSystem} />);
     const lastCall = applyPoseSpy.mock.calls.at(-1);
     expect(lastCall?.[6]).toBe(SYSTEM_FRAME.camera.baseFov);
@@ -372,6 +373,7 @@ describe('SystemScene orbital element resolution (AUD-024 / DEC-R019)', () => {
         },
         focusedDetail: undefined,
         isLoading: false,
+        isFocusedLoading: false,
       });
 
       const renderer = await ReactThreeTest.create(
@@ -391,6 +393,20 @@ describe('SystemScene orbital element resolution (AUD-024 / DEC-R019)', () => {
       corpusSpy.mockRestore();
       systemDataSpy.mockRestore();
       await renderer.unmount();
+    });
+
+    it('resets useApertureStore scoped to SYSTEM_FRAME on unmount', async () => {
+      const resetSpy = vi.spyOn(useApertureStore.getState(), 'resetApertureStore');
+      let renderer!: Awaited<ReturnType<typeof ReactThreeTest.create>>;
+      await ReactThreeTest.act(async () => {
+        renderer = await ReactThreeTest.create(
+          <SystemScene systemId="sol" resolvedEntities={[]} />,
+        );
+      });
+      expect(resetSpy).not.toHaveBeenCalled();
+      await renderer.unmount();
+      expect(resetSpy).toHaveBeenCalledWith(SYSTEM_FRAME.id);
+      resetSpy.mockRestore();
     });
   });
 });

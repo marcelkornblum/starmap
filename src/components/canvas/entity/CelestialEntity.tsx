@@ -9,19 +9,17 @@ import { DropStalk } from './DropStalk';
 import { KinematicVector } from './KinematicVector';
 import { OrbitPath } from './OrbitPath';
 import { EntityLabel } from './EntityLabel';
-import { useSpatialFrameSafe } from '../instrument/spatialFrameContext';
 import { getCrossScaleSceneScale } from '../instrument/crossScaleVisualState';
-import { useActiveStarsStore } from '../../../stores/useActiveStarsStore';
-import { useGalaxyApertureStore } from '../../../stores/useGalaxyApertureStore';
-import { useNeighbourhoodIsmStore } from '../../../stores/useNeighbourhoodIsmStore';
-import { getApertureActiveCutoff } from '../../../services/deviceTierService';
+import { useSpatialFrameSafe } from '../instrument/spatialFrameContext';
 import { DEFAULT_RETICLE_SIZE } from '../engineConfig';
 import {
   projectedPixelDiameter, nodeVisibility, DEFAULT_BODY_MIN_PIXEL_SIZE, DEFAULT_BODY_FADE_RANGE, CROSSFADE_VISIBILITY_EPSILON,
 } from '../math/bodyCrossfade';
+import { useApertureStore } from '../../../stores/useApertureStore';
+import { scaleTupleDataToWorld } from '../../../utils/frameScale';
 import type { SpatialEntityDefinition, CelestialInteractionState } from '../../../types/spatial';
 import {
-  areCelestialEntityPropsEqual, countInApertureEntitiesForMount, resolvePrimaryEntityPosition,
+  areCelestialEntityPropsEqual, resolvePrimaryEntityPosition,
   resolveKeplerianEntityPosition, resolveEntityVelocity, calculateOrbitOffset,
 } from './celestialEntityHelpers';
 import { useCelestialEntityInteractions } from './useCelestialEntityInteractions';
@@ -92,12 +90,13 @@ const CelestialEntityComponent: React.FC<CelestialEntityProps> = ({
   children,
 }) => {
   const storeApi = useSpatialEntityStoreApi();
+  const frameCtx = useSpatialFrameSafe();
   const occlusionManager = useOcclusionManager();
   const invalidate = useThree((s) => s.invalidate);
-  const getThreeState = useThree((s) => s.get);
   const nodeGroupRef = useRef<THREE.Group>(null);
   const nodeAlphaRef = useRef(1);
   const hasBodyCrossfade = bodyRadius !== undefined && bodyRadius > 0;
+  const labelAnchorEntry = useApertureStore((s) => s.labelAnchorsById[id]);
 
   const primaryEntityPos = useSpatialEntityStore((s) => {
     if (!orbit?.primaryEntityId) return null;
@@ -114,72 +113,32 @@ const CelestialEntityComponent: React.FC<CelestialEntityProps> = ({
     [position, orbit, resolvedPrimaryPos],
   );
 
-  const frameCtx = useSpatialFrameSafe();
+  const labelWorldPos = useMemo(() => {
+    if (!labelAnchorEntry?.isAnchorClamped) return resolvedPos;
+    const [ax, ay, az] = scaleTupleDataToWorld(labelAnchorEntry.labelAnchor, frameCtx?.frame);
+    return new THREE.Vector3(ax, ay, az);
+  }, [labelAnchorEntry, frameCtx?.frame, resolvedPos]);
 
-  useEffect(() => {
-    if (frameCtx?.frameRef?.current && frameCtx.frame.id !== 'galaxy') {
-      const r3fWidth = typeof getThreeState === 'function' ? getThreeState()?.size?.width : undefined;
-      const activeCutoff = getApertureActiveCutoff(r3fWidth);
-      const isGalactic = frameCtx.frame.id === 'galactic';
-      const starsState = useActiveStarsStore.getState();
-      const isHydrated = isGalactic ? starsState.isHydrated : true;
-      const streamedCount = isGalactic ? starsState.summaries.length : 0;
-      if (!isHydrated) return;
-      const ismInApertureCount = isGalactic
-        ? useNeighbourhoodIsmStore.getState().totalInApertureIsmCount
-        : 0;
-      const { focusPoint, apertureRadius } = frameCtx.frameRef.current;
-      const storeState = storeApi.getState();
-      const { selfInAperture, nonIsmInEntities, ismInEntities } = countInApertureEntitiesForMount(
-        storeState.entities,
-        id,
-        resolvedPos,
-        data?.isIsmStructure === true,
-        focusPoint,
-        apertureRadius,
-      );
-      const combinedInApertureCount =
-        Math.max(streamedCount, nonIsmInEntities) +
-        Math.max(ismInApertureCount, ismInEntities);
-      if (combinedInApertureCount > activeCutoff) {
-        if (storeState.apertureIds.size > 0) {
-          storeState.setApertureIds(new Set());
-        }
-        return;
-      }
-      if (selfInAperture && !storeState.apertureIds.has(id)) {
-        storeState.setEntityInAperture(id, true);
-      }
-    }
-  }, [frameCtx, resolvedPos, id, data?.isIsmStructure, storeApi, getThreeState]);
+  const labelLocalOffset = useMemo<[number, number, number]>(
+    () =>
+      labelAnchorEntry?.isAnchorClamped
+        ? [labelWorldPos.x - resolvedPos.x, labelWorldPos.y - resolvedPos.y, labelWorldPos.z - resolvedPos.z]
+        : ZERO_POS,
+    [labelAnchorEntry?.isAnchorClamped, labelWorldPos, resolvedPos],
+  );
 
   const storeTier = useEntityTier(id);
   const activeState = stateOverride ?? storeTier;
-  const suppressActiveLabels = useSpatialEntityStore((s) => s.apertureIds.size > 10);
+  const isActiveLabelAllowed = useSpatialEntityStore(
+    (s) => stateOverride === 'active' || s.activeLabelIds.has(id),
+  );
 
   const resolvedVelocity = useMemo(() => resolveEntityVelocity(velocity, orbit), [velocity, orbit]);
   const orbitOffset = useMemo(() => calculateOrbitOffset(resolvedPrimaryPos, resolvedPos), [resolvedPrimaryPos, resolvedPos]);
 
-  const strictModeApertureRestoreIdRef = useRef<{ id: string; storeApi: typeof storeApi } | null>(null);
-  useEffect(() => {
-    const saved = strictModeApertureRestoreIdRef.current;
-    strictModeApertureRestoreIdRef.current = null;
-    if (
-      saved?.id === id &&
-      saved.storeApi === storeApi &&
-      frameCtx?.frame.id === 'galaxy' &&
-      useGalaxyApertureStore.getState().activeOrderedIds.includes(id)
-    ) {
-      storeApi.getState().setEntityInAperture(id, true);
-    }
-    return () => {
-      const storeState = storeApi.getState();
-      strictModeApertureRestoreIdRef.current = storeState.apertureIds.has(id)
-        ? { id, storeApi }
-        : null;
-      storeState.unregisterEntity(id);
-    };
-  }, [storeApi, id, frameCtx?.frame.id]);
+  useEffect(() => () => {
+    storeApi.getState().unregisterEntity(id);
+  }, [storeApi, id]);
 
   useEffect(() => {
     const store = storeApi.getState();
@@ -193,10 +152,10 @@ const CelestialEntityComponent: React.FC<CelestialEntityProps> = ({
   }, [id, name, resolvedPos, classification, spectralType, multiplicity, planets, resolvedVelocity, orbit, bodyRadius, bodyMinPixelSize, bodyFadeRange, data, storeApi]);
 
   const { footprintRef } = useCelestialEntityOcclusion({
-    id, name, activeState, classification, multiplicity, planets, resolvedPos, occlusionManager,
+    id, name, activeState, classification, multiplicity, planets, resolvedPos: labelWorldPos, occlusionManager,
   });
 
-  const isStalkTier = (activeState === 'selected' || activeState === 'focused') && Math.abs(resolvedPos.z) > 1e-4;
+  const isStalkTier = (activeState === 'selected' || activeState === 'focused') && Math.abs(labelWorldPos.z) > 1e-4;
   const [isRetracting, setIsRetracting] = useState(false);
   const [prevIsStalkTier, setPrevIsStalkTier] = useState(isStalkTier);
 
@@ -254,18 +213,20 @@ const CelestialEntityComponent: React.FC<CelestialEntityProps> = ({
         )}
       </group>
 
-      {(activeState === 'focused' || activeState === 'selected' || (activeState === 'active' && !suppressActiveLabels)) && (
+      {(activeState === 'focused' || activeState === 'selected' || (activeState === 'active' && isActiveLabelAllowed)) && (
         <EntityLabel
-          id={id} name={name} position={ZERO_POS} worldPosition={resolvedPos}
+          id={id} name={name} position={labelLocalOffset} worldPosition={labelWorldPos}
           spectralType={spectralType} state={activeState} reticleSize={DEFAULT_RETICLE_SIZE} footprintRef={footprintRef}
         />
       )}
 
       {stalkMounted && (
-        <DropStalk
-          id={id} position={ZERO_POS} entityZ={resolvedPos.z} state={activeState}
-          classification={classification} footprintSize={DEFAULT_RETICLE_SIZE}
-        />
+        <group position={labelLocalOffset} name={`drop-stalk-anchor-${id}`}>
+          <DropStalk
+            id={id} position={ZERO_POS} entityZ={labelWorldPos.z} state={activeState}
+            classification={classification} footprintSize={DEFAULT_RETICLE_SIZE}
+          />
+        </group>
       )}
 
       {resolvedVelocity && (

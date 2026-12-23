@@ -77,6 +77,7 @@ export function appendReticleBracketPoints(
       break;
     }
     case 'neutron-star':
+    case 'pulsar':
     case 'hazard': {
       const leg = 0.35 * s;
       pushSegment(coords, -leg, s - leg, 0, s);

@@ -5,6 +5,8 @@ export const SEARCH_FRAMING_SETTLE_MS = 600;
 export const DEFAULT_SEARCH_FRAMING_PADDING = 1.15;
 export const MIN_SEARCH_FRAMING_DISTANCE_PC = 8;
 export const DEFAULT_SINGLE_RESULT_DISTANCE_PC = 18;
+export const MIN_GALAXY_SEARCH_FRAMING_DISTANCE_PC = 1_500;
+export const DEFAULT_GALAXY_SINGLE_RESULT_DISTANCE_PC = 4_000;
 
 const DEFAULT_VIEWPORT_WIDTH = 1440;
 const DEFAULT_VIEWPORT_HEIGHT = 900;
@@ -19,6 +21,7 @@ export interface SearchFramingBoundsOptions {
   readonly padding?: number;
   readonly minDistance?: number;
   readonly maxDistance?: number;
+  readonly singleResultDistance?: number;
 }
 
 export interface SearchFramingBounds {
@@ -52,10 +55,11 @@ function createSingleResultFraming(
   first: readonly [number, number, number],
   minDistance: number,
   maxDistance: number,
+  singleResultDistance: number = DEFAULT_SINGLE_RESULT_DISTANCE_PC,
 ): SearchFramingBounds {
   return {
     target: [first[0], first[1], first[2]],
-    distance: clamp(DEFAULT_SINGLE_RESULT_DISTANCE_PC, minDistance, maxDistance),
+    distance: clamp(singleResultDistance, minDistance, maxDistance),
     radius: 0,
   };
 }
@@ -136,6 +140,7 @@ function computeAnchoredFraming(
   padding: number,
   minDistance: number,
   maxDistance: number,
+  singleResultDistance: number,
 ): SearchFramingBounds {
   const maxFramableRadius = (maxDistance * limitingTan) / padding;
   const candidateRadii = [maxFramableRadius * 2, maxFramableRadius, maxFramableRadius * 0.5];
@@ -146,7 +151,7 @@ function computeAnchoredFraming(
     );
 
     if (anchored.length <= 1) {
-      return createSingleResultFraming(first, minDistance, maxDistance);
+      return createSingleResultFraming(first, minDistance, maxDistance, singleResultDistance);
     }
 
     const { center: anchoredCenter, radius: anchoredRadius } = computeBoundingBoxSphere(anchored);
@@ -168,7 +173,7 @@ function computeAnchoredFraming(
     }
   }
 
-  return createSingleResultFraming(first, minDistance, maxDistance);
+  return createSingleResultFraming(first, minDistance, maxDistance, singleResultDistance);
 }
 
 /**
@@ -203,9 +208,13 @@ export function computeBoundingSphereFraming(
     GALACTIC_FRAME.camera.maxDistance,
   );
   const maxDistance = Math.max(minDistance, rawMaxDistance);
+  const singleResultDistance = resolvePositiveOption(
+    options?.singleResultDistance,
+    DEFAULT_SINGLE_RESULT_DISTANCE_PC,
+  );
 
   if (validPositions.length === 1) {
-    return createSingleResultFraming(first, minDistance, maxDistance);
+    return createSingleResultFraming(first, minDistance, maxDistance, singleResultDistance);
   }
 
   const { center, radius } = computeBoundingBoxSphere(validPositions);
@@ -235,5 +244,6 @@ export function computeBoundingSphereFraming(
     padding,
     minDistance,
     maxDistance,
+    singleResultDistance,
   );
 }

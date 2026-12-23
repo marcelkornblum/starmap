@@ -1,3 +1,4 @@
+import type { GalaxySceneData } from '../../../data/galaxySceneDataTypes';
 import type { SpatialEntityDefinition } from '../entity';
 import type { StarDossierData } from './SystemScene';
 import type { ExoplanetRecord } from '../../../types/astro';
@@ -8,6 +9,8 @@ export interface MacroGalaxySceneContentProps {
   onInspectEntity?: (entityId: string) => void;
   onSelectEntity?: (entityId: string | null) => void;
   onFocusChange?: (entityId: string | null) => void;
+  onPanCommit?: (coords: readonly [number, number, number]) => void;
+  suppressCenterTransition?: boolean;
   centerCoordinates?:
     | readonly [number, number, number]
     | [number, number, number]
@@ -15,6 +18,7 @@ export interface MacroGalaxySceneContentProps {
   centerId?: string;
   cameraDistance?: number;
   additionalEntities?: readonly SpatialEntityDefinition[];
+  galaxySceneData?: GalaxySceneData;
 }
 
 export interface MacroGalaxyViewSceneProps extends MacroGalaxySceneContentProps {
@@ -27,6 +31,8 @@ export interface GalacticSceneContentProps {
   onInspectSystem?: (systemId: string) => void;
   onSelectSystem?: (systemId: string | null) => void;
   onFocusChange?: (systemId: string | null) => void;
+  onPanCommit?: (coords: readonly [number, number, number]) => void;
+  suppressCenterTransition?: boolean;
   centerCoordinates?:
     | readonly [number, number, number]
     | [number, number, number]

@@ -165,7 +165,7 @@ describe('focusedBaseDetails', () => {
     const tauCetiGalaxy = buildFocusedBaseDetails(
       tauCetiResolved,
       {
-        focusedEntity: { id: 'tau-ceti', name: 'Tau Ceti', position: [-0.001, 0.002, -0.003] },
+        focusedEntity: { id: 'tau-ceti', name: 'Tau Ceti', position: [-1, 2, -3] },
         viewScope: 'galaxy',
       },
       1,

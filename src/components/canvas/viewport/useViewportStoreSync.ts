@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useRef } from 'react';
-import type { SpatialEntityDefinition } from '../../../types/spatial';
+import type { ReferenceFrame, SpatialEntityDefinition } from '../../../types/spatial';
+import { scaleEntityDataToWorld, scaleEntityWorldToData } from '../../../utils/frameScale';
 import { areSetsEqual, type SpatialEntityStore } from '../entity';
 
 export interface ViewportStoreSyncOptions {
   readonly storeApi: SpatialEntityStore;
   readonly outerStore?: SpatialEntityStore;
+  readonly frame?: ReferenceFrame;
   readonly initialSelectedId?: string | null;
 }
 
 export function useViewportStoreSync({
   storeApi,
   outerStore,
+  frame,
   initialSelectedId,
 }: ViewportStoreSyncOptions): void {
   const isApplyingFromOuterRef = useRef(false);
@@ -55,7 +58,7 @@ export function useViewportStoreSync({
         if (resolved) {
           resolvedLocalId = resolved;
         } else if (outerEntity && !localState.entities[outerEntity.id]) {
-          entityToRegister = outerEntity;
+          entityToRegister = scaleEntityDataToWorld(outerEntity, frame);
         }
       }
 
@@ -75,7 +78,7 @@ export function useViewportStoreSync({
         isApplyingFromOuterRef.current = false;
       }
     },
-    [outerStore, storeApi],
+    [outerStore, storeApi, frame],
   );
 
   useEffect(() => {
@@ -142,17 +145,6 @@ export function useViewportStoreSync({
   }, [outerStore, storeApi]);
 
   useEffect(() => {
-    if (!outerStore || outerStore === storeApi) return;
-    const initialLocal = storeApi.getState();
-    if (initialLocal.apertureCenter || initialLocal.apertureRadius !== null) {
-      outerStore.getState().setApertureFrame(initialLocal.apertureCenter, initialLocal.apertureRadius);
-    }
-    if (initialLocal.apertureIds.size > 0) {
-      outerStore.getState().setApertureIds(initialLocal.apertureIds);
-    }
-  }, [outerStore, storeApi]);
-
-  useEffect(() => {
     return storeApi.subscribe((state, prevState) => {
       if (
         !isApplyingFromOuterRef.current &&
@@ -177,36 +169,6 @@ export function useViewportStoreSync({
         }
       }
 
-      if (outerStore && outerStore !== storeApi) {
-        if (
-          state.apertureCenter !== prevState.apertureCenter ||
-          state.apertureRadius !== prevState.apertureRadius
-        ) {
-          const currentOuter = outerStore.getState();
-          const curCenter = currentOuter.apertureCenter;
-          const nextCenter = state.apertureCenter;
-          const centerChanged =
-            (curCenter === null) !== (nextCenter === null) ||
-            (curCenter !== null &&
-              nextCenter !== null &&
-              (Math.abs(curCenter[0] - nextCenter[0]) > 0.05 ||
-                Math.abs(curCenter[1] - nextCenter[1]) > 0.05 ||
-                Math.abs(curCenter[2] - nextCenter[2]) > 0.05));
-          const radiusChanged =
-            (currentOuter.apertureRadius === null) !== (state.apertureRadius === null) ||
-            (currentOuter.apertureRadius !== null &&
-              state.apertureRadius !== null &&
-              Math.abs(currentOuter.apertureRadius - state.apertureRadius) > 0.05);
-
-          if (centerChanged || radiusChanged) {
-            outerStore.getState().setApertureFrame(state.apertureCenter, state.apertureRadius);
-          }
-        }
-        if (state.apertureIds !== prevState.apertureIds) {
-          outerStore.getState().setApertureIds(state.apertureIds);
-        }
-      }
-
       if (
         !isApplyingFromOuterRef.current &&
         (state.selectedId !== prevState.selectedId || state.selectedIds !== prevState.selectedIds)
@@ -215,7 +177,7 @@ export function useViewportStoreSync({
           for (const id of state.selectedIds) {
             const entity = state.entities[id];
             if (entity) {
-              outerStore.getState().registerEntity(entity);
+              outerStore.getState().registerEntity(scaleEntityWorldToData(entity, frame));
             }
           }
           if (!areSetsEqual(outerStore.getState().selectedIds, state.selectedIds)) {
@@ -232,7 +194,7 @@ export function useViewportStoreSync({
           for (const id of state.focusedIds) {
             const entity = state.entities[id];
             if (entity) {
-              outerStore.getState().registerEntity(entity);
+              outerStore.getState().registerEntity(scaleEntityWorldToData(entity, frame));
             }
           }
           if (!areSetsEqual(outerStore.getState().focusedIds, state.focusedIds)) {
@@ -241,5 +203,5 @@ export function useViewportStoreSync({
         }
       }
     });
-  }, [storeApi, outerStore, applyOuterSelection, applyOuterFocus]);
+  }, [storeApi, outerStore, frame, applyOuterSelection, applyOuterFocus]);
 }

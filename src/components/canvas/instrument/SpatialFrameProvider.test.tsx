@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { useFrame } from '@react-three/fiber';
 import ReactThreeTest from '@react-three/test-renderer';
@@ -29,12 +29,11 @@ import {
   useOcclusionManager,
   ApertureEvaluator,
 } from '../entity';
+import { buildNeighbourhoodApertureSource } from '../../../services/aperture/suppliers/neighbourhoodApertureSupplier';
 import { createSpatialEntityStore } from '../entity/SpatialEntityStore';
-import { useActiveStarsStore } from '../../../stores/useActiveStarsStore';
 
 describe('Spatial frame ownership (one provider per viewport)', () => {
   beforeEach(() => {
-    useActiveStarsStore.getState().clear();
     resetCrossScaleInstrumentFade();
   });
 
@@ -217,25 +216,8 @@ describe('Spatial frame ownership (one provider per viewport)', () => {
       await renderer.unmount();
     });
 
-    it('clears apertureIds when useActiveStarsStore has more summaries than activeCutoff even if SpatialEntityStore has fewer', async () => {
+    it('clears apertureIds when candidateSource has more items than activeCutoff', async () => {
       const store = createSpatialEntityStore();
-      for (let i = 0; i < 5; i++) {
-        store.getState().registerEntity({
-          id: `star-${i}`,
-          name: `Star ${i}`,
-          position: [i * 0.1, 0, 0],
-          classification: 'star',
-        });
-      }
-
-      const renderer = await ReactThreeTest.create(
-        <SpatialFrameProvider frame={GALACTIC_FRAME}>
-          <SpatialEntityProvider store={store}>
-            <ApertureEvaluator />
-          </SpatialEntityProvider>
-        </SpatialFrameProvider>,
-      );
-
       const fakeSummaries = Array.from({ length: 97 }, (_, i) => ({
         id: `streamed-${i}`,
         name: `Streamed ${i}`,
@@ -251,14 +233,35 @@ describe('Spatial frame ownership (one provider per viewport)', () => {
         hasHabitableCandidate: false,
         sectorId: 'sector_+000_+000_+000',
       }));
-      useActiveStarsStore.getState().setSummaries(fakeSummaries);
+      const overSource = buildNeighbourhoodApertureSource({ streamedSummaries: fakeSummaries });
+
+      const renderer = await ReactThreeTest.create(
+        <SpatialFrameProvider frame={GALACTIC_FRAME}>
+          <SpatialEntityProvider store={store}>
+            <ApertureEvaluator candidateSource={overSource} isHydrated={true} />
+          </SpatialEntityProvider>
+        </SpatialFrameProvider>,
+      );
 
       await renderer.advanceFrames(1, 0.016);
       expect(store.getState().apertureIds.size).toBe(0);
 
-      useActiveStarsStore.getState().setSummaries(fakeSummaries.slice(0, 50));
+      const underSource = buildNeighbourhoodApertureSource({
+        streamedSummaries: fakeSummaries.slice(0, 5),
+      });
+      await ReactThreeTest.act(async () => {
+        await renderer.update(
+          <SpatialFrameProvider frame={GALACTIC_FRAME}>
+            <SpatialEntityProvider store={store}>
+              <ApertureEvaluator candidateSource={underSource} isHydrated={true} />
+            </SpatialEntityProvider>
+          </SpatialFrameProvider>,
+        );
+      });
       await renderer.advanceFrames(1, 0.016);
-      expect(store.getState().apertureIds.size).toBe(5);
+      await vi.waitFor(() => {
+        expect(store.getState().apertureIds.size).toBe(5);
+      });
 
       await renderer.unmount();
     });
@@ -317,17 +320,17 @@ describe('Spatial frame ownership (one provider per viewport)', () => {
       4,
     );
 
-    targetDist = 0.08;
+    targetDist = 0.55;
     await macroRenderer.advanceFrames(1, 0.016);
     expect(capturedState!.apertureRadius).toBeCloseTo(
-      MACRO_GALAXY_FRAME.radius * (0.08 / (MACRO_GALAXY_FRAME.radius * MACRO_GALAXY_FRAME.referenceDistanceMultiplier)),
+      MACRO_GALAXY_FRAME.radius * (0.55 / (MACRO_GALAXY_FRAME.radius * MACRO_GALAXY_FRAME.referenceDistanceMultiplier)),
       4,
     );
 
-    targetDist = 0.02;
+    targetDist = 0.2;
     await macroRenderer.advanceFrames(1, 0.016);
     expect(capturedState!.apertureRadius).toBeCloseTo(
-      MACRO_GALAXY_FRAME.radius * (0.08 / (MACRO_GALAXY_FRAME.radius * MACRO_GALAXY_FRAME.referenceDistanceMultiplier)),
+      MACRO_GALAXY_FRAME.radius * (0.55 / (MACRO_GALAXY_FRAME.radius * MACRO_GALAXY_FRAME.referenceDistanceMultiplier)),
       4,
     );
 

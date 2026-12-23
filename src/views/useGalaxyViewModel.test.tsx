@@ -5,9 +5,9 @@ import { SpatialEntityProvider } from '../components/canvas/entity/SpatialEntity
 import { createSpatialEntityStore } from '../components/canvas/entity/SpatialEntityStore';
 import { SOL_REFERENCE_TARGET } from '../config/referenceTargets';
 import { clearDetailsRepositoryCache, seedDetailRecord } from '../data/detailsRepository';
+import { useApertureStore } from '../stores/useApertureStore';
 import { useCameraStore } from '../stores/useCameraStore';
 import { useCanvasStageStore } from '../stores/useCanvasStageStore';
-import { useGalaxyApertureStore } from '../stores/useGalaxyApertureStore';
 import { useUIStore } from '../stores/useUIStore';
 import type { CompactSearchEntry } from '../utils/compactDataTypes';
 import { useGalaxyViewModel } from './useGalaxyViewModel';
@@ -31,7 +31,7 @@ describe('useGalaxyViewModel', () => {
     clearDetailsRepositoryCache();
     useCameraStore.getState().reset();
     useCanvasStageStore.getState().resetCanvasStageStore();
-    useGalaxyApertureStore.getState().resetGalaxyApertureStore();
+    useApertureStore.getState().resetApertureStore();
     useUIStore.getState().resetUI();
   });
 
@@ -40,21 +40,17 @@ describe('useGalaxyViewModel', () => {
     clearDetailsRepositoryCache();
     useCameraStore.getState().reset();
     useCanvasStageStore.getState().resetCanvasStageStore();
-    useGalaxyApertureStore.getState().resetGalaxyApertureStore();
+    useApertureStore.getState().resetApertureStore();
     useUIStore.getState().resetUI();
   });
 
-  it('resolves poseMode, center coordinates unwrapping truePosition, and focused details across URL focus hydration', () => {
+  it('resolves poseMode, center coordinates from true entity.position, and focused details across URL focus hydration', () => {
     const store = createSpatialEntityStore();
     store.getState().registerEntity({
       id: 'co-miville-99',
       name: 'Cloud 99',
       classification: 'nebula',
-      position: [0.68, 0, 0],
-      data: {
-        isAnchorClamped: true,
-        truePosition: [1.4, 0, 0],
-      },
+      position: [1.4, 0, 0],
     });
     seedDetailRecord('co-miville-99', {
       kind: 'structure',
@@ -87,7 +83,7 @@ describe('useGalaxyViewModel', () => {
     expect(result.current.poseMode).toBe('solar-quadrant');
     expect(result.current.focusedDetails?.id).toBe('co-miville-99');
     expect(result.current.resolvedCenterCoordinates).toBeUndefined();
-    expect(useGalaxyApertureStore.getState().focusedOverrideEntity?.id).toBe('co-miville-99');
+    expect(useApertureStore.getState().focusedOverrideEntity?.id).toBe('co-miville-99');
 
     const sceneStore = createSpatialEntityStore();
     act(() => {
@@ -101,7 +97,7 @@ describe('useGalaxyViewModel', () => {
     expect(sceneStore.getState().hoveredId).toBe('co-miville-99');
 
     unmount();
-    expect(useGalaxyApertureStore.getState().focusedOverrideEntity).toBeNull();
+    expect(useApertureStore.getState().focusedOverrideEntity).toBeNull();
   });
 
   it('routes star-system inspections to /neighbourhood and structure inspections to /galaxy?focus=', () => {
@@ -121,7 +117,9 @@ describe('useGalaxyViewModel', () => {
       },
     );
 
-    expect(result.current.resolvedCenterCoordinates).toEqual([1.4, 0, 0]);
+    expect(result.current.resolvedCenterCoordinates?.[0]).toBeCloseTo(1.4, 12);
+    expect(result.current.resolvedCenterCoordinates?.[1]).toBe(0);
+    expect(result.current.resolvedCenterCoordinates?.[2]).toBe(0);
 
     act(() => {
       result.current.handleInspectEntity('sys-alpha');
@@ -136,5 +134,49 @@ describe('useGalaxyViewModel', () => {
     });
     expect(navigate).toHaveBeenCalledTimes(2);
     expect(useCameraStore.getState().canvasFocusedSlugs.has('co-miville-99')).toBe(true);
+  });
+
+  it('updates ?center with replace: true on handlePanCommit and toggles suppressCenterTransition on matching URL echo', () => {
+    const navigate = vi.fn().mockResolvedValue(undefined);
+    vi.mocked(useRouter).mockReturnValue({
+      navigate,
+      state: { location: { pathname: '/galaxy', search: { center: 'sol' } } },
+    } as never);
+    const store = createSpatialEntityStore();
+
+    const { result, rerender } = renderHook(
+      ({ search }: { search: string }) =>
+        useGalaxyViewModel({
+          initialCorpus: corpus,
+          locationPathname: '/galaxy',
+          locationSearch: search,
+        }),
+      {
+        initialProps: { search: '?center=sol' },
+        wrapper: ({ children }) => <SpatialEntityProvider store={store}>{children}</SpatialEntityProvider>,
+      },
+    );
+
+    expect(result.current.suppressCenterTransition).toBe(false);
+
+    act(() => {
+      result.current.handlePanCommit([1.24, -0.51, 0.12]);
+    });
+
+    expect(navigate).toHaveBeenCalledTimes(1);
+    const navCall = navigate.mock.calls[0]?.[0] as {
+      to: string;
+      replace: boolean;
+      search: (prev: Record<string, string>) => Record<string, string>;
+    };
+    expect(navCall.to).toBe('.');
+    expect(navCall.replace).toBe(true);
+    expect(navCall.search({ center: 'sol', pose: 'landing' })).toEqual({
+      center: '1.2,-0.5,0.1',
+      pose: 'landing',
+    });
+
+    rerender({ search: '?center=1.2,-0.5,0.1' });
+    expect(result.current.suppressCenterTransition).toBe(true);
   });
 });

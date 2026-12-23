@@ -7,8 +7,6 @@ import {
   fetchSummaryNodeByHash,
   getCachedDetailRecord,
   getCachedSummaryNode,
-  isBulkGalacticStructureId,
-  isBulkMinorBodyId,
   seedDetailRecord,
   seedSummaryNode,
   subscribeDetailsRepository,
@@ -109,52 +107,149 @@ describe('detailsRepository (hybrid spatial + domain sharding)', () => {
       ).rejects.toThrow(/aborted/);
     });
 
-    it('forwards AbortSignal to fetchImpl in fetchSummaryNodeByHash with sectorId', async () => {
-      const controller = new AbortController();
-      controller.abort();
-
-      const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
-        if (init?.signal?.aborted) {
-          throw new DOMException('The user aborted a request.', 'AbortError');
-        }
-        return makeSummaryResponse('test-hash-1') as unknown as Response;
-      });
+    it('rejects immediately on pre-aborted signal and forwards an AbortSignal for active requests in fetchSummaryNodeByHash with sectorId', async () => {
+      const preAborted = new AbortController();
+      preAborted.abort();
+      const skippedFetch = vi.fn();
 
       const hash = fnv1a32('test-hash-1') >>> 0;
       await expect(
         fetchSummaryNodeByHash(
           hash,
-          fetchMock as unknown as typeof fetch,
-          controller.signal,
+          skippedFetch as unknown as typeof fetch,
+          preAborted.signal,
           'sector_+000_+000_+000',
         ),
       ).rejects.toThrow(/aborted/);
+      expect(skippedFetch).not.toHaveBeenCalled();
 
-      expect(fetchMock).toHaveBeenCalledWith(
-        expect.stringContaining('/data/summaries/sector_+000_+000_+000.json'),
-        { signal: controller.signal },
+      const controller = new AbortController();
+      let seenSignal: AbortSignal | undefined;
+      const fetchMock = vi.fn(
+        (_url: string, init?: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            seenSignal = init?.signal ?? undefined;
+            init?.signal?.addEventListener('abort', () => {
+              reject(new DOMException('The user aborted a request.', 'AbortError'));
+            });
+          }),
       );
+
+      const pending = fetchSummaryNodeByHash(
+        hash,
+        fetchMock as unknown as typeof fetch,
+        controller.signal,
+        'sector_+000_+000_+000',
+      );
+      await vi.waitFor(() => {
+        expect(fetchMock).toHaveBeenCalledWith(
+          expect.stringContaining('/data/summaries/sector_+000_+000_+000.json'),
+          expect.objectContaining({ signal: expect.any(AbortSignal) }),
+        );
+      });
+      controller.abort();
+      await expect(pending).rejects.toThrow(/aborted/);
+      expect(seenSignal?.aborted).toBe(true);
     });
 
-    it('forwards AbortSignal to fetchImpl in fetchDetailRecord and cancels properly', async () => {
-      const controller = new AbortController();
-      controller.abort();
-
-      const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
-        if (init?.signal?.aborted) {
-          throw new DOMException('The user aborted a request.', 'AbortError');
-        }
-        return makeDetailResponse('pha-00433') as unknown as Response;
-      });
+    it('rejects immediately on pre-aborted signal and cancels active requests in fetchDetailRecord', async () => {
+      const preAborted = new AbortController();
+      preAborted.abort();
+      const skippedFetch = vi.fn();
 
       await expect(
-        fetchDetailRecord('pha-00433', fetchMock as unknown as typeof fetch, controller.signal),
+        fetchDetailRecord(
+          { id: 'pha-00433', kind: 'minor-body' },
+          skippedFetch as unknown as typeof fetch,
+          preAborted.signal,
+        ),
       ).rejects.toThrow(/aborted/);
+      expect(skippedFetch).not.toHaveBeenCalled();
 
-      expect(fetchMock).toHaveBeenCalledWith(
-        expect.stringContaining(`/data/details/sol-minor/${getShardKey('pha-00433')}.json`),
-        { signal: controller.signal },
+      const controller = new AbortController();
+      let seenSignal: AbortSignal | undefined;
+      const fetchMock = vi.fn(
+        (_url: string, init?: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            seenSignal = init?.signal ?? undefined;
+            init?.signal?.addEventListener('abort', () => {
+              reject(new DOMException('The user aborted a request.', 'AbortError'));
+            });
+          }),
       );
+
+      const pending = fetchDetailRecord(
+        { id: 'pha-00433', kind: 'minor-body' },
+        fetchMock as unknown as typeof fetch,
+        controller.signal,
+      );
+      await vi.waitFor(() => {
+        expect(fetchMock).toHaveBeenCalledWith(
+          expect.stringContaining(`/data/details/sol-minor/${getShardKey('pha-00433')}.json`),
+          expect.objectContaining({ signal: expect.any(AbortSignal) }),
+        );
+      });
+      controller.abort();
+      await expect(pending).rejects.toThrow(/aborted/);
+      expect(seenSignal?.aborted).toBe(true);
+    });
+
+    it('keeps shared routing fetch alive on partial abort and aborts only when all subscribers abort', async () => {
+      const c1 = new AbortController();
+      const c2 = new AbortController();
+      let resolveFirst: ((value: Response) => void) | undefined;
+      let firstSignal: AbortSignal | undefined;
+
+      const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
+        firstSignal = init?.signal ?? undefined;
+        return new Promise<Response>((resolve, reject) => {
+          resolveFirst = resolve;
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('The operation was aborted.', 'AbortError'));
+          });
+        });
+      });
+
+      const p1 = fetchDetailsRoutingTable(fetchMock as unknown as typeof fetch, c1.signal);
+      const p2 = fetchDetailsRoutingTable(fetchMock as unknown as typeof fetch, c2.signal);
+      await vi.waitFor(() => {
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+      });
+
+      c1.abort();
+      await expect(p1).rejects.toMatchObject({ name: 'AbortError' });
+      expect(firstSignal?.aborted).toBe(false);
+
+      resolveFirst?.(
+        makeRoutingResponse(['sector_+000_+000_+000'], { sol: 0 }, {}) as unknown as Response,
+      );
+      await expect(p2).resolves.toMatchObject({ k: ['sector_+000_+000_+000'] });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      clearDetailsRepositoryCache();
+      const c3 = new AbortController();
+      const c4 = new AbortController();
+      let secondSignal: AbortSignal | undefined;
+      const abortMock = vi.fn((_url: string, init?: RequestInit) => {
+        secondSignal = init?.signal ?? undefined;
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('The operation was aborted.', 'AbortError'));
+          });
+        });
+      });
+
+      const p3 = fetchDetailsRoutingTable(abortMock as unknown as typeof fetch, c3.signal);
+      const p4 = fetchDetailsRoutingTable(abortMock as unknown as typeof fetch, c4.signal);
+      await vi.waitFor(() => {
+        expect(abortMock).toHaveBeenCalledTimes(1);
+      });
+      c3.abort();
+      expect(secondSignal?.aborted).toBe(false);
+      c4.abort();
+      await expect(p3).rejects.toMatchObject({ name: 'AbortError' });
+      await expect(p4).rejects.toMatchObject({ name: 'AbortError' });
+      expect(secondSignal?.aborted).toBe(true);
     });
   });
 
@@ -297,7 +392,7 @@ describe('detailsRepository (hybrid spatial + domain sharding)', () => {
         }
         return makeDetailResponse('sys-sub-3') as unknown as Response;
       });
-      await fetchDetailRecord('sys-sub-3', fetchMock as unknown as typeof fetch);
+      await fetchDetailRecord({ id: 'sys-sub-3' }, fetchMock as unknown as typeof fetch);
 
       expect(listener).toHaveBeenCalled();
 
@@ -388,7 +483,10 @@ describe('detailsRepository (hybrid spatial + domain sharding)', () => {
         } as unknown as Response;
       });
 
-      const rec = await fetchDetailRecord('pha-00433', fetchMock as unknown as typeof fetch);
+      const rec = await fetchDetailRecord(
+        { id: 'pha-00433', kind: 'minor-body' },
+        fetchMock as unknown as typeof fetch,
+      );
       expect(rec?.kind).toBe('solar-body');
       expect(rec?.record.name).toBe('(433) Eros');
       expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -416,7 +514,7 @@ describe('detailsRepository (hybrid spatial + domain sharding)', () => {
         return makeDetailResponse('hip-123', 'sector_+025_+000_+000') as unknown as Response;
       });
 
-      const rec = await fetchDetailRecord('hip-123', fetchMock as unknown as typeof fetch);
+      const rec = await fetchDetailRecord({ id: 'hip-123' }, fetchMock as unknown as typeof fetch);
       expect(rec?.kind).toBe('system');
       if (rec?.kind === 'system') {
         expect(rec.record.sectorId).toBe('sector_+025_+000_+000');
@@ -498,14 +596,14 @@ describe('detailsRepository (hybrid spatial + domain sharding)', () => {
         return new Response('Not Found', { status: 404 }) as unknown as Response;
       });
 
-      const solRec = await fetchDetailRecord('sol', detailFetch as unknown as typeof fetch);
+      const solRec = await fetchDetailRecord({ id: 'sol' }, detailFetch as unknown as typeof fetch);
       expect(solRec?.kind).toBe('system');
-      const earthRec = await fetchDetailRecord('earth', detailFetch as unknown as typeof fetch);
+      const earthRec = await fetchDetailRecord({ id: 'earth' }, detailFetch as unknown as typeof fetch);
       expect(earthRec?.kind).toBe('solar-body');
-      const pleiadesRec = await fetchDetailRecord('pleiades', detailFetch as unknown as typeof fetch);
+      const pleiadesRec = await fetchDetailRecord({ id: 'pleiades' }, detailFetch as unknown as typeof fetch);
       expect(pleiadesRec?.kind).toBe('structure');
       // sol-A is resolved from already-loaded sol-primary shard with zero extra fetches
-      const solARec = await fetchDetailRecord('sol-A', detailFetch as unknown as typeof fetch);
+      const solARec = await fetchDetailRecord({ id: 'sol-A' }, detailFetch as unknown as typeof fetch);
       expect(solARec?.kind).toBe('solar-body');
       expect(detailFetch).toHaveBeenCalledTimes(3);
     });
@@ -543,26 +641,19 @@ describe('detailsRepository (hybrid spatial + domain sharding)', () => {
         throw new Error(`Unexpected HTTP request for ${u}`);
       });
 
-      const solA = await fetchDetailRecord('sol-A', fetchMock as unknown as typeof fetch);
+      const solA = await fetchDetailRecord({ id: 'sol-A' }, fetchMock as unknown as typeof fetch);
       expect(solA?.kind).toBe('solar-body');
 
       // sector_+075_+000_+000 is absent from manifest -> returns undefined with zero HTTP requests
       const absent = await fetchDetailRecord(
-        'absent-sector-star',
+        { id: 'absent-sector-star' },
         fetchMock as unknown as typeof fetch,
       );
       expect(absent).toBeUndefined();
       expect(fetchMock).toHaveBeenCalledTimes(2);
     });
 
-    it('re-exports isBulkGalacticStructureId and routes prefixed galactic structures O(1) to details/structures/<0..z>.json without routing.json', async () => {
-      expect(isBulkMinorBodyId('pha-00433')).toBe(true);
-      expect(isBulkGalacticStructureId('co-miville-1')).toBe(true);
-      expect(isBulkGalacticStructureId('hii-wise-g000-003-00-127')).toBe(true);
-      expect(isBulkGalacticStructureId('maser-reid-g305-20-00-01')).toBe(true);
-      expect(isBulkGalacticStructureId('clic-lic')).toBe(true);
-      expect(isBulkGalacticStructureId('pleiades')).toBe(false);
-
+    it('routes explicit kind="structure" lookups O(1) to details/structures/<0..z>.json without routing.json', async () => {
       const bulkIds = [
         'co-miville-1',
         'hii-wise-g000-003-00-127',
@@ -592,7 +683,7 @@ describe('detailsRepository (hybrid spatial + domain sharding)', () => {
           );
         });
 
-        const rec = await fetchDetailRecord(id, fetchMock);
+        const rec = await fetchDetailRecord({ id, kind: 'structure' }, fetchMock);
         expect(rec?.kind).toBe('structure');
         expect(rec?.record.id).toBe(id);
         expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -632,10 +723,128 @@ describe('detailsRepository (hybrid spatial + domain sharding)', () => {
         return new Response('Not Found', { status: 404 });
       });
 
-      const rec = await fetchDetailRecord(id, fetchMock);
+      const rec = await fetchDetailRecord({ id }, fetchMock);
       expect(rec?.kind).toBe('structure');
       expect(rec?.record.name).toBe('Orion Nebula');
       expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('resolves unrouted cold-link structures via search/galactic-catalog.<bucket>.json', async () => {
+      const id = 'zucker-ophiuchus-l1688';
+      const structBucket = getShardKey(id);
+      const fetchMock = vi.fn<typeof fetch>(async (url) => {
+        const urlStr = String(url);
+        if (urlStr === '/data/details/routing.json') {
+          return new Response(
+            JSON.stringify({ v: 1, k: [], s: {}, d: {} }),
+            { status: 200 },
+          );
+        }
+        if (urlStr === '/data/search/galactic-catalog.z.json') {
+          return new Response(
+            JSON.stringify({
+              v: 1,
+              i: 'search-galactic-catalog-z',
+              n: 'Galactic Structures (Z)',
+              c: 1,
+              t: '2026-01-01T00:00:00.000Z',
+              d: [{ i: id, k: 5, n: 'Ophiuchus L1688 Complex', p: [132, -15, 39], u: 'ism' }],
+            }),
+            { status: 200 },
+          );
+        }
+        if (urlStr === `/data/details/structures/${structBucket}.json`) {
+          return new Response(
+            JSON.stringify({
+              v: 1,
+              i: structBucket,
+              c: 1,
+              d: {
+                [id]: { t: 'str', n: 'Ophiuchus L1688 Complex', k: 6, p: [132, -15, 39], rt: 'ism' },
+              },
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response('Not Found', { status: 404 });
+      });
+
+      const rec = await fetchDetailRecord({ id }, fetchMock);
+      expect(rec?.kind).toBe('structure');
+      expect(rec?.record.id).toBe(id);
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+    });
+
+    it('resolves unrouted cold-link minor bodies via search/minor-bodies.json (bulk vs Sol primary)', async () => {
+      const bulkId = 'pha-99942';
+      const bulkBucket = getShardKey(bulkId);
+      const solMinorId = 'ceres';
+      const fetchMock = vi.fn<typeof fetch>(async (url) => {
+        const urlStr = String(url);
+        if (urlStr === '/data/details/routing.json') {
+          return new Response(JSON.stringify({ v: 1, k: [], s: {}, d: {} }), { status: 200 });
+        }
+        if (urlStr.startsWith('/data/search/galactic-catalog.')) {
+          return new Response(
+            JSON.stringify({
+              v: 1,
+              i: 'search-galactic-catalog-empty',
+              n: 'Galactic Catalog',
+              c: 0,
+              t: '2026-01-01T00:00:00.000Z',
+              d: [],
+            }),
+            { status: 200 },
+          );
+        }
+        if (urlStr === '/data/search/minor-bodies.json') {
+          return new Response(
+            JSON.stringify({
+              v: 1,
+              i: 'search-minor-bodies',
+              n: 'Minor Bodies',
+              c: 2,
+              t: '2026-01-01T00:00:00.000Z',
+              d: [
+                { i: bulkId, k: 6, n: 'Apophis', s: 'sol', B: 1 },
+                { i: solMinorId, k: 4, n: 'Ceres', s: 'sol' },
+              ],
+            }),
+            { status: 200 },
+          );
+        }
+        if (urlStr === `/data/details/sol-minor/${bulkBucket}.json`) {
+          return new Response(
+            JSON.stringify({
+              v: 1,
+              i: bulkBucket,
+              c: 1,
+              d: { [bulkId]: { t: 'sol', n: 'Apophis', c: 'AsteroidNEO', rt: 'asteroid' } },
+            }),
+            { status: 200 },
+          );
+        }
+        if (urlStr === '/data/details/sol-primary.json') {
+          return new Response(
+            JSON.stringify({
+              v: 1,
+              i: 'sol-primary',
+              c: 1,
+              d: { [solMinorId]: { t: 'sol', n: 'Ceres', c: 'DwarfPlanet', rt: 'terrestrial' } },
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response('Not Found', { status: 404 });
+      });
+
+      const bulkRec = await fetchDetailRecord({ id: bulkId }, fetchMock);
+      expect(bulkRec?.kind).toBe('solar-body');
+      expect(bulkRec?.record.id).toBe(bulkId);
+
+      const primaryRec = await fetchDetailRecord({ id: solMinorId }, fetchMock);
+      expect(primaryRec?.kind).toBe('solar-body');
+      expect(primaryRec?.record.id).toBe(solMinorId);
     });
 
     it('rejects routing index and summary/detail shards with missing or mismatched v', async () => {
@@ -687,7 +896,7 @@ describe('detailsRepository (hybrid spatial + domain sharding)', () => {
         return makeDetailResponse('bad-det-2', 'sector_+000_+000_+000', 99) as unknown as Response;
       });
       await expect(
-        fetchDetailRecord('bad-det-2', wrongDetailFetch as unknown as typeof fetch),
+        fetchDetailRecord({ id: 'bad-det-2' }, wrongDetailFetch as unknown as typeof fetch),
       ).rejects.toThrow(/unsupported schema version/i);
     });
   });

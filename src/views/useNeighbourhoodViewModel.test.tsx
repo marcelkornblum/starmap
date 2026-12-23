@@ -736,4 +736,47 @@ describe('useNeighbourhoodViewModel', () => {
       resetLayerRuntime();
     }
   });
+
+  it('updates ?center preserving ?focus on handlePanCommit and toggles suppressCenterTransition on matching URL echo', async () => {
+    const store = createSpatialEntityStore();
+    let hookResult!: ReturnType<typeof renderHook<ReturnType<typeof useNeighbourhoodViewModel>, { search: string }>>;
+    await act(async () => {
+      hookResult = renderHook(
+        ({ search }: { search: string }) =>
+          useNeighbourhoodViewModel({
+            initialCorpus: [],
+            locationPathname: '/neighbourhood',
+            locationSearch: search,
+          }),
+        {
+          initialProps: { search: '?focus=tau-ceti&center=sol' },
+          wrapper: createWrapper(store),
+        },
+      );
+    });
+
+    expect(hookResult.result.current.suppressCenterTransition).toBe(false);
+
+    await act(async () => {
+      hookResult.result.current.handlePanCommit([5.24, 1.51, -1.03]);
+    });
+
+    expect(navigateSpy).toHaveBeenCalledTimes(1);
+    const navCall = navigateSpy.mock.calls[0]?.[0] as {
+      to: string;
+      replace: boolean;
+      search: (prev: StarmapSearchParams) => StarmapSearchParams;
+    };
+    expect(navCall.to).toBe('.');
+    expect(navCall.replace).toBe(true);
+    expect(navCall.search({ focus: 'tau-ceti', center: 'sol' })).toEqual({
+      focus: 'tau-ceti',
+      center: '5.2,1.5,-1.0',
+    });
+
+    await act(async () => {
+      hookResult.rerender({ search: '?focus=tau-ceti&center=5.2,1.5,-1.0' });
+    });
+    expect(hookResult.result.current.suppressCenterTransition).toBe(true);
+  });
 });

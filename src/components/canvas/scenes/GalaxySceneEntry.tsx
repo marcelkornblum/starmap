@@ -3,7 +3,7 @@ import { OrbitControls } from '@react-three/drei';
 import { MACRO_GALAXY_FRAME } from '../../../config/referenceFrames';
 import { useCameraStore } from '../../../stores/useCameraStore';
 import { CONTROLS_DAMPING_FACTOR } from '../engineConfig';
-import { GalaxyCameraController } from './GalaxyCameraController';
+import { MapCameraController } from './MapCameraController';
 import { GalaxyScene } from './GalaxyScene';
 import { StandaloneSceneShell } from './StandaloneSceneShell';
 import { resolveCenterCoords } from './cameraControllerUtils';
@@ -11,9 +11,9 @@ import { clampGalaxyCameraDistance } from './galaxyCameraClamp';
 import {
   GALAXY_LANDING_POSE,
   GALAXY_SOLAR_QUADRANT_POSE,
-  type GalaxyLandingPose,
   type GalaxyPoseMode,
-} from './galaxyLandingHelpers';
+  type MapLandingPose,
+} from './mapLandingPoses';
 import type {
   MacroGalaxySceneContentProps,
   MacroGalaxyViewSceneProps,
@@ -23,7 +23,7 @@ function resolveReadonlyGalaxyViewCamera(
   poseMode: GalaxyPoseMode = 'landing',
   centerCoordinates?: MacroGalaxyViewSceneProps['centerCoordinates'],
   cameraDistance?: number,
-): GalaxyLandingPose {
+): MapLandingPose {
   const basePose =
     poseMode === 'solar-quadrant' ? GALAXY_SOLAR_QUADRANT_POSE : GALAXY_LANDING_POSE;
   const saved = useCameraStore.getState().savedGalaxyCamera;
@@ -69,10 +69,13 @@ export const GalaxySceneContent: React.FC<MacroGalaxySceneContentProps> = React.
   onInspectEntity,
   onSelectEntity,
   onFocusChange,
+  onPanCommit,
+  suppressCenterTransition,
   centerCoordinates,
   centerId,
   cameraDistance,
   additionalEntities,
+  galaxySceneData,
 }) => {
   const targetCoords = useMemo(
     () => (centerCoordinates ? resolveCenterCoords(centerCoordinates) : undefined),
@@ -92,11 +95,14 @@ export const GalaxySceneContent: React.FC<MacroGalaxySceneContentProps> = React.
         maxDistance={MACRO_GALAXY_FRAME.camera.maxDistance}
       />
 
-      <GalaxyCameraController
+      <MapCameraController
+        scale="galaxy"
         poseMode={poseMode}
         target={targetCoords}
         distance={cameraDistance}
         hasExplicitCenter={hasExplicitCenter}
+        suppressCenterTransition={suppressCenterTransition}
+        onPanCommit={onPanCommit}
       />
 
       <GalaxyScene
@@ -105,6 +111,7 @@ export const GalaxySceneContent: React.FC<MacroGalaxySceneContentProps> = React.
         onSelectEntity={onSelectEntity}
         onFocusChange={onFocusChange}
         additionalEntities={additionalEntities}
+        galaxySceneData={galaxySceneData}
         minCameraDistance={MACRO_GALAXY_FRAME.camera.minDistance}
         maxCameraDistance={MACRO_GALAXY_FRAME.camera.maxDistance}
       />
@@ -133,7 +140,6 @@ export const GalaxyViewScene: React.FC<MacroGalaxyViewSceneProps> = (props) => {
         position: initialCam.position,
         up: initialCam.up,
         fov: initialCam.fov,
-        near: MACRO_GALAXY_FRAME.camera.near,
         far: MACRO_GALAXY_FRAME.camera.far,
       }}
     >

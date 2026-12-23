@@ -40,7 +40,7 @@ flowchart TD
 | **6** | `src/components/interface/` | Tier 1 Primitives (`Button`, `Stack`, `Datum`) and Tier 2 Surfaces (`Card`, `Panel`). | May import Ranks 0–1, 5. **Forbidden from importing `data`, `content`, `services`, or `stores`**. |
 | **7** | `src/components/canvas/` | 3D WebGL cartography, materials, reticles, markers, and R3F components. | May import Ranks 0–6. |
 | **8** | `src/components/domain/` | Application assemblies (`Search`, `DetailsPanel`, `BodiesPanel`, `DirectionsPanel`). | May import Ranks 0–7. |
-| **9** | `src/views/` | Top-level routed views (`NeighbourhoodView`, `SystemView`, `PlanetView`, `SearchView`). | May import Ranks 0–8. |
+| **9** | `src/views/` | Top-level routed views (`GalaxyView`, `NeighbourhoodView`, `SystemView`, `PlanetView`, `SearchView`). | May import Ranks 0–8. |
 | **10** | `src/router/`<br/>`src/App.tsx`<br/>`src/main.tsx` | Route definitions, root layouts, and application bootstrap. | Top of hierarchy. May import all production layers. |
 
 ### 1.2 Interface Primitive Purity (`Rank 6`)
@@ -67,7 +67,7 @@ Each static analysis tool owns a distinct, non-overlapping concern and is run on
 npm run check         ──► Single-pass gate: lint -> typecheck -> audit:guards -> audit:ui -> audit:r3f -> audit:budgets
 npm run lint          ──► Oxlint (Layering, Import Cycles, 300-Line Ceiling, React Hooks, Strict Types)
 npm run typecheck     ──► TypeScript Project References (tsc -b)
-npm run audit:guards  ──► Domain Literal Guard (G-literals) & Structural Guards (history SSOT, globalThis, deprecated, pipeline clock, Vitest env)
+npm run audit:guards  ──► Domain Literal Guard (G-literals) & Structural Guards (history SSOT, globalThis, deprecated, pipeline clock, Vitest env, canvas fetch/router isolation, single aperture writer)
 npm run audit:ui      ──► Design System, Component Quads, Primitive Purity, CUBE CSS, Zero Inline Styles
 npm run audit:r3f     ──► 60fps R3F Audits (Single Canvas Host, useFrame, Atomic Selectors, On-Demand Frameloop, Resource Disposal, Raycast)
 npm run audit:budgets ──► Suppression Ratchet & Data Manifest / Shard Size Budgets (scripts/guards/budgets.json)
@@ -83,6 +83,9 @@ npm run audit:bundle  ──► Built Entry JS/CSS Gzip Budgets & Lazy 3D Chunk 
 - **`no-deprecated-shims`:** Forbids `@deprecated` JSDoc/comment shims in production `src/` files so renames and cutovers stay complete.
 - **`no-wall-clock-in-pipeline`:** Scans `scripts/pipeline/**/*.ts` (excluding `*.test.ts`) and forbids non-deterministic 0-argument `new Date()` and `Date.now()` calls (1-argument `new Date(epochMs)` / `new Date(isoString)` remains permitted).
 - **`no-vitest-environment-pragma`:** Scans `src/**/*.test.{ts,tsx}` and `tests/**/*.test.{ts,tsx}` and forbids `@vitest-environment` pragmas, enforcing the split `.test.ts` (Node) vs `.test.tsx` (jsdom) Vitest project boundary (`DEC-R055`).
+- **`no-fetch-in-canvas`:** Scans production files under `src/components/canvas/**` and forbids importing `fetch*` symbols (including aliased imports and `namespace.fetch*` member reads) from `src/data/**`. `getCached*` reads, static data modules (such as `planetPalettes`), and `import type` references remain allowed. *Known limitation:* this guard is import-based, so fetches triggered indirectly by canvas code through services (such as tile streamers) are out of its reach.
+- **`no-router-in-canvas`:** Scans production files under `src/components/canvas/**` and forbids static or dynamic imports (value or type) from `@tanstack/*router`, `src/hooks/useSpaLocation`, `src/hooks/spaNavigation`, or `src/router/**`, as well as importing router symbols (`useOptionalRouter`, `useRouter`, `useNavigate`, `useSpaLocation`, `CanvasRouterBridgeContext`, `AppRouterAdapter`, `navigateSpa`, `replaceSpaHistoryUrl`). Canvas components must emit callbacks (such as `onPanCommit`) so views own routing and URL sync.
+- **`single-aperture-writer`:** Scans production `src/` files outside `src/components/canvas/aperture/ApertureEngineController.ts` and `src/components/canvas/entity/SpatialEntityStore.ts`, forbidding `setApertureIds(...)`, `setEntityInAperture(...)`, and `apertureIds:` properties passed directly to `createSpatialEntityStore`, `createStore`, `set`, or `setState` (read-only `{ focusedId, selectedIds, apertureIds }` inputs to `deriveEntityTier` remain allowed).
 - Fails closed on parse errors or unexpected exceptions.
 
 ### 2.2 Design System Guard Suite (`scripts/audit-ui.ts`)
@@ -111,7 +114,7 @@ Enforces 60fps WebGL execution guardrails across `src/components/canvas/`, `src/
 Configured via [`scripts/guards/budgets.json`](../../scripts/guards/budgets.json):
 - **`audit:budgets` (Offline, part of `npm run check`):**
   - **Suppression Ratchet:** Scans non-test, non-story `.ts`, `.tsx`, and `.css` files under `src/` and enforces strict ceilings for `guard-disable`, `r3f-audit-disable`, `ui-audit-disable`, `eslint-disable`, `oxlint-disable`, and `@ts-ignore`/`@ts-expect-error`, failing with exact `file:line` locations if any ceiling is exceeded.
-  - **Data Manifest & Shard Budgets:** Validates `public/data/manifest.json`, ensures every referenced shard exists on disk, forbids orphan files under `public/data/` outside `allowedNonManifestFiles` (`[".gitkeep", "README.md"]`), and enforces `maxTotalBytes` (`40 MiB`) and `maxStartupSearchBytes` (`1.5 MiB` for `search/startup`).
+  - **Data Manifest & Shard Budgets:** Validates `public/data/manifest.json`, ensures every referenced shard exists on disk, forbids orphan files under `public/data/` outside `allowedNonManifestFiles` (`[".gitkeep", "README.md"]`), and enforces `maxTotalBytes` (`90 MiB` / `94,371,840` B) and `maxStartupSearchBytes` (`1.5 MiB` for `search/startup`).
 - **`audit:bundle` (`--bundle`, post-`npm run build` in CI):**
   - Resolves entry JS and CSS assets from `dist/index.html` (supporting `/` and `/starmap/` base paths), verifies gzipped entry sizes remain within `maxEntryJsGzipBytes` (`30 KiB`) and `maxEntryCssGzipBytes` (`20 KiB`), and asserts neither `dist/index.html` (including `<link rel="modulepreload">`) nor static ESM imports/re-exports in the entry JS chunk reference lazy 3D chunks (`vendor-three`, `vendor-r3f`).
 
@@ -132,4 +135,4 @@ All static analysis suites operate with zero-tolerance, fail-closed enforcement 
 In addition to static AST audits, Playwright executes automated contracts against the built application:
 
 - **URL Contracts (`e2e/url-contracts.spec.ts`):** Validates that all canonical deep-links, guide slugs, and orthogonal search query parameters resolve deterministically.
-- **Frame-Time & Draw-Call Baseline (`e2e/frame-time-baseline.spec.ts`):** Measures real-world 60fps rendering performance under continuous camera orbit and zoom operations, ensuring frame times remain within the 16.6ms budget (`scripts/guards/frame-time-baseline.json`). In dev builds (`import.meta.env.DEV`), `AdaptiveQualityMonitor` publishes WebGL draw-call counts (`gl.info.render.calls`) to `canvas[data-gl-draw-calls]` only when the count changes, allowing `e2e/frame-time-baseline.spec.ts` to record `maxDrawCalls` and enforce calibrated draw-call ceilings when present in `scripts/guards/frame-time-baseline.json`.
+- **Frame-Time & Draw-Call Baseline (`e2e/frame-time-baseline.spec.ts`):** Measures real-world 60fps rendering performance under continuous camera orbit and zoom operations across `/galaxy`, `/neighbourhood`, `/system/sol`, and `/planet/earth`, ensuring frame times remain within the 16.6ms budget (`scripts/guards/frame-time-baseline.json`). In dev builds (`import.meta.env.DEV`), `AdaptiveQualityMonitor` publishes WebGL draw-call counts (`gl.info.render.calls`) and geometry deltas (`gl.info.memory.geometries`) to `canvas[data-gl-draw-calls]` / `canvas[data-gl-geometries]`, allowing `e2e/frame-time-baseline.spec.ts` to enforce calibrated `maxDrawCalls` and `maxGeometryDeltaPerFrame` ceilings (including `/neighbourhood`) when present in `scripts/guards/frame-time-baseline.json`.

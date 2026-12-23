@@ -211,7 +211,7 @@ describe('useSearchExecution', () => {
       result.current.setQuery('Tau');
     });
 
-    expect(prefetchSpy).toHaveBeenCalledWith('tau-ceti', undefined);
+    expect(prefetchSpy).toHaveBeenCalledWith('tau-ceti', undefined, undefined, 'system');
   });
 
   it('records lastSelfWrittenSearchRef when setQuery and setFilter sync URL params', () => {

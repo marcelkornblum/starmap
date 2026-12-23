@@ -1,5 +1,5 @@
+import { DEG_TO_RAD, GALACTIC_UP, RAD_TO_DEG } from '../config/galacticConstants';
 import { FRAME_BY_SCALE } from './referenceFrameOrientation';
-import { DEG_TO_RADIANS, RADIANS_TO_DEG } from './astroCoordinates';
 
 export interface OrientationCameraInput {
   readonly scope: 'galaxy' | 'neighbourhood' | 'system' | 'planet';
@@ -36,7 +36,7 @@ export interface ProjectedRingResult {
 export const CANONICAL_ISOMETRIC_POSE = {
   position: [-14, -22, 15] as const,
   target: [0, 0, 0] as const,
-  up: [0, 0, 1] as const,
+  up: GALACTIC_UP,
 };
 
 const EPSILON = 1e-6;
@@ -91,14 +91,14 @@ export function buildCameraBasis(position: Vec3Tuple, target: Vec3Tuple, up: Vec
   const [cux, cuy, cuz] = normalize3(ry * fz - rz * fy, rz * fx - rx * fz, rx * fy - ry * fx);
   const vLen = Math.hypot(position[0] - target[0], position[1] - target[1], position[2] - target[2]);
   const elevationDeg =
-    vLen > EPSILON ? Math.asin(Math.max(-1, Math.min(1, (position[2] - target[2]) / vLen))) * RADIANS_TO_DEG : 0;
+    vLen > EPSILON ? Math.asin(Math.max(-1, Math.min(1, (position[2] - target[2]) / vLen))) * RAD_TO_DEG : 0;
   const rawAzimuthRad = Math.hypot(fx, fy) > 1e-4 ? Math.atan2(fy, fx) : Math.atan2(cuy, cux);
 
   return {
     right: [rx, ry, rz],
     up: [cux, cuy, cuz],
     forward: [fx, fy, fz],
-    azimuthDeg: ((rawAzimuthRad * RADIANS_TO_DEG) % 360 + 360) % 360,
+    azimuthDeg: ((rawAzimuthRad * RAD_TO_DEG) % 360 + 360) % 360,
     elevationDeg,
   };
 }
@@ -131,8 +131,8 @@ export function projectOrbitalPoint3D(options: {
   const semiMinorFactor = Math.sqrt(Math.max(0, 1 - e * e));
   const xLocal = options.radius * (Math.cos(options.eccentricAnomalyRad) - e);
   const yLocal = options.radius * semiMinorFactor * Math.sin(options.eccentricAnomalyRad);
-  const incRad = options.inclinationDeg * DEG_TO_RADIANS;
-  const nodeRad = options.ascendingNodeDeg * DEG_TO_RADIANS;
+  const incRad = options.inclinationDeg * DEG_TO_RAD;
+  const nodeRad = options.ascendingNodeDeg * DEG_TO_RAD;
   const [wx, wy, wz] = rotatePointAroundNode(
     xLocal, yLocal, Math.cos(incRad), Math.sin(incRad), Math.cos(nodeRad), Math.sin(nodeRad),
   );
@@ -171,8 +171,8 @@ export function buildProjectedRing(options: {
   const segments = Math.max(12, Math.floor(options.segments ?? DEFAULT_RING_SEGMENTS));
   const e = Math.min(0.95, Math.max(0, options.eccentricity ?? 0));
   const semiMinorFactor = Math.sqrt(Math.max(0, 1 - e * e));
-  const incRad = options.inclinationDeg * DEG_TO_RADIANS;
-  const nodeRad = options.ascendingNodeDeg * DEG_TO_RADIANS;
+  const incRad = options.inclinationDeg * DEG_TO_RAD;
+  const nodeRad = options.ascendingNodeDeg * DEG_TO_RAD;
   const cosInc = Math.cos(incRad);
   const sinInc = Math.sin(incRad);
   const ux = Math.cos(nodeRad);
@@ -261,13 +261,13 @@ export function resolveSphericalFallbackPose(
     }
     return { position: [0, -30, 18], target, up: CANONICAL_ISOMETRIC_POSE.up, distance: dist };
   }
-  const azFromNegXRad = (orientation.cameraAzimuthDeg ?? 45) * DEG_TO_RADIANS;
-  const elRad = (orientation.cameraElevationDeg ?? 30) * DEG_TO_RADIANS;
+  const azFromNegXRad = (orientation.cameraAzimuthDeg ?? 45) * DEG_TO_RAD;
+  const elRad = (orientation.cameraElevationDeg ?? 30) * DEG_TO_RAD;
   const cosEl = Math.cos(elRad);
   return {
     position: [target[0] - dist * cosEl * Math.cos(azFromNegXRad), target[1] - dist * cosEl * Math.sin(azFromNegXRad), target[2] + dist * Math.sin(elRad)],
     target,
-    up: [0, 0, 1],
+    up: GALACTIC_UP,
     distance: dist,
   };
 }

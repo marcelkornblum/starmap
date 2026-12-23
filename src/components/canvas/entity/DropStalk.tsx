@@ -14,6 +14,8 @@ import { createReticleGeometry, DEFAULT_RETICLE_SIZE } from '../cartography/reti
 import { resolveEntityScreenInvariantScale, NOOP_RAYCAST } from '../engineConfig';
 import type { CelestialInteractionState } from './types';
 
+const MS_PER_SECOND = 1_000;
+
 export interface DropStalkProps {
   id: string;
   position?: [number, number, number] | THREE.Vector3;
@@ -85,7 +87,7 @@ export const DropStalk: React.FC<DropStalkProps> = React.memo(({
 
   useEffect(() => {
     if (!isRetracting) return;
-    const retractMs = Math.max(0, Math.ceil(stalkRetractDuration * 1000)) + 50;
+    const retractMs = Math.max(0, Math.ceil(stalkRetractDuration * MS_PER_SECOND)) + 50;
     const timer = window.setTimeout(() => {
       setIsRetracting(false);
     }, retractMs);

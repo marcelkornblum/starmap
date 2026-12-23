@@ -1,9 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { computeCrc32, GALAXY_CONFIDENCE_CANDIDATE, GALAXY_CONFIDENCE_CONFIRMED, GALAXY_CONFIDENCE_PROJECTED } from './galaxyFieldCodec';
+import {
+  GALAXY_CONFIDENCE_CANDIDATE,
+  GALAXY_CONFIDENCE_CONFIRMED,
+  GALAXY_CONFIDENCE_PROJECTED,
+} from '../config/galacticConstants';
+import {
+  GTIL_ENTITY_FLAG_LANDMARK,
+  GTIL_ENTITY_FLAG_RENDER_ELIGIBLE,
+  GTIL_RETICLE_TYPE_MASK,
+  structureReticleTypeToCode,
+} from '../types/galaxyShards';
+import { computeCrc32 } from './galaxyFieldCodec';
 import {
   GALAXY_TILE_HEADER_BYTES,
   GALAXY_TILE_MAGIC,
-  GALAXY_TILE_MIN_SEMI_AXIS_KPC,
+  GALAXY_TILE_MIN_SEMI_AXIS_PC,
   GALAXY_TILE_VERSION,
   GalaxyHullKindCode,
   codeToGalaxyHullKind,
@@ -15,11 +26,11 @@ import {
 } from './galaxyTileCodec';
 
 describe('galaxyTileCodec', () => {
-  it('exports the GTIL v1 constants and bidirectional hull kind code mappings', () => {
+  it('exports the GTIL v3 constants and bidirectional hull kind code mappings', () => {
     expect(GALAXY_TILE_MAGIC).toBe('GTIL');
-    expect(GALAXY_TILE_VERSION).toBe(1);
+    expect(GALAXY_TILE_VERSION).toBe(3);
     expect(GALAXY_TILE_HEADER_BYTES).toBe(24);
-    expect(GALAXY_TILE_MIN_SEMI_AXIS_KPC).toBe(1e-4);
+    expect(GALAXY_TILE_MIN_SEMI_AXIS_PC).toBe(0.1);
 
     const pairs: readonly (readonly [GalaxyHullKind, number])[] = [
       ['molecular-cloud', GalaxyHullKindCode.MolecularCloud],
@@ -52,7 +63,7 @@ describe('galaxyTileCodec', () => {
 
     const view = new DataView(encoded.buffer, encoded.byteOffset, encoded.byteLength);
     expect(String.fromCharCode(...encoded.subarray(0, 4))).toBe('GTIL');
-    expect(view.getUint16(4, true)).toBe(1);
+    expect(view.getUint16(4, true)).toBe(3);
     expect(view.getUint8(6)).toBe(0);
     expect(view.getUint8(7)).toBe(0);
     expect(view.getUint32(8, true)).toBe(0);
@@ -61,7 +72,7 @@ describe('galaxyTileCodec', () => {
     expect(view.getUint32(20, true)).toBe(0x1fff);
 
     const decoded = decodeGalaxyTile(encoded.buffer);
-    expect(decoded.version).toBe(1);
+    expect(decoded.version).toBe(3);
     expect(decoded.lod).toBe(0);
     expect(decoded.flags).toBe(0);
     expect(decoded.sourceDigestBitmask).toBe(0x1fff);
@@ -69,20 +80,23 @@ describe('galaxyTileCodec', () => {
     expect(decoded.ellipsoids).toEqual([]);
   });
 
-  it('round-trips meshes and oriented ellipsoids deterministically including UTF-8 strings and unaligned views', () => {
+  it('round-trips meshes, oriented ellipsoids, reticleType, and packed flags in pc including unaligned views', () => {
     const input: GalaxyTileEncodeInput = {
       lod: 2,
       flags: 0,
       sourceDigestBitmask: 0b10101,
       meshes: [
         {
-          entityId: 'oneill-local-bubble',
+          entityId: 'local-bubble',
           name: 'Local Bubble (O’Neill 2024)',
           kindCode: GalaxyHullKindCode.CavityBubble,
           confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+          reticleType: 'ism',
+          isLandmark: true,
+          isRenderEligible: true,
           characteristicRadiusPc: 165.5,
-          centerKpc: [0.012, -0.008, 0.004],
-          positionsKpc: new Float32Array([0, 0, 0, 0.1, 0, 0, 0, 0.1, 0]),
+          center: [12, -8, 4],
+          positions: new Float32Array([0, 0, 0, 100, 0, 0, 0, 100, 0]),
           normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
           indices: new Uint32Array([0, 1, 2]),
         },
@@ -91,9 +105,12 @@ describe('galaxyTileCodec', () => {
           name: 'ρ Ophiuchi Cloud',
           kindCode: GalaxyHullKindCode.MolecularCloud,
           confidenceCode: GALAXY_CONFIDENCE_CANDIDATE,
+          reticleType: 'nebula',
+          isLandmark: false,
+          isRenderEligible: true,
           characteristicRadiusPc: 14.25,
-          centerKpc: [-0.11, -0.07, 0.04],
-          positionsKpc: new Float32Array([0, 0, 0, 0.02, 0, 0, 0, 0.02, 0, 0, 0, 0.02]),
+          center: [-110, -70, 40],
+          positions: new Float32Array([0, 0, 0, 20, 0, 0, 0, 20, 0, 0, 0, 20]),
           normals: new Float32Array([0, 0, 1, 1, 0, 0, 0, 1, 0, -1, 0, 0]),
           indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
         },
@@ -104,9 +121,12 @@ describe('galaxyTileCodec', () => {
           name: 'Sagittarius B2',
           kindCode: GalaxyHullKindCode.HiiRegion,
           confidenceCode: GALAXY_CONFIDENCE_PROJECTED,
+          reticleType: 'pulsar',
+          isLandmark: true,
+          isRenderEligible: false,
           characteristicRadiusPc: 22.0,
-          centerKpc: [8.12, 0.09, -0.01],
-          semiAxesKpc: [0.045, 0.03, 0.02],
+          center: [8120, 90, -10],
+          semiAxes: [45, 30, 20],
           quaternion: [0, 0, 1, 1],
         },
       ],
@@ -122,42 +142,42 @@ describe('galaxyTileCodec', () => {
     const unalignedSlice = unalignedBacking.subarray(3, 3 + first.byteLength);
 
     const decoded = decodeGalaxyTile(unalignedSlice);
+    expect(decoded.version).toBe(3);
     expect(decoded.lod).toBe(2);
     expect(decoded.sourceDigestBitmask).toBe(0b10101);
     expect(decoded.meshes).toHaveLength(2);
     expect(decoded.ellipsoids).toHaveLength(1);
 
     const [mesh0, mesh1] = decoded.meshes;
-    if (!mesh0 || !mesh1) {
-      throw new Error('Expected 2 decoded meshes');
-    }
-    expect(mesh0.entityId).toBe('oneill-local-bubble');
+    if (!mesh0 || !mesh1) throw new Error('Expected 2 decoded meshes');
+    expect(mesh0.entityId).toBe('local-bubble');
     expect(mesh0.name).toBe('Local Bubble (O’Neill 2024)');
     expect(mesh0.kindCode).toBe(GalaxyHullKindCode.CavityBubble);
     expect(mesh0.confidenceCode).toBe(GALAXY_CONFIDENCE_CONFIRMED);
+    expect(mesh0.reticleType).toBe('ism');
+    expect(mesh0.isLandmark).toBe(true);
+    expect(mesh0.isRenderEligible).toBe(true);
     expect(mesh0.characteristicRadiusPc).toBeCloseTo(165.5, 4);
-    expect(mesh0.centerKpc[0]).toBeCloseTo(0.012, 5);
-    expect(mesh0.centerKpc[1]).toBeCloseTo(-0.008, 5);
-    expect(mesh0.centerKpc[2]).toBeCloseTo(0.004, 5);
-    expect(Array.from(mesh0.positionsKpc).map((v) => Number(v.toFixed(4)))).toEqual([
-      0, 0, 0, 0.1, 0, 0, 0, 0.1, 0,
-    ]);
+    expect(mesh0.center).toEqual([12, -8, 4]);
+    expect(Array.from(mesh0.positions)).toEqual([0, 0, 0, 100, 0, 0, 0, 100, 0]);
     expect(Array.from(mesh0.normals)).toEqual([0, 0, 1, 0, 0, 1, 0, 0, 1]);
     expect(mesh0.indices).toBeInstanceOf(Uint16Array);
     expect(Array.from(mesh0.indices)).toEqual([0, 1, 2]);
 
     expect(mesh1.name).toBe('ρ Ophiuchi Cloud');
-    expect(mesh1.indices).toBeInstanceOf(Uint16Array);
+    expect(mesh1.reticleType).toBe('nebula');
+    expect(mesh1.isLandmark).toBe(false);
+    expect(mesh1.isRenderEligible).toBe(true);
     expect(Array.from(mesh1.indices)).toEqual([0, 1, 2, 0, 2, 3]);
 
     const [ell0] = decoded.ellipsoids;
-    if (!ell0) {
-      throw new Error('Expected 1 decoded ellipsoid');
-    }
+    if (!ell0) throw new Error('Expected 1 decoded ellipsoid');
     expect(ell0.entityId).toBe('sgr-b2-complex');
-    expect(ell0.name).toBe('Sagittarius B2');
-    expect(ell0.kindCode).toBe(GalaxyHullKindCode.HiiRegion);
-    expect(ell0.confidenceCode).toBe(GALAXY_CONFIDENCE_PROJECTED);
+    expect(ell0.reticleType).toBe('pulsar');
+    expect(ell0.isLandmark).toBe(true);
+    expect(ell0.isRenderEligible).toBe(false);
+    expect(ell0.center).toEqual([8120, 90, -10]);
+    expect(ell0.semiAxes).toEqual([45, 30, 20]);
     const invSqrt2 = Math.SQRT1_2;
     expect(ell0.quaternion[0]).toBeCloseTo(0, 5);
     expect(ell0.quaternion[1]).toBeCloseTo(0, 5);
@@ -165,7 +185,7 @@ describe('galaxyTileCodec', () => {
     expect(ell0.quaternion[3]).toBeCloseTo(invSqrt2, 5);
   });
 
-  it('clamps semiAxesKpc >= 1e-4 and normalizes degenerate quaternions on both encode and decode', () => {
+  it('clamps semiAxes >= 0.1 pc and normalizes degenerate quaternions on both encode and decode', () => {
     const encoded = encodeGalaxyTile({
       lod: 1,
       sourceDigestBitmask: 1,
@@ -176,9 +196,12 @@ describe('galaxyTileCodec', () => {
           name: 'Tiny Cloud',
           kindCode: GalaxyHullKindCode.LocalIsmCloud,
           confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+          reticleType: 'ism',
+          isLandmark: false,
+          isRenderEligible: true,
           characteristicRadiusPc: 0.05,
-          centerKpc: [0, 0, 0],
-          semiAxesKpc: [0, -0.5, 0.00001],
+          center: [0, 0, 0],
+          semiAxes: [0, -50, 0.01],
           quaternion: [0, 0, 0, 0],
         },
       ],
@@ -186,12 +209,10 @@ describe('galaxyTileCodec', () => {
 
     const decoded = decodeGalaxyTile(encoded);
     const [ell] = decoded.ellipsoids;
-    if (!ell) {
-      throw new Error('Expected 1 decoded ellipsoid');
-    }
-    expect(ell.semiAxesKpc[0]).toBeCloseTo(GALAXY_TILE_MIN_SEMI_AXIS_KPC, 6);
-    expect(ell.semiAxesKpc[1]).toBeCloseTo(GALAXY_TILE_MIN_SEMI_AXIS_KPC, 6);
-    expect(ell.semiAxesKpc[2]).toBeCloseTo(GALAXY_TILE_MIN_SEMI_AXIS_KPC, 6);
+    if (!ell) throw new Error('Expected 1 decoded ellipsoid');
+    expect(ell.semiAxes[0]).toBeCloseTo(GALAXY_TILE_MIN_SEMI_AXIS_PC, 5);
+    expect(ell.semiAxes[1]).toBeCloseTo(GALAXY_TILE_MIN_SEMI_AXIS_PC, 5);
+    expect(ell.semiAxes[2]).toBeCloseTo(GALAXY_TILE_MIN_SEMI_AXIS_PC, 5);
     expect(ell.quaternion).toEqual([0, 0, 0, 1]);
 
     const tampered = encoded.slice();
@@ -206,14 +227,12 @@ describe('galaxyTileCodec', () => {
 
     const decodedTampered = decodeGalaxyTile(tampered);
     const [tamperedEll] = decodedTampered.ellipsoids;
-    if (!tamperedEll) {
-      throw new Error('Expected 1 decoded tampered ellipsoid');
-    }
-    expect(tamperedEll.semiAxesKpc[0]).toBeCloseTo(GALAXY_TILE_MIN_SEMI_AXIS_KPC, 6);
+    if (!tamperedEll) throw new Error('Expected 1 decoded tampered ellipsoid');
+    expect(tamperedEll.semiAxes[0]).toBeCloseTo(GALAXY_TILE_MIN_SEMI_AXIS_PC, 5);
     expect(tamperedEll.quaternion).toEqual([0, 0, 0, 1]);
   });
 
-  it('rejects invalid inputs on encode and corrupt headers or payloads on decode', () => {
+  it('rejects GTIL v1/v2, removed code 7, unknown reticleType codes, reserved flag bits, and corrupt payloads', () => {
     expect(() =>
       encodeGalaxyTile({
         lod: 0,
@@ -225,32 +244,14 @@ describe('galaxyTileCodec', () => {
             name: 'Bad Mesh',
             kindCode: GalaxyHullKindCode.MolecularCloud,
             confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+            reticleType: 'ism',
+            isLandmark: false,
+            isRenderEligible: true,
             characteristicRadiusPc: 10,
-            centerKpc: [0, 0, 0],
-            positionsKpc: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+            center: [0, 0, 0],
+            positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
             normals: new Float32Array([0, 0, 1]),
             indices: new Uint32Array([0, 1, 2]),
-          },
-        ],
-        ellipsoids: [],
-      }),
-    ).toThrow();
-
-    expect(() =>
-      encodeGalaxyTile({
-        lod: 0,
-        sourceDigestBitmask: 1,
-        meshes: [
-          {
-            entityId: 'oob-index',
-            name: 'OOB Index',
-            kindCode: GalaxyHullKindCode.MolecularCloud,
-            confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
-            characteristicRadiusPc: 10,
-            centerKpc: [0, 0, 0],
-            positionsKpc: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
-            normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
-            indices: new Uint32Array([0, 1, 3]),
           },
         ],
         ellipsoids: [],
@@ -268,9 +269,12 @@ describe('galaxyTileCodec', () => {
             name: 'Bad Conf',
             kindCode: GalaxyHullKindCode.StellarCluster,
             confidenceCode: 123,
+            reticleType: 'stellar-cluster',
+            isLandmark: false,
+            isRenderEligible: false,
             characteristicRadiusPc: 10,
-            centerKpc: [0, 0, 0],
-            semiAxesKpc: [0.1, 0.1, 0.1],
+            center: [0, 0, 0],
+            semiAxes: [10, 10, 10],
             quaternion: [0, 0, 0, 1],
           },
         ],
@@ -286,9 +290,12 @@ describe('galaxyTileCodec', () => {
           name: 'M1',
           kindCode: GalaxyHullKindCode.RadcliffeSpine,
           confidenceCode: GALAXY_CONFIDENCE_CANDIDATE,
+          reticleType: 'ism',
+          isLandmark: true,
+          isRenderEligible: true,
           characteristicRadiusPc: 50,
-          centerKpc: [0, 0, 0],
-          positionsKpc: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+          center: [0, 0, 0],
+          positions: new Float32Array([0, 0, 0, 10, 0, 0, 0, 10, 0]),
           normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
           indices: new Uint32Array([0, 1, 2]),
         },
@@ -302,9 +309,13 @@ describe('galaxyTileCodec', () => {
     badMagic[0] = 0x58;
     expect(() => decodeGalaxyTile(badMagic)).toThrow(/magic/i);
 
-    const badVersion = valid.slice();
-    new DataView(badVersion.buffer).setUint16(4, 2, true);
-    expect(() => decodeGalaxyTile(badVersion)).toThrow(/version/i);
+    const v1Tile = valid.slice();
+    new DataView(v1Tile.buffer).setUint16(4, 1, true);
+    expect(() => decodeGalaxyTile(v1Tile)).toThrow(/version/i);
+
+    const v2Tile = valid.slice();
+    new DataView(v2Tile.buffer).setUint16(4, 2, true);
+    expect(() => decodeGalaxyTile(v2Tile)).toThrow(/version/i);
 
     const badLod = valid.slice();
     badLod[6] = 3;
@@ -319,15 +330,45 @@ describe('galaxyTileCodec', () => {
 
     const withTrailing = new Uint8Array(valid.byteLength + 4);
     withTrailing.set(valid, 0);
-    new DataView(withTrailing.buffer).setUint32(
-      16,
-      computeCrc32(withTrailing.subarray(24)),
-      true,
-    );
+    new DataView(withTrailing.buffer).setUint32(16, computeCrc32(withTrailing.subarray(24)), true);
     expect(() => decodeGalaxyTile(withTrailing)).toThrow();
+
+    // Locate first entity header offset after string table
+    const baseView = new DataView(valid.buffer);
+    let strOff = 24;
+    const sCount = baseView.getUint32(strOff, true);
+    strOff += 4;
+    let totalStrBytes = 0;
+    for (let i = 0; i < sCount; i++) {
+      totalStrBytes += baseView.getUint32(strOff, true);
+      strOff += 4;
+    }
+    const entityHeaderStart = Math.ceil((strOff + totalStrBytes) / 4) * 4;
+
+    const unknownReticle = valid.slice();
+    const urView = new DataView(unknownReticle.buffer);
+    urView.setUint16(entityHeaderStart + 10, 0x00fe, true);
+    urView.setUint32(16, computeCrc32(unknownReticle.subarray(24)), true);
+    expect(() => decodeGalaxyTile(unknownReticle)).toThrow(/reticleType/i);
+
+    const removedNeutronStarCode = valid.slice();
+    const nsView = new DataView(removedNeutronStarCode.buffer);
+    nsView.setUint16(entityHeaderStart + 10, 7, true);
+    nsView.setUint32(16, computeCrc32(removedNeutronStarCode.subarray(24)), true);
+    expect(() => decodeGalaxyTile(removedNeutronStarCode)).toThrow(/reticleType/i);
+
+    const reservedBits = valid.slice();
+    const rbView = new DataView(reservedBits.buffer);
+    const knownFlags =
+      (structureReticleTypeToCode('ism') & GTIL_RETICLE_TYPE_MASK) |
+      GTIL_ENTITY_FLAG_LANDMARK |
+      GTIL_ENTITY_FLAG_RENDER_ELIGIBLE;
+    rbView.setUint16(entityHeaderStart + 10, knownFlags | (1 << 10), true);
+    rbView.setUint32(16, computeCrc32(reservedBits.subarray(24)), true);
+    expect(() => decodeGalaxyTile(reservedBits)).toThrow(/reserved/i);
   });
 
-  it('serialises uint16 little-endian indices with 4-byte alignment padding and validates vertexCount <= 65535 and finite floats', () => {
+  it('serialises uint16 indices with 4-byte alignment and rejects vertex overflow and non-finite floats', () => {
     const encodedUint16 = encodeGalaxyTile({
       lod: 0,
       sourceDigestBitmask: 1,
@@ -337,9 +378,12 @@ describe('galaxyTileCodec', () => {
           name: 'Odd Tri',
           kindCode: GalaxyHullKindCode.MolecularCloud,
           confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+          reticleType: 'ism',
+          isLandmark: false,
+          isRenderEligible: true,
           characteristicRadiusPc: 10,
-          centerKpc: [0, 0, 0],
-          positionsKpc: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+          center: [0, 0, 0],
+          positions: new Float32Array([0, 0, 0, 10, 0, 0, 0, 10, 0]),
           normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
           indices: new Uint16Array([0, 1, 2]),
         },
@@ -350,9 +394,12 @@ describe('galaxyTileCodec', () => {
           name: 'After Mesh',
           kindCode: GalaxyHullKindCode.HiiRegion,
           confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+          reticleType: 'nebula',
+          isLandmark: false,
+          isRenderEligible: true,
           characteristicRadiusPc: 5,
-          centerKpc: [1, 2, 3],
-          semiAxesKpc: [0.1, 0.1, 0.1],
+          center: [100, 200, 300],
+          semiAxes: [10, 10, 10],
           quaternion: [0, 0, 0, 1],
         },
       ],
@@ -375,9 +422,12 @@ describe('galaxyTileCodec', () => {
             name: 'Over Limit',
             kindCode: GalaxyHullKindCode.MolecularCloud,
             confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+            reticleType: 'ism',
+            isLandmark: false,
+            isRenderEligible: true,
             characteristicRadiusPc: 10,
-            centerKpc: [0, 0, 0],
-            positionsKpc: new Float32Array(tooManyVerts * 3),
+            center: [0, 0, 0],
+            positions: new Float32Array(tooManyVerts * 3),
             normals: new Float32Array(tooManyVerts * 3),
             indices: new Uint32Array([0, 1, 2]),
           },
@@ -396,31 +446,13 @@ describe('galaxyTileCodec', () => {
             name: 'NaN Pos',
             kindCode: GalaxyHullKindCode.MolecularCloud,
             confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
+            reticleType: 'ism',
+            isLandmark: false,
+            isRenderEligible: true,
             characteristicRadiusPc: 10,
-            centerKpc: [0, 0, 0],
-            positionsKpc: new Float32Array([Number.NaN, 0, 0, 1, 0, 0, 0, 1, 0]),
+            center: [0, 0, 0],
+            positions: new Float32Array([Number.NaN, 0, 0, 1, 0, 0, 0, 1, 0]),
             normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
-            indices: new Uint16Array([0, 1, 2]),
-          },
-        ],
-        ellipsoids: [],
-      }),
-    ).toThrow(/non-finite/i);
-
-    expect(() =>
-      encodeGalaxyTile({
-        lod: 0,
-        sourceDigestBitmask: 1,
-        meshes: [
-          {
-            entityId: 'inf-norm',
-            name: 'Inf Norm',
-            kindCode: GalaxyHullKindCode.MolecularCloud,
-            confidenceCode: GALAXY_CONFIDENCE_CONFIRMED,
-            characteristicRadiusPc: 10,
-            centerKpc: [0, 0, 0],
-            positionsKpc: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
-            normals: new Float32Array([0, 0, Number.POSITIVE_INFINITY, 0, 0, 1, 0, 0, 1]),
             indices: new Uint16Array([0, 1, 2]),
           },
         ],

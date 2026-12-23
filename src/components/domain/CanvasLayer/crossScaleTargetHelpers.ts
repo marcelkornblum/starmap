@@ -1,16 +1,15 @@
 import * as THREE from 'three';
-import { PC_PER_KPC } from '../../../config/galaxyPoseConstants';
 import { MACRO_GALAXY_FRAME } from '../../../config/referenceFrames';
 import { SOL_REFERENCE_TARGET } from '../../../config/referenceTargets';
 import { useCameraStore } from '../../../stores/useCameraStore';
+import { scaleTupleDataToWorld } from '../../../utils/frameScale';
 import {
   getScaleRank,
   type SpatialScale,
   type TargetPlaneMetadata,
 } from '../../../utils/referenceFrameOrientation';
 import type { SpatialEntityStore } from '../../canvas/entity/SpatialEntityStore';
-import type { OrbitControlsLike } from '../../canvas/scenes/cameraControllerUtils';
-import { computeCameraPoseSnapshot } from '../../canvas/scenes/galacticCameraHelpers';
+import { type OrbitControlsLike, computeCameraPoseSnapshot } from '../../canvas/scenes/cameraControllerUtils';
 
 function toFiniteNumber(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
@@ -28,16 +27,6 @@ export function resolveEntityPosition(
   const resolvedId = state.resolveEntityId(targetId) ?? targetId;
   const entity = state.entities[resolvedId];
   if (!entity?.position) return null;
-  const tp = entity.data?.truePosition;
-  if (
-    Array.isArray(tp) &&
-    tp.length >= 3 &&
-    typeof tp[0] === 'number' &&
-    typeof tp[1] === 'number' &&
-    typeof tp[2] === 'number'
-  ) {
-    return [tp[0], tp[1], tp[2]];
-  }
   return entity.position instanceof THREE.Vector3
     ? [entity.position.x, entity.position.y, entity.position.z]
     : [entity.position[0], entity.position[1], entity.position[2]];
@@ -93,15 +82,14 @@ export function resolveDepartureTarget(
 ): [number, number, number] {
   if (direction === 'in') {
     const entityPos = resolveEntityPosition(outerStore, nextTargetId);
-    if (entityPos) return entityPos;
+    if (entityPos) {
+      return committedScope === 'galaxy'
+        ? scaleTupleDataToWorld(entityPos, MACRO_GALAXY_FRAME)
+        : entityPos;
+    }
     if (committedScope === 'galaxy' && requestedScope === 'neighbourhood') {
       const solPos = resolveEntityPosition(outerStore, SOL_REFERENCE_TARGET.id);
-      if (solPos) return solPos;
-      return [
-        SOL_REFERENCE_TARGET.coordinatesPc[0] / PC_PER_KPC,
-        SOL_REFERENCE_TARGET.coordinatesPc[1] / PC_PER_KPC,
-        SOL_REFERENCE_TARGET.coordinatesPc[2] / PC_PER_KPC,
-      ];
+      return scaleTupleDataToWorld(solPos ?? SOL_REFERENCE_TARGET.coordinatesPc, MACRO_GALAXY_FRAME);
     }
     if (committedCenterCoordinates) {
       return [

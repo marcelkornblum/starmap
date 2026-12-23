@@ -40,7 +40,7 @@ flowchart TD
     subgraph ActiveView["Active Route View (<CanvasLayer /> Slot)"]
         Slot["<CanvasLayer scope='...' /> (data-slot='true')\n(src/components/domain/CanvasLayer/CanvasLayer.tsx)"]
         StoreSync["useCanvasStageStore.setStageProps(...)\n(src/stores/useCanvasStageStore.ts)"]
-        CallbackSync["setStageCallbacks({ onInspect, onSelect, onFocusChange })"]
+        CallbackSync["setStageCallbacks({ onInspect, onSelect, onFocusChange, onPanCommit })"]
         
         Slot --> StoreSync
         Slot --> CallbackSync
@@ -56,7 +56,7 @@ Creating a WebGL context is computationally expensive: shader programs must be c
 2. GPU garbage collection spikes and potential memory leaks in mobile WebGL drivers.
 3. Shader recompilation pipeline stalls.
 
-To eliminate these defects, `<Canvas>` is mounted exclusively inside `CanvasLayer` (`src/components/domain/CanvasLayer/CanvasLayer.tsx`) rendered by `RootCanvasHost` (`src/components/domain/CanvasLayer/RootCanvasHost.tsx`), which sits directly inside `RootLayout` (`src/router/RootLayout.tsx`). The WebGL context survives all route navigations, selection changes, and UI state mutations.
+To eliminate these defects, `<Canvas>` is mounted exclusively inside `CanvasLayer` (`src/components/domain/CanvasLayer/CanvasLayer.tsx`) rendered by `RootCanvasHost` (`src/components/domain/CanvasLayer/RootCanvasHost.tsx`), which sits directly inside `RootLayout` (`src/router/RootLayout.tsx`). Before mounting `<Canvas>`, `canMountWebGLCanvas()` delegates to the single services-layer probe [`webglCapabilityProbe.ts`](../../src/services/webglCapabilityProbe.ts) via `ensureBrowserWebGLCapabilityProbe()` (`src/services/deviceTierService.ts`), which extracts GPU telemetry from a transient 1×1 context using lightweight attributes, calls `WEBGL_lose_context.loseContext()` immediately, zeroes canvas dimensions, and retains zero WebGL context globals or `sessionStorage` cache. The live WebGL context survives all route navigations, selection changes, and UI state mutations.
 
 ### 1.2 Absence of `@react-three/drei <View>` Scissor-Testing
 Starmap deliberately does **not** use `@react-three/drei <View>` scissor-testing. In high-density astronomical visualisations, multiple active scissor viewports introduce per-frame draw-call overhead, synchronisation complexities with scrolling DOM containers, and touch/wheel gesture conflicts. Instead, Starmap uses a single full-bleed viewport where scenes are swapped declaratively via stage slots.
@@ -90,8 +90,8 @@ When `RootCanvasHost` is mounted in the document:
 
 ### 2.2 Direct Scene Children & Scope Switching
 Inside `CanvasWebGLHost` (`src/components/domain/CanvasLayer/CanvasWebGLHost.tsx`) and `CrossScaleStageHost` (`src/components/domain/CanvasLayer/CanvasLayerStageContent.tsx`), active stage props are consumed by `renderCommittedSpatialScene` (`src/components/domain/CanvasLayer/crossScaleStageHelpers.ts`) to switch declaratively across the four scale entry modules:
-- `scope === 'galaxy'`: Renders `<GalaxySceneContent>` (`src/components/canvas/scenes/GalaxySceneEntry.tsx` — kiloparsec-scale Milky Way cartography in `MACRO_GALAXY_FRAME`, dual-LOD `GALX` v2 volumetric stippling, `GTIL` v1 multi-LOD hull tiles, and `Z=0` outer density contours).
-- `scope === 'neighbourhood'`: Renders `<GalacticSceneContent>` (`src/components/canvas/scenes/GalacticSceneEntry.tsx` — parsec-scale stellar cartography, `LOD 2` ISM cavity/cloud hulls, travelling fins, galactic datum).
+- `scope === 'galaxy'`: Renders `<GalaxySceneContent>` (`src/components/canvas/scenes/GalaxySceneEntry.tsx` — Milky Way cartography in `MACRO_GALAXY_FRAME` with `worldUnitsPerPc = 0.001`, dual-LOD `GALX` v3 volumetric stippling, `GTIL` v3 multi-LOD hull tiles, and `Z=0` outer density contours in pc data space).
+- `scope === 'neighbourhood'`: Renders `<GalacticSceneContent>` (`src/components/canvas/scenes/GalacticSceneEntry.tsx` — parsec-scale stellar cartography, unified `GalaxyTileHullsLayer` streaming near-focus tiles across all LODs via `NEIGHBOURHOOD_TILE_HULLS_CONFIG`, travelling fins, galactic datum).
 - `scope === 'system'`: Renders `<SystemSceneContent>` (`src/components/canvas/scenes/SystemSceneEntry.tsx` — AU-scale Keplerian planetary orbits, invariant plane, host star).
 - `scope === 'planet'`: Renders `<PlanetarySceneContent>` (`src/components/canvas/scenes/PlanetarySceneEntry.tsx` — kilometre-scale planetary disc, axial tilt, natural satellite orbits).
 
@@ -143,6 +143,20 @@ Cartographic lines (orbits, travelling fins, range rings, stalks) utilise `Carto
 Entity markers (`src/components/canvas/entity/BodyMarker.tsx`) provide pixel-precise interaction:
 - **`updateMatrixWorld(true)`:** When billboard orientation or screen-invariant scaling changes, `billboardRef.current.updateMatrixWorld(true)` is invoked explicitly before raycast hit-testing, eliminating single-frame positional lag.
 - **8px Drag Threshold:** To prevent camera panning or rotation gestures from accidentally selecting celestial bodies, `BodyMarker` tracks pointer down positions and suppresses click events if pointer displacement exceeds 8 pixels (`Math.hypot(x - startX, y - startY) > 8`).
+
+### 4.6 Canonical Parsec Data Space & `ReferenceFrame.worldUnitsPerPc`
+All runtime data contracts (`GALX` v3, `GTIL` v3, shards index v2, search, and details) use parsecs (`pc`). Each `ReferenceFrame` (`src/config/referenceFrames.ts`) declares `worldUnitsPerPc` (`0.001` on `MACRO_GALAXY_FRAME`, `1` on all other frames), converted through [`src/utils/frameScale.ts`](../../src/utils/frameScale.ts):
+- `SpatialViewport` converts registered entity positions into scene world units via `worldUnitsPerPc`.
+- `GalaxyScene` wraps volumetric, hull-tile, and contour layers inside a single `<group name="galaxy-data-space-group" scale={MACRO_GALAXY_FRAME.worldUnitsPerPc}>`.
+- Volumetric, contour, and hull shaders raymarch and cull in pc data space using inverse-model-matrix transforms, while camera distances, clamps, URL poses, and CSS-pixel pitches stay in world units.
+
+### 4.7 Unified Cross-Scale Aperture Engine
+A single [`ApertureEngineController`](../../src/components/canvas/aperture/ApertureEngineController.ts) (hosted by `ApertureEvaluator`) serves `/galaxy`, `/neighbourhood`, `/system`, and `/planet` and publishes one snapshot into `useApertureStore` (`src/stores/useApertureStore.ts`). Each scene supplies candidates via dedicated suppliers (`galaxy`, `neighbourhood`, `body`); points and volumes share closest-point-in-sphere containment (`dNearSq <= R_a^2`) with required `widthPx` cutoff (`getApertureActiveCutoff(widthPx)`). `entity.position` always retains the true physical centroid (no `truePosition` metadata unwrapping); clamped label/drop-stalk anchors are stored separately in `useApertureStore.labelAnchorsById` and read strictly by `EntityLabel`, occlusion registration, and `DropStalk` inside `CelestialEntity`. `ApertureEngineController` is the sole production writer of `apertureIds`, enforced by `single-aperture-writer` in `audit:guards` (including computed `apertureIds` keys, `.add`/`.delete`/`.clear` mutations, direct assignments, and non-call reads or destructuring of `setApertureIds`).
+
+### 4.8 Unified Map Camera Controller, View-Owned Pan Sync & Canvas Fetch Isolation
+- **Map camera controller:** [`MapCameraController`](../../src/components/canvas/scenes/MapCameraController.tsx) unifies `/galaxy` and `/neighbourhood` camera behaviour via per-scale configuration (`mapCameraConfig.ts`). Controllers never import or re-export router APIs (`no-router-in-canvas`, covering `export *`, named re-exports, namespace/default member reads, and non-relative router paths); they emit `onPanCommit`, and views write `?center=` with echo suppression via [`useMapPanUrlSync`](../../src/views/useMapPanUrlSync.ts).
+- **Canvas fetch isolation:** Galaxy fields, midplane slices, and landmark dossiers are fetched by view-model hooks (`useGalaxyFieldData`, `useGalaxyLandmarkDetails`) and passed into `RelativeVolumetricLayer`, `OuterGalaxyContourLayer`, and `galaxyLandmarkResolver` as props (`no-fetch-in-canvas`, covering `fetch*`/`load*`/`preload*` imports and re-exports, `export *`, dynamic `import()`, and computed namespace member reads).
+- **Bucket rebuild budgeting:** `GalaxyTileStreamer` seeds allowed LOD rebuilds from `scratchDirtyLods` and caps merged LOD-bucket rebuilds per frame via the device-tier `maxGpuUploadsPerFrame` budget; when `maxDrawCalls < 12`, `galaxyTileBatching` packs a single bucket directly with stable caching.
 
 ---
 

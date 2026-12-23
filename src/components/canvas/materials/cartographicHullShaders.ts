@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GALAXY_CONFIDENCE_SOLID_THRESHOLD } from '../../../config/galacticConstants';
 
 export type CartographicHullPatternMode = 'cloud-hachure' | 'cavity-hatch';
 export type CartographicHullPatternCode = 0 | 1;
@@ -45,13 +46,13 @@ export const CARTOGRAPHIC_HULL_DEFAULT_CLOUD_COLOR = '#2aa198';
 export const CARTOGRAPHIC_HULL_DEFAULT_CAVITY_COLOR = '#6c71c4';
 export const CARTOGRAPHIC_HULL_DEFAULT_SECONDARY_COLOR = '#4bae93';
 export const CARTOGRAPHIC_HULL_DEFAULT_OUTSIDE_ALPHA_SCALE = 0.16;
-export const CARTOGRAPHIC_HULL_DEFAULT_APERTURE_RADIUS = 3.0;
+export const CARTOGRAPHIC_HULL_DEFAULT_APERTURE_RADIUS = 3_000.0;
 export const CARTOGRAPHIC_HULL_DEFAULT_CONFIDENCE = 1.0;
 export const CARTOGRAPHIC_HULL_DEFAULT_OPACITY = 1.0;
 export const CARTOGRAPHIC_HULL_DEFAULT_PIXEL_RATIO = 1.0;
-export const CARTOGRAPHIC_HULL_DEFAULT_CAM_DIST = 28.0;
-export const CARTOGRAPHIC_HULL_DEFAULT_NEAR_FADE: readonly [number, number] = [0.05, 0.35];
-export const CARTOGRAPHIC_HULL_DEFAULT_ZOOM_FADE: readonly [number, number] = [1.0, 8.0];
+export const CARTOGRAPHIC_HULL_DEFAULT_CAM_DIST = 28_000.0;
+export const CARTOGRAPHIC_HULL_DEFAULT_NEAR_FADE: readonly [number, number] = [50.0, 350.0];
+export const CARTOGRAPHIC_HULL_DEFAULT_ZOOM_FADE: readonly [number, number] = [1_000.0, 8_000.0];
 
 export function resolvePatternModeCode(mode: CartographicHullPatternMode): CartographicHullPatternCode {
   return mode === 'cavity-hatch' ? 1 : 0;
@@ -68,13 +69,16 @@ export const CARTOGRAPHIC_HULL_VERTEX_SHADER = /* glsl */ `
     #endif
   #endif
 
-  varying vec3 vWorldPos;
+  varying vec3 vDataPos;
+  varying float vModelScale;
   varying vec3 vViewPos;
   varying vec3 vViewNormal;
   varying float vConfidence;
 
   void main() {
     vec3 safeNormal = length(normal) > 1e-4 ? normal : vec3(0.0, 0.0, 1.0);
+    float modelScaleSq = max(1e-12, dot(modelMatrix[0].xyz, modelMatrix[0].xyz));
+    float modelScale = sqrt(modelScaleSq);
 
     #ifdef USE_INSTANCING
       vec4 localPos = vec4(position, 1.0);
@@ -88,7 +92,7 @@ export const CARTOGRAPHIC_HULL_VERTEX_SHADER = /* glsl */ `
         max(1e-6, dot(im[2], im[2]))
       );
       vec4 mvPosition = viewMatrix * worldPosition;
-      float maxSemiAxisSq = max(invScaleSq.x, max(invScaleSq.y, invScaleSq.z));
+      float maxSemiAxisSq = max(invScaleSq.x, max(invScaleSq.y, invScaleSq.z)) * modelScaleSq;
       float minProjRadius = max(1e-5, abs(mvPosition.z) * 0.0025);
       if (maxSemiAxisSq < minProjRadius * minProjRadius) {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -96,13 +100,15 @@ export const CARTOGRAPHIC_HULL_VERTEX_SHADER = /* glsl */ `
       }
       vec3 instNormalRaw = im * (safeNormal / invScaleSq);
       vec3 objNormal = instNormalRaw / max(1e-4, length(instNormalRaw));
+      vDataPos = instancedPos.xyz;
     #else
       vec4 worldPosition = modelMatrix * vec4(position, 1.0);
       vec4 mvPosition = viewMatrix * worldPosition;
       vec3 objNormal = safeNormal / max(1e-4, length(safeNormal));
+      vDataPos = position;
     #endif
 
-    vWorldPos = worldPosition.xyz;
+    vModelScale = modelScale;
     vViewPos = mvPosition.xyz;
 
     vec3 viewNormalRaw = normalMatrix * objNormal;
@@ -123,6 +129,7 @@ export const CARTOGRAPHIC_HULL_VERTEX_SHADER = /* glsl */ `
 `;
 
 export const CARTOGRAPHIC_HULL_FRAGMENT_SHADER = /* glsl */ `
+  #define GALAXY_CONFIDENCE_SOLID_THRESHOLD ${GALAXY_CONFIDENCE_SOLID_THRESHOLD.toFixed(3)}
   uniform vec3 uColor;
   uniform vec3 uSecondaryColor;
   uniform float uOpacity;
@@ -137,7 +144,8 @@ export const CARTOGRAPHIC_HULL_FRAGMENT_SHADER = /* glsl */ `
   uniform vec2 uZoomFadeRange;
   uniform float uCamDist;
 
-  varying vec3 vWorldPos;
+  varying vec3 vDataPos;
+  varying float vModelScale;
   varying vec3 vViewPos;
   varying vec3 vViewNormal;
   varying float vConfidence;
@@ -178,7 +186,7 @@ export const CARTOGRAPHIC_HULL_FRAGMENT_SHADER = /* glsl */ `
     float dashDuty = mix(0.30, 0.72, clamp((confidence - 0.25) / 0.50, 0.0, 1.0));
     float dashHalf = 0.5 * dashDuty * dashCycle;
     float brokenDash = 1.0 - smoothstep(max(0.0, dashHalf - 0.55), dashHalf + 0.55, dashDist);
-    float dashMask = confidence >= 0.85 ? 1.0 : brokenDash;
+    float dashMask = confidence >= GALAXY_CONFIDENCE_SOLID_THRESHOLD ? 1.0 : brokenDash;
 
     float hatch = lineMask * dashMask;
     return mix(interiorWash, 0.46, hatch);
@@ -197,8 +205,8 @@ export const CARTOGRAPHIC_HULL_FRAGMENT_SHADER = /* glsl */ `
     }
 
     float safeAperture = max(1e-4, uApertureRadius);
-    vec3 dWorld = vWorldPos - uFocusTarget;
-    float rSq = dot(dWorld, dWorld);
+    vec3 dData = vDataPos - uFocusTarget;
+    float rSq = dot(dData, dData);
     float farEdge = 6.5 * safeAperture;
     if (rSq >= farEdge * farEdge) {
       discard;
@@ -233,7 +241,7 @@ export const CARTOGRAPHIC_HULL_FRAGMENT_SHADER = /* glsl */ `
     vec3 nView = vViewNormal * inversesqrt(max(1e-8, dot(vViewNormal, vViewNormal)));
     float viewDistSq = max(1e-8, dot(vViewPos, vViewPos));
     float invViewDist = inversesqrt(viewDistSq);
-    float viewDist = viewDistSq * invViewDist;
+    float viewDist = (viewDistSq * invViewDist) / max(1e-6, vModelScale);
     vec3 vDir = (-vViewPos) * invViewDist;
     float ndotv = abs(dot(nView, vDir));
     if (ndotv <= 0.105) {

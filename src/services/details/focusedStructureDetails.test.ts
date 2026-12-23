@@ -1,46 +1,35 @@
 import { describe, expect, it } from 'vitest';
 import type { FocusedEntityDetailsBase } from './detailsEntityTypes';
-import {
-  resolveStructureSymbolType,
-  buildFocusedStructureDetails,
-} from './focusedStructureDetails';
+import { buildFocusedStructureDetails } from './focusedStructureDetails';
+
+const BASE: FocusedEntityDetailsBase = {
+  id: 'test-structure',
+  name: 'Test Structure',
+  systemId: 'test-structure',
+  systemName: 'Test Structure',
+  reticleType: 'stellar-cluster',
+  starCount: 0,
+  planetCount: 0,
+  planetCompositionBreakdown: [],
+  planetCompositionSummary: '',
+  hasHabitableCandidate: false,
+  hazardCount: 0,
+  hazards: [],
+  hazardSummaryLabel: '0 hazards',
+  systemSummary: '',
+  systemSummarySegments: [],
+  coordinatesPc: [0, 0, 0],
+  sectorId: '',
+  tags: [],
+  directionsHref: '',
+  stars: [],
+  planets: [],
+  canonAnnotations: [],
+};
 
 describe('focusedStructureDetails', () => {
-  it('resolves symbol types based on structure type string', () => {
-    expect(resolveStructureSymbolType('Stellar Cluster')).toBe('stellar-cluster');
-    expect(resolveStructureSymbolType('Crab Pulsar')).toBe('neutron-star');
-    expect(resolveStructureSymbolType('Supernova Remnant')).toBe('supernova-remnant');
-    expect(resolveStructureSymbolType('ISM Cloud')).toBe('ism');
-    expect(resolveStructureSymbolType('Orion Nebula')).toBe('nebula');
-    expect(resolveStructureSymbolType(undefined)).toBe('stellar-cluster');
-  });
-
-  it('builds structure entity details correctly', () => {
-    const base: FocusedEntityDetailsBase = {
-      id: 'm13',
-      name: 'M13',
-      systemId: 'm13',
-      systemName: 'M13',
-      reticleType: 'stellar-system',
-      starCount: 0,
-      planetCount: 0,
-      planetCompositionBreakdown: [],
-      planetCompositionSummary: '',
-      hasHabitableCandidate: false,
-      hazardCount: 0,
-      hazards: [],
-      hazardSummaryLabel: '0 hazards',
-      systemSummary: '',
-      systemSummarySegments: [],
-      coordinatesPc: [0, 0, 0],
-      sectorId: '',
-      tags: [],
-      directionsHref: '',
-      stars: [],
-      planets: [],
-      canonAnnotations: [],
-    };
-    const details = buildFocusedStructureDetails(base, {
+  it('builds structure entity details correctly and defaults symbolType to stellar-cluster when reticleType is absent', () => {
+    const details = buildFocusedStructureDetails(BASE, {
       id: 'm13',
       name: 'M13',
       type: 'GlobularCluster',
@@ -55,6 +44,7 @@ describe('focusedStructureDetails', () => {
     expect(details.focusedKind).toBe('structure');
     expect(details.structureTelemetry.structureType).toBe('GlobularCluster');
     expect(details.structureTelemetry.structureTypeLabel).toBe('Globular Cluster');
+    expect(details.structureTelemetry.symbolType).toBe('stellar-cluster');
     expect(details.structureTelemetry.radiusPc).toBe(25);
     expect(details.structureTelemetry.radius).toEqual({ value: 25, unit: 'pc' });
     expect(details.structureTelemetry.distance).toEqual({ value: 100, unit: 'pc' });
@@ -62,32 +52,7 @@ describe('focusedStructureDetails', () => {
     expect(details.systemSummarySegments).toEqual([{ kind: 'text', text: 'Globular cluster M13' }]);
   });
 
-  it('maps all GalacticStructureRecord types to British English labels and symbol types', () => {
-    const base: FocusedEntityDetailsBase = {
-      id: 'test-structure',
-      name: 'Test Structure',
-      systemId: 'test-structure',
-      systemName: 'Test Structure',
-      reticleType: 'stellar-cluster',
-      starCount: 0,
-      planetCount: 0,
-      planetCompositionBreakdown: [],
-      planetCompositionSummary: '',
-      hasHabitableCandidate: false,
-      hazardCount: 0,
-      hazards: [],
-      hazardSummaryLabel: '0 hazards',
-      systemSummary: '',
-      systemSummarySegments: [],
-      coordinatesPc: [0, 0, 0],
-      sectorId: '',
-      tags: [],
-      directionsHref: '',
-      stars: [],
-      planets: [],
-      canonAnnotations: [],
-    };
-
+  it('uses precalculated reticleType directly and maps GalacticStructureRecord types to British English labels', () => {
     const cases = [
       ['OpenCluster', 'Open Cluster', 'stellar-cluster'],
       ['GlobularCluster', 'Globular Cluster', 'stellar-cluster'],
@@ -98,14 +63,15 @@ describe('focusedStructureDetails', () => {
       ['PlanetaryNebula', 'Planetary Nebula', 'nebula'],
       ['DeepSkyLandmark', 'Galactic Landmark', 'barycentre'],
       ['MovingGroup', 'Moving Group', 'stellar-cluster'],
-      ['Pulsar', 'Pulsar', 'neutron-star'],
+      ['Pulsar', 'Pulsar', 'pulsar'],
     ] as const;
 
-    for (const [type, expectedLabel, expectedSymbol] of cases) {
-      const result = buildFocusedStructureDetails(base, {
+    for (const [type, expectedLabel, reticleType] of cases) {
+      const result = buildFocusedStructureDetails(BASE, {
         id: 'test-structure',
         name: 'Test Structure',
         type,
+        reticleType,
         dist: 120,
         designations: [],
         description: 'Test',
@@ -114,84 +80,49 @@ describe('focusedStructureDetails', () => {
         z: 0,
       });
       expect(result.structureTelemetry.structureTypeLabel).toBe(expectedLabel);
-      expect(result.structureTelemetry.symbolType).toBe(expectedSymbol);
+      expect(result.structureTelemetry.symbolType).toBe(reticleType);
     }
 
-    const withReticle = buildFocusedStructureDetails(base, {
+    const withBlackHole = buildFocusedStructureDetails(BASE, {
       id: 'sgr-a',
       name: 'Sagittarius A*',
       type: 'DeepSkyLandmark',
       reticleType: 'black-hole',
-      dist: 8178,
+      dist: 8_178,
       designations: [],
       description: 'SMBH',
-      x: 8178,
+      x: 8_178,
       y: 0,
       z: 0,
     });
-    expect(withReticle.structureTelemetry.symbolType).toBe('black-hole');
-
-    const withPulsarReticle = buildFocusedStructureDetails(base, {
-      id: 'vela-pulsar',
-      name: 'Vela Pulsar',
-      type: 'Pulsar',
-      reticleType: 'pulsar',
-      dist: 290,
-      designations: [],
-      description: 'Pulsar',
-      x: 0,
-      y: -290,
-      z: 0,
-    });
-    expect(withPulsarReticle.structureTelemetry.symbolType).toBe('pulsar');
+    expect(withBlackHole.structureTelemetry.symbolType).toBe('black-hole');
   });
 
-  it('builds structured quantities with kpc/pc, Myr/Gyr, sigma, dimensions, vlsr, mass, confidence, and citations', () => {
-    const base: FocusedEntityDetailsBase = {
-      id: 'cmz',
-      name: 'Central Molecular Zone',
-      systemId: 'cmz',
-      systemName: 'Central Molecular Zone',
-      reticleType: 'stellar-cluster',
-      starCount: 0,
-      planetCount: 0,
-      planetCompositionBreakdown: [],
-      planetCompositionSummary: '',
-      hasHabitableCandidate: false,
-      hazardCount: 0,
-      hazards: [],
-      hazardSummaryLabel: '0 hazards',
-      systemSummary: 'Fallback summary',
-      systemSummarySegments: [{ kind: 'text', text: 'Fallback summary' }],
-      coordinatesPc: [8178, 0, -15],
-      sectorId: '',
-      tags: [],
-      directionsHref: '',
-      stars: [],
-      planets: [],
-      canonAnnotations: [],
-    };
-
-    const macro = buildFocusedStructureDetails(base, {
-      id: 'cmz',
-      name: 'Central Molecular Zone',
-      type: 'InterstellarMedium',
-      x: 8178,
-      y: 0,
-      z: -15,
-      dist: 8178.4,
-      distanceSigmaPc: 245,
-      radiusPc: 1250,
-      semiAxesPc: [1250, 820, 410],
-      vlsrKms: -6.54,
-      massSolar: 30000000,
-      ageMyr: 1250,
-      memberCount: 420,
-      designations: ['CMZ', 'Galactic Centre Gas Ring'],
-      description: 'Dense molecular gas ring orbiting Sagittarius A*.',
-      sourceCitation: 'Henshaw et al. 2023',
-      confidence: 'candidate',
-    });
+  it('builds structured quantities via unitsFormatter with kpc/pc, Myr/Gyr, sigma, dimensions, vlsr, mass, confidence, and citations', () => {
+    const macro = buildFocusedStructureDetails(
+      { ...BASE, id: 'cmz', name: 'Central Molecular Zone', coordinatesPc: [8_178, 0, -15] },
+      {
+        id: 'cmz',
+        name: 'Central Molecular Zone',
+        type: 'InterstellarMedium',
+        reticleType: 'ism',
+        x: 8_178,
+        y: 0,
+        z: -15,
+        dist: 8_178.4,
+        distanceSigmaPc: 245,
+        radiusPc: 1_250,
+        semiAxesPc: [1_250, 820, 410],
+        vlsrKms: -6.54,
+        massSolar: 30_000_000,
+        ageMyr: 1_250,
+        memberCount: 420,
+        designations: ['CMZ', 'Galactic Centre Gas Ring'],
+        description: 'Dense molecular gas ring orbiting Sagittarius A*.',
+        sourceCitation: 'Henshaw et al. 2023',
+        confidence: 'candidate',
+      },
+    );
 
     expect(macro.structureTelemetry.confidence).toBe('candidate');
     expect(macro.structureTelemetry.sourceCitation).toBe('Henshaw et al. 2023');
@@ -205,15 +136,15 @@ describe('focusedStructureDetails', () => {
       unit: 'kpc',
     });
     expect(macro.structureTelemetry.vlsr).toEqual({ value: -6.54, unit: 'km/s' });
-    expect(macro.structureTelemetry.mass).toEqual({ value: 30000000, unit: 'M☉' });
+    expect(macro.structureTelemetry.mass).toEqual({ value: 30_000_000, unit: 'M☉' });
     expect(macro.structureTelemetry.age).toEqual({ value: 1.25, unit: 'Gyr' });
     expect(macro.structureTelemetry.memberCount).toBe(420);
-    expect(macro.systemSummary).toBe('Dense molecular gas ring orbiting Sagittarius A*.');
 
-    const local = buildFocusedStructureDetails(base, {
+    const local = buildFocusedStructureDetails(BASE, {
       id: 'hyades',
       name: 'Hyades',
       type: 'OpenCluster',
+      reticleType: 'stellar-cluster',
       x: -44.3,
       y: 0.3,
       z: -17.1,

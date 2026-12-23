@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { DEG_TO_RAD } from '../../src/config/galacticConstants';
 import {
   BAR_SCALE_LENGTHS_KPC,
   BAR_VIEWING_ANGLE_DEG,
@@ -19,8 +20,6 @@ import {
   evaluateThinDiscFlareScaleHeightKpc,
   evaluateWegg2015BarDensity,
 } from './galaxyModels';
-
-const DEG_TO_RAD = Math.PI / 180;
 
 describe('galaxyModels (peer-reviewed Milky Way analytical models)', () => {
   it('uses Heliocentric Galactic J2000 XYZ with Sgr A* at [+8.178, 0, 0] kpc', () => {

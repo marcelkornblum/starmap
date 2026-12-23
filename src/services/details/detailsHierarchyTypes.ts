@@ -28,6 +28,7 @@ export interface SystemElementBodyItem {
   readonly href: string;
   readonly categoryKey?: SystemElementCategoryKey;
   readonly categoryLabel: string;
+  readonly isBulkMinorBody?: boolean;
 }
 
 export interface SystemBodiesSummary {
@@ -80,16 +81,6 @@ export interface NeighbourhoodBodySystemItem {
   readonly distanceGuideHref?: string;
 }
 
-export interface NeighbourhoodIsmCandidateInput {
-  readonly id: string;
-  readonly name: string;
-  readonly positionPc: readonly [number, number, number];
-  readonly characteristicRadiusPc?: number;
-  readonly kindCode?: number;
-  readonly confidenceCode?: number;
-  readonly isLandmark?: boolean;
-}
-
 export interface NeighbourhoodBodiesSummary {
   readonly scope: 'neighbourhood';
   readonly centerId: string;
@@ -127,8 +118,8 @@ export interface GalaxyBodiesSummary {
   readonly scope: 'galaxy';
   readonly centerId: string;
   readonly centerName: string;
-  readonly centerCoordinatesKpc: readonly [number, number, number];
-  readonly apertureRadiusKpc: number;
+  readonly centerCoordinatesPc: readonly [number, number, number];
+  readonly apertureRadiusPc: number;
   readonly focusedEntityId?: string;
   readonly focusedEntityName?: string;
   readonly selectedEntityIds?: readonly string[];

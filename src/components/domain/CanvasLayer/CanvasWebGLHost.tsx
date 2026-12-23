@@ -6,6 +6,7 @@ import {
   STANDARD_CAMERA_DISTANCES,
 } from '../../canvas/cartography';
 import type { SpatialEntityDefinition } from '../../canvas/entity/types';
+import type { GalaxySceneData } from '../../../data/galaxySceneDataTypes';
 import { AdaptiveQualityMonitor } from '../../canvas/AdaptiveQualityMonitor';
 import { SceneTokenBridge } from '../../canvas/SceneTokenBridge';
 import { SafeHtmlPortalOutlet } from '../../canvas/SafeHtml';
@@ -35,13 +36,16 @@ export interface CanvasWebGLHostProps {
   readonly targetId?: string;
   readonly centerId?: string;
   readonly centerCoordinates?: readonly [number, number, number];
+  readonly suppressCenterTransition?: boolean;
   readonly selectedEntities?: readonly SpatialEntityDefinition[];
   readonly cameraDistance?: number;
+  readonly galaxySceneData?: GalaxySceneData;
   readonly frameloop: 'demand' | 'never';
   readonly isSpatialSceneMounted: boolean;
   readonly onInspect?: (id: string) => void;
   readonly onSelect?: (id: string | null) => void;
   readonly onFocusChange?: (id: string | null) => void;
+  readonly onPanCommit?: (coords: readonly [number, number, number]) => void;
 }
 
 const initialPersistentCam = getStandardInitialCamera(
@@ -74,13 +78,16 @@ export const CanvasWebGLHost: React.FC<CanvasWebGLHostProps> = React.memo(({
   targetId,
   centerId,
   centerCoordinates,
+  suppressCenterTransition,
   selectedEntities,
   cameraDistance,
+  galaxySceneData,
   frameloop,
   isSpatialSceneMounted,
   onInspect,
   onSelect,
   onFocusChange,
+  onPanCommit,
 }) => {
   const outerStore = useOptionalSpatialEntityStoreApi();
   const outerRouter = useOptionalRouter();
@@ -118,12 +125,15 @@ export const CanvasWebGLHost: React.FC<CanvasWebGLHostProps> = React.memo(({
                   targetId={targetId}
                   centerId={centerId}
                   centerCoordinates={centerCoordinates}
+                  suppressCenterTransition={suppressCenterTransition}
                   selectedEntities={selectedEntities}
                   cameraDistance={cameraDistance}
+                  galaxySceneData={galaxySceneData}
                   isSpatialSceneMounted={isSpatialSceneMounted}
                   onInspect={onInspect}
                   onSelect={onSelect}
                   onFocusChange={onFocusChange}
+                  onPanCommit={onPanCommit}
                 />
               </CrossScaleChoreographyProvider>
             </CameraTransitionProvider>

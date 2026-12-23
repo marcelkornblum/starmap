@@ -10,6 +10,7 @@ import {
 } from './entityDotsBatchContext';
 import { SpatialFrameProvider, GALACTIC_FRAME } from '../instrument';
 import { CelestialOcclusionManager } from '../cartography/celestialOcclusionRegistry';
+import { resetHoveredMarkersForTesting } from './bodyMarkerHelpers';
 import {
   NOOP_RAYCAST,
   DEFAULT_RETICLE_SIZE,
@@ -24,6 +25,7 @@ describe('BodyMarker Component & Interaction (AUD-115, AUD-116)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     resetCoarsePointerForTesting();
+    resetHoveredMarkersForTesting();
     document.body.style.cursor = 'auto';
   });
 
@@ -31,6 +33,7 @@ describe('BodyMarker Component & Interaction (AUD-115, AUD-116)', () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
     resetCoarsePointerForTesting();
+    resetHoveredMarkersForTesting();
     document.body.style.cursor = 'auto';
   });
 
@@ -754,6 +757,111 @@ describe('BodyMarker Component & Interaction (AUD-115, AUD-116)', () => {
       stopPropagation: vi.fn(),
     });
     expect(handleClick).toHaveBeenCalledTimes(3);
+
+    await renderer.unmount();
+  });
+
+  it('restores hitarea scale > 0 after interactive toggles true -> false -> true on a stationary camera', async () => {
+    const renderer = await ReactThreeTest.create(
+      <SpatialEntityProvider>
+        <SpatialFrameProvider frame={GALACTIC_FRAME}>
+          <BodyMarker id="toggle-star" position={[0, 0, 0]} interactive={true} />
+        </SpatialFrameProvider>
+      </SpatialEntityProvider>,
+    );
+
+    await renderer.advanceFrames(1, 0.016);
+    const initialHitarea = renderer.scene.find((node) => node.props.name === 'celestial-hitarea').instance as THREE.Mesh;
+    expect(initialHitarea.scale.x).toBeGreaterThan(0);
+
+    await renderer.update(
+      <SpatialEntityProvider>
+        <SpatialFrameProvider frame={GALACTIC_FRAME}>
+          <BodyMarker id="toggle-star" position={[0, 0, 0]} interactive={false} />
+        </SpatialFrameProvider>
+      </SpatialEntityProvider>,
+    );
+    expect(renderer.scene.findAll((node) => node.props.name === 'celestial-hitarea')).toHaveLength(0);
+
+    await renderer.update(
+      <SpatialEntityProvider>
+        <SpatialFrameProvider frame={GALACTIC_FRAME}>
+          <BodyMarker id="toggle-star" position={[0, 0, 0]} interactive={true} />
+        </SpatialFrameProvider>
+      </SpatialEntityProvider>,
+    );
+    await renderer.advanceFrames(1, 0.016);
+    const remountedHitarea = renderer.scene.find((node) => node.props.name === 'celestial-hitarea').instance as THREE.Mesh;
+    expect(remountedHitarea.scale.x).toBeGreaterThan(0);
+
+    await renderer.unmount();
+  });
+
+  it('keeps pointer cursor while another overlapping marker remains hovered', async () => {
+    const renderer = await ReactThreeTest.create(
+      <SpatialEntityProvider>
+        <SpatialFrameProvider frame={GALACTIC_FRAME}>
+          <BodyMarker id="marker-a" position={[0, 0, 0]} onPointerOver={vi.fn()} onPointerOut={vi.fn()} />
+          <BodyMarker id="marker-b" position={[0, 0, 0]} onPointerOver={vi.fn()} onPointerOut={vi.fn()} />
+        </SpatialFrameProvider>
+      </SpatialEntityProvider>,
+    );
+
+    const hitareas = renderer.scene.findAll((node) => node.props.name === 'celestial-hitarea');
+    expect(hitareas).toHaveLength(2);
+    const [hitareaA, hitareaB] = hitareas;
+
+    await renderer.fireEvent(hitareaA, 'pointerOver', { pointerType: 'mouse', buttons: 0, stopPropagation: vi.fn() });
+    expect(document.body.style.cursor).toBe('pointer');
+
+    await renderer.fireEvent(hitareaB, 'pointerOver', { pointerType: 'mouse', buttons: 0, stopPropagation: vi.fn() });
+    expect(document.body.style.cursor).toBe('pointer');
+
+    await renderer.fireEvent(hitareaA, 'pointerOut', { pointerType: 'mouse', buttons: 0, stopPropagation: vi.fn() });
+    expect(document.body.style.cursor).toBe('pointer');
+
+    await renderer.fireEvent(hitareaB, 'pointerOut', { pointerType: 'mouse', buttons: 0, stopPropagation: vi.fn() });
+    expect(document.body.style.cursor).toBe('auto');
+
+    await renderer.unmount();
+  });
+
+  it('keeps pointer cursor when one hovered marker becomes non-interactive or unmounts while another remains hovered', async () => {
+    const renderer = await ReactThreeTest.create(
+      <SpatialEntityProvider>
+        <SpatialFrameProvider frame={GALACTIC_FRAME}>
+          <BodyMarker key="marker-a" id="marker-a" position={[0, 0, 0]} interactive={true} onPointerOver={vi.fn()} onPointerOut={vi.fn()} />
+          <BodyMarker key="marker-b" id="marker-b" position={[0, 0, 0]} interactive={true} onPointerOver={vi.fn()} onPointerOut={vi.fn()} />
+        </SpatialFrameProvider>
+      </SpatialEntityProvider>,
+    );
+
+    const [hitareaA, hitareaB] = renderer.scene.findAll((node) => node.props.name === 'celestial-hitarea');
+    await renderer.fireEvent(hitareaA, 'pointerOver', { pointerType: 'mouse', buttons: 0, stopPropagation: vi.fn() });
+    await renderer.fireEvent(hitareaB, 'pointerOver', { pointerType: 'mouse', buttons: 0, stopPropagation: vi.fn() });
+    expect(document.body.style.cursor).toBe('pointer');
+
+    await renderer.update(
+      <SpatialEntityProvider>
+        <SpatialFrameProvider frame={GALACTIC_FRAME}>
+          <BodyMarker key="marker-a" id="marker-a" position={[0, 0, 0]} interactive={false} onPointerOver={vi.fn()} onPointerOut={vi.fn()} />
+          <BodyMarker key="marker-b" id="marker-b" position={[0, 0, 0]} interactive={true} onPointerOver={vi.fn()} onPointerOut={vi.fn()} />
+        </SpatialFrameProvider>
+      </SpatialEntityProvider>,
+    );
+    expect(document.body.style.cursor).toBe('pointer');
+
+    await renderer.update(
+      <SpatialEntityProvider>
+        <SpatialFrameProvider frame={GALACTIC_FRAME}>
+          <BodyMarker key="marker-b" id="marker-b" position={[0, 0, 0]} interactive={true} onPointerOver={vi.fn()} onPointerOut={vi.fn()} />
+        </SpatialFrameProvider>
+      </SpatialEntityProvider>,
+    );
+    expect(document.body.style.cursor).toBe('pointer');
+
+    await renderer.fireEvent(hitareaB, 'pointerOut', { pointerType: 'mouse', buttons: 0, stopPropagation: vi.fn() });
+    expect(document.body.style.cursor).toBe('auto');
 
     await renderer.unmount();
   });

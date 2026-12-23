@@ -90,7 +90,7 @@ export const prefetchSearchResultsDetails = (
           }
           if (!seenDetailRecords.has(targetSystemId)) {
             seenDetailRecords.add(targetSystemId);
-            void fetchDetailRecord(targetSystemId).catch(() => undefined);
+            void fetchDetailRecord({ id: targetSystemId }).catch(() => undefined);
           }
         }
 
@@ -98,7 +98,7 @@ export const prefetchSearchResultsDetails = (
           const targetEntityId = item.id.split(':')[1];
           if (targetEntityId && !seenDetailRecords.has(targetEntityId)) {
             seenDetailRecords.add(targetEntityId);
-            void fetchDetailRecord(targetEntityId).catch(() => undefined);
+            void fetchDetailRecord({ id: targetEntityId }).catch(() => undefined);
           }
         }
       } else {
@@ -112,12 +112,18 @@ export const prefetchSearchResultsDetails = (
 
         if (systemId && !seenDetailRecords.has(systemId)) {
           seenDetailRecords.add(systemId);
-          void fetchDetailRecord(systemId).catch(() => undefined);
+          void fetchDetailRecord({
+            id: systemId,
+            ...(item.category === 'structures' && !item.systemId ? { kind: 'structure' as const } : {}),
+          }).catch(() => undefined);
         }
 
         if (entityId && entityId !== systemId && !seenDetailRecords.has(entityId)) {
           seenDetailRecords.add(entityId);
-          void fetchDetailRecord(entityId).catch(() => undefined);
+          void fetchDetailRecord({
+            id: entityId,
+            ...(item.category === 'structures' ? { kind: 'structure' as const } : {}),
+          }).catch(() => undefined);
         }
 
         const annotationIds = [

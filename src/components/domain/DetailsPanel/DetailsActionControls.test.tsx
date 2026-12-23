@@ -174,14 +174,13 @@ describe('<DetailsActionControls />', () => {
     expect(screen.getByTestId('details-button-center')).toHaveAttribute('aria-disabled', 'true');
   });
 
-  it('uses entity.data.truePosition instead of clamped anchor position when checking centred state', () => {
+  it('uses entity.position directly in data-space pc scaled by scope frame when checking centred state', () => {
     const store = createSpatialEntityStore();
     store.getState().registerEntity({
       id: 'local-bubble',
       name: 'Local Bubble',
       classification: 'ism',
-      position: [0.3, 0.15, 0],
-      data: { truePosition: [0.02, 0.01, 0.02], isAnchorClamped: true },
+      position: [20, 10, 20],
     });
     useCameraStore.getState().setCameraPose({
       position: [0.3, -1, 0.5],
@@ -235,7 +234,6 @@ describe('<DetailsActionControls />', () => {
     const callsAfterMount = resolveSpy.mock.calls.length;
 
     act(() => {
-      sceneStore.getState().setApertureFrame([1, 2, 3], 10);
       sceneStore.getState().setApertureIds(new Set(['mars']));
     });
 

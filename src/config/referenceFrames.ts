@@ -1,19 +1,22 @@
 import type { ReferenceFrame } from '../types/spatial';
 import { EARTH_OBLIQUITY_DEG } from '../utils/astroCoordinates';
+import { GALACTIC_CENTRE_DISTANCE_PC, KPC_PER_PC } from './galacticConstants';
+
+const GALACTIC_CENTRE_X_KPC = GALACTIC_CENTRE_DISTANCE_PC * KPC_PER_PC;
 
 export const MACRO_GALAXY_FRAME: ReferenceFrame = {
   id: 'galaxy',
   name: 'Milky Way Frame',
   unit: 'kpc',
+  worldUnitsPerPc: KPC_PER_PC,
   radius: 3.0,
   screenConstant: true,
   referenceDistanceMultiplier: 3.49,
-  minApertureClampDistance: 0.08,
+  minApertureClampDistance: 0.55,
   camera: {
     baseFov: 45,
-    minDistance: 0.08,
+    minDistance: 0.55,
     maxDistance: 95,
-    near: 0.01,
     far: 400,
     defaultPosition: [-3.8, -24, 12],
     defaultTarget: [4.2, 0.0, 0.0],
@@ -48,7 +51,7 @@ export const MACRO_GALAXY_FRAME: ReferenceFrame = {
       showEdgeCue: true,
       cueLabel: 'CORE 000°',
       extent: 30,
-      target: [8.178, 0, 0],
+      target: [GALACTIC_CENTRE_X_KPC, 0, 0],
       style: 'solid',
     },
     {
@@ -67,7 +70,7 @@ export const MACRO_GALAXY_FRAME: ReferenceFrame = {
     minDecade: 0.1,
     maxDecade: 100,
   },
-  centerDistance: 8.178,
+  centerDistance: GALACTIC_CENTRE_X_KPC,
   extent: 30,
   planeInclinationDeg: 0,
   planeAscendingNodeDeg: 0,
@@ -77,6 +80,7 @@ export const GALACTIC_FRAME: ReferenceFrame = {
   id: 'galactic',
   name: 'Galactic Frame',
   unit: 'pc',
+  worldUnitsPerPc: 1,
   radius: 10,
   screenConstant: true,
   referenceDistanceMultiplier: 3.49,
@@ -148,6 +152,7 @@ export const SYSTEM_FRAME: ReferenceFrame = {
   id: 'system',
   name: 'System Frame',
   unit: 'AU',
+  worldUnitsPerPc: 1,
   radius: 6,
   screenConstant: true,
   referenceDistanceMultiplier: 3.49,
@@ -210,6 +215,7 @@ export const PLANETARY_FRAME: ReferenceFrame = {
   id: 'planetary',
   name: 'Planetary Frame',
   unit: 'km',
+  worldUnitsPerPc: 1,
   radius: 65,
   screenConstant: true,
   referenceDistanceMultiplier: 3.49,

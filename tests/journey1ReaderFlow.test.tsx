@@ -203,7 +203,7 @@ describe('Journey 1: Reader Flow - Details Service & Panel Decomposition', () =>
     expect(getCachedSummaryNode('')).toBeUndefined();
     expect(getCachedDetailRecord('')).toBeUndefined();
     expect(await fetchSummaryNode('')).toBeUndefined();
-    expect(await fetchDetailRecord('')).toBeUndefined();
+    expect(await fetchDetailRecord({ id: '' })).toBeUndefined();
     expect(getCachedExoplanetFromSystem('gaia-2452378776434477184', 'tau-ceti-e')).toBeUndefined();
 
     const decodedStr = decodeDetailRecord(
@@ -331,9 +331,9 @@ describe('Journey 1: Reader Flow - Details Service & Panel Decomposition', () =>
     // Second call hits cache
     expect(await fetchSummaryNode('gaia-2452378776434477184', mockFetch)).toBeDefined();
 
-    const detail = await fetchDetailRecord('gaia-2452378776434477184', mockFetch);
+    const detail = await fetchDetailRecord({ id: 'gaia-2452378776434477184' }, mockFetch);
     expect(detail?.kind).toBe('system');
-    expect(await fetchDetailRecord('gaia-2452378776434477184', mockFetch)).toBeDefined();
+    expect(await fetchDetailRecord({ id: 'gaia-2452378776434477184' }, mockFetch)).toBeDefined();
     expect(getCachedExoplanetFromSystem('gaia-2452378776434477184', 'tau-ceti-e')?.name).toBe(
       'Tau Ceti e',
     );
@@ -377,7 +377,7 @@ describe('Journey 1: Reader Flow - Details Service & Panel Decomposition', () =>
       statusText: 'Error',
     })) as unknown as typeof fetch;
     await expect(fetchSummaryNode('sol', failFetch)).rejects.toThrow('500');
-    await expect(fetchDetailRecord('sol', failFetch)).rejects.toThrow('500');
+    await expect(fetchDetailRecord({ id: 'sol' }, failFetch)).rejects.toThrow('500');
     clearDetailsRepositoryCache();
   });
 

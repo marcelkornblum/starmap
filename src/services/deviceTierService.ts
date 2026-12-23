@@ -7,6 +7,9 @@
 
 import { DEFAULT_SECTOR_SIZE_PC } from '../utils/sectorMath';
 import {
+  APERTURE_ACTIVE_CUTOFF_DESKTOP,
+  APERTURE_ACTIVE_CUTOFF_MOBILE,
+  APERTURE_ACTIVE_CUTOFF_TABLET,
   TIER_PROFILE_RECORDS,
   resolveApertureCutoffForViewportWidth,
   probeNavigatorHardwareCapabilities,
@@ -15,14 +18,21 @@ import {
   resolveInitialDprForTier,
   type WebGLGpuTelemetry,
 } from './deviceTierProfiles';
+
+export {
+  APERTURE_ACTIVE_CUTOFF_DESKTOP,
+  APERTURE_ACTIVE_CUTOFF_MOBILE,
+  APERTURE_ACTIVE_CUTOFF_TABLET,
+};
 import {
   DEFAULT_MIN_CAMERA_DISTANCE_PC,
   computeMaxSafeCameraDistancePc,
 } from './deviceTierHorizonMath';
 import {
-  probeBrowserWebGLGpuTelemetryOnce,
-  resetBrowserWebGLProbeState,
-} from './webglTelemetryProbe';
+  probeBrowserWebGLCapabilitiesOnce,
+  resetBrowserWebGLCapabilityProbe,
+  type WebGLCapabilityProbeResult,
+} from './webglCapabilityProbe';
 
 export {
   DEFAULT_REFERENCE_APERTURE_RADIUS_PC,
@@ -78,10 +88,6 @@ export interface ClampCameraDistanceOptions {
   readonly currentDistancePc?: number;
 }
 
-export const APERTURE_ACTIVE_CUTOFF_MOBILE = 40;
-export const APERTURE_ACTIVE_CUTOFF_TABLET = 60;
-export const APERTURE_ACTIVE_CUTOFF_DESKTOP = 96;
-
 const MIN_RUNTIME_CUTOFF_MULTIPLIER = 0.5;
 const MAX_RUNTIME_CUTOFF_MULTIPLIER = 1.0;
 const MIN_SCALED_APERTURE_CUTOFF = 20;
@@ -124,9 +130,18 @@ export function registerWebGLGpuTelemetry(telemetry: WebGLGpuTelemetry): void {
   notifyDeviceTierListeners();
 }
 
+/** Ensures the single browser WebGL capability probe has run and seeds telemetry without notifying during render. */
+export function ensureBrowserWebGLCapabilityProbe(): WebGLCapabilityProbeResult {
+  const result = probeBrowserWebGLCapabilitiesOnce();
+  if (registeredWebGLGpuTelemetry === null && result.telemetry !== null) {
+    registeredWebGLGpuTelemetry = result.telemetry;
+  }
+  return result;
+}
+
 export function getRegisteredWebGLGpuTelemetry(): WebGLGpuTelemetry | null {
   if (registeredWebGLGpuTelemetry === null) {
-    registeredWebGLGpuTelemetry = probeBrowserWebGLGpuTelemetryOnce();
+    ensureBrowserWebGLCapabilityProbe();
   }
   return registeredWebGLGpuTelemetry;
 }
@@ -164,10 +179,10 @@ export function resetDeviceTierRuntimeState(): void {
   registeredWebGLGpuTelemetry = null;
   runtimeCutoffMultiplier = 1.0;
   deviceTierListeners.clear();
-  resetBrowserWebGLProbeState();
+  resetBrowserWebGLCapabilityProbe();
 }
 
-export function getApertureActiveCutoff(widthPx?: number): number {
+export function getApertureActiveCutoff(widthPx: number): number {
   const baseCutoff = resolveApertureCutoffForViewportWidth(widthPx);
   if (runtimeCutoffMultiplier >= 1.0) {
     return baseCutoff;
@@ -183,22 +198,16 @@ export const DEVICE_TIER_BUDGETS: Readonly<Record<DevicePerformanceTier, DeviceT
 
 export function probeBrowserDeviceCapabilities(): DeviceCapabilitiesInput {
   const navCaps = probeNavigatorHardwareCapabilities();
-  if (registeredWebGLGpuTelemetry === null) {
-    registeredWebGLGpuTelemetry = probeBrowserWebGLGpuTelemetryOnce();
-  }
-  if (!registeredWebGLGpuTelemetry) {
+  const telemetry = getRegisteredWebGLGpuTelemetry();
+  if (!telemetry) {
     return navCaps;
   }
   return {
     ...navCaps,
-    ...(registeredWebGLGpuTelemetry.gpuRenderer !== undefined
-      ? { gpuRenderer: registeredWebGLGpuTelemetry.gpuRenderer }
-      : {}),
-    ...(registeredWebGLGpuTelemetry.maxTextureSize !== undefined
-      ? { maxTextureSize: registeredWebGLGpuTelemetry.maxTextureSize }
-      : {}),
-    ...(registeredWebGLGpuTelemetry.maxVertexAttribs !== undefined
-      ? { maxVertexAttribs: registeredWebGLGpuTelemetry.maxVertexAttribs }
+    ...(telemetry.gpuRenderer !== undefined ? { gpuRenderer: telemetry.gpuRenderer } : {}),
+    ...(telemetry.maxTextureSize !== undefined ? { maxTextureSize: telemetry.maxTextureSize } : {}),
+    ...(telemetry.maxVertexAttribs !== undefined
+      ? { maxVertexAttribs: telemetry.maxVertexAttribs }
       : {}),
   };
 }

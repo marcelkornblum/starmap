@@ -9,9 +9,11 @@ import { IAU_CONSTELLATION_NOMINATIVE_MAP } from './constellationTables';
 import {
   isSearchableStarSystem,
   isCoreSearchStarSystem,
+} from './astroPrecalculation';
+import {
   isCoreSearchMinorBody,
   isCoreSearchStructure,
-} from './astroPrecalculation';
+} from '../../scripts/pipeline/bulkIdPrefixes';
 import { buildSearchIndexEnvelope } from '../../scripts/pipeline/searchIndexBuilder';
 import {
   loadAllExoplanetCatalogsWithHosts,

@@ -1,34 +1,34 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
+import { GALACTIC_CONTOUR_QUAD_EXTENT_PC } from '../../../config/galacticConstants';
 import { useIsomorphicLayoutEffect } from '../../../hooks/useIsomorphicLayoutEffect';
+import { isRegisteredGpuConstrained, subscribeDeviceTier } from '../../../services/deviceTierService';
 import { useThreeTokenStore } from '../../../stores/useThreeTokenStore';
-import {
-  fetchMacroGalaxyField,
-  getCachedMacroGalaxyField,
-  getMacroGalaxyMidplaneSlice,
-} from '../../../data/galaxyRepository';
+import { copyVector3WorldToData, scaleScalarWorldToData } from '../../../utils/frameScale';
 import {
   extractMidplaneSlice,
   type GalaxyFieldPayload,
+  type GalaxyMidplaneSlice,
 } from '../../../utils/galaxyFieldCodec';
-import { isRegisteredGpuConstrained, subscribeDeviceTier } from '../../../services/deviceTierService';
 import { NOOP_RAYCAST } from '../engineConfig';
 import { useSpatialFrameSafe } from '../instrument/spatialFrameContext';
 import {
-  CONTOUR_DEFAULT_APERTURE_RADIUS_KPC,
-  CONTOUR_GALACTIC_CENTER_X_KPC,
-  CONTOUR_GALACTIC_CENTER_Y_KPC,
+  CONTOUR_DEFAULT_APERTURE_RADIUS_PC,
+  CONTOUR_GALACTIC_CENTER_X_PC,
+  CONTOUR_GALACTIC_CENTER_Y_PC,
   CONTOUR_SLICE_HEIGHT,
   CONTOUR_SLICE_WIDTH,
-  DEFAULT_CONTOUR_BOUNDS_XY,
   createEmptyDataTexture,
   createMidplaneDataTexture,
   createOuterGalaxyContourMaterial,
 } from '../materials/outerGalaxyContourShaders';
+import { syncParentInvModelMatrix } from './relativeVolumetricHelpers';
 
 export interface OuterGalaxyContourLayerProps {
   readonly opacity?: number;
+  readonly macroField?: GalaxyFieldPayload;
+  readonly midplaneSlice?: GalaxyMidplaneSlice;
 }
 
 interface ContourGpuResources {
@@ -53,14 +53,13 @@ interface ContourTokenColors {
 
 const MIN_POSITIVE_BOUND = 1e-4;
 const RENDER_ORDER_CONTOURS = -5;
-const CONSTRAINED_CONTOUR_DISC_MARGIN_KPC = 17.85;
 
 function applyContourBounds(mesh: THREE.Mesh, bounds: ContourBoundsXy): void {
   const constrained = isRegisteredGpuConstrained();
-  const xMin = constrained ? Math.max(bounds.xMin, CONTOUR_GALACTIC_CENTER_X_KPC - CONSTRAINED_CONTOUR_DISC_MARGIN_KPC) : bounds.xMin;
-  const xMax = constrained ? Math.min(bounds.xMax, CONTOUR_GALACTIC_CENTER_X_KPC + CONSTRAINED_CONTOUR_DISC_MARGIN_KPC) : bounds.xMax;
-  const yMin = constrained ? Math.max(bounds.yMin, CONTOUR_GALACTIC_CENTER_Y_KPC - CONSTRAINED_CONTOUR_DISC_MARGIN_KPC) : bounds.yMin;
-  const yMax = constrained ? Math.min(bounds.yMax, CONTOUR_GALACTIC_CENTER_Y_KPC + CONSTRAINED_CONTOUR_DISC_MARGIN_KPC) : bounds.yMax;
+  const xMin = constrained ? Math.max(bounds.xMin, CONTOUR_GALACTIC_CENTER_X_PC - GALACTIC_CONTOUR_QUAD_EXTENT_PC) : bounds.xMin;
+  const xMax = constrained ? Math.min(bounds.xMax, CONTOUR_GALACTIC_CENTER_X_PC + GALACTIC_CONTOUR_QUAD_EXTENT_PC) : bounds.xMax;
+  const yMin = constrained ? Math.max(bounds.yMin, CONTOUR_GALACTIC_CENTER_Y_PC - GALACTIC_CONTOUR_QUAD_EXTENT_PC) : bounds.yMin;
+  const yMax = constrained ? Math.min(bounds.yMax, CONTOUR_GALACTIC_CENTER_Y_PC + GALACTIC_CONTOUR_QUAD_EXTENT_PC) : bounds.yMax;
   mesh.position.set((xMin + xMax) * 0.5, (yMin + yMax) * 0.5, 0);
   mesh.scale.set(
     Math.max(MIN_POSITIVE_BOUND, xMax - xMin),
@@ -105,7 +104,7 @@ function syncConstrainedDefine(mat: THREE.ShaderMaterial): boolean {
 }
 
 export const OuterGalaxyContourLayer: React.FC<OuterGalaxyContourLayerProps> = React.memo(
-  ({ opacity = 1 }) => {
+  ({ opacity = 1, macroField, midplaneSlice }) => {
     const frameCtx = useSpatialFrameSafe();
     const invalidate = useThree((s) => s.invalidate);
 
@@ -117,8 +116,9 @@ export const OuterGalaxyContourLayer: React.FC<OuterGalaxyContourLayerProps> = R
     const [resources, setResources] = useState<ContourGpuResources | null>(null);
     const meshRef = useRef<THREE.Mesh>(null);
     const materialRef = useRef<THREE.ShaderMaterial | null>(null);
+    const placeholderTexRef = useRef<THREE.DataTexture | null>(null);
     const sliceTexRef = useRef<THREE.DataTexture | null>(null);
-    const contourBoundsRef = useRef<ContourBoundsXy>(DEFAULT_CONTOUR_BOUNDS_XY);
+    const contourBoundsRef = useRef<ContourBoundsXy | null>(null);
     const invalidateRef = useRef(invalidate);
     const opacityRef = useRef(opacity);
     const tokensRef = useRef<ContourTokenColors>({
@@ -140,8 +140,6 @@ export const OuterGalaxyContourLayer: React.FC<OuterGalaxyContourLayerProps> = R
     });
 
     useIsomorphicLayoutEffect(() => {
-      let active = true;
-      const controller = new AbortController();
       const placeholderTex = createEmptyDataTexture();
       const geometry = new THREE.PlaneGeometry(1, 1);
       const material = createOuterGalaxyContourMaterial(placeholderTex);
@@ -150,51 +148,14 @@ export const OuterGalaxyContourLayer: React.FC<OuterGalaxyContourLayerProps> = R
       applyContourOpacity(material, opacityRef.current);
       syncConstrainedDefine(material);
       materialRef.current = material;
-      contourBoundsRef.current = DEFAULT_CONTOUR_BOUNDS_XY;
-
+      placeholderTexRef.current = placeholderTex;
+      contourBoundsRef.current = null;
       setResources({ placeholderTex, geometry, material });
 
-      const applyMacroSlice = (field: GalaxyFieldPayload) => {
-        if (!active) return;
-        const slice =
-          getMacroGalaxyMidplaneSlice(CONTOUR_SLICE_WIDTH, CONTOUR_SLICE_HEIGHT) ??
-          extractMidplaneSlice(field, CONTOUR_SLICE_WIDTH, CONTOUR_SLICE_HEIGHT);
-
-        const nextTex = createMidplaneDataTexture(slice, !isRegisteredGpuConstrained());
-        const prevTex = sliceTexRef.current;
-        sliceTexRef.current = nextTex;
-
-        const uniforms = material.uniforms;
-        uniforms.uMidplaneTex.value = nextTex;
-        uniforms.uHasSlice.value = 1;
-
-        const { xMin, xMax, yMin, yMax } = field.boundsKpc;
-        contourBoundsRef.current = { xMin, xMax, yMin, yMax };
-        (uniforms.uBoundsMin.value as THREE.Vector2).set(xMin, yMin);
-        (uniforms.uBoundsMax.value as THREE.Vector2).set(xMax, yMax);
-
-        if (meshRef.current) {
-          applyContourBounds(meshRef.current, contourBoundsRef.current);
-        }
-
-        prevTex?.dispose();
-        invalidateRef.current();
-      };
-
-      const cachedMacro = getCachedMacroGalaxyField();
-      if (cachedMacro) {
-        applyMacroSlice(cachedMacro);
-      } else {
-        void fetchMacroGalaxyField(undefined, controller.signal).then(applyMacroSlice, () => {
-          // Aborted or failed loads keep uHasSlice = 0 until retried.
-        });
-      }
-
       return () => {
-        active = false;
-        controller.abort();
         materialRef.current = null;
-        contourBoundsRef.current = DEFAULT_CONTOUR_BOUNDS_XY;
+        placeholderTexRef.current = null;
+        contourBoundsRef.current = null;
         sliceTexRef.current?.dispose();
         sliceTexRef.current = null;
         placeholderTex.dispose();
@@ -204,8 +165,59 @@ export const OuterGalaxyContourLayer: React.FC<OuterGalaxyContourLayerProps> = R
     }, []);
 
     useIsomorphicLayoutEffect(() => {
+      const mat = materialRef.current;
+      const placeholderTex = placeholderTexRef.current;
+      if (!mat || !placeholderTex) return;
+      const uniforms = mat.uniforms;
+      const prevTex = sliceTexRef.current;
+
+      const resolvedSlice =
+        midplaneSlice ??
+        (macroField ? extractMidplaneSlice(macroField, CONTOUR_SLICE_WIDTH, CONTOUR_SLICE_HEIGHT) : undefined);
+
+      if (!resolvedSlice) {
+        sliceTexRef.current = null;
+        contourBoundsRef.current = null;
+        uniforms.uMidplaneTex.value = placeholderTex;
+        uniforms.uHasSlice.value = 0;
+        if (meshRef.current) meshRef.current.visible = false;
+        prevTex?.dispose();
+        invalidateRef.current();
+        return;
+      }
+
+      const nextTex = createMidplaneDataTexture(resolvedSlice, !isRegisteredGpuConstrained());
+      sliceTexRef.current = nextTex;
+      uniforms.uMidplaneTex.value = nextTex;
+      uniforms.uHasSlice.value = 1;
+
+      const bounds = macroField?.bounds ?? resolvedSlice.bounds;
+      contourBoundsRef.current = {
+        xMin: bounds.xMin,
+        xMax: bounds.xMax,
+        yMin: bounds.yMin,
+        yMax: bounds.yMax,
+      };
+      (uniforms.uBoundsMin.value as THREE.Vector2).set(bounds.xMin, bounds.yMin);
+      (uniforms.uBoundsMax.value as THREE.Vector2).set(bounds.xMax, bounds.yMax);
+
       if (meshRef.current) {
+        meshRef.current.visible = true;
         applyContourBounds(meshRef.current, contourBoundsRef.current);
+      }
+
+      prevTex?.dispose();
+      invalidateRef.current();
+    }, [resources, macroField, midplaneSlice]);
+
+    useIsomorphicLayoutEffect(() => {
+      const mesh = meshRef.current;
+      if (!mesh) return;
+      if (contourBoundsRef.current) {
+        mesh.visible = true;
+        applyContourBounds(mesh, contourBoundsRef.current);
+      } else {
+        mesh.visible = false;
       }
     }, [resources]);
 
@@ -230,7 +242,7 @@ export const OuterGalaxyContourLayer: React.FC<OuterGalaxyContourLayerProps> = R
         const defineChanged = syncConstrainedDefine(mat);
         syncContourTextureFilter(sliceTexRef.current, !isRegisteredGpuConstrained());
         if (defineChanged) {
-          if (meshRef.current) {
+          if (meshRef.current && contourBoundsRef.current) {
             applyContourBounds(meshRef.current, contourBoundsRef.current);
           }
           invalidateRef.current();
@@ -244,17 +256,23 @@ export const OuterGalaxyContourLayer: React.FC<OuterGalaxyContourLayerProps> = R
       const mat = materialRef.current;
       if (!mat) return;
       const uniforms = mat.uniforms;
+      syncParentInvModelMatrix(meshRef.current, uniforms.uInvModelMatrix as { value: THREE.Matrix4 });
       const pixelRatio = typeof gl.getPixelRatio === 'function' ? gl.getPixelRatio() : 1;
       uniforms.uPixelRatio.value = Math.max(1, Number.isFinite(pixelRatio) ? pixelRatio : 1);
 
+      const frame = frameCtx?.frame;
       const frameState = frameCtx?.frameRef.current;
       if (frameState) {
-        (uniforms.uFocusTarget.value as THREE.Vector3).copy(frameState.focusPoint);
+        copyVector3WorldToData(
+          uniforms.uFocusTarget.value as THREE.Vector3,
+          frameState.focusPoint,
+          frame,
+        );
         uniforms.uApertureRadius.value = Math.max(
           MIN_POSITIVE_BOUND,
           Number.isFinite(frameState.apertureRadius)
-            ? frameState.apertureRadius
-            : CONTOUR_DEFAULT_APERTURE_RADIUS_KPC,
+            ? scaleScalarWorldToData(frameState.apertureRadius, frame)
+            : CONTOUR_DEFAULT_APERTURE_RADIUS_PC,
         );
         uniforms.uInstrumentFade.value = Number.isFinite(frameState.instrumentFade)
           ? Math.min(1, Math.max(0, frameState.instrumentFade))
@@ -268,6 +286,7 @@ export const OuterGalaxyContourLayer: React.FC<OuterGalaxyContourLayerProps> = R
       <mesh
         ref={meshRef}
         name="galaxy-outer-contour-layer"
+        visible={Boolean(midplaneSlice || macroField)}
         geometry={resources.geometry}
         material={resources.material}
         renderOrder={RENDER_ORDER_CONTOURS}

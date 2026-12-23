@@ -41,7 +41,10 @@ describe('dataManifestRepository', () => {
     ]);
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock).toHaveBeenCalledWith('/data/manifest.json');
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/data/manifest.json',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
     expect(a).toEqual(MOCK_MANIFEST);
     expect(b).toBe(a);
     expect(getCachedDataManifest()).toEqual(MOCK_MANIFEST);
@@ -163,14 +166,19 @@ describe('dataManifestRepository', () => {
     );
   });
 
-  it('retries shared pendingManifest cleanly when another concurrent caller aborts', async () => {
+  it('keeps shared manifest fetch alive on partial abort and aborts only when all subscribers abort', async () => {
     const controllerA = new AbortController();
+    const controllerB = new AbortController();
+    let resolveFirst: ((value: Response) => void) | undefined;
+    let firstSignal: AbortSignal | undefined;
     let attempt = 0;
 
     const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
-      attempt++;
+      attempt += 1;
       if (attempt === 1) {
-        return new Promise<Response>((_resolve, reject) => {
+        firstSignal = init?.signal ?? undefined;
+        return new Promise<Response>((resolve, reject) => {
+          resolveFirst = resolve;
           init?.signal?.addEventListener('abort', () => {
             reject(new DOMException('The operation was aborted.', 'AbortError'));
           });
@@ -185,12 +193,79 @@ describe('dataManifestRepository', () => {
     });
 
     const promiseA = fetchDataManifest(fetchMock as unknown as typeof fetch, controllerA.signal);
-    const promiseB = fetchDataManifest(fetchMock as unknown as typeof fetch);
+    const promiseB = fetchDataManifest(fetchMock as unknown as typeof fetch, controllerB.signal);
 
     controllerA.abort();
+    await expect(promiseA).rejects.toMatchObject({ name: 'AbortError' });
+    expect(firstSignal?.aborted).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
 
-    await expect(promiseA).rejects.toThrow(/aborted/i);
+    resolveFirst?.({
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      json: async () => MOCK_MANIFEST,
+    } as unknown as Response);
     await expect(promiseB).resolves.toEqual(MOCK_MANIFEST);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    clearDataManifestCache();
+    const c1 = new AbortController();
+    const c2 = new AbortController();
+    let retrySignal: AbortSignal | undefined;
+    const retryMock = vi.fn((_url: string, init?: RequestInit) => {
+      retrySignal = init?.signal ?? undefined;
+      if (retryMock.mock.calls.length === 1) {
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('The operation was aborted.', 'AbortError'));
+          });
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+        json: async () => MOCK_MANIFEST,
+      } as unknown as Response);
+    });
+
+    const r1 = fetchDataManifest(retryMock as unknown as typeof fetch, c1.signal);
+    const r2 = fetchDataManifest(retryMock as unknown as typeof fetch, c2.signal);
+    c1.abort();
+    await expect(r1).rejects.toMatchObject({ name: 'AbortError' });
+    expect(retrySignal?.aborted).toBe(false);
+
+    c2.abort();
+    await expect(r2).rejects.toMatchObject({ name: 'AbortError' });
+    expect(retrySignal?.aborted).toBe(true);
+
+    await expect(fetchDataManifest(retryMock as unknown as typeof fetch)).resolves.toEqual(
+      MOCK_MANIFEST,
+    );
+    expect(retryMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('aborts in-flight manifest fetch on seedDataManifest and clearDataManifestCache', async () => {
+    let capturedSignal: AbortSignal | undefined;
+    const pendingFetch = vi.fn((_url: string, init?: RequestInit) => {
+      capturedSignal = init?.signal ?? undefined;
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          reject(new DOMException('The operation was aborted.', 'AbortError'));
+        });
+      });
+    });
+
+    const p1 = fetchDataManifest(pendingFetch as unknown as typeof fetch);
+    clearDataManifestCache();
+    expect(capturedSignal?.aborted).toBe(true);
+    await expect(p1).rejects.toMatchObject({ name: 'AbortError' });
+
+    const p2 = fetchDataManifest(pendingFetch as unknown as typeof fetch);
+    seedDataManifest(MOCK_MANIFEST);
+    expect(capturedSignal?.aborted).toBe(true);
+    await expect(p2).rejects.toMatchObject({ name: 'AbortError' });
+    expect(getCachedDataManifest()).toEqual(MOCK_MANIFEST);
   });
 });

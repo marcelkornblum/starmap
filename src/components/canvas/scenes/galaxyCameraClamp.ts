@@ -5,7 +5,7 @@ import {
   useCameraStore,
 } from '../../../stores/useCameraStore';
 import {
-  type OrbitControlsLike,
+  type MapControlsLike,
   resolvePositiveFiniteDistance,
 } from './cameraControllerUtils';
 
@@ -21,22 +21,15 @@ const MIN_CLAMP_IMPULSE = 0.1;
 const PAN_IMPULSE_DIVISOR_KPC = 2.0;
 const ZOOM_IMPULSE_DIVISOR_KPC = 4.0;
 
-export interface GalaxyControlsLike extends OrbitControlsLike {
-  minDistance?: number;
-  maxDistance?: number;
-  saveState?: () => void;
-  reset?: () => void;
-}
-
-/** Clamps a positive finite camera distance strictly within `/galaxy` bounds (`0.08–95 kpc`). */
+/** Clamps a positive finite camera distance strictly within `/galaxy` bounds (`0.55–95 kpc`). */
 export function clampGalaxyCameraDistance(distance?: number): number | undefined {
   const safe = resolvePositiveFiniteDistance(distance);
   if (safe === undefined) return undefined;
   return Math.min(GALAXY_MAX_DISTANCE_KPC, Math.max(GALAXY_MIN_DISTANCE_KPC, safe));
 }
 
-/** Synchronises OrbitControls distance constraints with `MACRO_GALAXY_FRAME` (`0.08–95 kpc`). */
-export function syncGalaxyControlsConstraints(controls?: GalaxyControlsLike): void {
+/** Synchronises OrbitControls distance constraints with `MACRO_GALAXY_FRAME` (`0.55–95 kpc`). */
+export function syncGalaxyControlsConstraints(controls?: MapControlsLike): void {
   if (!controls) return;
   if (controls.minDistance !== GALAXY_MIN_DISTANCE_KPC) {
     controls.minDistance = GALAXY_MIN_DISTANCE_KPC;
@@ -48,11 +41,11 @@ export function syncGalaxyControlsConstraints(controls?: GalaxyControlsLike): vo
 
 /**
  * Clamps OrbitControls target within `maxPanRadiusKpc` around the Milky Way disc centre and
- * enforces `[0.08, 95]` kpc camera distance, emitting `CanvasClampGlow` impulses when breached.
+ * enforces `[0.55, 95]` kpc camera distance, emitting `CanvasClampGlow` impulses when breached.
  */
 export function clampGalaxyPanAndDistance(
   camera: THREE.Camera,
-  controls: GalaxyControlsLike | undefined,
+  controls: MapControlsLike | undefined,
   maxPanRadiusKpc: number,
 ): boolean {
   if (!controls?.target) return false;

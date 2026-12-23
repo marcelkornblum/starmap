@@ -78,7 +78,11 @@ describe('buildGalaxyMinimapOrientation', () => {
     expect(orientation.anchorId).toBe(MACRO_GALAXY_FRAME.id);
     expect(orientation.anchorName).toBe(MACRO_GALAXY_FRAME.name);
     expect(orientation.systemId).toBe(SOL_REFERENCE_TARGET.systemId);
-    expect(orientation.coordinatesPc).toEqual(MACRO_GALAXY_FRAME.camera.defaultTarget);
+    expect(orientation.coordinatesPc).toEqual([
+      MACRO_GALAXY_FRAME.camera.defaultTarget[0] * 1_000,
+      MACRO_GALAXY_FRAME.camera.defaultTarget[1] * 1_000,
+      MACRO_GALAXY_FRAME.camera.defaultTarget[2] * 1_000,
+    ]);
     expect(orientation.cameraDistance).toBeUndefined();
     expect(orientation.markers).toHaveLength(1);
     expect(orientation.markers[0]?.id).toBe(SOL_REFERENCE_TARGET.id);
@@ -89,18 +93,19 @@ describe('buildGalaxyMinimapOrientation', () => {
     seedReferenceBaselines(MOCK_BASELINES);
 
     const solarQuad = buildGalaxyMinimapOrientation({ poseMode: 'solar-quadrant' });
-    expect(solarQuad.coordinatesPc).toEqual([0.4, 0.2, 0]);
+    expect(solarQuad.coordinatesPc).toEqual([400, 200, 0]);
     expect(solarQuad.cameraDistance).toBe(10.5);
 
     const focused = buildGalaxyMinimapOrientation({
       poseMode: 'landing',
       effectiveCenterId: 'sagittarius-a-star',
-      resolvedCenterCoordinates: [8.178, 0, 0],
+      resolvedCenterCoordinatesPc: [8_178, 0, 0],
       cameraState: { az: 24, el: 34, dist: 14.5 },
     });
     expect(focused.anchorId).toBe('sagittarius-a-star');
     expect(focused.anchorName).toBe('Sagittarius A Star');
-    expect(focused.coordinatesPc).toEqual([8.178, 0, 0]);
+    expect(focused.coordinatesPc).toEqual([8_178, 0, 0]);
+    expect(focused.distanceFromOriginPc).toBe(8_178);
     expect(focused.cameraAzimuthDeg).toBe(24);
     expect(focused.cameraElevationDeg).toBe(34);
     expect(focused.cameraDistance).toBe(14.5);

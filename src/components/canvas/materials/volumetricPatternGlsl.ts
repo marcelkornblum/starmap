@@ -1,10 +1,12 @@
+import { GALAXY_CONFIDENCE_SOLID_THRESHOLD } from '../../../config/galacticConstants';
+
 /**
  * Shared volumetric raymarch and stipple GLSL helpers (`+ 1.0` centres staggered `8x6` stipple dots on `2x2` pixel-quad boundaries).
  */
 export const VOLUMETRIC_PATTERN_GLSL = /* glsl */ `
   float computeZoomT(float camDist) {
-    float safeDist = max(camDist, 0.55);
-    return clamp(log(safeDist / 0.55) / log(50.0 / 0.55), 0.0, 1.0);
+    float safeDist = max(camDist, 550.0);
+    return clamp(log(safeDist / 550.0) / log(50000.0 / 550.0), 0.0, 1.0);
   }
 
   float computeLuminanceScale(float zoomT) {
@@ -60,11 +62,12 @@ export const VOLUMETRIC_PATTERN_GLSL = /* glsl */ `
     vec2 cellUv = fract(cellCoord / vec2(cellW, cellH)) - 0.5;
     float distPx = length(cellUv * vec2(cellW, cellH));
 
-    float dotR = mix(0.45, 2.35, smoothstep(0.05, 0.92, intensity));
-    float dotMask = (1.0 - smoothstep(dotR - 0.48, dotR + 0.48, distPx)) * smoothstep(0.04, 0.14, intensity);
+    float apertureIntensity = clamp(intensity * mix(1.22, 1.0, outsideMix), 0.0, 1.0);
+    float dotR = mix(0.65, 2.50, smoothstep(0.04, 0.78, apertureIntensity));
+    float dotMask = (1.0 - smoothstep(dotR - 0.48, dotR + 0.48, distPx)) * smoothstep(0.03, 0.12, apertureIntensity);
     dotMask *= evaluateConfidenceStippleCadence(cellId, rowIdx, integratedConf);
 
-    float finalAlpha = clamp(outAlpha * 0.16 + dotMask * mix(0.26, 0.88, intensity), 0.0, 0.92);
+    float finalAlpha = clamp(outAlpha * 0.16 + dotMask * mix(0.36, 0.92, apertureIntensity), 0.0, 0.94);
     inkCol = mix(inkCol, gridSecondaryColor, 0.55 * outsideMix);
     finalAlpha *= mix(1.0, 0.13, outsideMix);
     return vec4(inkCol, finalAlpha);
@@ -133,6 +136,7 @@ export const VOLUMETRIC_RAYMARCH_HELPERS_GLSL = /* glsl */ `
 `;
 
 export const CONTOUR_ISOLINE_GLSL = /* glsl */ `
+  #define GALAXY_CONFIDENCE_SOLID_THRESHOLD ${GALAXY_CONFIDENCE_SOLID_THRESHOLD.toFixed(3)}
   float evaluateIsolineMaskWithGrad(float fieldVal, float level, float invGrad) {
     float dist = abs(fieldVal - level) * invGrad;
     return 1.0 - smoothstep(0.35, 1.15, dist);
@@ -150,6 +154,6 @@ export const CONTOUR_ISOLINE_GLSL = /* glsl */ `
     float dashDuty = mix(0.58, 0.82, clamp((confidence - 0.25) / 0.50, 0.0, 1.0));
     float dashHalf = 0.5 * dashDuty * dashCycle;
     float broken = 1.0 - smoothstep(max(0.0, dashHalf - 0.6), dashHalf + 0.6, dashDist);
-    return confidence >= 0.85 ? 1.0 : broken;
+    return confidence >= GALAXY_CONFIDENCE_SOLID_THRESHOLD ? 1.0 : broken;
   }
 `;

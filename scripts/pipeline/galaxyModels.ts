@@ -1,8 +1,12 @@
-const DEG_TO_RAD = Math.PI / 180;
-const RAD_TO_DEG = 180 / Math.PI;
+import {
+  DEG_TO_RAD,
+  GALACTIC_CENTRE_DISTANCE_PC,
+  PC_PER_KPC,
+  RAD_TO_DEG,
+} from '../../src/config/galacticConstants';
 
 /** Heliocentric X coordinate of Sagittarius A* (Galactic Centre) in kpc (Gravity Collaboration 2019). */
-export const GALACTIC_CENTRE_X_KPC = 8.178;
+export const GALACTIC_CENTRE_X_KPC = GALACTIC_CENTRE_DISTANCE_PC / PC_PER_KPC;
 
 /** Viewing angle of the Galactic bar major axis into Quadrant I (Wegg, Gerhard & Portail 2015). */
 export const BAR_VIEWING_ANGLE_DEG = 27.0;

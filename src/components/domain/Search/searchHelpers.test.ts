@@ -205,14 +205,14 @@ describe('searchHelpers', () => {
         prefetchSearchResultsDetails(threeCharResults);
 
         expect(summarySpy).toHaveBeenCalledWith('sol');
-        expect(detailSpy).toHaveBeenCalledWith('sol');
-        expect(detailSpy).toHaveBeenCalledWith('earth');
+        expect(detailSpy).toHaveBeenCalledWith({ id: 'sol' });
+        expect(detailSpy).toHaveBeenCalledWith({ id: 'earth' });
         expect(annotationsSpy).toHaveBeenCalledWith(expect.arrayContaining(['sol']));
         expect(annotationsSpy).toHaveBeenCalledWith(expect.arrayContaining(['earth', 'sol']));
         expect(manifestSpy).toHaveBeenCalledWith('overlay-recent-discoveries');
         expect(summarySpy).toHaveBeenCalledWith('proxima-centauri');
-        expect(detailSpy).toHaveBeenCalledWith('proxima-centauri');
-        expect(detailSpy).toHaveBeenCalledWith('proxima-centauri-b');
+        expect(detailSpy).toHaveBeenCalledWith({ id: 'proxima-centauri' });
+        expect(detailSpy).toHaveBeenCalledWith({ id: 'proxima-centauri-b' });
       } finally {
         summarySpy.mockRestore();
         detailSpy.mockRestore();

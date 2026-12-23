@@ -9,7 +9,7 @@ import type {
   GalacticStructureRecord,
   SolarSystemBodyRecord,
 } from '../../src/types/astroStructures';
-import { isBulkGalacticStructureId } from '../../src/types/galaxyShards';
+import { isBulkGalacticStructureId, isBulkMinorBodyId } from './bulkIdPrefixes';
 import {
   COMPACT_SCHEMA_VERSION,
   CONFIDENCE_TO_CODE,
@@ -234,12 +234,6 @@ export interface HybridShardedDataOutput {
   routing: DetailsRoutingIndex;
 }
 
-const MINOR_BODY_INFERRED_PREFIXES = ['pha-', 'distant-', 'comet-'] as const;
-
-function hasInferredMinorBodyPrefix(id: string): boolean {
-  return MINOR_BODY_INFERRED_PREFIXES.some((prefix) => id.startsWith(prefix));
-}
-
 export function buildHybridSummariesAndDetails(input: {
   systems: SystemSummaryNode[];
   manifests: SystemManifest[];
@@ -353,7 +347,7 @@ export function buildHybridSummariesAndDetails(input: {
     }
     env.d[targetId] = { t: 'sol', ...encodeSolarSystemBody(body, { omitId: true }) };
     env.c++;
-    if (!hasInferredMinorBodyPrefix(targetId)) {
+    if (!isBulkMinorBodyId(targetId)) {
       routingDetailMap[targetId] = -3;
     }
   }

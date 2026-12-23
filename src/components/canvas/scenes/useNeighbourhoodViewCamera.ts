@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { GALACTIC_FRAME } from '../../../config/referenceFrames';
 import {
   getStandardInitialCamera,
   STANDARD_CAMERA_DISTANCES,
@@ -41,7 +42,7 @@ export function useNeighbourhoodViewCamera(
         position: saved.position,
         target: saved.target,
         up: saved.up,
-        fov: 45,
+        fov: GALACTIC_FRAME.camera.baseFov,
       };
     }
     return getStandardInitialCamera(resolvedCameraDistance, targetCoords);

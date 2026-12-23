@@ -26,13 +26,13 @@ import { useOptionalRouter, useSpaLocation, type StarmapSearchParams } from '../
 import { useActiveStarsStore } from '../stores/useActiveStarsStore';
 import { useCameraStore } from '../stores/useCameraStore';
 import { resolveNeighbourhoodCenterCoordinates } from './neighbourhoodCenterResolution';
-import { useNeighbourhoodAperture } from './useNeighbourhoodAperture';
 import { useNeighbourhoodFocusAndSelection } from './useNeighbourhoodFocusAndSelection';
 import { useNeighbourhoodFocusNavigation } from './useNeighbourhoodFocusNavigation';
 import { useNeighbourhoodPanels } from './useNeighbourhoodPanels';
 import { useNeighbourhoodStoreSync } from './useNeighbourhoodStoreSync';
 import { useScaleCenterResolution } from './useColdLoadCenterId';
 import { useLayerOverviewFraming } from './useLayerOverviewFraming';
+import { useMapPanUrlSync } from './useMapPanUrlSync';
 import {
   collectUnresolvedUrlSlugs,
   mergeFallbackEntriesIntoCorpus,
@@ -224,17 +224,10 @@ export function useNeighbourhoodViewModel({
     return storeApi.getState().entities[cameraState.center] ?? (apertureCorpus.length > 0 ? resolveFocusedEntityFromCorpus(cameraState.center, apertureCorpus) : null);
   }, [cameraState.center, storeApi, apertureCorpus]);
 
-  const { liveApertureRadius, instrumentAperture } = useNeighbourhoodAperture({
-    cameraState, apertureCorpus, focusedEntity, centerEntity, urlFocusSlug: optimisticFocusSlug,
-  });
-
   useNeighbourhoodStoreSync({
     storeApi, urlFocusSlug: optimisticFocusSlug, actualUrlFocusSlug: urlFocusSlug,
     hasExplicitFocus: effectiveHasExplicitFocus, focusedEntity, urlSelectedEntities,
-    hasExplicitSelection, apertureIds: instrumentAperture.apertureIds,
-    inApertureStarCount: instrumentAperture.inApertureStarCount,
-    isHydrated,
-    liveApertureRadius, pathname, search, isExplicitLocation,
+    hasExplicitSelection, pathname, search, isExplicitLocation,
   });
 
   const {
@@ -243,7 +236,7 @@ export function useNeighbourhoodViewModel({
   } = useNeighbourhoodPanels({
     focusedEntity, apertureCorpus, targetSystemId, urlFocusSlug: optimisticFocusSlug, hasExplicitFocus: effectiveHasExplicitFocus,
     pathname, search: effectiveSearch, activeCorpus, loadedLayers, layerParam: layer ?? searchParams.get('layer'),
-    cameraState, centerEntity, selectedEntities, instrumentAperture, route,
+    cameraState, centerEntity, selectedEntities, route,
   });
 
   useLayerOverviewFraming({
@@ -275,10 +268,16 @@ export function useNeighbourhoodViewModel({
 
   const handleFocusChange = useNeighbourhoodFocusNavigation(router, pathname);
 
+  const { handlePanCommit, suppressCenterTransition } = useMapPanUrlSync({
+    router,
+    currentCenterParam: rawCenter,
+    resolvedCenterCoordinates,
+  });
+
   return {
-    pathname, search, canvasEntities, cameraState, centerId, resolvedCenterCoordinates,
+    pathname, search, canvasEntities, cameraState, centerId, resolvedCenterCoordinates, suppressCenterTransition,
     activeJourney, activeLayerCard, focusedDetails, orbitalSchematic, focusedPreview,
     minimapOrientation, neighbourhoodBodies, routeStops, handleHoverEntity,
-    handleFocusChange, handleSelectSystem: handleFocusChange,
+    handleFocusChange, handleSelectSystem: handleFocusChange, handlePanCommit,
   };
 }

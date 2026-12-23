@@ -8,10 +8,8 @@ import type { CompactSearchEntry } from '../../utils/compactDataTypes';
 import type {
   FocusedEntityKind,
 } from './detailsEntityTypes';
-import type {
-  NeighbourhoodIsmCandidateInput,
-  OrbitalSchematicEntityKind,
-} from './detailsHierarchyTypes';
+import type { RankedApertureItem } from '../aperture/apertureTypes';
+import type { OrbitalSchematicEntityKind } from './detailsHierarchyTypes';
 
 export interface BreadcrumbRouteLink {
   readonly label: string;
@@ -98,7 +96,7 @@ export interface MinimapOrientationSummary {
   readonly markers: readonly MinimapMarkerItem[];
 }
 
-export interface ResolveGalacticInstrumentApertureInput {
+export interface ResolveGalacticApertureCenterMetadataInput {
   readonly frame?: ReferenceFrame;
   readonly cameraState?: SceneCameraUrlState;
   readonly corpus?: readonly CompactSearchEntry[];
@@ -107,32 +105,20 @@ export interface ResolveGalacticInstrumentApertureInput {
   readonly urlSystemSlug?: string | null;
   readonly liveApertureCenterPc?: readonly [number, number, number] | null;
   readonly liveApertureRadiusPc?: number | null;
-  readonly maxActiveEntities?: number;
-  readonly viewportWidthPx?: number;
 }
 
-export interface GalacticInstrumentApertureResult {
+export interface GalacticApertureCenterMetadata {
   readonly centerId: string;
   readonly centerName: string;
   readonly centerCoordinatesPc: readonly [number, number, number];
-  readonly rawAperturePc: number;
   readonly apertureRadiusPc: number;
   readonly apertureRadiusLy: number;
-  readonly apertureIds: Set<string>;
-  readonly inApertureStarCount: number;
-  readonly ceilingApertureRadiusPc?: number | null;
-  readonly systemsById: ReadonlyMap<
-    string,
-    {
-      readonly id: string;
-      readonly name: string;
-      readonly coordinatesPc: readonly [number, number, number];
-      readonly entry: CompactSearchEntry;
-    }
-  >;
 }
 
 export interface ExtractNeighbourhoodBodiesInput {
+  readonly rankedItems?: readonly RankedApertureItem[];
+  readonly focusPointPc?: readonly [number, number, number];
+  readonly apertureRadiusPc?: number;
   readonly corpus?: readonly CompactSearchEntry[];
   readonly focusedEntity?: SpatialEntityDefinition | null;
   readonly selectedEntities?: readonly SpatialEntityDefinition[];
@@ -142,9 +128,4 @@ export interface ExtractNeighbourhoodBodiesInput {
   readonly urlSystemSlug?: string | null;
   readonly hasExplicitFocus?: boolean;
   readonly currentSearch?: string;
-  readonly aperture?: GalacticInstrumentApertureResult;
-  readonly maxActiveEntities?: number;
-  readonly ismCandidates?: readonly NeighbourhoodIsmCandidateInput[];
-  readonly totalInApertureIsmCount?: number;
-  readonly isHydrated?: boolean;
 }
