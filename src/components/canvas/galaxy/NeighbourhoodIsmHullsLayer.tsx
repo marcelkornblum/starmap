@@ -11,7 +11,7 @@ import { useOptionalSpatialEntityStoreApi } from '../entity/SpatialEntityContext
 import { useSpatialFrame } from '../instrument/spatialFrameContext';
 import { NeighbourhoodIsmController } from './neighbourhoodIsmController';
 
-const TILES_PER_GPU_BUCKET_UPLOAD = 4;
+const TILES_PER_GPU_BUCKET_UPLOAD = 64;
 
 /** Props for `NeighbourhoodIsmHullsLayer`. */
 export interface NeighbourhoodIsmHullsLayerProps {
@@ -113,6 +113,17 @@ export const NeighbourhoodIsmHullsLayer: React.FC<NeighbourhoodIsmHullsLayerProp
     }, [fetchImpl, getMaxUploadsPerFrame]);
 
     useEffect(() => {
+      if (!spatialEntityStore) return;
+      let prevHoveredId = spatialEntityStore.getState().hoveredId;
+      return spatialEntityStore.subscribe((state) => {
+        if (state.hoveredId !== prevHoveredId) {
+          prevHoveredId = state.hoveredId;
+          invalidateRef.current();
+        }
+      });
+    }, [spatialEntityStore]);
+
+    useEffect(() => {
       controllerRef.current?.setOnActiveEntitiesChange(onActiveEntitiesChange);
     }, [onActiveEntitiesChange]);
 
@@ -154,6 +165,7 @@ export const NeighbourhoodIsmHullsLayer: React.FC<NeighbourhoodIsmHullsLayerProp
         size?.width,
         entityState ? entityState.focusedId : null,
         entityState ? entityState.selectedId : null,
+        entityState ? entityState.hoveredId : null,
         invalidateRef.current,
       );
     });

@@ -69,7 +69,7 @@ describe('ApertureEvaluator & Active Stars Aperture Algorithms', () => {
     await renderer.unmount();
   });
 
-  it('keeps active LOD 2 ISM entities in apertureIds when dense star field exceeds activeCutoff', async () => {
+  it('excludes ambient LOD 2 ISM entities from apertureIds when dense star field exceeds activeCutoff', async () => {
     const cutoff = getApertureActiveCutoff(1280);
     const denseStars = Array.from({ length: cutoff + 20 }, (_, i) =>
       makeStar(`dense-star-${i}`, (i + 1) * 0.01),
@@ -128,8 +128,8 @@ describe('ApertureEvaluator & Active Stars Aperture Algorithms', () => {
 
     const apertureIds = store.getState().apertureIds;
     expect(apertureIds.has('dense-star-0')).toBe(false);
-    expect(apertureIds.has('ism-region-0')).toBe(true);
-    expect(apertureIds.size).toBe(cutoff);
+    expect(apertureIds.has('ism-region-0')).toBe(false);
+    expect(apertureIds.size).toBe(0);
 
     await renderer.unmount();
   });

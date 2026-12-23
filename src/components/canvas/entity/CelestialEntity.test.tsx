@@ -225,6 +225,38 @@ describe('CelestialEntity - Active Label Density Suppression Rule', () => {
     unmountOutlet();
   });
 
+  it('excludes isIsmStructure entities from the > 10 active-label suppression count', async () => {
+    const store = createSpatialEntityStore();
+    const { unmount: unmountOutlet } = render(<SafeHtmlPortalOutlet />);
+    const ismIds = Array.from({ length: 12 }, (_, i) => `ism-${i}`);
+    for (const ismId of ismIds) {
+      store.getState().registerEntity({
+        id: ismId,
+        name: `ISM ${ismId}`,
+        position: [1, 0, 0],
+        classification: 'ism',
+        data: { isIsmStructure: true },
+      });
+    }
+    const ids = ['target-star', ...Array.from({ length: 5 }, (_, i) => `star-${i}`), ...ismIds];
+    store.getState().setApertureIds(new Set(ids));
+
+    const renderer = await ReactThreeTest.create(
+      <SpatialEntityProvider store={store}>
+        <CelestialEntity id="target-star" name="Target Star" position={[0, 0, 0]} />
+      </SpatialEntityProvider>,
+    );
+
+    const labelNodes = renderer.scene.findAll((node) =>
+      typeof node.props.name === 'string' && node.props.name.startsWith('entity-label-target-star'),
+    );
+    expect(labelNodes).toHaveLength(1);
+    expect(screen.queryByTestId('entity-label-target-star')).not.toBeNull();
+
+    await renderer.unmount();
+    unmountOutlet();
+  });
+
   it('does not run useActiveStarsStore star-count aperture fallback in MACRO_GALAXY_FRAME', async () => {
     const store = createSpatialEntityStore();
     useActiveStarsStore.getState().setSummaries([

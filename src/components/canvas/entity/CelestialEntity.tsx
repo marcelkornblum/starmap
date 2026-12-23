@@ -171,7 +171,7 @@ const CelestialEntityComponent: React.FC<CelestialEntityProps> = ({
 
   const storeTier = useEntityTier(id);
   const activeState = stateOverride ?? storeTier;
-  const suppressActiveLabels = useSpatialEntityStore((s) => s.apertureIds.size > 10);
+  const suppressActiveLabels = useSpatialEntityStore((s) => s.nonIsmApertureCount > 10);
 
   const resolvedVelocity = useMemo(() => resolveEntityVelocity(velocity, orbit), [velocity, orbit]);
   const orbitOffset = useMemo(() => calculateOrbitOffset(resolvedPrimaryPos, resolvedPos), [resolvedPrimaryPos, resolvedPos]);

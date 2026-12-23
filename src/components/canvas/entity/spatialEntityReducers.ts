@@ -120,6 +120,17 @@ export function areSetsEqual<T>(a: Set<T>, b: Set<T>): boolean {
   return true;
 }
 
+export function countNonIsmApertureIds(
+  entities: Record<string, SpatialEntityDefinition>,
+  apertureIds: Set<string>,
+): number {
+  let count = 0;
+  for (const id of apertureIds) {
+    if (entities[id]?.data?.isIsmStructure !== true) count += 1;
+  }
+  return count;
+}
+
 export function findEntitiesInAperture(
   entities: Record<string, SpatialEntityDefinition>,
   center: THREE.Vector3,

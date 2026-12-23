@@ -121,16 +121,18 @@ export const SpatialViewportContent: React.FC<SpatialViewportContentProps> = Rea
         }
       }
       if (frameCtx.frame.id === 'galactic') {
-        const orderedIsmIds = useNeighbourhoodIsmStore.getState().activeOrderedIsmIds;
-        for (let i = 0; i < orderedIsmIds.length && nextAperture.size < activeCutoff; i++) {
-          const ismId = orderedIsmIds[i];
-          if (ismId && nextIds.has(ismId)) {
-            nextAperture.add(ismId);
+        if (isHydrated && summaries.length <= activeCutoff) {
+          const orderedIsmIds = useNeighbourhoodIsmStore.getState().activeOrderedIsmIds;
+          for (let i = 0; i < orderedIsmIds.length && nextAperture.size < activeCutoff; i++) {
+            const ismId = orderedIsmIds[i];
+            if (ismId && nextIds.has(ismId)) {
+              nextAperture.add(ismId);
+            }
           }
-        }
-        if (nextAperture.size > 0 && nextAperture.size <= activeCutoff) {
-          store.setApertureIds(nextAperture);
-        } else if (isHydrated && summaries.length <= activeCutoff && nextAperture.size <= activeCutoff) {
+          if (nextAperture.size <= activeCutoff) {
+            store.setApertureIds(nextAperture);
+          }
+        } else {
           store.setApertureIds(nextAperture);
         }
       } else if (isHydrated && summaries.length <= activeCutoff && nextAperture.size <= activeCutoff) {
