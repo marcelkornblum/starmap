@@ -20,6 +20,24 @@ export const SHARED_HITAREA_INVISIBLE_MATERIAL = new THREE.MeshBasicMaterial({
   side: THREE.DoubleSide,
 });
 
+/**
+ * Skips raycasting on collapsed BodyMarker hitareas before the first frame
+ * synchronises `matrixWorld` and screen-invariant scale, preventing newly
+ * mounted meshes with an identity `matrixWorld` from intercepting rays at the origin.
+ */
+export function raycastSyncedHitarea(
+  this: THREE.Object3D,
+  raycaster: THREE.Raycaster,
+  intersects: THREE.Intersection[],
+): void {
+  if (this.scale.x <= 0 || this.scale.y <= 0) {
+    return;
+  }
+  if (this instanceof THREE.Mesh) {
+    THREE.Mesh.prototype.raycast.call(this, raycaster, intersects);
+  }
+}
+
 export interface BillboardSyncState {
   qx: number;
   qy: number;

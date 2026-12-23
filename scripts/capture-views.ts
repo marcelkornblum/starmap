@@ -289,7 +289,7 @@ export async function runCapture(options: CaptureOptions): Promise<CapturedScree
       headless: true,
       args: [
         '--use-gl=angle',
-        '--use-angle=swiftshader',
+        '--use-angle=swiftshader-webgl',
         '--enable-webgl',
         '--ignore-gpu-blocklist',
         '--disable-dev-shm-usage',

@@ -10,7 +10,7 @@ import {
 } from './entityDotsBatchContext';
 import { SpatialFrameProvider, GALACTIC_FRAME } from '../instrument';
 import { CelestialOcclusionManager } from '../cartography/celestialOcclusionRegistry';
-import { resetHoveredMarkersForTesting } from './bodyMarkerHelpers';
+import { raycastSyncedHitarea, resetHoveredMarkersForTesting } from './bodyMarkerHelpers';
 import {
   NOOP_RAYCAST,
   DEFAULT_RETICLE_SIZE,
@@ -53,8 +53,8 @@ describe('BodyMarker Component & Interaction (AUD-115, AUD-116)', () => {
     const dot = renderer.scene.find((node) => node.props.name === 'celestial-point-dot');
     const hitarea = renderer.scene.find((node) => node.props.name === 'celestial-hitarea');
     expect(dot.props.raycast).toBe(NOOP_RAYCAST);
-    expect(hitarea.props.raycast).toBeUndefined();
-    expect(hitarea.instance.raycast).not.toBe(NOOP_RAYCAST);
+    expect(hitarea.props.raycast).toBe(raycastSyncedHitarea);
+    expect(hitarea.instance.raycast).toBe(raycastSyncedHitarea);
     // Hitarea starts collapsed at scale 0 until first useFrame syncs matrixWorld and screen-invariant radius
     expect(hitarea.instance.scale.x).toBe(0);
     expect(hitarea.instance.scale.y).toBe(0);
@@ -862,6 +862,42 @@ describe('BodyMarker Component & Interaction (AUD-115, AUD-116)', () => {
 
     await renderer.fireEvent(hitareaB, 'pointerOut', { pointerType: 'mouse', buttons: 0, stopPropagation: vi.fn() });
     expect(document.body.style.cursor).toBe('auto');
+
+    await renderer.unmount();
+  });
+
+  it('ignores origin raycasts before first frame sync and raycasts at the offset position afterwards', async () => {
+    const renderer = await ReactThreeTest.create(
+      <SpatialEntityProvider>
+        <SpatialFrameProvider frame={GALACTIC_FRAME}>
+          <BodyMarker id="offset-cloud" position={[5, 5, 0]} />
+        </SpatialFrameProvider>
+      </SpatialEntityProvider>,
+    );
+
+    const hitarea = renderer.scene.find((node) => node.props.name === 'celestial-hitarea').instance;
+    const originRay = new THREE.Raycaster(
+      new THREE.Vector3(0, 0, 10),
+      new THREE.Vector3(0, 0, -1),
+    );
+    const offsetRay = new THREE.Raycaster(
+      new THREE.Vector3(0, 0, 10),
+      new THREE.Vector3(5, 5, -10).normalize(),
+    );
+
+    const preSyncOriginHits: THREE.Intersection[] = [];
+    hitarea.raycast(originRay, preSyncOriginHits);
+    expect(preSyncOriginHits).toHaveLength(0);
+
+    await renderer.advanceFrames(1, 0.016);
+
+    const postSyncOriginHits: THREE.Intersection[] = [];
+    hitarea.raycast(originRay, postSyncOriginHits);
+    expect(postSyncOriginHits).toHaveLength(0);
+
+    const postSyncOffsetHits: THREE.Intersection[] = [];
+    hitarea.raycast(offsetRay, postSyncOffsetHits);
+    expect(postSyncOffsetHits.length).toBeGreaterThan(0);
 
     await renderer.unmount();
   });

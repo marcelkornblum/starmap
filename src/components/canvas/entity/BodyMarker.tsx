@@ -18,6 +18,7 @@ import {
   SHARED_HITAREA_INVISIBLE_MATERIAL,
   computeMarkerDotWorldScale,
   invalidateBillboardSyncState,
+  raycastSyncedHitarea,
   syncBodyMarkerHitareaTransform,
   type BillboardSyncState,
 } from './bodyMarkerHelpers';
@@ -226,6 +227,7 @@ export const BodyMarker: React.FC<BodyMarkerProps> = React.memo(({
             material={debugHitarea ? undefined : SHARED_HITAREA_INVISIBLE_MATERIAL}
             visible={debugHitarea}
             scale={0}
+            raycast={raycastSyncedHitarea}
             onPointerDown={onClick ? handlePointerDown : undefined}
             onPointerUp={onClick ? handlePointerUp : undefined}
             onPointerCancel={onClick ? handlePointerCancel : undefined}

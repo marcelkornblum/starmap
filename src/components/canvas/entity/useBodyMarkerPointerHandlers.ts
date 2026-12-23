@@ -68,6 +68,7 @@ export function useBodyMarkerPointerHandlers({
   const pointerDownRef = useRef<{ x: number; y: number; isTouch: boolean } | null>(null);
   const lastClickRef = useRef<LastMarkerClickState | null>(null);
   const hoverTokenRef = useLazyRef(() => Symbol(id));
+  const isPointerOverRef = useRef(false);
 
   const handlePointerDown = useCallback(
     (e: ThreeEvent<PointerEvent>) => {
@@ -130,6 +131,7 @@ export function useBodyMarkerPointerHandlers({
     (e: ThreeEvent<PointerEvent>) => {
       e.stopPropagation();
       if (e.pointerType === 'touch' || e.buttons > 0) return;
+      isPointerOverRef.current = true;
       markMarkerHovered(hoverTokenRef.current);
       onPointerOver?.(id, e);
     },
@@ -140,6 +142,7 @@ export function useBodyMarkerPointerHandlers({
     (e: ThreeEvent<PointerEvent>) => {
       e.stopPropagation();
       if (e.pointerType === 'touch' || e.buttons > 0) return;
+      isPointerOverRef.current = false;
       unmarkMarkerHovered(hoverTokenRef.current);
       onPointerOut?.(id, e);
     },
@@ -147,17 +150,19 @@ export function useBodyMarkerPointerHandlers({
   );
 
   useEffect(() => {
-    if (!interactive) {
-      unmarkMarkerHovered(hoverTokenRef.current);
-    }
-  }, [interactive, hoverTokenRef]);
-
-  useEffect(() => {
     const hoverToken = hoverTokenRef.current;
+    if (!interactive) {
+      isPointerOverRef.current = false;
+      unmarkMarkerHovered(hoverToken);
+      return;
+    }
+    if (isPointerOverRef.current) {
+      markMarkerHovered(hoverToken);
+    }
     return () => {
       unmarkMarkerHovered(hoverToken);
     };
-  }, [hoverTokenRef]);
+  }, [interactive, hoverTokenRef]);
 
   return {
     handlePointerDown,

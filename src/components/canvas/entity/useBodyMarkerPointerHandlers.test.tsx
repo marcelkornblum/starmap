@@ -1,8 +1,13 @@
+import React, { useLayoutEffect } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
+import { render, renderHook, act } from '@testing-library/react';
 import type { ThreeEvent } from '@react-three/fiber';
 import { resetCoarsePointerForTesting } from '../engineConfig';
-import { consumeEntityPointerActive, resetEntityPointersForTesting } from './bodyMarkerHelpers';
+import {
+  consumeEntityPointerActive,
+  resetEntityPointersForTesting,
+  resetHoveredMarkersForTesting,
+} from './bodyMarkerHelpers';
 import { useBodyMarkerPointerHandlers } from './useBodyMarkerPointerHandlers';
 
 function makePointerEvent(overrides: Record<string, unknown> = {}): ThreeEvent<PointerEvent> {
@@ -30,6 +35,7 @@ describe('useBodyMarkerPointerHandlers', () => {
     vi.clearAllMocks();
     resetCoarsePointerForTesting();
     resetEntityPointersForTesting();
+    resetHoveredMarkersForTesting();
     document.body.style.cursor = 'auto';
   });
 
@@ -37,6 +43,7 @@ describe('useBodyMarkerPointerHandlers', () => {
     vi.restoreAllMocks();
     resetCoarsePointerForTesting();
     resetEntityPointersForTesting();
+    resetHoveredMarkersForTesting();
     document.body.style.cursor = 'auto';
   });
 
@@ -152,5 +159,30 @@ describe('useBodyMarkerPointerHandlers', () => {
     expect(document.body.style.cursor).toBe('auto');
 
     expect(onPointerOut).not.toHaveBeenCalled();
+  });
+
+  it('restores pointer cursor across StrictMode effect replay when hovered before passive effects flush', () => {
+    const HoverHarness: React.FC = () => {
+      const { handlePointerOver } = useBodyMarkerPointerHandlers({
+        id: 'sol',
+        interactive: true,
+        onTouchDetected: vi.fn(),
+      });
+      useLayoutEffect(() => {
+        handlePointerOver(makePointerEvent({ pointerType: 'mouse', buttons: 0 }));
+      }, [handlePointerOver]);
+      return null;
+    };
+
+    const { unmount } = render(
+      <React.StrictMode>
+        <HoverHarness />
+      </React.StrictMode>,
+    );
+
+    expect(document.body.style.cursor).toBe('pointer');
+
+    unmount();
+    expect(document.body.style.cursor).toBe('auto');
   });
 });

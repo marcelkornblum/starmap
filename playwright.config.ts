@@ -15,7 +15,7 @@ export default defineConfig({
     launchOptions: {
       args: [
         '--use-gl=angle',
-        '--use-angle=swiftshader',
+        '--use-angle=swiftshader-webgl',
         '--enable-webgl',
         '--ignore-gpu-blocklist',
         '--disable-dev-shm-usage',
