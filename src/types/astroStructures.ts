@@ -26,11 +26,11 @@ export interface GalacticStructureRecord {
     | 'EmissionNebula'
     | 'DarkNebula'
     | 'DeepSkyLandmark';
-  /** Cartesian X coordinate in parsecs (Equatorial J2000) */
+  /** Cartesian X coordinate in parsecs (Heliocentric Galactic J2000) */
   x: number;
-  /** Cartesian Y coordinate in parsecs (Equatorial J2000) */
+  /** Cartesian Y coordinate in parsecs (Heliocentric Galactic J2000) */
   y: number;
-  /** Cartesian Z coordinate in parsecs (Equatorial J2000) */
+  /** Cartesian Z coordinate in parsecs (Heliocentric Galactic J2000) */
   z: number;
   /** Distance from Sol in parsecs */
   dist: number;

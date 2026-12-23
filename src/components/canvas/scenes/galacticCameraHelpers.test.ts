@@ -10,13 +10,17 @@ import {
   applyImmediateCameraPose,
   bindGalacticControlsListeners,
   computeCameraPoseSnapshot,
+  DEFAULT_GALACTIC_UP,
   dispatchPendingSearchFrame,
   formatCenterCoordString,
+  isCameraTiltedOffGalacticUp,
   navigatePanCenterToRouter,
   persistCameraPoseToStore,
+  resolveGalacticRestorePose,
   syncAndPersistGalacticPose,
   syncCameraPoseSnapshotToStore,
 } from './galacticCameraHelpers';
+import { getStandardInitialCamera } from '../cartography';
 
 describe('galacticCameraHelpers', () => {
   beforeEach(() => {
@@ -198,6 +202,7 @@ describe('galacticCameraHelpers', () => {
   it('dispatches pending search frame and settles store and callbacks on completion', () => {
     const camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 1000);
     camera.position.set(0, -10, 5);
+    camera.up.set(0, 0, 1);
     const controls = { target: new THREE.Vector3(0, 0, 0) };
     const saveCurrentNeighbourhoodPose = vi.fn();
     const invalidate = vi.fn();
@@ -283,6 +288,7 @@ describe('galacticCameraHelpers', () => {
     expect(invalidate).toHaveBeenCalledTimes(1);
     expect(useCameraStore.getState().target).toEqual([4, 5, 6]);
 
+    camera.up.set(0, 0, 1);
     const transitionToPoseDirOnly = vi.fn();
     dispatchPendingSearchFrame({
       request: {
@@ -305,6 +311,149 @@ describe('galacticCameraHelpers', () => {
     expect(transitionToPoseDirOnly).toHaveBeenCalledWith(
       { target: [1, 2, 3], distance: 15, direction: [1, 0, 0] },
       expect.objectContaining({ onComplete: expect.any(Function) }),
+    );
+  });
+
+  it('detects tilted perspective cameras while leaving orthographic cameras untouched', () => {
+    expect(DEFAULT_GALACTIC_UP).toEqual([0, 0, 1]);
+
+    const persp = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 1000);
+    persp.up.set(0, 0, 1);
+    expect(isCameraTiltedOffGalacticUp(persp)).toBe(false);
+
+    persp.up.set(0, 0, 2);
+    expect(isCameraTiltedOffGalacticUp(persp)).toBe(false);
+
+    persp.up.set(0.2, 0.8, 0.5);
+    expect(isCameraTiltedOffGalacticUp(persp)).toBe(true);
+
+    persp.up.set(0, 0, -1);
+    expect(isCameraTiltedOffGalacticUp(persp)).toBe(true);
+
+    persp.up.set(0, 0, 0);
+    expect(isCameraTiltedOffGalacticUp(persp)).toBe(true);
+
+    const ortho = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 1000);
+    ortho.up.set(0, 1, 0);
+    expect(isCameraTiltedOffGalacticUp(ortho)).toBe(false);
+  });
+
+  it('resolves Galactic up restore pose with non-polar direction fallback when polar-aligned', () => {
+    const camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 1000);
+    camera.position.set(0, -10, 5);
+    expect(resolveGalacticRestorePose(camera, [0, 0, 0])).toEqual({
+      up: [0, 0, 1],
+    });
+
+    camera.position.set(2, 3, 52);
+    const polarFallback = resolveGalacticRestorePose(camera, [2, 3, 2]);
+    const initialCam = getStandardInitialCamera(1, [2, 3, 2]);
+    const expectedDir = new THREE.Vector3(
+      initialCam.position[0] - 2,
+      initialCam.position[1] - 3,
+      initialCam.position[2] - 2,
+    ).normalize();
+    expect(polarFallback.up).toEqual([0, 0, 1]);
+    expect(polarFallback.direction).toBeDefined();
+    expect(polarFallback.direction![0]).toBeCloseTo(expectedDir.x, 6);
+    expect(polarFallback.direction![1]).toBeCloseTo(expectedDir.y, 6);
+    expect(polarFallback.direction![2]).toBeCloseTo(expectedDir.z, 6);
+
+    // Explicit polar direction overrides even when camera.position is non-polar
+    camera.position.set(0, -10, 5);
+    expect(resolveGalacticRestorePose(camera, [0, 0, 0], [0, 0, 1]).direction).toBeDefined();
+    // Explicit non-polar direction needs no direction override
+    expect(resolveGalacticRestorePose(camera, [0, 0, 0], [1, 0, 0])).toEqual({
+      up: [0, 0, 1],
+    });
+  });
+
+  it('restores Galactic up via transitionToPose when tilted perspective camera dispatches search frame without up, and leaves orthographic untouched', () => {
+    const controls = { target: new THREE.Vector3(0, 0, 0) };
+    const prevTargetRef = { current: [0, 0, 0] as [number, number, number] };
+
+    // 1. Tilted perspective camera, search frame without direction/up
+    const perspTilted = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 1000);
+    perspTilted.position.set(0, -10, 5);
+    perspTilted.up.set(0.2, 0.8, 0.5);
+    const transitionTo = vi.fn();
+    const transitionToPose = vi.fn();
+    dispatchPendingSearchFrame({
+      request: { target: [4, 5, 6], distance: 20, tick: 10 },
+      camera: perspTilted,
+      controls,
+      transitionTo,
+      transitionToPose,
+      saveCurrentNeighbourhoodPose: vi.fn(),
+      onSettled: vi.fn(),
+      prevTargetRef,
+    });
+    expect(transitionTo).not.toHaveBeenCalled();
+    expect(transitionToPose).toHaveBeenCalledWith(
+      { target: [4, 5, 6], distance: 20, up: [0, 0, 1] },
+      expect.objectContaining({ onComplete: expect.any(Function) }),
+    );
+
+    // 2. Tilted perspective camera at polar position with explicit up=[0,0,1] -> adds non-polar direction fallback
+    perspTilted.position.set(4, 5, 56);
+    transitionToPose.mockClear();
+    dispatchPendingSearchFrame({
+      request: { target: [4, 5, 6], distance: 20, up: [0, 0, 1], tick: 11 },
+      camera: perspTilted,
+      controls,
+      transitionTo,
+      transitionToPose,
+      saveCurrentNeighbourhoodPose: vi.fn(),
+      onSettled: vi.fn(),
+      prevTargetRef,
+    });
+    expect(transitionToPose).toHaveBeenCalledWith(
+      expect.objectContaining({
+        target: [4, 5, 6],
+        distance: 20,
+        up: [0, 0, 1],
+        direction: expect.any(Array),
+      }),
+      expect.objectContaining({ onComplete: expect.any(Function) }),
+    );
+
+    // 3. Tilted perspective camera with polar direction only -> restores up=[0,0,1] and non-polar direction
+    perspTilted.position.set(0, -10, 5);
+    transitionToPose.mockClear();
+    dispatchPendingSearchFrame({
+      request: { target: [1, 2, 3], distance: 15, direction: [0, 0, 1], tick: 12 },
+      camera: perspTilted,
+      controls,
+      transitionTo,
+      transitionToPose,
+      saveCurrentNeighbourhoodPose: vi.fn(),
+      onSettled: vi.fn(),
+      prevTargetRef,
+    });
+    const poseArg = transitionToPose.mock.calls[0]?.[0] as { direction?: number[]; up?: number[] };
+    expect(poseArg.up).toEqual([0, 0, 1]);
+    expect(Math.abs(poseArg.direction![2]!)).toBeLessThan(0.999);
+
+    // 4. Orthographic camera with up=[0,1,0] -> keeps transitionTo without altering up
+    const ortho = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 1000);
+    ortho.position.set(0, 0, 50);
+    ortho.up.set(0, 1, 0);
+    transitionTo.mockClear();
+    transitionToPose.mockClear();
+    dispatchPendingSearchFrame({
+      request: { target: [7, 8, 9], distance: 25, tick: 13 },
+      camera: ortho,
+      controls,
+      transitionTo,
+      transitionToPose,
+      saveCurrentNeighbourhoodPose: vi.fn(),
+      onSettled: vi.fn(),
+      prevTargetRef,
+    });
+    expect(transitionToPose).not.toHaveBeenCalled();
+    expect(transitionTo).toHaveBeenCalledWith(
+      [7, 8, 9],
+      expect.objectContaining({ targetDistance: 25, onComplete: expect.any(Function) }),
     );
   });
 });

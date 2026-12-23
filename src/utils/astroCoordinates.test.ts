@@ -1,10 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import {
   equatorialToCartesian,
+  equatorialCartesianToGalactic,
+  equatorialToGalacticCartesian,
+  EQUATORIAL_TO_GALACTIC_MATRIX,
+  NCP_GALACTIC_UNIT,
   rotateToOrbitalPlane,
   parseKinematicVector,
   PARSECS_PER_YEAR_TO_KMS,
   DEG_TO_RADIANS,
+  RADIANS_TO_DEG,
   EARTH_OBLIQUITY_DEG,
   EARTH_OBLIQUITY_RAD,
 } from './astroCoordinates';
@@ -52,6 +57,7 @@ describe('equatorialToCartesian', () => {
   });
 
   it('accurately matches known stars in control group fixture', () => {
+    // tests/fixtures/stars.fixture.json intentionally retains Equatorial x/y/z as control data for equatorialToCartesian.
     const stars = starsFixture as StarmapNode[];
 
     for (const star of stars) {
@@ -245,5 +251,202 @@ describe('parseKinematicVector', () => {
     expect(vecNaN?.pmra).toBeUndefined();
     expect(vecNaN?.pmdec).toBeUndefined();
     expect(vecNaN?.radialVelocity).toBeUndefined();
+  });
+});
+
+describe('EQUATORIAL_TO_GALACTIC_MATRIX & NCP_GALACTIC_UNIT', () => {
+  it('exports an orthonormal right-handed rotation matrix (det = +1)', () => {
+    const [r0, r1, r2] = EQUATORIAL_TO_GALACTIC_MATRIX;
+    const dot = (
+      a: readonly [number, number, number],
+      b: readonly [number, number, number],
+    ) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+    expect(dot(r0, r0)).toBeCloseTo(1, 8);
+    expect(dot(r1, r1)).toBeCloseTo(1, 8);
+    expect(dot(r2, r2)).toBeCloseTo(1, 8);
+    expect(dot(r0, r1)).toBeCloseTo(0, 8);
+    expect(dot(r0, r2)).toBeCloseTo(0, 8);
+    expect(dot(r1, r2)).toBeCloseTo(0, 8);
+
+    const det =
+      r0[0] * (r1[1] * r2[2] - r1[2] * r2[1]) -
+      r0[1] * (r1[0] * r2[2] - r1[2] * r2[0]) +
+      r0[2] * (r1[0] * r2[1] - r1[1] * r2[0]);
+    expect(det).toBeCloseTo(1, 8);
+  });
+
+  it('exports NCP_GALACTIC_UNIT with unit norm aligned with the North Celestial Pole', () => {
+    const norm = Math.hypot(
+      NCP_GALACTIC_UNIT[0],
+      NCP_GALACTIC_UNIT[1],
+      NCP_GALACTIC_UNIT[2],
+    );
+    expect(norm).toBeCloseTo(1, 8);
+
+    const ncp = equatorialToGalacticCartesian(0, 90, 1);
+    expect(ncp[0]).toBeCloseTo(NCP_GALACTIC_UNIT[0], 8);
+    expect(ncp[1]).toBeCloseTo(NCP_GALACTIC_UNIT[1], 8);
+    expect(ncp[2]).toBeCloseTo(NCP_GALACTIC_UNIT[2], 8);
+  });
+});
+
+describe('equatorialCartesianToGalactic', () => {
+  it('keeps origin [0, 0, 0] at [0, 0, 0] without negative zero', () => {
+    const res = equatorialCartesianToGalactic(0, 0, 0);
+    expect(Object.is(res[0], 0)).toBe(true);
+    expect(Object.is(res[1], 0)).toBe(true);
+    expect(Object.is(res[2], 0)).toBe(true);
+  });
+
+  it('rotates equatorial basis vectors to orthonormal matrix columns', () => {
+    const e1 = equatorialCartesianToGalactic(1, 0, 0);
+    const e2 = equatorialCartesianToGalactic(0, 1, 0);
+    const e3 = equatorialCartesianToGalactic(0, 0, 1);
+
+    expect(e1[0]).toBeCloseTo(EQUATORIAL_TO_GALACTIC_MATRIX[0][0], 8);
+    expect(e1[1]).toBeCloseTo(EQUATORIAL_TO_GALACTIC_MATRIX[1][0], 8);
+    expect(e1[2]).toBeCloseTo(EQUATORIAL_TO_GALACTIC_MATRIX[2][0], 8);
+
+    expect(e2[0]).toBeCloseTo(EQUATORIAL_TO_GALACTIC_MATRIX[0][1], 8);
+    expect(e2[1]).toBeCloseTo(EQUATORIAL_TO_GALACTIC_MATRIX[1][1], 8);
+    expect(e2[2]).toBeCloseTo(EQUATORIAL_TO_GALACTIC_MATRIX[2][1], 8);
+
+    expect(e3[0]).toBeCloseTo(NCP_GALACTIC_UNIT[0], 8);
+    expect(e3[1]).toBeCloseTo(NCP_GALACTIC_UNIT[1], 8);
+    expect(e3[2]).toBeCloseTo(NCP_GALACTIC_UNIT[2], 8);
+  });
+
+  it('supports zero-allocation target buffer overloads (Float32Array, Float64Array, number[])', () => {
+    const f32 = new Float32Array(6);
+    const outF32 = equatorialCartesianToGalactic(10, -20, 30, f32, 3);
+    expect(outF32).toBe(f32);
+
+    const expected = equatorialCartesianToGalactic(10, -20, 30);
+    expect(f32[3]).toBeCloseTo(expected[0], 4);
+    expect(f32[4]).toBeCloseTo(expected[1], 4);
+    expect(f32[5]).toBeCloseTo(expected[2], 4);
+
+    const f64 = new Float64Array(3);
+    expect(equatorialCartesianToGalactic(10, -20, 30, f64)).toBe(f64);
+    expect(f64[0]).toBeCloseTo(expected[0], 10);
+    expect(f64[1]).toBeCloseTo(expected[1], 10);
+    expect(f64[2]).toBeCloseTo(expected[2], 10);
+
+    const arr = [0, 0, 0];
+    expect(equatorialCartesianToGalactic(0, 0, 0, arr, 0)).toBe(arr);
+    expect(Object.is(arr[0], 0)).toBe(true);
+    expect(Object.is(arr[1], 0)).toBe(true);
+    expect(Object.is(arr[2], 0)).toBe(true);
+  });
+
+  it('handles in-place aliasing when target contains input coordinates', () => {
+    const expected = equatorialCartesianToGalactic(12.5, -45.25, 8.75);
+    const buf = new Float64Array([12.5, -45.25, 8.75]);
+    const res = equatorialCartesianToGalactic(buf[0] ?? 0, buf[1] ?? 0, buf[2] ?? 0, buf, 0);
+    expect(res).toBe(buf);
+    expect(buf[0]).toBeCloseTo(expected[0], 10);
+    expect(buf[1]).toBeCloseTo(expected[1], 10);
+    expect(buf[2]).toBeCloseTo(expected[2], 10);
+  });
+
+  it('throws RangeError when target buffer offset is invalid or overflows', () => {
+    const buffer = new Float32Array(3);
+    expect(() => equatorialCartesianToGalactic(1, 2, 3, buffer, -1)).toThrow(RangeError);
+    expect(() => equatorialCartesianToGalactic(1, 2, 3, buffer, 1)).toThrow(RangeError);
+    expect(() => equatorialCartesianToGalactic(0, 0, 0, buffer, -1)).toThrow(RangeError);
+    expect(() => equatorialCartesianToGalactic(0, 0, 0, buffer, 1)).toThrow(RangeError);
+    expect(() => equatorialCartesianToGalactic(1, 2, 3, buffer, 1.5)).toThrow(RangeError);
+  });
+});
+
+describe('equatorialToGalacticCartesian', () => {
+  it('converts origin (0, 0, 0) to [0, 0, 0] without negative zero', () => {
+    const res = equatorialToGalacticCartesian(0, 0, 0);
+    expect(Object.is(res[0], 0)).toBe(true);
+    expect(Object.is(res[1], 0)).toBe(true);
+    expect(Object.is(res[2], 0)).toBe(true);
+
+    const buffer = new Float32Array([1, 2, 3]);
+    expect(equatorialToGalacticCartesian(0, 0, 0, buffer, 0)).toBe(buffer);
+    expect(Object.is(buffer[0], 0)).toBe(true);
+    expect(Object.is(buffer[1], 0)).toBe(true);
+    expect(Object.is(buffer[2], 0)).toBe(true);
+  });
+
+  it('maps Sgr A* along Galactic +X (towards the Galactic Centre)', () => {
+    const [x, y, z] = equatorialToGalacticCartesian(17.761122, -29.00781, 8178);
+    expect(x).toBeGreaterThan(8177);
+    expect(Math.abs(y)).toBeLessThan(10);
+    expect(Math.abs(z)).toBeLessThan(10);
+  });
+
+  it('maps the North Galactic Pole to [0, 0, +dist]', () => {
+    const [x, y, z] = equatorialToGalacticCartesian(12.857299, 27.12825, 100);
+    expect(Math.abs(x)).toBeLessThan(1e-3);
+    expect(Math.abs(y)).toBeLessThan(1e-3);
+    expect(z).toBeCloseTo(100, 3);
+  });
+
+  it('maps Polaris from fixture closely along NCP_GALACTIC_UNIT', () => {
+    const stars = starsFixture as StarmapNode[];
+    const polaris = stars.find((s) => s.name === 'Polaris');
+    expect(polaris).toBeDefined();
+    if (!polaris) return;
+
+    const [gx, gy, gz] = equatorialToGalacticCartesian(polaris.ra, polaris.dec, polaris.dist);
+    const norm = Math.hypot(gx, gy, gz);
+    const dot =
+      (gx / norm) * NCP_GALACTIC_UNIT[0] +
+      (gy / norm) * NCP_GALACTIC_UNIT[1] +
+      (gz / norm) * NCP_GALACTIC_UNIT[2];
+    expect(dot).toBeGreaterThan(0.999);
+  });
+
+  it('maps Betelgeuse from fixture into Galactic anti-centre octant (x < 0, y < 0, z < 0)', () => {
+    const stars = starsFixture as StarmapNode[];
+    const betelgeuse = stars.find((s) => s.name === 'Betelgeuse');
+    expect(betelgeuse).toBeDefined();
+    if (!betelgeuse) return;
+
+    const [gx, gy, gz] = equatorialToGalacticCartesian(
+      betelgeuse.ra,
+      betelgeuse.dec,
+      betelgeuse.dist,
+    );
+    expect(gx).toBeLessThan(0);
+    expect(gy).toBeLessThan(0);
+    expect(gz).toBeLessThan(0);
+
+    const lDeg = ((Math.atan2(gy, gx) * RADIANS_TO_DEG) + 360) % 360;
+    const bDeg = Math.asin(gz / Math.hypot(gx, gy, gz)) * RADIANS_TO_DEG;
+    expect(lDeg).toBeCloseTo(199.8, 0);
+    expect(bDeg).toBeCloseTo(-9.0, 0);
+  });
+
+  it('preserves exact Euclidean distance across all non-zero stars in fixture', () => {
+    const stars = starsFixture as StarmapNode[];
+    for (const star of stars) {
+      if (star.dist === 0) continue;
+      const [gx, gy, gz] = equatorialToGalacticCartesian(star.ra, star.dec, star.dist);
+      expect(Math.hypot(gx, gy, gz)).toBeCloseTo(star.dist, 8);
+    }
+  });
+
+  it('supports zero-allocation target buffer overload and throws RangeError on invalid offset', () => {
+    const buffer = new Float32Array(6);
+    const returned = equatorialToGalacticCartesian(17.761122, -29.00781, 8178, buffer, 3);
+    expect(returned).toBe(buffer);
+
+    const expected = equatorialToGalacticCartesian(17.761122, -29.00781, 8178);
+    expect(buffer[3]).toBeCloseTo(expected[0], 2);
+    expect(buffer[4]).toBeCloseTo(expected[1], 2);
+    expect(buffer[5]).toBeCloseTo(expected[2], 2);
+
+    const small = new Float32Array(3);
+    expect(() => equatorialToGalacticCartesian(0, 0, 10, small, -1)).toThrow(RangeError);
+    expect(() => equatorialToGalacticCartesian(0, 0, 10, small, 1)).toThrow(RangeError);
+    expect(() => equatorialToGalacticCartesian(0, 0, 0, small, 1)).toThrow(RangeError);
+    expect(() => equatorialToGalacticCartesian(0, 0, 10, small, 1.5)).toThrow(RangeError);
   });
 });

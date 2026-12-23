@@ -83,6 +83,7 @@ describe('metricTypes content module (AUD-071 & DEC-R032)', () => {
       expect(resolveMetricSlugFromLabel('Planet Radius')).toBe('planetary-radius');
       expect(resolveMetricSlugFromLabel('Bolometric Luminosity')).toBe('stellar-luminosity');
       expect(resolveMetricSlugFromLabel('Coordinates')).toBe('galactic-coordinates');
+      expect(resolveMetricSlugFromLabel('Coordinates (Galactic pc)')).toBe('galactic-coordinates');
       expect(resolveMetricSlugFromLabel('Position')).toBe('galactic-coordinates');
     });
 

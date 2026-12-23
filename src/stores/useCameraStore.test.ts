@@ -394,6 +394,18 @@ describe('Camera Store: useCameraStore.ts', () => {
       useCameraStore.getState().setPreSearchOrigin(origin);
       expect(useCameraStore.getState().preSearchOrigin).toEqual(origin);
 
+      const upSource: [number, number, number] = [0.2, 0.8, 0.5];
+      const originWithUp: PreSearchOrigin = {
+        pathname: '/discover',
+        search: '?layer=overlay-orion',
+        target: [4, 5, 6],
+        distance: 35,
+        up: upSource,
+      };
+      useCameraStore.getState().setPreSearchOrigin(originWithUp);
+      expect(useCameraStore.getState().preSearchOrigin).toEqual(originWithUp);
+      expect(useCameraStore.getState().preSearchOrigin?.up).not.toBe(upSource);
+
       useCameraStore.getState().clearPreSearchOrigin();
       expect(useCameraStore.getState().preSearchOrigin).toBeNull();
 

@@ -12,7 +12,7 @@ test.describe('Journey 2: The Author Flow (Candidate Hunting & Territory Mapping
 
     const rootHost = page.getByTestId('root-canvas-host');
     await expect(rootHost.locator('canvas')).toBeVisible({ timeout: 15_000 });
-    await expect(rootHost).toHaveAttribute('data-camera-target', /3\.1[56],\s*1\.5[40],\s*-1\.00?/, {
+    await expect(rootHost).toHaveAttribute('data-camera-target', /-1\.03,\s*0\.1[23],\s*-3\.(49|50)/, {
       timeout: 10_000,
     });
 

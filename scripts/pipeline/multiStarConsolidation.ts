@@ -6,6 +6,7 @@ import type {
   SystemSummaryNode,
   SystemTag,
 } from '../../src/types/astro';
+import { DEG_TO_RADIANS, RADIANS_TO_DEG } from '../../src/utils/astroCoordinates';
 import { resolveStellarClassificationFromSpectrum, resolveStellarReticleType } from '../../src/utils/astroPrecalculation';
 import { formatSectorId } from '../../src/utils/sectorMath';
 import { addKeyVariants, getStrippedSystemBaseName, isDuplicateCatalogRecord, mergeSystemAliases, pruneAbsorbedCollections } from './systemNomenclature';
@@ -15,6 +16,25 @@ function getCatalogIdPriority(id: string): number {
   if (id === 'sol') return 0;
   if (id.startsWith('exo-')) return 2;
   return 1;
+}
+
+const ANGULAR_BIN_DEG = 0.5;
+const NUM_LAT_BINS = Math.round(180 / ANGULAR_BIN_DEG);
+// Covers cosTheta >= 0.999995 (~0.181 deg)
+const MAX_ANGULAR_SEP_DEG = 0.2;
+
+function getLatBin(latDeg: number): number {
+  return Math.min(NUM_LAT_BINS - 1, Math.max(0, Math.floor((latDeg + 90) / ANGULAR_BIN_DEG)));
+}
+
+function getNumLonBinsForLatBin(latBin: number): number {
+  const centerLat = latBin * ANGULAR_BIN_DEG - 90 + ANGULAR_BIN_DEG * 0.5;
+  const cosLat = Math.max(0.05, Math.cos(centerLat * DEG_TO_RADIANS));
+  return Math.max(1, Math.round((360 * cosLat) / ANGULAR_BIN_DEG));
+}
+
+function getLonBin(lonDeg: number, numLonBins: number): number {
+  return Math.min(numLonBins - 1, Math.max(0, Math.floor((lonDeg / 360) * numLonBins)));
 }
 
 export function compareComponentsByMagnitude(a: { id: string; mag?: number }, b: { id: string; mag?: number }): number {
@@ -55,7 +75,7 @@ export function consolidateMultiStarSystems(params: ConsolidateMultiStarSystemsP
   const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i]!)));
   const union = (i: number, j: number) => { const ri = find(i); const rj = find(j); if (ri !== rj) parent[ri] = rj; };
 
-  const starData: ({ dist: number; ux: number; uy: number; uz: number; decDeg: number; raDeg: number } | null)[] = [];
+  const starData: ({ dist: number; ux: number; uy: number; uz: number; latDeg: number; lonDeg: number } | null)[] = [];
   const keyToStarIndices = new Map<string, number[]>();
 
   for (let i = 0; i < n; i++) {
@@ -64,8 +84,8 @@ export function consolidateMultiStarSystems(params: ConsolidateMultiStarSystemsP
     const dist = s.dist > 0 ? s.dist : Math.hypot(s.x, s.y, s.z);
     const inv = dist > 0 ? 1 / dist : 0;
     const [ux, uy, uz] = [s.x * inv, s.y * inv, s.z * inv];
-    const decDeg = Math.asin(Math.max(-1, Math.min(1, uz))) * (180 / Math.PI);
-    const raDeg = (Math.atan2(uy, ux) * (180 / Math.PI) + 360) % 360;
+    const latDeg = Math.asin(Math.max(-1, Math.min(1, uz))) * RADIANS_TO_DEG;
+    const lonDeg = (Math.atan2(uy, ux) * RADIANS_TO_DEG + 360) % 360;
 
     const keys = new Set<string>();
     addKeyVariants(keys, s.name);
@@ -78,7 +98,7 @@ export function consolidateMultiStarSystems(params: ConsolidateMultiStarSystemsP
       if (!b) keyToStarIndices.set(k, (b = []));
       b.push(i);
     }
-    starData.push({ dist, ux, uy, uz, decDeg, raDeg });
+    starData.push({ dist, ux, uy, uz, latDeg, lonDeg });
   }
 
   // Condition 1: 3D Euclidean distance d <= 0.08 pc
@@ -128,16 +148,14 @@ export function consolidateMultiStarSystems(params: ConsolidateMultiStarSystemsP
   }
 
   // Condition 3: Angular proximity from Sol
-  const ANGULAR_BIN_DEG = 0.5;
   const angularGrid = new Map<string, number[]>();
   for (let i = 0; i < n; i++) {
     const data = starData[i];
     if (!data) continue;
-    const decBin = Math.min(359, Math.max(0, Math.floor((data.decDeg + 90) / ANGULAR_BIN_DEG)));
-    const cosDec = Math.max(0.05, Math.cos(data.decDeg * (Math.PI / 180)));
-    const numRaBins = Math.max(1, Math.round((360 * cosDec) / ANGULAR_BIN_DEG));
-    const raBin = Math.min(numRaBins - 1, Math.max(0, Math.floor((data.raDeg / 360) * numRaBins)));
-    const k = `${decBin}_${raBin}`;
+    const latBin = getLatBin(data.latDeg);
+    const numLonBins = getNumLonBinsForLatBin(latBin);
+    const lonBin = getLonBin(data.lonDeg, numLonBins);
+    const k = `${latBin}_${lonBin}`;
     let c = angularGrid.get(k);
     if (!c) angularGrid.set(k, (c = []));
     c.push(i);
@@ -146,16 +164,25 @@ export function consolidateMultiStarSystems(params: ConsolidateMultiStarSystemsP
   for (let i = 0; i < n; i++) {
     const d1 = starData[i];
     if (!d1) continue;
-    const decBin = Math.min(359, Math.max(0, Math.floor((d1.decDeg + 90) / ANGULAR_BIN_DEG)));
-    for (let dDec = -1; dDec <= 1; dDec++) {
-      const candDecBin = decBin + dDec;
-      if (candDecBin < 0 || candDecBin >= 360) continue;
-      const cosCandDec = Math.max(0.05, Math.cos((candDecBin * ANGULAR_BIN_DEG - 90 + ANGULAR_BIN_DEG * 0.5) * (Math.PI / 180)));
-      const candNumRaBins = Math.max(1, Math.round((360 * cosCandDec) / ANGULAR_BIN_DEG));
-      const centerRaBin = Math.min(candNumRaBins - 1, Math.max(0, Math.floor((d1.raDeg / 360) * candNumRaBins)));
-      for (let dRa = -1; dRa <= 1; dRa++) {
-        const candRaBin = (centerRaBin + dRa + candNumRaBins) % candNumRaBins;
-        const candidates = angularGrid.get(`${candDecBin}_${candRaBin}`);
+    const latBin = getLatBin(d1.latDeg);
+    const cosAtLat = Math.cos(Math.min(89.999, Math.abs(d1.latDeg)) * DEG_TO_RADIANS);
+    const lonHalfSpanDeg = cosAtLat > 1e-4 ? Math.min(180, MAX_ANGULAR_SEP_DEG / cosAtLat) : 180;
+    for (let dLat = -1; dLat <= 1; dLat++) {
+      const candLatBin = latBin + dLat;
+      if (candLatBin < 0 || candLatBin >= NUM_LAT_BINS) continue;
+      const candNumLonBins = getNumLonBinsForLatBin(candLatBin);
+      const centerLonBin = getLonBin(d1.lonDeg, candNumLonBins);
+      const dLonMax = Math.min(
+        Math.floor(candNumLonBins / 2),
+        Math.max(1, Math.ceil(lonHalfSpanDeg / (360 / candNumLonBins))),
+      );
+      const scanAllLon = dLonMax * 2 + 1 >= candNumLonBins;
+      const startLon = scanAllLon ? 0 : -dLonMax;
+      const endLon = scanAllLon ? candNumLonBins - 1 : dLonMax;
+
+      for (let step = startLon; step <= endLon; step++) {
+        const candLonBin = scanAllLon ? step : (centerLonBin + step + candNumLonBins) % candNumLonBins;
+        const candidates = angularGrid.get(`${candLatBin}_${candLonBin}`);
         if (candidates) for (const j of candidates) {
           if (j > i && starData[j]) {
             const d2 = starData[j]!;

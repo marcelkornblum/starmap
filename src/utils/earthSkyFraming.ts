@@ -1,4 +1,5 @@
 import { GALACTIC_FRAME } from '../config/referenceFrames';
+import { NCP_GALACTIC_UNIT } from './astroCoordinates';
 import {
   DEFAULT_SEARCH_FRAMING_PADDING,
   MIN_SEARCH_FRAMING_DISTANCE_PC,
@@ -156,8 +157,11 @@ export function computeEarthSkyFraming(
     normalizeZero(sumZ / sumLen),
   ];
 
+  const polarDot = Math.abs(dot(lookDir, NCP_GALACTIC_UNIT));
   const worldUp: [number, number, number] =
-    Math.abs(lookDir[2]) > POLAR_DOT_THRESHOLD ? [0, 1, 0] : [0, 0, 1];
+    polarDot > POLAR_DOT_THRESHOLD
+      ? [0, 0, 1]
+      : [NCP_GALACTIC_UNIT[0], NCP_GALACTIC_UNIT[1], NCP_GALACTIC_UNIT[2]];
   const right = normalizeVec3(cross(lookDir, worldUp));
   const camUp = normalizeVec3(cross(right, lookDir));
 

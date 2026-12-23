@@ -10,6 +10,7 @@ import {
   formatDistanceValue,
   isInitialUntouchedPose,
   resolveSphericalFallbackPose,
+  rotateAroundAxes,
 } from './minimapHudHelpers';
 
 function makeOrientation(
@@ -75,6 +76,44 @@ describe('minimapHudHelpers', () => {
         makeOrientation({ cameraAzimuthDeg: 90, cameraDistance: -5 }),
       );
       expect(invalidDist.distance).toBe(20);
+    });
+  });
+
+  describe('rotateAroundAxes', () => {
+    it('leaves vectors along the ascending-node axis invariant under any inclination', () => {
+      const [rx, ry, rz] = rotateAroundAxes(0, 10, 0, 60.19, 90);
+      expect(rx).toBeCloseTo(0, 6);
+      expect(ry).toBeCloseTo(10, 6);
+      expect(rz).toBeCloseTo(0, 6);
+
+      const nodeRad = (42 * Math.PI) / 180;
+      const ax = Math.cos(nodeRad) * 5;
+      const ay = Math.sin(nodeRad) * 5;
+      const [axOut, ayOut, azOut] = rotateAroundAxes(ax, ay, 0, -45, 42);
+      expect(axOut).toBeCloseTo(ax, 6);
+      expect(ayOut).toBeCloseTo(ay, 6);
+      expect(azOut).toBeCloseTo(0, 6);
+    });
+
+    it('varies smoothly through zero inclination without jumping in azimuth when ascendingNodeDeg is non-zero', () => {
+      const [xZero, yZero, zZero] = rotateAroundAxes(10, 0, 0, 0, 90);
+      const [xTiny, yTiny, zTiny] = rotateAroundAxes(10, 0, 0, 0.01, 90);
+      expect(xTiny).toBeCloseTo(xZero, 3);
+      expect(yTiny).toBeCloseTo(yZero, 3);
+      expect(zTiny).toBeCloseTo(zZero, 2);
+
+      const [xNeg, yNeg, zNeg] = rotateAroundAxes(10, 0, 0, -90, 90);
+      expect(xNeg).toBeCloseTo(0, 6);
+      expect(yNeg).toBeCloseTo(0, 6);
+      expect(zNeg).toBeCloseTo(10, 6);
+    });
+
+    it('matches pure X-axis rotation when ascendingNodeDeg is zero', () => {
+      const [rx, ry, rz] = rotateAroundAxes(3, 4, 5, 30, 0);
+      const rad = (30 * Math.PI) / 180;
+      expect(rx).toBeCloseTo(3, 6);
+      expect(ry).toBeCloseTo(4 * Math.cos(rad) - 5 * Math.sin(rad), 6);
+      expect(rz).toBeCloseTo(4 * Math.sin(rad) + 5 * Math.cos(rad), 6);
     });
   });
 

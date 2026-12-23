@@ -1,5 +1,5 @@
 import type { StarmapNode, SystemManifest, SystemSummaryNode, SystemTag } from '../../src/types/astro';
-import { equatorialToCartesian } from '../../src/utils/astroCoordinates';
+import { equatorialToGalacticCartesian } from '../../src/utils/astroCoordinates';
 import { computeSystemHazardMask } from '../../src/utils/astroHazards';
 import { resolveStellarClassificationFromSpectrum, resolveStellarReticleType } from '../../src/utils/astroPrecalculation';
 import { collectStarLookupKeys } from '../../src/utils/nomenclature';
@@ -80,7 +80,7 @@ export function ingestReconsSupplement(params: {
 
   for (const recons of RECONS_10PC_SUPPLEMENT) {
     if (cataloguedSummaries.some((s) => s.id === recons.id || s.name.toLowerCase() === recons.name.toLowerCase())) continue;
-    const [rawRx, rawRy, rawRz] = equatorialToCartesian(recons.ra, recons.dec, recons.dist);
+    const [rawRx, rawRy, rawRz] = equatorialToGalacticCartesian(recons.ra, recons.dec, recons.dist);
     const [rx, ry, rz] = [round3(rawRx), round3(rawRy), round3(rawRz)];
     const rSectorId = formatSectorId(rx, ry, rz);
     const reconsLookup = {

@@ -37,7 +37,7 @@ export const DetailsAstrometrySection = ({
             value={sectorId}
           />
           <Datum
-            label="Coordinates (J2000 pc)"
+            label="Coordinates (Galactic pc)"
             valueTestId="details-astrometry-coords"
             value={`${coordinatesPc[0]}, ${coordinatesPc[1]}, ${coordinatesPc[2]}`}
             unit={
